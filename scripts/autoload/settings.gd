@@ -1,13 +1,14 @@
 extends Node
 ## Autoload : paramètres du joueur, enregistrés à part (user://settings.json) : ils survivent au reset de la
 ## partie, seul resetall les efface. Les textes du jeu passent par tr() avec une clé en MAJUSCULES_SNAKE_CASE ; une
-## langue = un fichier data/lang/<code>.json (clé -> libellé, "_language" = nom de la langue). Anglais par défaut.
+## langue = un fichier data/lang/<code>.json (clé -> libellé, "_language" = nom de la langue). Au premier lancement,
+## celle du système si le jeu la parle, sinon l'anglais ; elle est alors enregistrée, comme un choix du joueur.
 
 signal changed
 
 const PATH := "user://settings.json"
 const DEFAULTS := {
-	"language": "en", "sensitivity": 1.0, "invert_x": false, "invert_y": false, "fov": 75, "shake": true,
+	"language": "en", "sensitivity": 1.0, "invert_x": false, "invert_y": false, "fov": 75, "shake": true, "scroll_tools": true,
 	"fullscreen": true, "vsync": true, "max_fps": 60, "brightness": 1.0, "graphics": 2, "volume": 0.3,
 	"crosshair": true, "hints": true, "hud": true, "autosave": 5, "keys": {},
 }
@@ -39,6 +40,9 @@ func _ready() -> void:
 		var d = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 		if d is Dictionary:
 			data = d
+	if not data.has("language"):
+		data.language = _system_language()
+		save()
 	apply()
 
 
@@ -57,9 +61,15 @@ func save() -> void:
 
 
 func reset() -> void:
-	data = {}
+	data = {"language": _system_language()}
 	apply()
 	save()
+
+
+## Langue du système (fr_FR → fr) si le jeu la parle, sinon celle par défaut.
+func _system_language() -> String:
+	var code := OS.get_locale_language()
+	return code if languages.has(code) else String(DEFAULTS.language)
 
 
 func apply() -> void:

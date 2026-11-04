@@ -13,7 +13,7 @@ Ouvrir le projet dans Godot, puis F5
 
 - ZQSD (AZERTY) / WASD (QWERTY) : se déplacer · Espace : sauter · C : s'accroupir · Souris : regarder
 - Glissade : C en courant ; sauter pendant la glissade donne un grand élan, orientable en l'air
-- 1 : équiper / ranger la pioche · 2 : équiper / ranger le pistorateur (l'aspirateur, « Vacugun » en anglais)
+- 1 : équiper / ranger la pioche · 2 : équiper / ranger le pistorateur (l'aspirateur, « Vacugun » en anglais) · molette : passer de l'un à l'autre (désactivable dans Paramètres → Général)
 - Pioche : clic (ou clic maintenu, même cadence) pour frapper
 - Pistorateur : clic droit maintenu pour aspirer dans l'inventaire (réserve fixe, plus le sac à dos une fois débloqué), clic gauche maintenu pour expulser des pépites au hasard : vers le Collecteur pour les vendre, vers le collecteur de stockage (la poubelle à côté du terminal) pour les stocker. Seul moyen de vider l'inventaire
 - Stockage personnel : affiché sur le grand écran à gauche de l'inventaire ; les pioches se forgent avec ses pépites
@@ -22,9 +22,10 @@ Ouvrir le projet dans Godot, puis F5
 - Arrivée d'eau (à côté du micro-ondes) : E pour boire (sans effet pour l'instant)
 - Machine à sous (à droite de l'ascenseur, à activer au terminal) : clic maintenu sur le levier en baissant la vue, seule façon de la lancer ; 5 coups toutes les 3 minutes, puis surchauffe (tout s'éteint)
 - Toilettes : E pour relever / rabattre la lunette
-- Ascenseur : action principale (clic gauche par défaut, réglable) sur le bouton orange à droite de la porte pour l'ouvrir ; dans la cabine, taper l'étage sur le pavé (clic sur chaque touche, ex. `-` `1` `2` `OK` ; le bouton rouge est l'appel d'urgence) : tout étage déjà atteint (gratuit, montée ou descente) ou le suivant (payant). Au -6, l'objectif du -5 s'affiche, mais la démo s'arrête là. On peut bouger pendant le trajet. Les portes se referment 5 s après ta sortie.
+- Nouvelle partie (ou premier lancement) : mains vides (1 pour prendre la pioche) ; la cabine monte fermée depuis le -14 (affiché -13), le grand écran souhaite la bienvenue au prisonnier (numéro tiré de 1 à 3 333), puis, une fois sorti, montre en vue en jeu le bloc, les pépites, le collecteur, le terminal et l'ascenseur ; on peut jouer pendant ce temps. F9 pour la rejouer (remise à zéro)
+- Ascenseur : action principale (clic gauche par défaut, réglable) sur le bouton orange à droite de la porte pour l'ouvrir ; dans la cabine, taper l'étage sur le pavé (clic sur chaque touche, ex. `-` `1` `2` `OK` ; le bouton rouge est l'appel d'urgence) : tout étage déjà atteint (gratuit, montée ou descente) ou le suivant (payant). Au -6, l'objectif du -5 s'affiche, mais la démo s'arrête là. On peut bouger pendant le trajet. Les portes se referment 5 s après ta sortie ; sur un nouvel étage, le prix du suivant ne s'affiche dans la cabine qu'une fois la porte refermée derrière toi.
 - Étages : grille 3×3 dès le -11 ; au -9, -8, -7 et -6, des blocs par-dessus (1, 3 en ligne, 5 en croix, 9) qui retombent quand on casse celui du dessous. Avant chaque largage, on est chassé de la grille ; les pépites sous un bloc qui tombe sont écrasées
-- Boss (-10) : il se lance en sortant de l'ascenseur (éteint pendant l'alerte) ; pas encore de combat : après le décompte, il est battu et donne de quoi payer le -9 (prix caché). Tout dépenser oblige à retourner au -11
+- Boss (-10) : il se lance en sortant de l'ascenseur (éteint pendant l'alerte) ; pas encore de combat : après le décompte, il est battu et donne de quoi payer le -9 (son prix s'affiche une fois le boss battu). Tout dépenser oblige à retourner au -11
 - H : cacher / afficher le HUD (réglable, aussi dans Paramètres → Interface)
 - Échap : libérer la souris (clic pour la reprendre)
 - Menu : roue crantée en bas à droite du grand écran ; icône en bas à droite du menu pour sauvegarder et quitter

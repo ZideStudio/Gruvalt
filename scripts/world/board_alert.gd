@@ -1,7 +1,9 @@
 class_name BoardAlert
 extends RefCounted
 ## Page d'alerte du grand écran (Board), pendant un boss : un texte énorme en Rubik Pixels, centré sur tout l'écran,
-## fond et texte aux couleurs de b.alert (BossEvent les alterne).
+## fond et texte aux couleurs de b.alert (BossEvent les alterne). Sous-titre facultatif, en Jersey, en dessous.
+
+const SUB := 42  # taille du sous-titre
 
 
 static func build(b: Board) -> void:
@@ -12,12 +14,16 @@ static func build(b: Board) -> void:
 	var center := CenterContainer.new()
 	b.screen.root.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var box := VBoxContainer.new()
+	center.add_child(box)
 	b.alert_label = Label.new()
 	b.alert_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.alert_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	b.alert_label.add_theme_font_override("font", UiKit.TITLE_FONT)
 	b.alert_label.add_theme_constant_override("line_spacing", 0)
-	center.add_child(b.alert_label)
+	box.add_child(b.alert_label)
+	b.alert_sub = UiKit.label(box, "", SUB)
+	b.alert_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var label := b.alert_label
 	label.resized.connect(func(): label.pivot_offset = label.size / 2)  # le zoom part du centre
 	paint(b)
@@ -29,9 +35,16 @@ static func paint(b: Board) -> void:
 		return
 	b.alert_rect.color = b.alert.bg
 	b.alert_label.add_theme_color_override("font_color", b.alert.fg)
+	b.alert_sub.add_theme_color_override("font_color", b.alert.fg)
+	var sub: String = b.alert.get("sub", "")
+	b.alert_sub.text = sub
+	b.alert_sub.visible = not sub.is_empty()
 	if b.alert_label.text != b.alert.text:
 		b.alert_label.text = b.alert.text
-		b.alert_label.add_theme_font_size_override("font_size", fit(b.alert.text, Vector2(b.res) * Vector2(0.92, 0.88)))
+		var room := Vector2(b.res) * Vector2(0.92, 0.88)
+		if not sub.is_empty():
+			room.y -= b.alert_sub.get_minimum_size().y
+		b.alert_label.add_theme_font_size_override("font_size", fit(b.alert.text, room))
 
 
 ## Plus grande taille de police (Rubik Pixels) où le texte tient dans la boîte room.

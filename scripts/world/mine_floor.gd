@@ -189,10 +189,13 @@ func build_level(f: int, keep := false) -> void:
 		level.add_child(BossEvent.new(self))
 	if not keep:
 		elevator.place(level.position.y, outer_doors)
-		# On arrive toujours par l'ascenseur (lancement, sauvegarde chargée) : la position n'est pas sauvegardée.
-		player.global_position = Vector3(0, level.position.y + 0.1, Elevator.CABIN_Z)
+		# Arrivée par l'ascenseur (position non sauvegardée), dos au fond : l'étage au-dessus de la porte est en vue.
+		player.global_position = Vector3(0, level.position.y + 0.1, Elevator.CABIN_Z - Elevator.HALF.z + 0.58)
 		player.rotation = Vector3(0, PI, 0)
-		elevator.intro()
+		if GameState.intro and f == int(Economy.data.floor_min):
+			level.add_child(Tutorial.new(self))  # nouvelle partie : montée depuis le -14, puis cinématique
+		else:
+			elevator.intro()
 		player.cam.rotation = Vector3.ZERO
 		player.velocity = Vector3.ZERO
 	if not boss:
@@ -235,7 +238,9 @@ func finish_ride() -> void:
 			f.deactivate()
 	_after(4.0, func(): SaveShot.take(self))
 	GameState.floor_num = level_floor
-	GameState.max_floor = maxi(GameState.max_floor, level_floor)
+	if level_floor > GameState.max_floor:  # nouvel étage : son objectif attend que la porte s'y referme (Elevator)
+		GameState.max_floor = level_floor
+		GameState.objective_seen = false
 	GameState.save_game()
 	elevator.outer = outer_doors
 

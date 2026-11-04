@@ -29,14 +29,14 @@ static func _pickaxe(t: Terminal) -> void:
 	t.title(t.tr("PICKAXE_CURRENT") % t.tr(Economy.pickaxe(GameState.pickaxe).name).to_upper())
 	var hits := PackedStringArray()
 	for m in Economy.materials_until(GameState.max_floor):  # les minerais déjà croisés
-		hits.append("%s %d" % [t.tr(Economy.mat(m).name).to_upper(), Economy.hits_needed(m, GameState.pickaxe)])
+		hits.append("{ore:%s} %d" % [m, Economy.hits_needed(m, GameState.pickaxe)])
 	t.line(t.tr("HITS") + " " + "  ".join(hits))
 	t.line(t.tr("SWING_RATE") % (1.0 / t.world.player.swing_cooldown()))
 	var next := Economy.pickaxe(GameState.pickaxe + 1)
 	if next.is_empty():
 		t.line(t.tr("FORGE_BEST"))
 	else:
-		t.button(t.tr("FORGE") % [t.tr(next.name).to_upper(), _cost_text(t, next)], _forge.bind(t), _can_forge.bind(next))
+		t.button(t.tr("FORGE") % [t.tr(next.name).to_upper(), _cost_text(next)], _forge.bind(t), _can_forge.bind(next))
 		t.line(t.tr("ORES_FROM_STORAGE"))
 	t.upgrade("swing")
 	if not GameState.available("vacuum"):
@@ -95,10 +95,10 @@ static func _slot(t: Terminal) -> void:
 
 
 ## Coût d'une pioche : argent + pépites du stockage personnel.
-static func _cost_text(t: Terminal, p: Dictionary) -> String:
-	var parts := PackedStringArray([UiKit.money(p.cost_money) + " $"])
+static func _cost_text(p: Dictionary) -> String:
+	var parts := PackedStringArray([UiKit.money(p.cost_money) + " {bill}"])
 	for m in p.cost_fragments:
-		parts.append("%d/%d %s" % [GameState.stored(m), int(p.cost_fragments[m]), t.tr(Economy.mat(m).name).to_lower()])
+		parts.append("%d/%d {ore:%s}" % [GameState.stored(m), int(p.cost_fragments[m]), m])
 	return " + ".join(parts)
 
 

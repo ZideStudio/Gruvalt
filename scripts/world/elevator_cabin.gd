@@ -4,7 +4,7 @@ extends RefCounted
 ## panneaux d'inox aux teintes légèrement inégales (joints, rivets, plinthe, main courante, taches et rayures
 ## tirées au hasard mais identiques à chaque partie), portes vitrées télescopiques rangées dans les montants,
 ## plafonnier, miroir, écrans, pavé en grille 3 × 3 avec braille, boutons fermer / ouvrir et urgence, tableau
-## électrique ; les bouches d'aspiration au sol sont construites par CabinPurge.
+## électrique ; les bouches d'aspiration au sol sont construites par CabinPurge. Tient aussi ses écrans à jour.
 ## Les commandes restent à taille humaine : seule la cabine est agrandie.
 
 ## Rangées du pavé, de haut en bas : le « - » seul, les chiffres en 3 × 3, urgence / 0 / valider, puis les portes.
@@ -169,7 +169,7 @@ static func _screens(e: Elevator, w: MineFloor, dark: Material) -> void:
 	var h := Elevator.HALF
 	var face := h.x - WALL - PANEL
 	var big := w.box(e.cabin, Vector3(1.3, 0.34, 0.02), Vector3(0, 2.4, -h.z + WALL + PANEL + 0.01), dark)
-	_label(big, e.screen_price, 40, 0.003, Color(1, 0.75, 0.3), Vector3(0, 0, 0.015), 0.0)
+	_price(e, big)
 	var lintel := w.box(e.cabin, Vector3(0.36, 0.16, 0.02), Vector3(0, (h.y + Elevator.DOOR_H) / 2, h.z - WALL - 0.01), dark)
 	_label(lintel, e.screen_level, 34, 0.003, Color(1, 0.3, 0.2), Vector3(0, 0, -0.015), PI)
 	var small := w.box(e.cabin, Vector3(0.02, 0.18, 0.5), Vector3(face - 0.01, 2.02, 0), dark)
@@ -218,6 +218,26 @@ static func _label(parent: Node3D, l: Label3D, size: int, pixel: float, c: Color
 	parent.add_child(l)
 
 
+## Écran de l'objectif, au fond : le prix de l'étage suivant puis le billet, centrés, en orange sur fond sombre.
+static func _price(e: Elevator, big: Node3D) -> void:
+	var s := e.screen_price
+	s.position.z = 0.012  # juste devant la face de l'écran
+	big.add_child(s)
+	s.setup(Vector2i(390, 102), Vector2(1.3, 0.34), ScreenUI.make_theme(36, Color.BLACK, Color.BLACK, Color(1, 0.75, 0.3)))
+	var bg := ColorRect.new()
+	bg.color = Color(0.02, 0.02, 0.025)
+	s.root.add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	s.root.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	center.add_child(row)
+	row.add_child(e.price_label)
+	UiKit.icon(row, "bill", 44).visible = false
+
+
 ## Faux miroir sale sur la paroi gauche, face au clavier, dans un cadre en inox.
 static func _mirror(cabin: Node3D, w: MineFloor) -> void:
 	var x := -(Elevator.HALF.x - WALL - PANEL) + 0.01
@@ -230,3 +250,32 @@ static func _mirror(cabin: Node3D, w: MineFloor) -> void:
 	for s in [-1, 1]:
 		w.box(cabin, Vector3(0.03, 0.04, 0.98), Vector3(x, 1.75 + s * 0.72, 0), frame)
 		w.box(cabin, Vector3(0.03, 1.48, 0.04), Vector3(x, 1.75, s * 0.47), frame)
+
+
+## Écrans, à chaque frame : étage traversé, message ou étage courant, saisie, objectif (prix de l'étage suivant).
+static func screens(e: Elevator) -> void:
+	var f := Shaft.floor_at(e.cabin.position.y)
+	if f != e._shown_floor:
+		_slide(e, f)
+	e.screen_floor.text = e._message if e._message_time > 0.0 else e.tr("YOU_ARE_ON") % GameState.floor_num
+	e.screen_entry.text = e.entry
+	var top: int = GameState.max_floor
+	var price := ""  # caché (voir Elevator) : porte pas encore refermée derrière soi, ou boss vivant
+	if GameState.objective_seen and not (Economy.is_boss(top) and not GameState.boss_beaten(top)):
+		price = "%d : %s" % [top + 1, UiKit.money(Economy.elevator_price(top))]
+	if e.price_label.text != price:  # l'écran 2D ne se remet en page qu'au changement
+		e.price_label.text = price
+		e.price_label.get_parent().get_child(1).visible = not price.is_empty()  # le billet
+
+
+## Indicateur d'étage : le nouveau numéro glisse depuis le sens du trajet.
+static func _slide(e: Elevator, f: int) -> void:
+	var label := e.screen_level
+	var dir := signf(f - e._shown_floor)
+	e._shown_floor = f
+	label.text = str(f)
+	label.position.y = -0.03 * dir
+	label.modulate.a = 0.0
+	var t := label.create_tween().set_parallel()
+	t.tween_property(label, "position:y", 0.0, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(label, "modulate:a", 1.0, 0.2)

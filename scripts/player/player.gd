@@ -70,6 +70,23 @@ func equip(t: Tool) -> void:
 	show_tools(true)
 
 
+## Mains vides (nouvelle partie : le joueur prend lui-même sa pioche).
+func empty_hands() -> void:
+	tool = Tool.NONE
+	show_tools(not locked)
+
+
+## Molette (si activée dans les paramètres, souris capturée) : outil suivant vers le bas, précédent vers le haut,
+## parmi ceux débloqués et en boucle ; elle ne range jamais l'outil.
+func _scroll(step: int) -> void:
+	if not Settings.get_value("scroll_tools") or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	var tools := [Tool.PICKAXE, Tool.VACUUM] if GameState.vacuum_unlocked() else [Tool.PICKAXE]
+	var i := tools.find(tool)
+	tool = tools[posmod(i + step, tools.size())] if i >= 0 else (tools[0] if step > 0 else tools[-1])
+	show_tools(true)
+
+
 ## Outil en main et HUD visibles ou non (masqués en vue écran).
 func show_tools(on: bool) -> void:
 	pick.visible = on and tool == Tool.PICKAXE
@@ -126,6 +143,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		equip(Tool.PICKAXE)
 	elif e.is_action_pressed("tool_2"):
 		equip(Tool.VACUUM)
+	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_scroll(1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
 
 
 func _ray(mask: int) -> Dictionary:

@@ -16,8 +16,9 @@ var strips := []  # rouleau -> STOPS symboles, du haut vers le bas de sa bande
 var reels: Array[MeshInstance3D] = []
 var reel_mat: StandardMaterial3D
 var bulbs: Array[StandardMaterial3D] = []
-var bet_label: Label3D
-var info_label: Label3D
+var bet_label: Label  # afficheur (SlotCabinet) : mise ou gain, suivis du billet
+var bet_bill: Icon
+var info_label: Label
 var lamp: OmniLight3D
 var smoke: CPUParticles3D
 var lever: SlotLever
@@ -141,12 +142,13 @@ func _process(delta: float) -> void:
 	var big := ""
 	var small := ""
 	if on and _result_left > 0.0:
-		big = "+%s $" % UiKit.money(_gain) if _gain > 0.0 else tr("BET_AMOUNT") % int(bet())
+		big = "+" + UiKit.money(_gain) if _gain > 0.0 else tr("BET_AMOUNT") % int(bet())
 		small = _combo
 	elif on:
 		big = tr("BET_AMOUNT") % int(bet())
 	if bet_label.text != big:
 		bet_label.text = big
+		bet_bill.visible = not big.is_empty()
 	if info_label.text != small:
 		info_label.text = small
 	_light(on, delta)

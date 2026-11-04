@@ -15,6 +15,7 @@ const WINDOW := 4  # onglets visibles entre les flèches
 ## Onglets qui affichent des pépites (inventaire, stockage) : reconstruits quand elles changent.
 const SHOWS_ITEMS := ["pickaxe", "vacuum", "backpack"]
 
+const ICON := 16  # taille des icônes dans le texte (billet, pépites)
 var world: MineFloor
 var screen := ScreenUI.new()
 var header := Label.new()
@@ -82,7 +83,10 @@ func _build_ui() -> void:
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var column := VBoxContainer.new()
 	margin.add_child(column)
-	column.add_child(header)
+	var top := HBoxContainer.new()  # en-tête : système et argent, billet compris
+	column.add_child(top)
+	top.add_child(header)
+	_icon(top, "bill")
 	column.add_child(row)
 	column.add_child(content)
 	_refresh()
@@ -120,10 +124,11 @@ func _flush() -> void:
 	for b in content.get_children():
 		if b.has_meta("can"):
 			b.disabled = not b.get_meta("can").call()
+			_dim(b)
 
 
 func _header() -> String:
-	return "GRUVALT-OS        %s $" % UiKit.money(GameState.money)
+	return "GRUVALT-OS        %s" % UiKit.money(GameState.money)
 
 
 ## Onglets affichés : ceux qui sont ouverts, plus le prochain à se débloquer (grisé).
@@ -187,7 +192,11 @@ func _arrow(parent: Control, kind: String, on: bool, by: int) -> void:
 	parent.add_child(b)
 
 
+## Ligne de texte ; « {bill} » et « {ore:m} » y deviennent des icônes (rich).
 func line(text: String) -> void:
+	if "{" in text:
+		rich(content, text)
+		return
 	var l := Label.new()
 	l.text = text
 	content.add_child(l)
@@ -210,7 +219,58 @@ func button(text: String, fn: Callable, can: Callable) -> Button:
 	b.set_meta("can", can)
 	b.disabled = not can.call()
 	content.add_child(b)
+	if "{" in text:  # icônes : le texte passe dans une rangée posée sur le bouton, qui garde sa hauteur d'une ligne
+		b.text = " "
+		var row := rich(b, text)
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		b.custom_minimum_size.x = row.get_combined_minimum_size().x + 8  # aussi large que son texte, comme avant
+		_dim(b)
 	return b
+
+
+## Texte et icônes en une rangée : « {bill} » devient le billet, « {ore:m} » une pépite du matériau m (cube à sa
+## couleur). Rien n'y capte la souris : le bouton qui la porte reste cliquable.
+func rich(parent: Control, text: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 3)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(row)
+	var rest := text
+	while true:
+		var i := rest.find("{")
+		var j := rest.find("}", maxi(i, 0))
+		if i < 0 or j < 0:
+			break
+		_text(row, rest.left(i))
+		var token := rest.substr(i + 1, j - i - 1)
+		if token == "bill":
+			_icon(row, "bill")
+		elif token.begins_with("ore:"):
+			_icon(row, "cube", Economy.color(token.substr(4)))
+		rest = rest.substr(j + 1)
+	_text(row, rest)
+	return row
+
+
+func _text(row: HBoxContainer, text: String) -> void:
+	if not text.is_empty():
+		var l := Label.new()
+		l.text = text
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(l)
+
+
+func _icon(row: HBoxContainer, kind: String, c := Color.WHITE) -> void:
+	var i := UiKit.icon(row, kind, ICON, c)
+	i.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	i.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
+## Rangée d'icônes d'un bouton : grisée avec lui (le thème ne grise que le texte des boutons).
+static func _dim(b: Button) -> void:
+	if b.get_child_count() > 0:
+		b.get_child(0).modulate = Color(0.45, 0.45, 0.45) if b.disabled else Color.WHITE
 
 
 func upgrade(id: String) -> void:

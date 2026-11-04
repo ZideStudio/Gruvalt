@@ -38,9 +38,7 @@ static func build(m: SlotMachine, w: MineFloor) -> void:
 	w.box(m, Vector3(W, 1.62 - top, 0.05), Vector3(0, (top + 1.62) / 2, D - 0.025), chrome)
 	# Afficheur de la mise, en haut de la caisse.
 	w.box(m, Vector3(W, TOP - 1.62, D), Vector3(0, (TOP + 1.62) / 2, D / 2), red)
-	w.box(m, Vector3(0.66, 0.22, 0.02), Vector3(0, 1.77, D + 0.005), dark)
-	m.bet_label = _label(m, Vector3(0, 1.81, D + 0.017), 36)
-	m.info_label = _label(m, Vector3(0, 1.72, D + 0.017), 20)
+	_display(m, w.box(m, Vector3(0.66, 0.22, 0.02), Vector3(0, 1.77, D + 0.005), dark), w)
 	_reels(m)
 	_glass_pane(m)
 	_bulbs(m, top, low)
@@ -167,16 +165,34 @@ static func _bulbs(m: SlotMachine, top: float, low: float) -> void:
 		m.bulbs.append(bm)
 
 
-static func _label(m: SlotMachine, pos: Vector3, font_size: int) -> Label3D:
-	var l := Label3D.new()
-	l.font = UiKit.TEXT_FONT
-	l.font_size = UiKit.size(font_size)
-	l.pixel_size = 0.0025
-	l.outline_size = 6
-	l.outline_modulate = Color(0, 0, 0, 0.8)
-	l.position = pos
-	m.add_child(l)
-	return l
+## Afficheur : un petit écran 2D (400 px/m) plutôt que des Label3D, pour le billet après la mise ou le gain ; la
+## combinaison en dessous. Dans une salle voisine, il reste éteint, figé.
+static func _display(m: SlotMachine, body: Node3D, w: MineFloor) -> void:
+	var s := ScreenUI.new()
+	s.position.z = 0.012  # juste devant la face de l'afficheur
+	body.add_child(s)
+	s.setup(Vector2i(264, 88), Vector2(0.66, 0.22), ScreenUI.make_theme(20, Color.BLACK, Color.BLACK, UiKit.TEXT))
+	var bg := ColorRect.new()
+	bg.color = Color(0.02, 0.02, 0.025)
+	s.root.add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	s.root.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", -6)
+	center.add_child(column)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 6)
+	column.add_child(row)
+	m.bet_label = UiKit.label(row, "", 36)
+	m.bet_bill = UiKit.icon(row, "bill", 34)
+	m.bet_bill.visible = false
+	m.info_label = UiKit.label(column, "", 20)
+	m.info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if not w.rival.is_empty():
+		s.bake()
 
 
 ## Fumée de surchauffe, par le haut de la caisse.

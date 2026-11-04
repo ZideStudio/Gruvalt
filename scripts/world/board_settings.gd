@@ -2,7 +2,8 @@ class_name BoardSettings
 extends RefCounted
 ## Page Paramètres du grand écran (Board) : onglets en colonne à gauche (général, interface, vidéo, son, touches,
 ## à propos) et « Retour » en bas ; à droite, le titre de l'onglet puis ses réglages, une ligne chacun, dans une zone
-## qui défile à la molette quand ils débordent. Touches : une action par ligne, en rouge si deux actions partagent
+## qui défile à la molette quand ils débordent (barre décollée des lignes). Rien ne dépasse de la zone cadrée : un
+## intitulé trop long se coupe d'une ellipse. Touches : une action par ligne, en rouge si deux actions partagent
 ## la même touche.
 
 const TABS := ["GENERAL", "INTERFACE", "VIDEO", "SOUND", "CONTROLS", "ABOUT"]
@@ -21,10 +22,10 @@ const SMALL := 17  # commandes
 
 static func build(b: Board, parent: Control) -> void:
 	var page := HBoxContainer.new()
-	page.add_theme_constant_override("separation", 18)
+	page.add_theme_constant_override("separation", 16)
 	parent.add_child(page)
 	var side := VBoxContainer.new()
-	side.custom_minimum_size.x = 150
+	side.custom_minimum_size.x = 140
 	side.add_theme_constant_override("separation", 6)
 	page.add_child(side)
 	for i in TABS.size():
@@ -52,10 +53,14 @@ static func build(b: Board, parent: Control) -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	panel.add_child(scroll)
+	var gap := MarginContainer.new()  # écart entre les lignes et la barre de défilement
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gap.add_theme_constant_override("margin_right", 14)
+	scroll.add_child(gap)
 	var rows := VBoxContainer.new()
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rows.add_theme_constant_override("separation", 6)
-	scroll.add_child(rows)
+	gap.add_child(rows)
 	# La page se reconstruit à chaque réglage : on retrouve le défilement une fois la mise en page faite.
 	var restore := func():
 		if is_instance_valid(scroll):
@@ -72,6 +77,7 @@ static func build(b: Board, parent: Control) -> void:
 			_row(rows, b.tr("MOUSE_SENSITIVITY"), _slider(b, "sensitivity", range(1, 31).map(func(i): return i / 10.0), "%.1f"))
 			_row(rows, b.tr("INVERT_Y"), _toggle(b, "invert_y"))
 			_row(rows, b.tr("INVERT_X"), _toggle(b, "invert_x"))
+			_row(rows, b.tr("SCROLL_TOOLS"), _toggle(b, "scroll_tools"))
 			_row(rows, b.tr("FIELD_OF_VIEW"), _stepper("fov", 5, 60, 100, "%d°"))
 			_row(rows, b.tr("AUTOSAVE"), _slider(b, "autosave", AUTOSAVE, b.tr("MINUTES")))
 		"INTERFACE":
@@ -121,13 +127,14 @@ static func build(b: Board, parent: Control) -> void:
 				l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
-## Ligne de réglage : intitulé à gauche, commande alignée à droite.
+## Ligne de réglage : intitulé à gauche (coupé d'une ellipse s'il manque de place), commande alignée à droite.
 static func _row(rows: VBoxContainer, title: String, control: Control) -> void:
 	var row := HBoxContainer.new()
 	row.custom_minimum_size.y = 36
 	rows.add_child(row)
-	UiKit.label(row, title, FONT, UiKit.DIM)
-	UiKit.spacer(row)
+	var l := UiKit.label(row, title, FONT, UiKit.DIM)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(control)
 
 
@@ -161,7 +168,7 @@ static func _slider(b: Board, key: String, options: Array, fmt: String, scale :=
 	var slider := HSlider.new()
 	slider.max_value = options.size() - 1
 	slider.step = 1
-	slider.custom_minimum_size = Vector2(150, 28)
+	slider.custom_minimum_size = Vector2(130, 28)
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var v: float = Settings.get_value(key)
 	var best := 0
@@ -171,7 +178,7 @@ static func _slider(b: Board, key: String, options: Array, fmt: String, scale :=
 	slider.value = best
 	box.add_child(slider)
 	var l := UiKit.label(box, fmt % (options[best] * scale), FONT)
-	l.custom_minimum_size.x = 70
+	l.custom_minimum_size.x = 60
 	slider.value_changed.connect(func(i: float):
 		l.text = fmt % (options[int(i)] * scale)
 		Settings.set_value(key, options[int(i)]))

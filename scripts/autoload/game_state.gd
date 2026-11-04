@@ -22,7 +22,7 @@ var money := 0.0:
 		money_changed.emit()
 var floor_num := -13
 var max_floor := -13  # plus haut étage atteint : l'ascenseur y retourne gratuitement
-var objective_seen := false  # l'écran d'objectif s'allume après la première fermeture de l'ascenseur
+var objective_seen := false  # prix de l'étage suivant affiché : la porte s'est refermée derrière soi depuis le dernier nouvel étage
 var pickaxe := 0
 var upgrades := {}  # amélioration -> niveau
 var inventory := {}  # l'inventaire (aspirateur, puis sac à dos) : matériau -> {"n": nombre, "v": valeur totale}
@@ -31,6 +31,8 @@ var bosses := []  # étages dont le boss est battu
 var slot := {"used": 0, "until": 0.0}  # machine à sous : coups joués dans la période, fin de la période (temps Unix)
 var save_name := ""  # nom de la sauvegarde : sa date de création, sauf si on la renomme
 var rivals := []  # joueurs des salles voisines (gauche, droite) : tirés une fois pour toute la partie
+var prisoner := 0  # numéro du prisonnier (le joueur), tiré à la création de la partie
+var intro := false  # nouvelle partie : montée depuis le -14 et cinématique (Tutorial), jusqu'à l'arrivée au -13
 var current := 1  # emplacement de sauvegarde en cours
 var _autosave := Timer.new()
 
@@ -84,6 +86,8 @@ func reset() -> void:
 	slot = {"used": 0, "until": 0.0}
 	save_name = Time.get_datetime_string_from_system(false, true).left(16)
 	rivals = Rivals.generate()
+	prisoner = randi_range(1, int(Economy.data.prisoners))
+	intro = true
 	save_game()
 	items_changed.emit()
 
@@ -151,9 +155,9 @@ func rename_save(i: int, title: String) -> void:
 		_write_save(save_path(i), d)
 
 
-## Nom affiché sur le grand écran ; sera le pseudo Steam une fois GodotSteam branché.
+## Nom affiché sur le grand écran ; « X » sera le pseudo Steam une fois GodotSteam branché.
 func player_name() -> String:
-	return "Jules Doe"
+	return tr("PRISONER_NAME") % ["X", prisoner]
 
 
 func level(id: String) -> int:
@@ -265,7 +269,7 @@ static func order(d: Dictionary) -> Array:
 
 
 func save_game() -> void:
-	_write_save(save_path(current), {"name": save_name, "rivals": rivals, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bosses": bosses, "slot": slot})
+	_write_save(save_path(current), {"name": save_name, "rivals": rivals, "prisoner": prisoner, "intro": intro, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bosses": bosses, "slot": slot})
 
 
 ## Charge l'emplacement en cours ; vide ou illisible, une nouvelle partie y commence.
@@ -284,6 +288,10 @@ func load_game() -> void:
 		for r in rivals:
 			if not r.has("storage"):
 				r.storage = Rivals.items(4)
+		prisoner = int(d.get("prisoner", 0))
+		if prisoner < 1:  # ancienne sauvegarde : son numéro est tiré maintenant
+			prisoner = randi_range(1, int(Economy.data.prisoners))
+		intro = d.get("intro", false)
 		money = d.get("money", 0.0)
 		floor_num = clampi(int(d.get("floor", -13)), int(Economy.data.floor_min), int(Economy.data.last_floor))
 		pickaxe = int(d.get("pickaxe", 0))

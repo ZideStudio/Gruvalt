@@ -22,7 +22,7 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
 |---|---|
 | `scripts/autoload/` | `Economy` (formules + `data/balance.json`), `GameState` (partie, 3 emplacements de sauvegarde `user://save_N.sav`, JSON chiffré + vignette `save_N.png`, touches par défaut), `Settings` (paramètres `user://settings.json`, langue ; mode de la fenêtre aussi dans `user://window.cfg`, lu avant sa création), `DiscordPresence` (Rich Presence : IPC local de Discord, tube nommé sous Windows, relais `nc -U` sous macOS/Linux ; rien en headless) |
 | `scripts/core/` | Données pures sans nœuds (`BlockField` : piles de blocs, `SlotOdds` : tirage et gains de la machine à sous, `Rivals` : joueurs des salles voisines) |
-| `scripts/world/` | `MineFloor` (racine du jeu, étages empilés), `RoomBuilder` (géométrie statique, mobilier), `Shapes` (maillages arrondis et courbes), `Look` (mode alpha ou jeu complet, détails, caches de matériaux), `ArtStyle` (DA : shader béton, lumière, post-traitement, niveaux de graphismes) + `ArtShaders` (sources des shaders), `CelShading` (DA : contours, toon ; contour de survol), `Blocks` (grille de blocs d'un étage, une ou deux couches) + `BlockFall` (largage, gravité, pépites écrasées, joueur repoussé) + `BlockDamage` (casse progressive), `Extractor` (caisson du plafond qui largue les blocs ; géant au-dessus d'un boss), `Delivery` (compartiment d'acheminement), `Shaft` (hauteur des étages dans la gaine), `BossEvent` (alerte et récompense du boss), `FloorLights` (balisage lumineux au sol), `Neighbors` (salles voisines, en décor, derrière des vitres dépolies : `WindowGlass`), `FuseBox` (tableau électrique de la cabine), `CabinPurge` (aspiration des pépites de la cabine), `SaveShot` (vignette de sauvegarde), `Elevator` (logique) + `ElevatorCabin` (construction, ×`Elevator.SCALE`), `Collector` (vente), `StorageCollector` (stockage personnel), `Terminal` + `TerminalTabs` (contenu des onglets), `Board` (grand écran) + `BoardFrame` (coque incurvée, LED) + `BoardStatus` (accueil) + `BoardAlert` (alerte plein écran) + `BoardSaves` (page Sauvegardes) + `BoardSettings` (page Paramètres), `Microwave`, `WaterTap`, `Toilet`, `SlotMachine` (logique) + `SlotCabinet` (construction) + `SlotLever`, `Fragment` (pépite) |
+| `scripts/world/` | `MineFloor` (racine du jeu, étages empilés), `RoomBuilder` (géométrie statique, mobilier), `Shapes` (maillages arrondis et courbes), `Look` (mode alpha ou jeu complet, détails, caches de matériaux), `ArtStyle` (DA : shader béton, lumière, post-traitement, niveaux de graphismes) + `ArtShaders` (sources des shaders), `CelShading` (DA : contours, toon ; contour de survol), `Blocks` (grille de blocs d'un étage, une ou deux couches) + `BlockFall` (largage, gravité, pépites écrasées, joueur repoussé) + `BlockDamage` (casse progressive), `Extractor` (caisson du plafond qui largue les blocs ; géant au-dessus d'un boss), `Delivery` (compartiment d'acheminement), `Shaft` (hauteur des étages dans la gaine), `BossEvent` (alerte et récompense du boss), `Tutorial` (nouvelle partie : montée depuis le -14, bienvenue et cinématique du grand écran), `FloorLights` (balisage lumineux au sol), `Neighbors` (salles voisines, en décor, derrière des vitres dépolies : `WindowGlass`), `FuseBox` (tableau électrique de la cabine), `CabinPurge` (aspiration des pépites de la cabine), `SaveShot` (vignette de sauvegarde), `Elevator` (logique) + `ElevatorCabin` (construction, ×`Elevator.SCALE`), `Collector` (vente), `StorageCollector` (stockage personnel), `Terminal` + `TerminalTabs` (contenu des onglets), `Board` (grand écran) + `BoardFrame` (coque incurvée, LED) + `BoardStatus` (accueil) + `BoardAlert` (alerte plein écran) + `BoardFeed` (vue en jeu de la cinématique) + `BoardSaves` (page Sauvegardes) + `BoardSettings` (page Paramètres), `Microwave`, `WaterTap`, `Toilet`, `SlotMachine` (logique) + `SlotCabinet` (construction) + `SlotLever`, `Fragment` (pépite) |
 | `scripts/player/` | `Player` (outils, touche d'action) + `Gloves` (pépites tenues à la main), `VacuumGun` (aspirateur en main, « pistorateur » à l'écran : modèle, aspiration, expulsion), `PlayerHints` (aide contextuelle), `PlayerMovement` (marche, accroupi, glissade, élan en l'air) |
 | `scripts/ui/` | `Hud`, `AdminConsole` (debug), `ScreenUI` (écran 3D cliquable via SubViewport), `UiKit` (briques d'interface et palette des écrans), `Icon` (icônes dessinées), `SlotSymbol` (symboles des rouleaux, cernés), `LoadingScreen` (écran de chargement du démarrage : logo, barre de blocs, monde en pause derrière) |
 | `data/` | `balance.json` (toutes les valeurs d'équilibrage), `lang/<code>.json` (une langue par fichier : `en`, `fr`) |
@@ -83,7 +83,8 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
   libellé anglais) et sa traduction dans les autres fichiers de langue (`fr.json`…). Les écrans 3D ne retraduisent pas
   leurs textes (`auto_translate_mode` désactivé) ; un `Label3D` qui affiche un texte traduit fait de même. Une langue = un fichier
   `data/lang/<code>.json` avec `"_language"` (son nom dans la liste des paramètres). Les noms de `balance.json`
-  sont des clés. Les montants s'affichent via `UiKit.money()` (chiffres groupés : 1 000).
+  sont des clés. Les montants s'affichent via `UiKit.money()` (chiffres groupés : 1 000), suivis de l'icône billet, jamais
+  de « $ » : `{bill}` dans les textes du terminal, de l'aide (HUD) et des sous-titres de la cinématique.
 - Commentaires et docstrings (`##`) en français, concis : le pourquoi, pas le quoi. Identifiants en anglais.
 - Coordonnées : un étage est un `Node3D` (`MineFloor.level`) centré sur la salle. Le mur de la gaine est en z = −r (z = 0 dans le monde) ; hauteur d'un étage : `Shaft.floor_y(f)` (`Elevator.SPACING` par étage, compartiment `Delivery.BOSS_SCALE` fois plus haut au-dessus d'un boss).
 - Couches physiques : 1 = monde et blocs, 2 = joueur, 4 = pépites (`Fragment.LAYER`).
@@ -107,6 +108,7 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
   qui demandent des pépites (pioches) y puisent.
 - **Actions** : principale (`hit`, clic gauche) pour frapper, expulser, cliquer un écran, enfoncer un bouton (ascenseur
   compris) ; secondaire (`alt`, clic droit) pour aspirer ; E pour utiliser et ramasser. Toutes réglables (souris ou clavier).
+  Molette : outil suivant ou précédent (paramètre `scroll_tools`, activé par défaut).
 - **Salles voisines** (`Neighbors`) : la même salle de chaque côté, devinée par les vitres sales ; son grand écran
   montre un autre joueur, le même toute la partie (`GameState.rivals`).
 - **Pépites** : jamais plus que `fragment_cap` dans le monde (les plus anciennes partent en poussière) ; elles ne
@@ -115,7 +117,12 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
 - **Terminal** : l'écran des améliorations.
 - **Grand écran** (`Board`) : nom, argent, stockage et inventaire, paramètres ; alerte plein écran pendant un boss.
 - **Boss** (`BossEvent`, -10) : se lance à la sortie de l'ascenseur (hors tension jusqu'à la fin) ; pas encore de combat,
-  il est battu à la fin du décompte et sa récompense paie l'étage suivant (prix caché).
+  il est battu à la fin du décompte et sa récompense paie l'étage suivant (prix affiché une fois le boss battu).
+- **Objectif** : prix de l'étage suivant, sur l'écran de la cabine ; sur un nouvel étage, caché tant que la porte ne s'est
+  pas refermée derrière le joueur (`GameState.objective_seen`), et sur un boss tant qu'il n'est pas battu.
+- **Nouvelle partie** (`Tutorial`, `GameState.intro`) : cabine fermée dans une coque du -13 un étage plus bas, montée,
+  « Bienvenue Prisonnier n°X » (`GameState.prisoner`, 1 à `prisoners`), puis, le joueur sorti, plans de caméra sur le grand
+  écran (bloc et pépites mis en scène pour la caméra seule : calques 19 et 20).
 - **Machine à sous** (`SlotMachine`) : activée au terminal, lancée seulement au levier ; quelques coups par période, puis surchauffe.
 - **Balisage** (`FloorLights`) : croix autour de la grille et ronds le long des murs, au sol.
 

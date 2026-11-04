@@ -2,14 +2,15 @@ class_name Board
 extends StaticBody3D
 ## Écran géant qui couvre presque tout le mur face à l'ascenseur, légèrement incurvé (coque : BoardFrame). Accueil
 ## (BoardStatus) : nom du joueur, argent (billet), stockage et inventaire, lisibles de loin. La roue crantée cadre la
-## caméra sur la zone centrale (PAGE, en 16:9) et ouvre le menu : multijoueur et difficulté (à venir), sauvegardes
+## caméra sur la zone centrale (PAGE, un peu plus large que 16:9) et ouvre le menu : multijoueur et difficulté (à venir), sauvegardes
 ## (BoardSaves), paramètres (BoardSettings), quitter. Échap ou « Retour » pour revenir au jeu. Pendant un boss,
-## tout l'écran sert à l'alerte (BoardAlert) et les LED de derrière s'allument.
+## tout l'écran sert à l'alerte (BoardAlert) et les LED de derrière s'allument ; pendant la cinématique d'une nouvelle
+## partie (Tutorial), à la vue en jeu (BoardFeed).
 
 const BOTTOM := 1.5  # hauteur du bas de l'écran
 const MARGIN := 3.0  # espace laissé à chaque coin du mur (lit, toilettes)
 const PX := 360  # hauteur de l'interface en pixels, quelle que soit la taille de l'écran
-const PAGE := Vector2(640, 360)  # zone des menus, cadrée en plein écran par la vue écran
+const PAGE := Vector2(680, 360)  # zone des menus, cadrée en plein écran par la vue écran
 const BEZEL := 0.3  # largeur du cadre
 const DEPTH := 0.3  # épaisseur de la coque
 const GAP := 0.25  # écart au mur au centre, où passent les LED de derrière
@@ -43,8 +44,10 @@ var sliding := false  # curseur des paramètres tenu : la page attend son relâc
 var renaming := 0  # emplacement de sauvegarde qu'on renomme au clavier (0 = aucun)
 var name_buffer := ""
 var confirm := 0  # emplacement dont on a demandé l'effacement, à confirmer
-var alert := {"text": "", "bg": Color.BLACK, "fg": Color.WHITE}  # page d'alerte : texte et couleurs
+var alert := {"text": "", "bg": Color.BLACK, "fg": Color.WHITE, "sub": ""}  # page d'alerte : texte, couleurs, sous-titre
+var feed := {"tex": null, "caption": ""}  # vue en jeu : image d'une caméra, clé du sous-titre (BoardFeed)
 var alert_label: Label
+var alert_sub: Label
 var alert_rect: ColorRect
 var money_label: Label
 var stocks: HBoxContainer  # blocs stockage et inventaire de l'accueil
@@ -156,9 +159,9 @@ func _go_tab(i: int) -> void:
 	_go("settings")
 
 
-## Alerte plein écran (boss) : texte énorme, fond et texte aux couleurs données.
-func show_alert(text: String, bg: Color, fg: Color) -> void:
-	alert = {"text": text, "bg": bg, "fg": fg}
+## Alerte plein écran (boss) : texte énorme, fond et texte aux couleurs données ; sub : sous-titre, plus petit.
+func show_alert(text: String, bg: Color, fg: Color, sub := "") -> void:
+	alert = {"text": text, "bg": bg, "fg": fg, "sub": sub}
 	if page != "alert":
 		_show("alert")
 	else:
@@ -179,6 +182,9 @@ func _show(p: String) -> void:
 		c.free()
 	if p == "alert":
 		BoardAlert.build(self)
+		return
+	if p == "feed":
+		BoardFeed.build(self)
 		return
 	var bg := TextureRect.new()
 	bg.texture = _backdrop()
