@@ -1,6 +1,6 @@
 SHELL  := /bin/bash
 GODOT  := /Applications/Godot.app/Contents/MacOS/Godot
-BUTLER := /Users/jules/Downloads/butler-darwin-arm64/butler
+BUTLER := butler
 GAME   := zidestudio/gruvalt
 
 PLATFORMS := \
