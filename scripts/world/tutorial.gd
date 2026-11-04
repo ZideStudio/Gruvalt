@@ -45,6 +45,7 @@ func _ready() -> void:
 	w.elevator.place(w.level.position.y - below, w.outer_doors)
 	w.player.global_position.y -= below
 	w.player.empty_hands()  # il prend lui-même sa pioche (touche 1)
+	Settings.force("hud", false)  # HUD caché pendant toute la cinématique ; H le rend au joueur, pour de bon
 	w.elevator.lift(RISE, WAIT)
 	w.board.show_alert(tr("WELCOME_PRISONER") % GameState.prisoner, BG, UiKit.TEXT)
 
@@ -132,6 +133,8 @@ func _end_shots() -> void:
 	_vp.queue_free()
 	var bye := tr("HAVE_FUN").split("\n", true, 1)  # première ligne en titre, la suite en sous-titre
 	w.board.show_alert(bye[0], BG, UiKit.TEXT, bye[1] if bye.size() > 1 else "")
+	if Settings.forced.has("hud"):  # le HUD revient avec le texte, et reste (sauf si H l'a déjà repris)
+		Settings.set_value("hud", true)
 	_next(Phase.BYE)
 
 
@@ -140,6 +143,7 @@ func _exit_tree() -> void:
 	if is_instance_valid(_cellar):
 		_cellar.queue_free()
 	_restore(_tools)
+	Settings.forced.erase("hud")
 
 
 ## Cellule montrée : la plus proche de l'ascenseur qui porte un bloc.

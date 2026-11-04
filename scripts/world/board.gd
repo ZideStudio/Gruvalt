@@ -86,8 +86,8 @@ func setup(w: MineFloor, size_m: Vector2) -> void:
 	GameState.money_changed.connect(_on_money)
 	GameState.items_changed.connect(_on_items)
 	Settings.changed.connect(func():
-		if not sliding:
-			_show.call_deferred(page))
+		if not sliding:  # page lue au moment de reconstruire : elle a pu changer entre-temps (fin de la cinématique)
+			(func(): _show(page)).call_deferred())
 
 
 ## Rayon de courbure de l'écran (son axe est devant lui).

@@ -21,6 +21,7 @@ const UNFOCUSED_FPS := 15  # fenêtre en arrière-plan : le jeu tourne au ralent
 
 var data := {}
 var languages := {}  # code -> nom affiché, d'après les fichiers de data/lang
+var forced := {}  # valeurs imposées un temps (cinématique), jamais enregistrées ; un réglage du joueur les lève
 var _window_mode: int = ProjectSettings.get_setting("display/window/size/mode")  # dernier mode demandé
 
 
@@ -54,13 +55,21 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func get_value(key: String) -> Variant:
-	return data.get(key, DEFAULTS[key])
+	return forced[key] if forced.has(key) else data.get(key, DEFAULTS[key])
 
 
+## Réglage du joueur (menu, touche) : enregistré ; il reprend la main sur une valeur imposée.
 func set_value(key: String, value: Variant) -> void:
+	forced.erase(key)
 	data[key] = value
 	apply()
 	save()
+
+
+## Impose une valeur sans l'enregistrer, jusqu'au prochain set_value de la clé ; lue à chaque frame par ceux qui
+## s'en servent (HUD), sans signal changed.
+func force(key: String, value: Variant) -> void:
+	forced[key] = value
 
 
 func save() -> void:
