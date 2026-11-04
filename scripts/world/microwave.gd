@@ -77,6 +77,9 @@ func setup(w: MineFloor) -> void:
 	lamp.light_color = Color(1, 0.85, 0.55)
 	lamp.light_energy = 0.0
 	lamp.omni_range = 0.8
+	lamp.distance_fade_enabled = true  # sans effet de loin
+	lamp.distance_fade_begin = 8.0
+	lamp.distance_fade_length = 3.0
 	lamp.position = Vector3(CAVITY_X, SIZE.y - 0.06, 0.25)
 	add_child(lamp)
 

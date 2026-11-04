@@ -48,6 +48,9 @@ func setup(w: MineFloor) -> void:
 	glow.light_energy = 0.7
 	glow.omni_range = 2.5
 	glow.position = Vector3(0, 0.45, 0.6)
+	glow.distance_fade_enabled = true  # sans effet de loin : épargne les pixels du reste de la salle
+	glow.distance_fade_begin = 12.0
+	glow.distance_fade_length = 4.0
 	head.add_child(glow)
 	_build_ui()
 	if not w.rival.is_empty():  # salle voisine : écran figé

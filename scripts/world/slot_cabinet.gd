@@ -48,6 +48,10 @@ static func build(m: SlotMachine, w: MineFloor) -> void:
 	m.lamp.position = Vector3(0, 1.5, D + 0.5)
 	m.lamp.omni_range = 3.5
 	m.lamp.light_energy = 0.0
+	m.lamp.visible = false
+	m.lamp.distance_fade_enabled = true  # sans effet de loin : épargne les pixels du reste de la salle
+	m.lamp.distance_fade_begin = 12.0
+	m.lamp.distance_fade_length = 4.0
 	m.add_child(m.lamp)
 	m.smoke = _smoke(w)
 	m.add_child(m.smoke)

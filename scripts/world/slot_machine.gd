@@ -167,6 +167,7 @@ func _light(on: bool, delta: float) -> void:
 			b.emission_energy_multiplier = 2.5
 		lamp.light_color = bulbs.pick_random().emission
 		lamp.light_energy = 1.6
+		lamp.visible = true
 	elif state != _lights:
 		for b in bulbs:
 			b.albedo_color = IDLE if on else Color(0.15, 0.14, 0.13)
@@ -174,6 +175,7 @@ func _light(on: bool, delta: float) -> void:
 			b.emission_energy_multiplier = 0.7 if on else 0.0
 		lamp.light_color = IDLE
 		lamp.light_energy = 0.25 if on else 0.0
+		lamp.visible = on
 	if state != _lights:
 		reel_mat.albedo_color = Color.WHITE if on else Color(0.2, 0.2, 0.2)
 		reel_mat.emission_energy_multiplier = 0.9 if on else 0.0

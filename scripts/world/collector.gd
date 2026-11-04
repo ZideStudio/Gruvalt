@@ -108,14 +108,19 @@ func _physics_process(_delta: float) -> void:
 	var target := to_global(Vector3(0, 0.45 + MOUTH.y / 2, D - RECESS) * _k)
 	var power := GameState.value("collector_power")
 	var speed: float = Economy.data.collector_speed * (1.0 + power * Economy.data.collector_speed_bonus)
-	var near := suck.get_overlapping_bodies()
+	var near := {}  # dictionnaires : recherche directe, plutôt qu'un parcours par pépite
+	for b in suck.get_overlapping_bodies():
+		near[b] = true
+	var held := {}
+	for h in world.player.held:
+		held[h] = true
 	var frame := Engine.get_physics_frames()
 	for f in world.pool:
-		if not f.active or f in world.player.held or frame - f.claimed < 3 or frame - f.pulled < 3:
+		if not f.active or held.has(f) or frame - f.claimed < 3 or frame - f.pulled < 3:
 			continue
 		var to := target - f.global_position
 		var d := to.length()
-		if absf(to.y) > MineFloor.HEIGHT or not (power >= 1.0 or d < power * span or f in near):
+		if absf(to.y) > MineFloor.HEIGHT or not (power >= 1.0 or d < power * span or near.has(f)):
 			continue
 		if d > 2.0:
 			to.y += minf(d * LIFT, 3.0)

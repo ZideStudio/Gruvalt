@@ -122,6 +122,7 @@ func _beacons(outer: float) -> void:
 		l.light_color = beacon_mat.albedo_color
 		l.omni_range = 7
 		l.light_energy = 0
+		l.visible = false  # éteinte : cachée, sinon elle compte quand même dans l'éclairage
 		l.light_cull_mask = MineFloor.ROOM_LIGHTS
 		l.position = dome.position + Vector3.DOWN * 0.2
 		body.add_child(l)
@@ -162,6 +163,7 @@ func _process(delta: float) -> void:
 	var on := 0.0 if _alarm <= 0.0 else 0.5 + 0.5 * sin(_alarm * 22.0)
 	for l in beacons:
 		l.light_energy = on * 3.0
+		l.visible = on > 0.0
 	beacon_mat.emission_energy_multiplier = 0.2 + on * 4.0
 
 

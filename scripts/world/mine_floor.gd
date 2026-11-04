@@ -87,6 +87,13 @@ func light_call_button(on: bool) -> void:
 		(call_button.get_child(0) as MeshInstance3D).material_override = material(c, true) if on else material(c.darkened(0.75))
 
 
+## Pépites tombées hors du monde : rendues au pool (un seul passage, plutôt qu'un rappel par pépite).
+func _physics_process(_delta: float) -> void:
+	for f in pool:
+		if f.active and f.global_position.y < -5.0:
+			f.deactivate()
+
+
 ## Lampe orange du compartiment, en panne : presque éteinte, elle clignote sans cesse, par salves irrégulières.
 func _process(delta: float) -> void:
 	_flicker -= delta
@@ -267,9 +274,14 @@ func spawn_fragment(m: String, value: float, pos: Vector3, vel: Vector3) -> void
 
 ## Pépites actives dans le rayon, de la plus proche à la plus lointaine.
 func fragments_near(pos: Vector3, radius: float) -> Array:
-	var out := pool.filter(func(f): return f.active and f.global_position.distance_to(pos) < radius)
-	out.sort_custom(func(a, b): return a.global_position.distance_to(pos) < b.global_position.distance_to(pos))
-	return out
+	var near: Array = []
+	for f in pool:
+		if f.active:
+			var d := f.global_position.distance_squared_to(pos)
+			if d < radius * radius:
+				near.append([d, f])
+	near.sort_custom(func(a, b): return a[0] < b[0])
+	return near.map(func(e): return e[1])
 
 
 ## Poussière à une position globale.
