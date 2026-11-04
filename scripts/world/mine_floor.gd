@@ -1,0 +1,291 @@
+class_name MineFloor
+extends Node3D
+## Racine du jeu : construit les étages depuis les données (salle, compartiment d'acheminement, stations,
+## grille), gère les coups, les fragments et la chute des dalles. Les étages sont empilés dans la gaine (Shaft),
+## mur de la gaine en z = 0 ; seuls l'étage courant (`level`) et, pendant une montée, celui qu'on quitte existent.
+## Un étage de boss n'a pas de grille : un extracteur géant, et l'événement du boss (BossEvent) tant qu'il vit.
+
+const CELL := 1.0
+const ROOM_SCALE := 3.0  # salles trois fois plus grandes au sol
+const HEIGHT := 10.0  # hauteur sous plafond
+const ROOF := HEIGHT + 3.5  # haut du compartiment d'acheminement, au-dessus du plafond (plus haut sur un boss : Shaft.roof)
+## Calque visuel du compartiment d'acheminement, noir : seule sa lampe l'éclaire. Les lampes de la salle ont le
+## masque ROOM_LIGHTS, ses matériaux ignorent la lumière ambiante (paramètre dark).
+const DARK := 2
+const ROOM_LIGHTS := 0xFFFFF & ~DARK
+const TUNNEL := 70.0  # longueur du tunnel des tapis roulants : son origine se perd dans le noir
+const QUEUE := 40  # blocs en file par tapis
+const NUB := 0.16  # taille d'un carré de butin (= un fragment)
+const GREY := Color(0.46, 0.46, 0.48)  # la roche des blocs ; le minerai se lit aux pépites qui dépassent
+
+var blocks: Blocks
+var level: Node3D
+var level_floor := 0
+var outer_doors := []  # battants gauche et droit de la porte palière
+var flicker := 1.0  # facteur courant des lampes qui grésillent (0 à 1)
+var player := Player.new()
+var hud := Hud.new()
+var elevator := Elevator.new()
+var pool: Array[Fragment] = []
+var rng := RandomNumberGenerator.new()
+var _old_level: Node3D
+var lamps := []  # lampes du compartiment, qui grésillent
+var _flicker := 0.0
+var collector: Collector
+var extractor: Extractor
+var board: Board  # grand écran de la salle (pas des voisines)
+var call_button: StaticBody3D  # bouton d'appel de la porte palière, éteint quand l'ascenseur est hors tension
+## Lumières de la salle qui changent de couleur pendant un boss (bandeaux du plafond, balisage au sol).
+var rig := {}
+var look := Look.new(self)  # mode alpha ou jeu complet : matériaux, détails, environnement
+## Pendant la construction d'une salle voisine (Neighbors) : son joueur (nom, argent, sac, côté du mur commun).
+## Les postes s'y construisent en simple décor : rien ne tourne, peu de lumières.
+var rival := {}
+var post: CanvasLayer  # vignette et grain de la DA
+var env: Environment
+var _meshes := {}
+var _shapes := {}
+
+
+func _ready() -> void:
+	add_child(LoadingScreen.new())  # le monde reste en pause derrière le logo le temps du chargement
+	look.alpha = Look.initial_alpha()  # ici et pas à l'initialisation : les paramètres sont alors chargés
+	Settings.changed.connect(look.refresh)
+	rng.randomize()
+	ArtStyle.build_environment(self)
+	CelShading.outlines(self)
+	add_child(hud)
+	add_child(elevator)  # avant le joueur : la cabine bouge avant lui à chaque frame physique
+	elevator.setup(self)
+	player.world = self
+	player.hud = hud
+	hud.player = player
+	add_child(player)
+	var console := AdminConsole.new()  # console de développement (² ou F1), gardée dans les versions exportées
+	console.world = self
+	add_child(console)
+	build_level(GameState.floor_num)
+	look.apply()
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("debug_reset"):
+		GameState.reset()
+		restart()
+
+
+## Reconstruit le monde d'après la partie chargée (sauvegarde changée, effacée ou remise à zéro).
+func restart() -> void:
+	player.refresh_pickaxe()
+	build_level(GameState.floor_num)
+
+
+## Bouton d'appel de la porte palière : orange allumé, ou éteint (ascenseur hors tension pendant un boss).
+func light_call_button(on: bool) -> void:
+	if is_instance_valid(call_button):
+		var c := RoomBuilder.CALL_COLOR
+		(call_button.get_child(0) as MeshInstance3D).material_override = material(c, true) if on else material(c.darkened(0.75))
+
+
+## Lampe orange du compartiment, en panne : presque éteinte, elle clignote sans cesse, par salves irrégulières.
+func _process(delta: float) -> void:
+	_flicker -= delta
+	if _flicker > 0.0:
+		return
+	var dark := randf() < 0.3
+	_flicker = randf_range(0.3, 1.4) if dark else randf_range(0.04, 0.14)
+	flicker = 0.06 if dark else [0.0, 0.5, 1.0, 1.0].pick_random()
+	lamps = lamps.filter(func(l): return is_instance_valid(l))
+	for l in lamps:
+		l.light_energy = l.get_meta("base") * flicker
+
+
+## Aplat de couleur dans les deux modes (voir Look) ; dark : sans lumière ambiante (compartiment).
+func material(c: Color, glow := false, dark := false) -> StandardMaterial3D:
+	return look.material(c, glow, dark)
+
+
+## Surface texturée hors alpha (voir Look et ArtStyle.SURFACES) ; dark : sans lumière ambiante (compartiment).
+func surface(kind: String, c: Color, vertex := false, dark := false) -> ShaderMaterial:
+	return look.surface(kind, c, vertex, dark)
+
+
+## Demi-côté de la salle d'un étage à grille n×n : la grille plus une large marge, le tout ×ROOM_SCALE.
+static func room_half(n: int) -> float:
+	return (n * CELL / 2.0 + 5.0) * ROOM_SCALE
+
+
+func cube(size: float) -> BoxMesh:
+	if not _meshes.has(size):
+		var b := BoxMesh.new()
+		b.size = Vector3.ONE * size
+		_meshes[size] = b
+	return _meshes[size]
+
+
+func shape(size: float) -> BoxShape3D:
+	if not _shapes.has(size):
+		var s := BoxShape3D.new()
+		s.size = Vector3.ONE * size
+		_shapes[size] = s
+	return _shapes[size]
+
+
+## Pavé statique avec collision, ajouté à parent. sharp : arêtes franches, pour les pans de mur qui se
+## prolongent (un arrondi y creuserait un joint, encré par les contours de la DA).
+func box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, sharp := false) -> StaticBody3D:
+	var mi := MeshInstance3D.new()
+	if sharp:
+		var bm := BoxMesh.new()
+		bm.size = size
+		mi.mesh = bm
+	else:
+		mi.mesh = Shapes.rounded_box(size)
+	mi.material_override = mat
+	var sh := BoxShape3D.new()
+	sh.size = size
+	var col := CollisionShape3D.new()
+	col.shape = sh
+	var body := StaticBody3D.new()
+	body.position = pos
+	body.add_child(mi)
+	body.add_child(col)
+	parent.add_child(body)
+	return body
+
+
+## Construit l'étage f à sa hauteur. keep = montée en ascenseur : l'ancien étage reste jusqu'à l'arrivée,
+## le joueur et la cabine ne sont pas replacés.
+func build_level(f: int, keep := false) -> void:
+	if level and not keep:
+		level.free()
+		for fr in pool:
+			fr.deactivate()
+	level_floor = f
+	rig = {}
+	var n := Economy.grid_size(f)
+	var r := room_half(n)
+	var boss := Economy.is_boss(f)
+	level = Node3D.new()
+	level.position = Vector3(0, Shaft.floor_y(f), r)
+	add_child(level)
+	RoomBuilder.room(self, f, n, r, true)
+	Delivery.build(self, f, n, r)
+	extractor = Extractor.new()
+	level.add_child(extractor)
+	extractor.setup(self, Extractor.reach(f, n, r), boss)
+	blocks = Blocks.new(self, n)
+	FloorLights.build(self, roundi(Extractor.reach(f, n, r) * 2) if boss else n, r)
+	collector = RoomBuilder.stations(self, r)
+	Neighbors.build(self, n, r)
+	if boss and not GameState.boss_beaten(f):
+		level.add_child(BossEvent.new(self))
+	if not keep:
+		elevator.place(level.position.y, outer_doors)
+		# On arrive toujours par l'ascenseur (lancement, sauvegarde chargée) : la position n'est pas sauvegardée.
+		player.global_position = Vector3(0, level.position.y + 0.1, Elevator.CABIN_Z)
+		player.rotation = Vector3(0, PI, 0)
+		elevator.intro()
+		player.cam.rotation = Vector3.ZERO
+		player.velocity = Vector3.ZERO
+	if not boss:
+		blocks.drop(blocks.field.empty_cells())
+	if not keep:
+		_after(4.0, func(): SaveShot.take(self))  # vignette de la sauvegarde, une fois les blocs tombés
+
+
+## Départ de l'ascenseur : l'étage courant se fige, l'étage d'arrivée est construit.
+func prepare_floor(f: int) -> void:
+	_old_level = level
+	_old_level.process_mode = Node.PROCESS_MODE_DISABLED
+	build_level(f, true)
+
+
+## Étage traversé sans arrêt : seulement sa coque (salle vide, mur de la gaine, porte palière, compartiment),
+## pour ce qu'on voit depuis la cabine. Rien n'y est chargé ; l'ascenseur la libère une fois passé.
+func build_shell(f: int) -> Node3D:
+	var keep := [level, outer_doors, call_button, rig]  # le constructeur de salle les remplace
+	var n := Economy.grid_size(f)
+	var r := room_half(n)
+	level = Node3D.new()
+	level.position = Vector3(0, Shaft.floor_y(f), r)
+	add_child(level)
+	RoomBuilder.room(self, f, n, r)
+	Delivery.build(self, f, n, r)
+	var shell := level
+	level = keep[0]
+	outer_doors = keep[1]
+	call_button = keep[2]
+	rig = keep[3]
+	return shell
+
+
+## Arrivée : l'ancien étage et toutes ses pépites disparaissent (la cabine a avalé les siennes au départ).
+func finish_ride() -> void:
+	_old_level.free()
+	for f in pool:
+		if f.active:
+			f.deactivate()
+	_after(4.0, func(): SaveShot.take(self))
+	GameState.floor_num = level_floor
+	GameState.max_floor = maxi(GameState.max_floor, level_floor)
+	GameState.save_game()
+	elevator.outer = outer_doors
+
+
+## Appelle fn après sec secondes, sauf si l'étage a été reconstruit ou figé entre-temps.
+func _after(sec: float, fn: Callable) -> void:
+	var t := Timer.new()
+	t.one_shot = true
+	t.autostart = true
+	t.wait_time = sec
+	t.timeout.connect(fn)
+	t.timeout.connect(t.queue_free)
+	level.add_child(t)
+
+
+func spawn_fragment(m: String, value: float, pos: Vector3, vel: Vector3) -> void:
+	var f: Fragment = null
+	for p in pool:
+		if not p.active:
+			f = p
+			break
+	if f == null:
+		if pool.size() < int(Economy.data.fragment_cap):
+			f = Fragment.new()
+			add_child(f)
+		else:  # monde plein : la plus ancienne (hors des mains) part en poussière
+			for p in pool:
+				if not p in player.held:
+					f = p
+					break
+			dust(f.global_position, Economy.color(f.mat))
+	pool.erase(f)
+	pool.append(f)
+	f.activate(m, value, material(Economy.color(m)), pos, vel)
+
+
+## Pépites actives dans le rayon, de la plus proche à la plus lointaine.
+func fragments_near(pos: Vector3, radius: float) -> Array:
+	var out := pool.filter(func(f): return f.active and f.global_position.distance_to(pos) < radius)
+	out.sort_custom(func(a, b): return a.global_position.distance_to(pos) < b.global_position.distance_to(pos))
+	return out
+
+
+## Poussière à une position globale.
+func dust(pos: Vector3, c: Color) -> void:
+	var p := CPUParticles3D.new()
+	p.mesh = cube(0.05)
+	p.material_override = material(c)
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.amount = 10
+	p.lifetime = 0.6
+	p.direction = Vector3.UP
+	p.spread = 70
+	p.initial_velocity_min = 1.0
+	p.initial_velocity_max = 3.0
+	p.position = pos
+	p.finished.connect(p.queue_free)
+	add_child(p)
+	p.emitting = true

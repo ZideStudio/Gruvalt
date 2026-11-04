@@ -1,0 +1,179 @@
+class_name Blocks
+extends RefCounted
+## Grille de blocs d'un étage : données (BlockField) + affichage, coups et casse. Chaque cellule porte un bloc, plus
+## un second par-dessus sur les cellules « top » de l'étage (balance.json) ; celui-ci retombe quand on casse le bloc
+## qui le porte. Largage, chutes, pépites écrasées et joueur repoussé : BlockFall. Un bloc est un cube gris entier
+## d'un seul matériau, tourné d'un nombre entier de quarts de tour (texture variée), d'où dépassent ses pépites.
+
+static var _nub_mat: StandardMaterial3D
+
+var w: MineFloor
+var field: BlockField
+var fall: BlockFall
+var views := []  # cellule -> Array de StaticBody3D, du sol vers le haut (null une fois détruit)
+var top: Array  # cellules à deux blocs
+var refill_pending := false
+var shadow: MeshInstance3D  # ombre au sol qui annonce la dalle
+
+
+func _init(world: MineFloor, n: int) -> void:
+	w = world
+	field = BlockField.new(n)
+	views.resize(n * n)
+	top = Economy.top_cells(w.level_floor)
+	fall = BlockFall.new(self)  # un nœud de l'étage : pas de cycle de références avec la grille
+	w.level.add_child(fall)
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * n * MineFloor.CELL
+	var sm := StandardMaterial3D.new()
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.albedo_color = Color(0, 0, 0, 0)
+	shadow = MeshInstance3D.new()
+	shadow.mesh = plane
+	shadow.material_override = sm
+	shadow.position.y = 0.01
+	w.level.add_child(shadow)
+
+
+## Centre d'une cellule au sol, en coordonnées de l'étage.
+@warning_ignore("integer_division")
+func cell_center(i: int) -> Vector3:
+	var n := field.size
+	return Vector3((i % n - (n - 1) / 2.0) * MineFloor.CELL, 0.0, (i / n - (n - 1) / 2.0) * MineFloor.CELL)
+
+
+## Nombre de blocs empilés sur la cellule i à chaque largage.
+func layers(i: int) -> int:
+	return 2 if i in top else 1
+
+
+## L'extracteur du plafond crache la pile de blocs de chacune des cellules données.
+func drop(cells: Array) -> void:
+	if cells.is_empty():
+		return
+	var bodies := []
+	for i in cells:
+		field.cells[i] = []
+		views[i] = []
+		for s in layers(i):
+			var body := _block_body(i, s)
+			var loot: Array = body.get_meta("loot")
+			field.cells[i].append({"mat": loot[0][0], "loot": loot, "hits": 0})
+			views[i].append(body)
+			bodies.append(body)
+	fall.from_extractor(bodies, cells)
+
+
+## Bloc de roche grise, toujours entier, d'un seul matériau : de petits carrés de ce matériau dépassent de ses
+## faces (pas dessous, ni dessus quand un bloc l'y recouvre), placés et tournés au hasard. Ce sont exactement les
+## pépites qui tomberont, 5 à 9.
+@warning_ignore("integer_division")
+func _block_body(i: int, s: int) -> StaticBody3D:
+	var size := MineFloor.CELL
+	var nub := MineFloor.NUB
+	var m := Economy.roll_material(w.level_floor, w.rng)
+	var loot := []  # [matériau, position locale]
+	var tilts := []
+	var faces := [0, 1, 4, 5] if s == 0 and layers(i) > 1 else [0, 1, 3, 4, 5]
+	for t in w.rng.randi_range(5, 9):
+		var face: int = faces.pick_random()
+		var axis: int = face / 2
+		var pos := Vector3.ZERO
+		pos[axis] = (size / 2 - w.rng.randf() * nub * 0.4) * (1.0 if face % 2 == 1 else -1.0)
+		pos[(axis + 1) % 3] = w.rng.randf_range(-0.5, 0.5) * size
+		pos[(axis + 2) % 3] = w.rng.randf_range(-0.5, 0.5) * size
+		loot.append([m, pos])
+		tilts.append(Basis.from_euler(Vector3(w.rng.randf(), w.rng.randf(), w.rng.randf()) * TAU))
+	var vis := Node3D.new()  # tout le visuel, pour l'effet d'impact
+	var base := MeshInstance3D.new()
+	base.mesh = w.cube(size)
+	base.material_override = w.surface("rock", MineFloor.GREY)
+	# Quarts de tour au hasard : la roche ne montre jamais deux fois la même face, le bloc reste aligné.
+	base.basis = Basis.from_euler(Vector3(w.rng.randi_range(0, 3), w.rng.randi_range(0, 3), w.rng.randi_range(0, 3)) * PI / 2)
+	vis.add_child(base)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = w.cube(nub)
+	mm.instance_count = loot.size()
+	for k in loot.size():
+		mm.set_instance_transform(k, Transform3D(tilts[k], loot[k][1]))
+		mm.set_instance_color(k, Economy.color(loot[k][0]))
+	if _nub_mat == null:
+		_nub_mat = StandardMaterial3D.new()
+		_nub_mat.vertex_color_use_as_albedo = true
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = _nub_mat
+	vis.add_child(mmi)
+	var col_shape := CollisionShape3D.new()
+	col_shape.shape = w.shape(size)
+	var body := StaticBody3D.new()
+	body.set_meta("cell", i)
+	body.set_meta("sub", s)
+	body.set_meta("loot", loot)
+	body.add_child(vis)
+	body.add_child(col_shape)
+	body.position = cell_center(i) + Vector3.UP * (s + 0.5) * size
+	w.level.add_child(body)
+	return body
+
+
+func hit(body: Node3D, point: Vector3) -> void:
+	var i: int = body.get_meta("cell")
+	var s: int = body.get_meta("sub")
+	var b = field.cells[i][s]
+	if b == null:
+		return
+	w.dust(point, MineFloor.GREY)
+	var needed := Economy.hits_needed(b.mat, GameState.pickaxe)
+	if field.hit(i, s, needed):
+		_break(i, s, body, b.loot)
+		return
+	BlockDamage.show(w, body, BlockDamage.stage(b.hits, needed))
+	var vis: Node3D = body.get_child(0)
+	vis.scale = Vector3.ONE * 0.92
+	vis.create_tween().tween_property(vis, "scale", Vector3.ONE, 0.12)
+
+
+## Chaque carré de butin devient un fragment, éjecté depuis sa place sur le bloc ; le bloc du dessus, s'il y en a
+## un, retombe à sa place.
+func _break(i: int, s: int, body: Node3D, loot: Array) -> void:
+	views[i][s] = null
+	for n in loot:
+		var m: String = n[0]
+		var pos := body.to_global(n[1])
+		var vel := (pos - body.global_position).normalized() * 2.0 + Vector3.UP * 2.0
+		w.spawn_fragment(m, Economy.fragment_value(m, w.level_floor), pos, vel)
+	BlockDamage.shatter(w, body)
+	body.free()
+	w.player.shake(0.2)
+	if field.settle(i):
+		var above: Node3D = views[i][1]
+		views[i][0] = above
+		views[i][1] = null
+		above.set_meta("sub", 0)
+		fall.settle(i, above)
+	if field.is_cell_empty(i):
+		_on_cell_emptied(i)
+
+
+func _on_cell_emptied(i: int) -> void:
+	if Economy.data.refill_mode == "cell":
+		w._after(Economy.data.cell_delay, _refill_cell.bind(i))
+	elif field.empty_cells().size() == field.cells.size() and not refill_pending:
+		refill_pending = true
+		var delay: float = Economy.data.slab_delay
+		shadow.create_tween().tween_property(shadow.material_override, "albedo_color:a", 0.7, delay)
+		w._after(delay, _drop_slab)
+
+
+func _refill_cell(i: int) -> void:
+	if field.is_cell_empty(i):
+		drop([i])
+
+
+func _drop_slab() -> void:
+	refill_pending = false
+	drop(field.empty_cells())

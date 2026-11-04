@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://maogq5vnmm1m"]
+
+[ext_resource type="Script" uid="uid://d1jcliljug6lr" path="res://scripts/world/mine_floor.gd" id="1"]
+
+[node name="Main" type="Node3D" unique_id=797272476]
+script = ExtResource("1")

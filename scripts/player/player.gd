@@ -1,0 +1,281 @@
+class_name Player
+extends CharacterBody3D
+## Joueur FPS : déplacement, coup de pioche, gants (porter à la main les pépites visées, puis les lancer),
+## aspirateur (remplit l'inventaire), utilisation du terminal, du collecteur, des leviers et des boutons. Action
+## principale (« hit », clic gauche par défaut) : frapper, aspirer, cliquer un écran, enfoncer un bouton ; action
+## secondaire (« alt », clic droit) : expulser ; E : utiliser, ramasser.
+
+const SPEED := 5.0
+const JUMP := 4.5
+const REACH := 3.5
+const SENS := 0.0025
+const THROW := 9.0
+const REST := -0.2
+
+enum Tool { NONE, PICKAXE, VACUUM }
+
+var world: MineFloor
+var hud: Hud
+var tool := Tool.NONE
+var held: Array[Fragment] = []  # pépites portées à la main (autant que la prise des gants)
+var target: Object  # ce que vise le réticule, mis à jour à chaque frame physique
+var grabbed: Object  # levier tenu par le clic gauche (grab), jusqu'au relâchement (release)
+var vac := VacuumGun.new()
+var locked := false
+var motion := PlayerMovement.new()  # posture, glissade, élan en l'air
+var cooldown := 0.0
+var _send_hold := 0.0  # durée du clic droit maintenu : l'envoi accélère
+var _grab_hold := 0.0  # durée de E maintenu : les gants continuent de ramasser
+var trauma := 0.0
+var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
+var cam := Camera3D.new()
+var pick := Node3D.new()
+var pick_head := MeshInstance3D.new()
+
+
+func _ready() -> void:
+	collision_layer = 2
+	collision_mask = 1
+	add_child(motion.col)
+	cam.position.y = 1.6
+	cam.near = 0.05
+	cam.fov = 75
+	add_child(cam)
+	# Pioche : un manche et une tête, sur un pivot qui bascule vers l'avant pendant le coup.
+	pick.position = Vector3(0.35, -0.35, -0.5)
+	pick.rotation.x = REST
+	cam.add_child(pick)
+	var handle := MeshInstance3D.new()
+	var hm := Shapes.rounded_box(Vector3(0.04, 0.5, 0.04))
+	handle.mesh = hm
+	handle.position.y = 0.15
+	handle.material_override = world.material(Color(0.35, 0.24, 0.13))
+	pick.add_child(handle)
+	var head := Shapes.rounded_box(Vector3(0.05, 0.06, 0.4))
+	pick_head.mesh = head
+	pick_head.position = Vector3(0, 0.38, -0.08)
+	pick.add_child(pick_head)
+	refresh_pickaxe()
+	cam.add_child(vac)
+	vac.build(self)
+	equip(Tool.PICKAXE)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Équipe l'outil, ou le range s'il est déjà en main. L'aspirateur doit être débloqué au terminal.
+func equip(t: Tool) -> void:
+	if t == Tool.VACUUM and not GameState.vacuum_unlocked():
+		return
+	tool = Tool.NONE if tool == t else t
+	show_tools(true)
+
+
+## Outil en main et HUD visibles ou non (masqués en vue écran).
+func show_tools(on: bool) -> void:
+	pick.visible = on and tool == Tool.PICKAXE
+	vac.visible = on and tool == Tool.VACUUM
+	hud.visible = on
+
+
+func refresh_pickaxe() -> void:
+	pick_head.material_override = world.material(Color.html(Economy.pickaxe(GameState.pickaxe).color))
+
+
+func swing_cooldown() -> float:
+	return Economy.data.swing_cooldown / GameState.value("swing")
+
+
+## Cadence d'envoi de l'aspirateur en fragments/s : x au début du clic maintenu, y à pleine vitesse.
+func send_rates() -> Vector2:
+	var top := GameState.value("send")
+	return Vector2(top * Economy.data.send_min_ratio, top)
+
+
+func shake(amount: float) -> void:
+	if Settings.get_value("shake"):
+		trauma = minf(trauma + amount, 1.0)
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var d: Vector2 = e.screen_relative * SENS * float(Settings.get_value("sensitivity"))
+		if Settings.get_value("invert_x"):
+			d.x = -d.x
+		if Settings.get_value("invert_y"):
+			d.y = -d.y
+		rotate_y(-d.x)
+		cam.rotation.x = clampf(cam.rotation.x - d.y, -1.5, 1.5)
+	elif e.is_action_released("hit") and is_instance_valid(grabbed):
+		grabbed.release()
+		grabbed = null
+	elif e.is_action_pressed("ui_cancel"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif locked:
+		return
+	elif e.is_action_pressed("toggle_hud"):
+		Settings.set_value("hud", not Settings.get_value("hud"))
+	elif e.is_action_pressed("hit"):
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		else:
+			_use(true)
+	elif e.is_action_pressed("grab"):
+		_grab()
+		get_viewport().set_input_as_handled()
+	elif e.is_action_pressed("tool_1"):
+		equip(Tool.PICKAXE)
+	elif e.is_action_pressed("tool_2"):
+		equip(Tool.VACUUM)
+
+
+func _ray(mask: int) -> Dictionary:
+	var from := cam.global_position
+	var q := PhysicsRayQueryParameters3D.create(from, from - cam.global_basis.z * REACH, mask)
+	var skip: Array[RID] = []
+	for f in held:
+		skip.append(f.get_rid())
+	q.exclude = skip
+	return get_world_3d().direct_space_state.intersect_ray(q)
+
+
+## from_press : vrai pour un clic, faux pour le clic maintenu (qui ne frappe que les blocs).
+func _use(from_press := false) -> void:
+	if not held.is_empty():
+		if from_press:
+			Gloves.throw(self)
+		return
+	var hit := _ray(1)
+	if from_press and not hit.is_empty() and hit.collider.has_method("grab"):
+		grabbed = hit.collider
+		grabbed.grab()
+		return
+	if not hit.is_empty() and hit.collider.has_method("click"):
+		if from_press:
+			hit.collider.click()
+		return
+	if not hit.is_empty() and hit.collider.has_meta("press"):  # boutons (ascenseur, micro-ondes) : au clic seulement
+		if from_press:
+			_press(hit.collider)
+		return
+	# Pas d'animation dans le vide : on ne frappe que si un bloc est visé.
+	if tool != Tool.PICKAXE or cooldown > 0.0 or hit.is_empty() or not hit.collider.has_meta("cell"):
+		return
+	cooldown = swing_cooldown()
+	var t := create_tween()
+	t.tween_property(pick, "rotation:x", -1.4, 0.07)
+	t.tween_property(pick, "rotation:x", REST, 0.18)
+	world.blocks.hit(hit.collider, hit.position)
+	shake(0.25)
+
+
+## Ce que vise le réticule. Avec la détection des gants, une pépite proche du rayon (jusqu'au premier obstacle)
+## compte comme visée ; sans elle, il faut viser la pépite elle-même.
+func _aim() -> Object:
+	var hit := _ray(1 | Fragment.LAYER)
+	var c: Object = hit.get("collider")
+	var assist := GameState.value("grab_assist")
+	if c is Fragment or assist <= 0.0 or held.size() >= int(GameState.value("grab")):
+		return c
+	var from := cam.global_position
+	var fwd := -cam.global_basis.z
+	var limit: float = from.distance_to(hit.position) if c else REACH
+	var best: Fragment = null
+	for f in world.pool:
+		var v := f.global_position - from
+		var along := v.dot(fwd)
+		if f.active and not f in held and along > 0.2 and along < limit and (v - fwd * along).length() < assist:
+			assist = (v - fwd * along).length()
+			best = f
+	return best if best else c
+
+
+## E : utilise ce qui est visé (terminal, bouton…) ou ramasse la pépite visée avec les gants.
+func _grab() -> void:
+	_grab_hold = 0.0
+	var c := _aim()
+	if c == null:
+		held.clear()
+	elif c.has_method("click"):
+		c.click()
+	elif c.has_method("interact"):
+		c.interact()
+	elif c.has_meta("on_press"):
+		_press(c)
+	elif c.has_meta("press"):
+		pass  # bouton d'ascenseur : action principale
+	elif not Gloves.collect(self, c):
+		held.clear()
+
+
+## Enfonce un bouton : le sien (on_press) ou celui de l'ascenseur.
+func _press(c: Node3D) -> void:
+	_push(c)
+	if c.has_meta("on_press"):
+		c.get_meta("on_press").call()
+	else:
+		world.elevator.press(c.get_meta("press"))
+
+
+## Effet poussoir : le bouton s'enfonce le long de sa normale "out" puis revient.
+func _push(body: Node3D) -> void:
+	if not body.has_meta("rest"):
+		body.set_meta("rest", body.position)
+	var rest: Vector3 = body.get_meta("rest")
+	body.position = rest - body.get_meta("out", Vector3.ZERO) * 0.02
+	body.create_tween().tween_property(body, "position", rest, 0.15)
+
+
+## Le réticule vise un bouton : l'action principale l'enfonce au lieu d'aspirer.
+func _on_button() -> bool:
+	return is_instance_valid(target) and target.has_meta("press")
+
+
+func _physics_process(delta: float) -> void:
+	cooldown -= delta
+	var on_floor := is_on_floor()
+	if not on_floor:
+		velocity.y -= gravity * delta
+	var dir := Vector3.ZERO
+	var want_crouch := false
+	var jump := false
+	if not locked:
+		var v := Input.get_vector("left", "right", "forward", "back")
+		dir = global_basis * Vector3(v.x, 0, v.y)
+		want_crouch = Input.is_action_pressed("crouch")
+		jump = Input.is_action_just_pressed("jump") and on_floor
+	motion.step(self, delta, dir, want_crouch, jump, on_floor)
+	move_and_slide()
+	# Clics maintenus : aspirer, expulser en rafale, ou frapper au rythme du cooldown (comme en cliquant).
+	if not Input.is_action_pressed("alt"):
+		_send_hold = 0.0
+	if not locked and not is_instance_valid(grabbed) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if tool == Tool.VACUUM and Input.is_action_pressed("hit") and not _on_button():
+			vac.suck()
+		elif tool == Tool.VACUUM and Input.is_action_pressed("alt"):
+			_send_hold += delta
+			if cooldown <= 0.0:
+				var rates := send_rates()
+				cooldown = 1.0 / lerpf(rates.x, rates.y, minf(_send_hold / float(Economy.data.send_ramp), 1.0))
+				vac.expel()
+		elif tool == Tool.PICKAXE and held.is_empty() and Input.is_action_pressed("hit"):
+			_use()
+		# E maintenu : les gants continuent de ramasser ce qu'on vise, toutes les 0,15 s.
+		if Input.is_action_pressed("grab"):
+			_grab_hold += delta
+			if _grab_hold > 0.25:
+				_grab_hold = 0.1
+				Gloves.collect(self, _aim())
+	Gloves.carry(self)
+	trauma = maxf(trauma - delta * 1.5, 0.0)
+	var s := trauma * trauma * 0.06
+	cam.h_offset = randf_range(-s, s)
+	cam.v_offset = randf_range(-s, s)
+	cam.fov = Settings.get_value("fov")
+	var aimed := _aim()
+	if aimed != target:  # la pépite visée (ou détectée) est cernée de blanc
+		if is_instance_valid(target) and target is Fragment:
+			target.mark(false)
+		if aimed is Fragment:
+			aimed.mark(true)
+	target = aimed
+	hud.hint = "" if locked else PlayerHints.for_target(self, target)

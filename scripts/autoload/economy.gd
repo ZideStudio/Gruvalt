@@ -1,0 +1,116 @@
+extends Node
+## Autoload : valeurs d'équilibrage (data/balance.json) et formules pures. i = étage - floor_min.
+
+var data: Dictionary
+var _bosses: Array[int] = []  # étages de boss, du plus profond au plus haut (lus une fois : la gaine les demande souvent)
+
+
+func _init() -> void:
+	data = JSON.parse_string(FileAccess.get_file_as_string("res://data/balance.json"))
+	for k in data.floors:
+		if data.floors[k].get("boss", false):
+			_bosses.append(int(k))
+	_bosses.sort()
+
+
+func idx(f: int) -> int:
+	return f - int(data.floor_min)
+
+
+## Réglages de l'étage f (grille, couche du dessus, boss, minerais) ; au-delà du dernier, ceux du dernier.
+func floor_spec(f: int) -> Dictionary:
+	return data.floors.get(str(f), data.floors[str(int(data.last_floor))])
+
+
+func grid_size(f: int) -> int:
+	return int(floor_spec(f).grid)
+
+
+## Cellules qui portent un second bloc par-dessus le premier. En entiers : le JSON donne des flottants, et `in`
+## ne confond pas 4 et 4.0.
+func top_cells(f: int) -> Array:
+	return floor_spec(f).get("top", []).map(func(c): return int(c))
+
+
+func is_boss(f: int) -> bool:
+	return bool(floor_spec(f).get("boss", false))
+
+
+## Étages de boss, du plus profond au plus haut.
+func boss_floors() -> Array[int]:
+	return _bosses
+
+
+## Boss de l'étage f : {"reward", "time"}.
+func boss(f: int) -> Dictionary:
+	return data.bosses.get(str(f), {"reward": 0, "time": 15})
+
+
+## Matériaux qu'on peut croiser jusqu'à l'étage f, dans l'ordre de balance.json (du plus commun au plus rare).
+func materials_until(f: int) -> Array:
+	var out := []
+	for m in data.materials:
+		for k in data.floors:
+			if int(k) <= f and floor_spec(int(k)).ores.has(m):
+				out.append(m)
+				break
+	return out
+
+
+func mat(m: String) -> Dictionary:
+	return data.materials[m]
+
+
+func color(m: String) -> Color:
+	return Color.html(mat(m).color)
+
+
+## Coups pour casser un bloc de ce matériau : fixe, un de moins par palier de pioche (au moins 1).
+func hits_needed(m: String, tier: int) -> int:
+	return maxi(1, int(mat(m).hits) - tier)
+
+
+func fragment_value(m: String, f: int) -> float:
+	return mat(m).value * pow(data.value_growth, idx(f))
+
+
+## Prix de l'ascenseur pour quitter l'étage f vers le suivant (table de balance.json).
+func elevator_price(f: int) -> float:
+	return float(data.elevator_prices.get(str(f), 0.0))
+
+
+func is_last_floor(f: int) -> bool:
+	return f >= int(data.last_floor)
+
+
+## Pioche du palier donné, {} si elle n'existe pas.
+func pickaxe(tier: int) -> Dictionary:
+	var list: Array = data.pickaxes
+	return list[tier] if tier < list.size() else {}
+
+
+func upgrade(id: String) -> Dictionary:
+	return data.upgrades[id]
+
+
+## Valeur d'une stat améliorable au niveau donné : base + per × niveau.
+func upgrade_value(id: String, lvl: int) -> float:
+	return upgrade(id).base + upgrade(id).per * lvl
+
+
+func upgrade_cost(id: String, lvl: int) -> float:
+	return upgrade(id).cost * pow(upgrade(id).growth, lvl)
+
+
+## Tire un matériau dans la table de l'étage.
+func roll_material(f: int, rng: RandomNumberGenerator) -> String:
+	var table: Dictionary = floor_spec(f).ores
+	var total := 0.0
+	for m in table:
+		total += table[m]
+	var r := rng.randf() * total
+	for m in table:
+		r -= table[m]
+		if r <= 0.0:
+			return m
+	return "stone"

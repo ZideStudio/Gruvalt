@@ -1,0 +1,98 @@
+class_name UiKit
+extends RefCounted
+## Petites briques d'interface partagées par les écrans 3D : textes, boutons, icônes, pastilles, styles. Polices :
+## Jersey 15 pour tous les textes (police par défaut du projet), Rubik Pixels pour les titres (title()).
+
+const TEXT_FONT := preload("res://fonts/Jersey15-Regular.ttf")
+const TITLE_FONT := preload("res://fonts/RubikPixels-Regular.ttf")
+## Jersey 15 est plus petite que l'ancienne police à taille égale : les tailles de texte passent par size().
+const FONT_SCALE := 1.36
+const TEXT := Color(0.92, 0.92, 0.9)
+const DIM := Color(0.55, 0.56, 0.58)
+const ACCENT := Color(0.95, 0.68, 0.3)
+const PANEL := Color(0.09, 0.09, 0.1)
+
+
+## Taille de police réelle d'un texte en Jersey 15, pour une taille pensée avec l'ancienne police.
+static func size(px: int) -> int:
+	return roundi(px * FONT_SCALE)
+
+
+static func label(parent: Control, text: String, font_size := 13, color := TEXT) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size(font_size))
+	l.add_theme_color_override("font_color", color)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	parent.add_child(l)
+	return l
+
+
+## Titre en Rubik Pixels (taille telle quelle).
+static func title(parent: Control, text: String, font_size: int, color := ACCENT) -> Label:
+	var l := label(parent, text, font_size, color)
+	l.add_theme_font_override("font", TITLE_FONT)
+	l.add_theme_font_size_override("font_size", font_size)
+	return l
+
+
+static func button(parent: Control, text: String, fn: Callable, min_size := Vector2.ZERO) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = min_size
+	if fn.is_valid():
+		b.pressed.connect(fn)
+	parent.add_child(b)
+	return b
+
+
+static func icon(parent: Control, kind: String, px: int, c := Color.WHITE) -> Icon:
+	var i := Icon.new(kind, c)
+	i.custom_minimum_size = Vector2(px, px)
+	parent.add_child(i)
+	return i
+
+
+static func flat(bg: Color, radius := 4, border := Color(0, 0, 0, 0), bottom := 0) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.set_corner_radius_all(radius)
+	s.set_content_margin_all(4)
+	s.border_color = border
+	s.border_width_bottom = bottom
+	return s
+
+
+## Pastille arrondie (fond sombre) contenant une rangée horizontale.
+static func pill(parent: Control) -> HBoxContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", flat(PANEL, 6))
+	parent.add_child(p)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	p.add_child(row)
+	return row
+
+
+## Montant entier, chiffres groupés par trois (1 000, 12 500 000).
+static func money(v: float) -> String:
+	var digits := str(int(absf(v)))
+	var out := ""
+	while digits.length() > 3:
+		out = " " + digits.right(3) + out
+		digits = digits.left(-3)
+	return ("-" if v < 0.0 else "") + digits + out
+
+
+static func spacer(parent: Control) -> Control:
+	var s := Control.new()
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(s)
+	return s
+
+
+static func rule(parent: Control) -> void:
+	var r := ColorRect.new()
+	r.color = Color(1, 1, 1, 0.08)
+	r.custom_minimum_size.y = 1
+	parent.add_child(r)

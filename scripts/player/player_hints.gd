@@ -1,0 +1,40 @@
+class_name PlayerHints
+extends RefCounted
+## Aide contextuelle du HUD, selon ce que vise le réticule et l'outil en main ; les touches affichées suivent les
+## paramètres (action principale, secondaire, E).
+
+## Aide contextuelle « [touche]  action » pour ce que vise le réticule.
+static func for_target(p: Player, c: Object) -> String:
+	if c == null:
+		return ""
+	var use := "[%s]  " % Settings.key_label("grab")
+	var click := "[%s]  " % Settings.key_label("hit")
+	if not p.held.is_empty() and not (c is Fragment and p.held.size() < int(GameState.value("grab"))):
+		return click + p.tr("THROW") + "   " + use + p.tr("DROP")
+	if c is Fragment:
+		return _hold(p, "hit") + p.tr("SUCK_UP") if p.tool == Player.Tool.VACUUM else use + p.tr("PICK_UP")
+	if c.has_method("hovering"):
+		return click + p.tr("CLICK") if c.hovering() else ""
+	if c is Collector or c is StorageCollector:  # l'inventaire ne se vide qu'en expulsant ses pépites à l'aspirateur
+		var sell := c is Collector
+		if p.tool == Player.Tool.VACUUM and GameState.bag_count() > 0:
+			return _hold(p, "alt") + p.tr("SELL_NUGGETS" if sell else "STORE_NUGGETS")
+		return p.tr("BRING_TO_SELL" if sell else "BRING_TO_STORE")
+	# Objet qui donne sa propre aide : au clic s'il se clique ou se saisit, sans touche s'il est inutilisable.
+	if c.has_method("hint"):
+		var key := click if c.has_method("click") or c.has_method("grab") else use
+		return (key if not c.has_method("usable") or c.usable() else "") + c.hint()
+	if c.has_meta("press"):  # boutons : action principale ; ceux de l'ascenseur sont muets hors tension
+		if not c.has_meta("on_press") and not p.world.elevator.powered:
+			return ""
+		return click + p.tr(c.get_meta("hint", Elevator.HINTS.get(c.get_meta("press"), "PRESS")))
+	if c.has_meta("hint"):
+		return use + p.tr(c.get_meta("hint"))
+	if c.has_meta("cell"):
+		return click + p.tr("BREAK") if p.tool == Player.Tool.PICKAXE else "[%s]  " % Settings.key_label("tool_1") + p.tr("EQUIP_PICKAXE")
+	return ""
+
+
+## « [touche (maintenu)]  » pour une action qu'on maintient.
+static func _hold(p: Player, action: String) -> String:
+	return "[%s]  " % (p.tr("HOLD_KEY") % Settings.key_label(action))

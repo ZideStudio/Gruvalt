@@ -1,0 +1,297 @@
+extends Node
+## Autoload : état de la partie et sauvegarde JSON chiffrée, sur trois emplacements solo (user://save_N.sav, avec la
+## vignette de l'étage en save_N.png ; l'emplacement en cours dans user://saves.json). Déclare aussi les actions
+## en touches physiques (KEY_W = Z sur un clavier AZERTY) ; un code négatif désigne un bouton de souris.
+
+signal money_changed  ## l'argent a bougé (écrans qui l'affichent, terminal qui grise ses achats)
+signal items_changed  ## l'inventaire ou le stockage a bougé
+
+const SAVES := 3
+const INDEX_PATH := "user://saves.json"
+const SAVE_KEY := "zide-gruvalt-7f3c91ab"
+const KEYS := {
+	"forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "jump": KEY_SPACE,
+	"grab": KEY_E, "tool_1": KEY_1, "tool_2": KEY_2, "crouch": KEY_C, "toggle_hud": KEY_H,
+	"hit": -MOUSE_BUTTON_LEFT, "alt": -MOUSE_BUTTON_RIGHT,  # actions principale et secondaire
+	"debug_reset": KEY_F9, "console": KEY_QUOTELEFT,
+}
+
+var money := 0.0:
+	set(v):
+		money = v
+		money_changed.emit()
+var floor_num := -13
+var max_floor := -13  # plus haut étage atteint : l'ascenseur y retourne gratuitement
+var objective_seen := false  # l'écran d'objectif s'allume après la première fermeture de l'ascenseur
+var pickaxe := 0
+var upgrades := {}  # amélioration -> niveau
+var inventory := {}  # l'inventaire (aspirateur, puis sac à dos) : matériau -> {"n": nombre, "v": valeur totale}
+var storage := {}  # le stockage personnel, rempli par le collecteur de stockage ; même format, sans limite
+var bosses := []  # étages dont le boss est battu
+var slot := {"used": 0, "until": 0.0}  # machine à sous : coups joués dans la période, fin de la période (temps Unix)
+var save_name := ""  # nom de la sauvegarde : sa date de création, sauf si on la renomme
+var rivals := []  # joueurs des salles voisines (gauche, droite) : tirés une fois pour toute la partie
+var current := 1  # emplacement de sauvegarde en cours
+var _autosave := Timer.new()
+
+
+func _ready() -> void:
+	for action in KEYS:
+		InputMap.add_action(action)
+		InputMap.action_add_event(action, input_event(KEYS[action]))
+	var f1 := InputEventKey.new()
+	f1.physical_keycode = KEY_F1
+	InputMap.action_add_event("console", f1)
+	_load_index()
+	load_game()
+	_autosave.wait_time = 300.0
+	_autosave.autostart = true
+	_autosave.timeout.connect(save_game)
+	add_child(_autosave)
+	# Intervalle choisi dans les paramètres, appliqué une fois ceux-ci chargés (Settings vient après).
+	Settings.changed.connect(func():
+		var every := float(Settings.get_value("autosave")) * 60.0
+		if not is_equal_approx(every, _autosave.wait_time):
+			_autosave.start(every))
+
+
+## Touche physique (code positif) ou bouton de souris (code négatif).
+static func input_event(code: int) -> InputEvent:
+	if code < 0:
+		var click := InputEventMouseButton.new()
+		click.button_index = -code as MouseButton
+		return click
+	var key := InputEventKey.new()
+	key.physical_keycode = code as Key
+	return key
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_game()
+
+
+func reset() -> void:
+	money = 0.0
+	floor_num = int(Economy.data.floor_min)
+	max_floor = floor_num
+	objective_seen = false
+	pickaxe = 0
+	upgrades = {}
+	inventory = {}
+	storage = {}
+	bosses = []
+	slot = {"used": 0, "until": 0.0}
+	save_name = Time.get_datetime_string_from_system(false, true).left(16)
+	rivals = Rivals.generate()
+	save_game()
+	items_changed.emit()
+
+
+static func save_path(i: int) -> String:
+	return "user://save_%d.sav" % i
+
+
+## JSON chiffré (AES-256) : décourage l'édition à la main, sans plus (la clé est dans le jeu).
+static func _read_save(path: String) -> Variant:
+	var f := FileAccess.open_encrypted_with_pass(path, FileAccess.READ, SAVE_KEY) if FileAccess.file_exists(path) else null
+	return JSON.parse_string(f.get_as_text()) if f else null
+
+
+static func _write_save(path: String, d: Dictionary) -> void:
+	var f := FileAccess.open_encrypted_with_pass(path, FileAccess.WRITE, SAVE_KEY)
+	if f:
+		f.store_string(JSON.stringify(d))
+
+
+static func shot_path(i: int) -> String:
+	return "user://save_%d.png" % i
+
+
+## Emplacement en cours.
+func _load_index() -> void:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(INDEX_PATH)) if FileAccess.file_exists(INDEX_PATH) else null
+	current = clampi(int(d.get("current", 1)), 1, SAVES) if d is Dictionary else 1
+
+
+## Résumé d'un emplacement pour le menu (nom, argent, étages) ; {} s'il est vide.
+func save_info(i: int) -> Dictionary:
+	if i == current:
+		return {"name": save_name, "money": money, "max_floor": max_floor, "floor": floor_num}
+	var d = _read_save(save_path(i))
+	return d if d is Dictionary else {}
+
+
+## Joue l'emplacement i (l'actuel est d'abord sauvegardé ; un emplacement vide commence une partie). À l'appelant
+## de reconstruire le monde (MineFloor.restart).
+func switch_save(i: int) -> void:
+	save_game()
+	current = i
+	FileAccess.open(INDEX_PATH, FileAccess.WRITE).store_string(JSON.stringify({"current": current}))
+	load_game()
+
+
+## Efface l'emplacement i ; si c'est la partie en cours, elle recommence de zéro.
+func delete_save(i: int) -> void:
+	for path in [save_path(i), shot_path(i)]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+	if i == current:
+		reset()
+
+
+func rename_save(i: int, title: String) -> void:
+	if i == current:
+		save_name = title
+		save_game()
+		return
+	var d := save_info(i)
+	if not d.is_empty():
+		d.name = title
+		_write_save(save_path(i), d)
+
+
+## Nom affiché sur le grand écran ; sera le pseudo Steam une fois GodotSteam branché.
+func player_name() -> String:
+	return "Jules Doe"
+
+
+func level(id: String) -> int:
+	return int(upgrades.get(id, 0))
+
+
+func value(id: String) -> float:
+	return Economy.upgrade_value(id, level(id))
+
+
+## Onglet du terminal (aspirateur, sac à dos, machine à sous, collecteur) débloqué par l'étage atteint.
+func available(id: String) -> bool:
+	return max_floor >= int(Economy.data.unlocks.get(id, Economy.data.floor_min))
+
+
+func vacuum_unlocked() -> bool:
+	return level("vacuum") > 0
+
+
+func backpack_unlocked() -> bool:
+	return level("backpack") > 0
+
+
+func boss_beaten(f: int) -> bool:
+	return f in bosses
+
+
+## Boss battu : sa récompense est versée tout de suite (l'écran l'anime ensuite).
+func beat_boss(f: int) -> void:
+	if f in bosses:
+		return
+	bosses.append(f)
+	money += float(Economy.boss(f).reward)
+	save_game()
+
+
+func count(m: String) -> int:
+	return int(inventory[m].n) if inventory.has(m) else 0
+
+
+## Pépites de ce matériau dans le stockage personnel (ce que demandent les achats du terminal).
+func stored(m: String) -> int:
+	return int(storage[m].n) if storage.has(m) else 0
+
+
+func bag_count() -> int:
+	return _total(inventory)
+
+
+## Réserve fixe de l'aspirateur, plus le sac à dos une fois débloqué.
+func bag_capacity() -> int:
+	return int(Economy.data.vacuum_bag) + (int(value("backpack_size")) if backpack_unlocked() else 0)
+
+
+## Met une pépite dans l'inventaire ; false s'il est plein.
+func store(m: String, v: float) -> bool:
+	if bag_count() >= bag_capacity():
+		return false
+	_add(inventory, m, v)
+	return true
+
+
+## Range une pépite dans le stockage personnel (sans limite).
+func deposit(m: String, v: float) -> void:
+	_add(storage, m, v)
+
+
+## Retire une pépite de l'inventaire et renvoie sa valeur.
+func take(m: String) -> float:
+	return _remove(inventory, m)
+
+
+## Retire une pépite du stockage et renvoie sa valeur.
+func withdraw(m: String) -> float:
+	return _remove(storage, m)
+
+
+func _add(d: Dictionary, m: String, v: float) -> void:
+	var e: Dictionary = d.get(m, {"n": 0, "v": 0.0})
+	e.n += 1
+	e.v += v
+	d[m] = e
+	items_changed.emit()
+
+
+func _remove(d: Dictionary, m: String) -> float:
+	var e: Dictionary = d[m]
+	var v: float = e.v / e.n
+	e.n -= 1
+	e.v -= v
+	if e.n <= 0:
+		d.erase(m)
+	items_changed.emit()
+	return v
+
+
+static func _total(d: Dictionary) -> int:
+	var total := 0
+	for m in d:
+		total += int(d[m].n)
+	return total
+
+
+## Matériaux d'un contenu (inventaire, stockage), du plus rare au plus commun ; la pierre toujours en dernier.
+static func order(d: Dictionary) -> Array:
+	var keys := d.keys()
+	keys.sort_custom(func(a, b): return a != "stone" and (b == "stone" or Economy.mat(a).value > Economy.mat(b).value))
+	return keys
+
+
+func save_game() -> void:
+	_write_save(save_path(current), {"name": save_name, "rivals": rivals, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bosses": bosses, "slot": slot})
+
+
+## Charge l'emplacement en cours ; vide ou illisible, une nouvelle partie y commence.
+func load_game() -> void:
+	var d = _read_save(save_path(current))
+	if not d is Dictionary:
+		reset()
+		return
+	if d is Dictionary:
+		# Sans nom (ancienne sauvegarde) : la date du fichier.
+		var stamp := Time.get_datetime_string_from_unix_time(FileAccess.get_modified_time(save_path(current)), true)
+		save_name = d.get("name", stamp.left(16))
+		rivals = d.get("rivals", [])
+		if rivals.size() < 2:
+			rivals = Rivals.generate()
+		for r in rivals:
+			if not r.has("storage"):
+				r.storage = Rivals.items(4)
+		money = d.get("money", 0.0)
+		floor_num = clampi(int(d.get("floor", -13)), int(Economy.data.floor_min), int(Economy.data.last_floor))
+		pickaxe = int(d.get("pickaxe", 0))
+		max_floor = clampi(int(d.get("max_floor", floor_num)), floor_num, int(Economy.data.last_floor))
+		objective_seen = d.get("objective_seen", false)
+		upgrades = d.get("upgrades", {})
+		inventory = d.get("inventory", {})
+		storage = d.get("storage", {})
+		bosses = d.get("bosses", []).map(func(f): return int(f))
+		slot = d.get("slot", slot)
+		items_changed.emit()

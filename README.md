@@ -1,0 +1,58 @@
+# Gruvalt
+
+Jeu 3D incrémental en vue FPS (Godot 4.7.2), par Zide Studio. Concept complet : [docs/GDD.md](docs/GDD.md). Équilibrage : [data/balance.json](data/balance.json).
+
+## Lancer
+Ouvrir le projet dans Godot, puis F5.
+
+## Contrôles
+- ZQSD (AZERTY) / WASD (QWERTY) : se déplacer · Espace : sauter · C : s'accroupir · Souris : regarder
+- Glissade : C en courant ; sauter pendant la glissade donne un grand élan, orientable en l'air
+- 1 : équiper / ranger la pioche · 2 : équiper / ranger le pistorateur (l'aspirateur, « Vacugun » en anglais)
+- Pioche : clic (ou clic maintenu, même cadence) pour frapper
+- Pistorateur : clic gauche maintenu pour aspirer dans l'inventaire (réserve fixe, plus le sac à dos une fois débloqué), clic droit maintenu pour expulser des pépites au hasard : vers le Collecteur pour les vendre, vers le collecteur de stockage (la poubelle à côté du terminal) pour les stocker. Seul moyen de vider l'inventaire
+- Stockage personnel : affiché sur le grand écran à gauche de l'inventaire ; les pioches se forgent avec ses pépites
+- E : prendre en main la pépite visée avec les gants (E maintenu : on continue, jusqu'à la prise des gants, de 1 à 10 ; la détection, au terminal, accepte une pépite proche du réticule) ; clic pour les lancer, E dans le vide pour les lâcher ; sur le Terminal, viser un bouton de l'écran avec le réticule puis clic ou E : gants, pioche, puis pistorateur (dès le -12), inventaire (sac à dos, dès le -9), machine à sous (dès le -6), collecteur (dès le -3) ; flèches quand les onglets débordent
+- Micro-ondes (à gauche de l'ascenseur) : E pour ouvrir / fermer la porte ; bouton orange « commander » (sans effet pour l'instant)
+- Arrivée d'eau (à côté du micro-ondes) : E pour boire (sans effet pour l'instant)
+- Machine à sous (à droite de l'ascenseur, à activer au terminal) : clic maintenu sur le levier en baissant la vue, seule façon de la lancer ; 5 coups toutes les 3 minutes, puis surchauffe (tout s'éteint)
+- Toilettes : E pour relever / rabattre la lunette
+- Ascenseur : action principale (clic gauche par défaut, réglable) sur le bouton orange à droite de la porte pour l'ouvrir ; dans la cabine, taper l'étage sur le pavé (clic sur chaque touche, ex. `-` `1` `2` `OK` ; le bouton rouge est l'appel d'urgence) : tout étage déjà atteint (gratuit, montée ou descente) ou le suivant (payant). Au -6, l'objectif du -5 s'affiche, mais la démo s'arrête là. On peut bouger pendant le trajet. Les portes se referment 5 s après ta sortie.
+- Étages : grille 3×3 dès le -11 ; au -9, -8, -7 et -6, des blocs par-dessus (1, 3 en ligne, 5 en croix, 9) qui retombent quand on casse celui du dessous. Avant chaque largage, on est chassé de la grille ; les pépites sous un bloc qui tombe sont écrasées
+- Boss (-10) : il se lance en sortant de l'ascenseur (éteint pendant l'alerte) ; pas encore de combat : après le décompte, il est battu et donne de quoi payer le -9 (prix caché). Tout dépenser oblige à retourner au -11
+- H : cacher / afficher le HUD (réglable, aussi dans Paramètres → Interface)
+- Échap : libérer la souris (clic pour la reprendre)
+- Menu : roue crantée en bas à droite du grand écran ; icône en bas à droite du menu pour sauvegarder et quitter
+- Sauvegardes (menu) : 3 emplacements solo, avec vignette de l'étage, argent et étage ; jouer, renommer (au clavier, Entrée pour valider), supprimer (deux clics). Sauvegarde automatique toutes les 5 min (réglable de 2 à 20 min)
+- Paramètres : langue, souris, champ de vision, sauvegarde automatique, interface (réticule, aides, secousses, HUD), vidéo et graphismes moyens / hauts / épiques, son (curseur de volume), touches (dont les actions principale et secondaire, clic gauche et clic droit par défaut ; clavier ou souris, en rouge si deux actions partagent la même ; la liste défile à la molette). Anglais par défaut, français dans Général. Enregistrés dans `user://settings.json`, ils survivent au reset.
+
+## Mode dev (aussi dans les versions exportées ; sur Mac : fn + touche F)
+- ² / ` (touche sous Échap) ou F1 : console admin (`money [n]`, `floor <n>`, `pick <palier>`, `boss` (rejoue le boss de l'étage), `alpha [on|off]` (mode alpha : aplats sans textures ni effets ; `alpha off` = le jeu complet avec sa DA ; une version exportée démarre toujours en alpha et `alpha off <mot de passe>` ne vaut que pour la session ; `-- --alpha` ou `-- --no-alpha` au lancement le forcent en debug), `reset` (partie), `resetall` (partie + paramètres), `help`)
+- F9 : réinitialise la sauvegarde en cours (`user://save_N.json`), sans confirmation
+
+## Exporter et publier sur itch.io (https://zidestudio.itch.io/gruvalt)
+1. Une seule fois : dans Godot, Éditeur → Gérer les modèles d'export → Télécharger et installer (4.7.2).
+2. Monter la version X.Y.Z dans `project.godot` (`config/version`, seule source : l'onglet À propos et les exécutables la reprennent), puis exporter : Projet → Exporter, préréglages « Windows » et « macOS » déjà prêts (`export_presets.cfg`), en décochant « Exporter avec le débogage ». Ou en ligne de commande, depuis le dossier du projet :
+   ```bash
+   G=/Applications/Godot.app/Contents/MacOS/Godot
+   mkdir -p build/windows build/macos
+   $G --headless --path . --export-release "Windows" build/windows/Gruvalt.exe
+   $G --headless --path . --export-release "macOS" build/macos/Gruvalt.zip
+   ```
+   Windows : un seul `Gruvalt.exe` (données intégrées). macOS : `Gruvalt.zip` contenant `Gruvalt.app`. Le dossier `build/` n'est pas versionné.
+3. Envoyer avec butler, l'outil d'itch.io (https://itchio.itch.io/butler) : `butler login` une fois, puis à chaque version :
+   ```bash
+   V=$(sed -n 's/^config\/version="\(.*\)"$/\1/p' project.godot)  # même version que le jeu, affichée par itch.io
+   butler push build/windows zidestudio/gruvalt:windows --userversion "$V"
+   butler push build/macos/Gruvalt.zip zidestudio/gruvalt:osx --userversion "$V"
+   ```
+   Les canaux `windows` et `osx` donnent la plateforme ; seules les différences sont envoyées aux versions suivantes.
+4. Sur la page itch.io (Edit game) : « Downloadable », pas de paiement, visibilité « Restricted ». Pour un ami : onglet Distribute → Download keys → créer une clé et lui envoyer son lien.
+
+## Organisation du code
+- `scripts/autoload/` : `economy.gd` (équilibrage), `game_state.gd` (partie, sauvegarde), `settings.gd` (paramètres, langue)
+- `scripts/core/` : données pures (`block_field.gd`, `slot_odds.gd` : tirage et gains de la machine à sous, `rivals.gd` : joueurs voisins)
+- `scripts/world/` : `mine_floor.gd` (racine, étages), `room_builder.gd` (géométrie, mobilier), `look.gd` (mode alpha ou jeu complet, niveau de détails), `art_style.gd` + `art_shaders.gd` (direction artistique, niveaux de graphismes), `cel_shading.gd` (contours et ombrage toon de la DA), `blocks.gd` + `block_fall.gd` + `block_damage.gd` (blocs, chutes, casse progressive), `extractor.gd` (largage au plafond), `delivery.gd` (compartiment d'acheminement), `shaft.gd` (hauteur des étages), `boss_event.gd` (alerte du boss), `floor_lights.gd` (balisage au sol), `neighbors.gd` + `window_glass.gd` (salles voisines, vitres dépolies), `fuse_box.gd` (tableau électrique), `cabin_purge.gd` (aspiration de la cabine), `save_shot.gd` (vignette de sauvegarde), `slot_machine.gd` + `slot_cabinet.gd` + `slot_lever.gd` (machine à sous), `elevator.gd`, `collector.gd`, `storage_collector.gd`, `terminal.gd` + `terminal_tabs.gd`, `board.gd` + `board_frame.gd` + `board_status.gd` + `board_alert.gd` + `board_saves.gd` + `board_settings.gd` (grand écran incurvé, LED, accueil, alerte, sauvegardes, paramètres), `fragment.gd` (pépites)
+- `scripts/player/` : `player.gd`, `gloves.gd` (pépites à la main), `vacuum_gun.gd` (aspirateur en main) · `scripts/ui/` : `hud.gd`, `console.gd`, `screen_ui.gd` (écrans 3D cliquables), `icon.gd` (icônes dessinées), `slot_symbol.gd` (symboles des rouleaux)
+- `fonts/` : Jersey 15 (textes) et Rubik Pixels (titres), avec leur licence OFL
+- `data/balance.json` (équilibrage), `data/lang/en.json` + `fr.json` (une langue par fichier ; clés en MAJUSCULES_SNAKE_CASE, libellés en valeur)

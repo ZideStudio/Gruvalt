@@ -1,0 +1,125 @@
+extends Node
+## Autoload : paramètres du joueur, enregistrés à part (user://settings.json) : ils survivent au reset de la
+## partie, seul resetall les efface. Les textes du jeu passent par tr() avec une clé en MAJUSCULES_SNAKE_CASE ; une
+## langue = un fichier data/lang/<code>.json (clé -> libellé, "_language" = nom de la langue). Anglais par défaut.
+
+signal changed
+
+const PATH := "user://settings.json"
+const DEFAULTS := {
+	"language": "en", "sensitivity": 1.0, "invert_x": false, "invert_y": false, "fov": 75, "shake": true,
+	"fullscreen": true, "vsync": true, "max_fps": 60, "brightness": 1.0, "graphics": 2, "volume": 0.3,
+	"crosshair": true, "hints": true, "hud": true, "autosave": 5, "keys": {},
+}
+const LANG_DIR := "res://data/lang/"
+const REBINDABLE := ["forward", "back", "left", "right", "jump", "crouch", "hit", "alt", "grab", "tool_1", "tool_2", "toggle_hud"]
+## Mode de la fenêtre, lu par Godot avant de la créer (application/config/project_settings_override) : elle
+## s'ouvre directement en plein écran ou agrandie, sans redimensionnement visible au démarrage.
+const WINDOW_CFG := "user://window.cfg"
+const UNFOCUSED_FPS := 15  # fenêtre en arrière-plan : le jeu tourne au ralenti, la machine refroidit
+
+var data := {}
+var languages := {}  # code -> nom affiché, d'après les fichiers de data/lang
+var _window_mode: int = ProjectSettings.get_setting("display/window/size/mode")  # dernier mode demandé
+
+
+func _ready() -> void:
+	for file in DirAccess.get_files_at(LANG_DIR):
+		var words = JSON.parse_string(FileAccess.get_file_as_string(LANG_DIR + file)) if file.ends_with(".json") else null
+		if not words is Dictionary:
+			continue
+		var t := Translation.new()
+		t.locale = file.get_basename()
+		for k in words:
+			if not String(k).begins_with("_"):
+				t.add_message(k, words[k])
+		TranslationServer.add_translation(t)
+		languages[t.locale] = words.get("_language", t.locale)
+	if FileAccess.file_exists(PATH):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+		if d is Dictionary:
+			data = d
+	apply()
+
+
+func get_value(key: String) -> Variant:
+	return data.get(key, DEFAULTS[key])
+
+
+func set_value(key: String, value: Variant) -> void:
+	data[key] = value
+	apply()
+	save()
+
+
+func save() -> void:
+	FileAccess.open(PATH, FileAccess.WRITE).store_string(JSON.stringify(data))
+
+
+func reset() -> void:
+	data = {}
+	apply()
+	save()
+
+
+func apply() -> void:
+	TranslationServer.set_locale(get_value("language"))
+	Engine.max_fps = int(get_value("max_fps"))
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if get_value("vsync") else DisplayServer.VSYNC_DISABLED)
+		# Fenêtré = agrandi : remplit l'écran, sans taille imposée. On compare au dernier mode demandé, pas à celui
+		# de la fenêtre : pendant la transition vers le plein écran (macOS), elle se dit encore fenêtrée.
+		var mode := DisplayServer.WINDOW_MODE_FULLSCREEN if get_value("fullscreen") else DisplayServer.WINDOW_MODE_MAXIMIZED
+		if mode != _window_mode:
+			_window_mode = mode
+			DisplayServer.window_set_mode(mode)
+			var cfg := ConfigFile.new()
+			cfg.set_value("display", "window/size/mode", mode)
+			cfg.save(WINDOW_CFG)
+	var volume: float = get_value("volume")
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.001)))
+	AudioServer.set_bus_mute(0, volume <= 0.0)
+	for action in REBINDABLE:
+		InputMap.action_erase_events(action)
+		InputMap.action_add_event(action, GameState.input_event(code(action)))
+	changed.emit()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		Engine.max_fps = UNFOCUSED_FPS
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		Engine.max_fps = int(get_value("max_fps"))
+
+
+## Code lié à l'action : touche physique, ou bouton de souris en négatif (voir GameState.input_event).
+func code(action: String) -> int:
+	return int(get_value("keys").get(action, GameState.KEYS[action]))
+
+
+## Lie une touche physique ou un bouton de souris (code négatif) à l'action.
+func bind(action: String, value: int) -> void:
+	var keys: Dictionary = get_value("keys").duplicate()
+	keys[action] = value
+	set_value("keys", keys)
+
+
+## Nom de la touche liée à l'action, selon la disposition du clavier (Z sur un AZERTY).
+func key_label(action: String) -> String:
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventKey:
+			var key: Key = ev.physical_keycode
+			# Les chiffres restent des chiffres : sur un AZERTY ils sont imprimés sur la touche (sinon « & », « é »).
+			if DisplayServer.get_name() != "headless" and (key < KEY_0 or key > KEY_9):
+				key = DisplayServer.keyboard_get_keycode_from_physical(key)
+			return OS.get_keycode_string(key)
+		if ev is InputEventMouseButton:
+			match ev.button_index:
+				MOUSE_BUTTON_LEFT:
+					return tr("LEFT_CLICK")
+				MOUSE_BUTTON_RIGHT:
+					return tr("RIGHT_CLICK")
+				MOUSE_BUTTON_MIDDLE:
+					return tr("MIDDLE_CLICK")
+			return tr("MOUSE_BUTTON") % ev.button_index
+	return "?"

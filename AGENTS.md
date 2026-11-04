@@ -1,0 +1,122 @@
+# AGENTS.md — règles pour les agents de code (Gruvalt)
+
+Jeu 3D incrémental en vue FPS, Godot 4.7.2 / GDScript, par Zide Studio. Concept : `docs/GDD.md`. Contrôles : `README.md`.
+
+## Économie de tokens (prioritaire)
+- Pas de sous-agents ni de recherche web, sauf si une erreur l'exige. L'API Godot 4 est connue.
+- Lire seulement ce qu'il faut : `grep -n` pour localiser, puis `Read` avec `offset`/`limit`. Ne pas relire un fichier qu'on vient d'écrire.
+- Modifier par remplacements ciblés (`Edit`, ou un script Python avec `assert` sur chaque motif). Ne réécrire un fichier entier que s'il change en majorité.
+- Pas de récapitulatif de fichiers dans les réponses. Réponses courtes.
+- Le joueur teste lui-même et fait ses retours : pas de Movie Maker, pas de bot de playthrough, pas de captures d'écran.
+
+## Vérification (toujours, après chaque changement)
+```bash
+G=/Applications/Godot.app/Contents/MacOS/Godot
+$G --headless --path . --import 2>&1 | grep -iE "error|failed"
+$G --headless --path . --quit-after 300 2>&1 | grep -iE "error|failed|at:"
+```
+Aucune sortie = OK. Pas de tests unitaires pour l'instant.
+
+## Structure
+| Dossier | Rôle |
+|---|---|
+| `scripts/autoload/` | `Economy` (formules + `data/balance.json`), `GameState` (partie, 3 emplacements de sauvegarde `user://save_N.sav`, JSON chiffré + vignette `save_N.png`, touches par défaut), `Settings` (paramètres `user://settings.json`, langue ; mode de la fenêtre aussi dans `user://window.cfg`, lu avant sa création), `DiscordPresence` (Rich Presence : IPC local de Discord, tube nommé sous Windows, relais `nc -U` sous macOS/Linux ; rien en headless) |
+| `scripts/core/` | Données pures sans nœuds (`BlockField` : piles de blocs, `SlotOdds` : tirage et gains de la machine à sous, `Rivals` : joueurs des salles voisines) |
+| `scripts/world/` | `MineFloor` (racine du jeu, étages empilés), `RoomBuilder` (géométrie statique, mobilier), `Shapes` (maillages arrondis et courbes), `Look` (mode alpha ou jeu complet, détails, caches de matériaux), `ArtStyle` (DA : shader béton, lumière, post-traitement, niveaux de graphismes) + `ArtShaders` (sources des shaders), `CelShading` (DA : contours, toon ; contour de survol), `Blocks` (grille de blocs d'un étage, une ou deux couches) + `BlockFall` (largage, gravité, pépites écrasées, joueur repoussé) + `BlockDamage` (casse progressive), `Extractor` (caisson du plafond qui largue les blocs ; géant au-dessus d'un boss), `Delivery` (compartiment d'acheminement), `Shaft` (hauteur des étages dans la gaine), `BossEvent` (alerte et récompense du boss), `FloorLights` (balisage lumineux au sol), `Neighbors` (salles voisines, en décor, derrière des vitres dépolies : `WindowGlass`), `FuseBox` (tableau électrique de la cabine), `CabinPurge` (aspiration des pépites de la cabine), `SaveShot` (vignette de sauvegarde), `Elevator` (logique) + `ElevatorCabin` (construction, ×`Elevator.SCALE`), `Collector` (vente), `StorageCollector` (stockage personnel), `Terminal` + `TerminalTabs` (contenu des onglets), `Board` (grand écran) + `BoardFrame` (coque incurvée, LED) + `BoardStatus` (accueil) + `BoardAlert` (alerte plein écran) + `BoardSaves` (page Sauvegardes) + `BoardSettings` (page Paramètres), `Microwave`, `WaterTap`, `Toilet`, `SlotMachine` (logique) + `SlotCabinet` (construction) + `SlotLever`, `Fragment` (pépite) |
+| `scripts/player/` | `Player` (outils, touche d'action) + `Gloves` (pépites tenues à la main), `VacuumGun` (aspirateur en main, « pistorateur » à l'écran : modèle, aspiration, expulsion), `PlayerHints` (aide contextuelle), `PlayerMovement` (marche, accroupi, glissade, élan en l'air) |
+| `scripts/ui/` | `Hud`, `AdminConsole` (debug), `ScreenUI` (écran 3D cliquable via SubViewport), `UiKit` (briques d'interface et palette des écrans), `Icon` (icônes dessinées), `SlotSymbol` (symboles des rouleaux, cernés), `LoadingScreen` (écran de chargement du démarrage : logo, barre de blocs, monde en pause derrière) |
+| `data/` | `balance.json` (toutes les valeurs d'équilibrage), `lang/<code>.json` (une langue par fichier : `en`, `fr`) |
+| `fonts/` | Les deux seules polices (et leur licence OFL) : Jersey 15 (textes), Rubik Pixels (titres) |
+| `logo/` | `gruvalt_full_white.png` : écran de démarrage (`application/boot_splash`, fond noir), repris par `LoadingScreen`, le logo `gruvalt_full.png` passé en blanc ; `gruvalt_icon.png` : icône de la fenêtre et des exécutables (`application/config/icon`), le G de `gruvalt_g.png` sur un carré blanc arrondi |
+
+## Règles de code
+- **Scènes construites en code.** `scenes/main.tscn` ne contient que la racine. Pas de `.tscn` ni de `.tres` supplémentaires, pas d'assets externes
+  (exceptions : les polices de `fonts/`, les logos de `logo/`). Matériaux via `MineFloor.material()` / `MineFloor.surface()` (cache, voir ci-dessous), icônes via `Icon`.
+- **Formes arrondies, sauf blocs et pépites.** Tout pavé visible passe par `Shapes.rounded_box(size)`
+  (arêtes légèrement arrondies, maillage mis en cache) ou par `MineFloor.box()`, qui l'utilise (`sharp` pour les
+  pans de mur qui se prolongent : un arrondi y creuse un joint que les contours encrent). Seuls les blocs,
+  les pépites, la file du compartiment et la poussière restent des cubes francs (`MineFloor.cube()`, `BoxMesh`).
+  Les collisions restent des `BoxShape3D`.
+- **Mobilier volontairement imparfait** : légères rotations (de 0,02 à 0,1 rad) et décalages, rien n'est
+  parfaitement aligné ni collé au mur. À regrouper sous un `Node3D` parent pour tourner l'ensemble.
+- **Deux modes de rendu, à tester tous les deux** (`Look`, via `w.look`). Alpha : aplats, sans textures ni effets,
+  détails réduits, 3D plafonnée à `ArtStyle.ALPHA_HEIGHT` et interface nette ; c'est le seul des builds de release
+  (`Look.ALPHA_DEFAULT`), pour ne pas dévoiler la DA.
+  Jeu complet (`alpha off` dans la console, sauvegardé dans `user://settings.json`) : DA d'`ArtStyle`, au niveau
+  de graphismes des paramètres (moyen, haut, épique ; bloqué en alpha).
+  - `w.material(c)` : aplat de couleur dans les deux modes (mobilier secondaire, boutons, écrans, pépites).
+  - `w.surface(kind, c)` : aplat `c` en alpha, shader procédural d'`ArtStyle` sinon. Pour toute surface
+    texturée ; `kind` est une clé de `ArtStyle.SURFACES` (en ajouter une plutôt que coder un cas à part).
+    `"world": false` pour ce qui bouge (blocs, cabine, portes), sinon la texture glisse.
+  - `w.look.textured(mat, tex, c)` : texture hors alpha seulement (aplat `c` en alpha).
+  - `w.look.detail(node, niveau)` : décor affiché à partir du niveau 1 (hors alpha), 2 (graphismes hauts) ou
+    3 (épiques). `w.look.shadow(lumière)` : ombre en épique seulement.
+  - La bascule se fait **sur place**, sans reconstruire : `Look.apply()` (matériaux, décors, puis
+    `ArtStyle.apply()` pour l'environnement et le rendu : résolution, bloom, brume, post-traitement). Un nouvel
+    effet s'ajoute là, avec sa valeur en alpha ; s'il coûte, son niveau va dans `ArtStyle.QUALITY`.
+  - Lumières : sans ombre et `light_volumetric_fog_energy = 0` sauf raison (la brume se paie par lampe). Toute
+    lampe qui porte jusqu'au-dessus du plafond prend `light_cull_mask = MineFloor.ROOM_LIGHTS`.
+  - Compartiment d'acheminement (au-dessus du plafond) : noir, seule sa lampe l'éclaire. Ses pièces passent par
+    `RoomBuilder.dark()` (calque `MineFloor.DARK`) avec des matériaux `dark` (`w.surface(kind, c, false, true)`,
+    `w.material(c, false, true)` : sans lumière ambiante).
+  - Vérifier aussi le jeu complet, sans `--headless` (les shaders n'y compilent pas) :
+    `$G --path . --quit-after 120 -- --no-alpha 2>&1 | grep -iE "error|failed|at:"`
+- **Fichiers de 300 lignes environ au maximum.** Au-delà, découper par responsabilité dans le même dossier, sur le modèle de `MineFloor` / `Blocks` / `RoomBuilder`.
+- **Un objet interactif expose sa propre interface**, et `Player` reste générique :
+  - `interact()` pour E ;
+  - `click()` + `hovering()` pour les écrans ;
+  - `grab()` + `release()` pour ce qui se tient au clic gauche (levier) : l'objet lit lui-même la vue du joueur ;
+  - `hint() -> String` pour l'aide contextuelle, et `usable() -> bool` (facultatif) : faux, l'aide s'affiche sans
+    touche (en panne, en surchauffe) ;
+  - ou des métadonnées sur un corps statique : `press`, `on_press` (Callable), `hint`, `out` (normale de l'effet poussoir).
+- **Équilibrage dans `data/balance.json`** : jamais de chiffre de jeu en dur dans le code. Par étage (`floors`) : grille,
+  cellules à deux blocs (`top`), boss, minerais ; boss (`bosses`) : récompense et durée.
+- **Polices** : Jersey 15 (`fonts/Jersey15-Regular.ttf`) pour tous les textes, police par défaut du projet
+  (`gui/theme/custom_font`, thèmes des écrans via `UiKit.TEXT_FONT`, `font = UiKit.TEXT_FONT` sur chaque `Label3D`) ;
+  Rubik Pixels (`fonts/RubikPixels-Regular.ttf`) pour les titres seulement, via `UiKit.title()` : alerte du boss, argent
+  du grand écran, titres de pages et d'onglets, « GRUVALT ». Jersey est plus petite à taille égale : toute taille de
+  texte passe par `UiKit.size()` (déjà fait par `UiKit.label()` et `ScreenUI.make_theme()`), pas celle des titres.
+  Les licences OFL restent à côté et partent dans l'export (`include_filter`).
+- **Contrôles qui remplissent leur parent** : `set_anchors_and_offsets_preset()`, jamais `set_anchors_preset()` (dans un
+  parent déjà dimensionné, ce dernier garde la taille nulle du contrôle : écran gris, contenu collé en haut à gauche).
+- **Textes affichés toujours via `tr("CLE")`**, clé en MAJUSCULES_SNAKE_CASE. Ajouter chaque clé dans `data/lang/en.json` (clé →
+  libellé anglais) et sa traduction dans les autres fichiers de langue (`fr.json`…). Les écrans 3D ne retraduisent pas
+  leurs textes (`auto_translate_mode` désactivé) ; un `Label3D` qui affiche un texte traduit fait de même. Une langue = un fichier
+  `data/lang/<code>.json` avec `"_language"` (son nom dans la liste des paramètres). Les noms de `balance.json`
+  sont des clés. Les montants s'affichent via `UiKit.money()` (chiffres groupés : 1 000).
+- Commentaires et docstrings (`##`) en français, concis : le pourquoi, pas le quoi. Identifiants en anglais.
+- Coordonnées : un étage est un `Node3D` (`MineFloor.level`) centré sur la salle. Le mur de la gaine est en z = −r (z = 0 dans le monde) ; hauteur d'un étage : `Shaft.floor_y(f)` (`Elevator.SPACING` par étage, compartiment `Delivery.BOSS_SCALE` fois plus haut au-dessus d'un boss).
+- Couches physiques : 1 = monde et blocs, 2 = joueur, 4 = pépites (`Fragment.LAYER`).
+- **Salles voisines** : construites par les mêmes constructeurs, `w.rival` rempli. Tout poste qui tourne (process,
+  écran, lumières) s'y fige de lui-même (voir `Board`, `Terminal`, `Collector`, `SlotMachine`, `FloorLights`).
+- Debug uniquement dans `AdminConsole` (touche ² ou F1) et le raccourci F9. La console reste dans les versions
+  exportées (mode dev) ; `alpha off` y demande un mot de passe (seule son empreinte SHA-256 est dans le code) et ne
+  s'enregistre pas : la DA ne doit pas fuiter.
+- Export : préréglages `Windows` et `macOS` (`export_presets.cfg`), sortie dans `build/` (ignoré par git).
+  Version X.Y.Z dans `application/config/version` seulement : les préréglages la reprennent (champs de version vides).
+  Windows : `application/modify_resources=true`, sinon l'exe garde l'icône de Godot et n'a pas de version.
+  `include_filter = "data/*"` : un nouveau fichier lu par `FileAccess` hors de `data/` doit y être ajouté.
+
+## Vocabulaire
+- **Pépites** : les petits carrés qui sortent des blocs. Classe `Fragment`.
+- **Collecteur** : la bouche d'aspiration qui vend les pépites.
+- **Inventaire** : réserve fixe de l'aspirateur plus le sac à dos (onglet « inventaire » du terminal) ; rempli et vidé
+  seulement par l'aspirateur (clic droit pour expulser ses pépites).
+- **Stockage personnel** : rempli par le collecteur de stockage (la poubelle à côté du terminal) ; les achats du terminal
+  qui demandent des pépites (pioches) y puisent.
+- **Actions** : principale (`hit`, clic gauche) pour frapper, aspirer, cliquer un écran, enfoncer un bouton (ascenseur
+  compris) ; secondaire (`alt`, clic droit) pour expulser ; E pour utiliser et ramasser. Toutes réglables (souris ou clavier).
+- **Salles voisines** (`Neighbors`) : la même salle de chaque côté, devinée par les vitres sales ; son grand écran
+  montre un autre joueur, le même toute la partie (`GameState.rivals`).
+- **Pépites** : jamais plus que `fragment_cap` dans le monde (les plus anciennes partent en poussière) ; elles ne
+  changent pas d'étage (la cabine avale les siennes au départ, l'étage quitté décharge les autres).
+- **Gants** : transport à la main, de 1 à 10 pépites.
+- **Terminal** : l'écran des améliorations.
+- **Grand écran** (`Board`) : nom, argent, stockage et inventaire, paramètres ; alerte plein écran pendant un boss.
+- **Boss** (`BossEvent`, -10) : se lance à la sortie de l'ascenseur (hors tension jusqu'à la fin) ; pas encore de combat,
+  il est battu à la fin du décompte et sa récompense paie l'étage suivant (prix caché).
+- **Machine à sous** (`SlotMachine`) : activée au terminal, lancée seulement au levier ; quelques coups par période, puis surchauffe.
+- **Balisage** (`FloorLights`) : croix autour de la grille et ronds le long des murs, au sol.
+
+## Git
+Ne jamais commiter sans l'accord explicite de l'utilisateur.

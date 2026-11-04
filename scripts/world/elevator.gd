@@ -1,0 +1,305 @@
+class_name Elevator
+extends Node3D
+## Ascenseur physique : gaine en béton et cabine (construite par ElevatorCabin). Doubles portes (palière, fournie
+## par l'étage, et vitrée de la cabine) qui bougent ensemble ; sans joueur dans la cabine, elles se referment
+## après 5 s. On va gratuitement à tout étage déjà atteint, le suivant se débloque en payant. Montée et descente
+## en douceur avec un léger rebond ; les étages traversés ne sont qu'une coque, chargée au passage.
+## La porte est capricieuse : une fois sur dix, elle reste bloquée à l'arrivée (elle s'entrouvre et se
+## referme, lumière orange) ; le bouton « ouvrir » réussit alors 99 fois sur 100. Pendant un boss, elle est hors
+## tension (set_powered) : noire, sourde aux boutons, porte palière éteinte.
+
+const SPACING := 16.0  # distance verticale entre deux étages (au-dessus de MineFloor.ROOF)
+const SPEED := 1.0  # vitesse moyenne (m/s)
+const START := 0.6  # vitesse au départ (× la moyenne) : la cabine démarre franchement, puis freine en douceur
+const BOUNCE := 0.6  # durée du rebond à l'arrivée (s)
+const SCALE := 1.25  # emprise de la cabine par rapport à l'humain de référence
+const HALF := Vector3(1.15 * SCALE, 3.0, 1.0 * SCALE)  # demi-largeur, hauteur intérieure, demi-profondeur
+const DOOR_W := 1.4 * SCALE  # ouverture de la cabine
+const LANDING_W := 1.6 * SCALE  # ouverture de la porte palière
+const DOOR_H := 2.5
+const CABIN_Z := -0.55 - HALF.z  # centre de la cabine ; le mur de l'étage occupe z ∈ [-0.5, 0]
+const SHAFT_X := HALF.x + 0.075  # demi-largeur intérieure de la gaine
+const CLOSE_DELAY := 5.0
+const ARRIVAL_OPEN_CHANCE := 0.9
+const BUTTON_OPEN_CHANCE := 0.99
+const HINTS := {"call": "CALL_ELEVATOR", "open": "OPEN_DOORS", "close": "CLOSE_DOORS", "alarm": "EMERGENCY_CALL"}
+
+var world: MineFloor
+var cabin := Node3D.new()
+var lamp := OmniLight3D.new()
+var purge: CabinPurge  # avale les pépites de la cabine avant chaque trajet
+var fixture_mat := StandardMaterial3D.new()  # plafonnier, qui s'allume comme la lampe
+var glass := []  # panneaux vitrés (meta closed_x / open_x)
+var outer := []  # battants de la porte palière de l'étage courant
+var screen_floor := Label3D.new()
+var screen_entry := Label3D.new()
+var screen_level := Label3D.new()
+var screen_price := Label3D.new()
+var is_open := false
+var riding := false  # de la saisie validée jusqu'à l'arrivée
+var moving := false
+var light_on := true
+var powered := true  # hors tension pendant un boss
+var entry := ""
+var _message := ""
+var _message_time := 0.0
+var _close_timer := 0.0
+var _orange := 0.0  # clignotement orange restant (s), lors d'une panne de porte
+var _from_y := 0.0
+var _target_y := 0.0
+var _ride_t := 0.0
+var _duration := 0.0
+var _passing: Array[int] = []  # étages traversés sans arrêt
+var _shells := {}  # étage traversé -> sa coque, tant que la cabine est proche
+var _shown_floor := 0
+
+
+func setup(w: MineFloor) -> void:
+	world = w
+	var top := Shaft.floor_y(int(Economy.data.last_floor)) + SPACING
+	var concrete := w.surface("wall", Color(0.28, 0.27, 0.26))
+	var back := CABIN_Z - HALF.z - 0.05  # face intérieure du fond de la gaine
+	for s in [-1, 1]:
+		w.box(self, Vector3(0.25, top + 1, -0.5 - back), Vector3(s * (SHAFT_X + 0.125), top / 2 - 0.5, (back - 0.5) / 2), concrete)
+	w.box(self, Vector3(SHAFT_X * 2 + 0.5, top + 1, 0.25), Vector3(0, top / 2 - 0.5, back - 0.125), concrete)
+	add_child(cabin)
+	ElevatorCabin.build(self, w)
+	purge = CabinPurge.new(self, w)
+
+
+## Place la cabine, portes fermées, à l'étage de hauteur y.
+func place(y: float, doors: Array) -> void:
+	cabin.position = Vector3(0, y, CABIN_Z)
+	outer = doors
+	for g in glass:
+		g.position.x = g.get_meta("closed_x")
+	is_open = false
+	riding = false
+	moving = false
+	entry = ""
+	_shown_floor = Shaft.floor_at(y)
+	screen_level.text = str(_shown_floor)
+
+
+## Arrivée dans la partie : le joueur est dans la cabine, les portes s'ouvrent.
+func intro() -> void:
+	get_tree().create_timer(1.0, false).timeout.connect(_open_intro)  # en temps de jeu : après le chargement
+
+
+## Sauf départ entre-temps : le minuteur d'un chargement précédent peut aussi tomber pendant un trajet.
+func _open_intro() -> void:
+	if not riding and not is_open:
+		_set_doors(1.0)
+
+
+## Portes à amount (0 fermées, 1 ouvertes).
+func _set_doors(amount: float, duration := 0.6) -> Tween:
+	is_open = amount > 0.5
+	_close_timer = CLOSE_DELAY
+	var t := create_tween().set_parallel()
+	for d in glass + outer:
+		if is_instance_valid(d):
+			t.tween_property(d, "position:x", lerpf(d.get_meta("closed_x"), d.get_meta("open_x"), amount), duration)
+	return t
+
+
+## Ouvre les portes, sauf panne : elles s'entrouvrent, se referment aussitôt, et la lumière clignote en orange.
+func _try_open(chance: float) -> void:
+	if randf() < chance:
+		_set_doors(1.0)
+		return
+	_orange = 0.8
+	await _set_doors(0.15, 0.15).finished
+	_set_doors(0.0, 0.12)
+
+
+func _say(text: String, duration := 2.0) -> void:
+	_message = text
+	_message_time = duration
+
+
+## Mise hors tension (boss) : portes fermées, cabine noire, boutons sans effet, bouton d'appel éteint (button :
+## faux quand l'étage est en train de disparaître).
+func set_powered(on: bool, button := true) -> void:
+	powered = on
+	if not on and is_open:
+		_set_doors(0.0)
+	entry = ""
+	for l in [screen_floor, screen_entry, screen_level, screen_price]:
+		l.visible = on
+	if button:
+		world.light_call_button(on)
+
+
+func _player_inside() -> bool:
+	var p := world.player.global_position
+	return absf(p.x) < HALF.x - 0.05 and absf(p.z - CABIN_Z) < HALF.z - 0.05 and absf(p.y - cabin.position.y) < 2.0
+
+
+## Joueur dans la cabine ou sur le seuil.
+func _player_near() -> bool:
+	var p := world.player.global_position
+	return absf(p.x) < SHAFT_X and p.z > CABIN_Z - HALF.z and p.z < 0.6 and absf(p.y - cabin.position.y) < 2.0
+
+
+func press(k: String) -> void:
+	if not powered:
+		return
+	match k:
+		"alarm":
+			light_on = not light_on
+			return
+		"call":
+			if not is_open and not riding:
+				_set_doors(1.0)
+			return
+		"open":
+			if not is_open and not riding:
+				_try_open(BUTTON_OPEN_CHANCE)
+			return
+		"close":
+			if is_open and not riding:
+				_set_doors(0.0)
+			return
+	if riding:
+		return
+	if k != "OK":
+		entry = (entry + k).right(3)
+		return
+	var typed := entry
+	entry = ""
+	if typed.is_empty():
+		return
+	var target := typed.to_int()
+	var top: int = GameState.max_floor
+	if target == GameState.floor_num:
+		if not is_open:
+			_try_open(BUTTON_OPEN_CHANCE)
+	elif target >= int(Economy.data.floor_min) and target <= top:
+		_ride(target, 0.0)
+	elif target == top + 1:
+		var price := Economy.elevator_price(top)
+		if Economy.is_boss(top) and not GameState.boss_beaten(top):
+			_say(tr("BOSS_FIRST"))
+		elif GameState.money < price:
+			_say(tr("INSUFFICIENT_FUNDS"))
+		elif Economy.is_last_floor(top):  # l'objectif du dernier étage s'affiche, mais la démo s'arrête là
+			_say(tr("DEMO_END"), 6.0)
+		else:
+			_ride(target, price)
+	else:
+		_say(tr("ACCESS_DENIED"))
+
+
+func _ride(target: int, price: float) -> void:
+	riding = true
+	_say(tr("GOING_UP") if target > GameState.floor_num else tr("GOING_DOWN"), 999.0)
+	await _set_doors(0.0).finished
+	if not _player_inside():
+		riding = false
+		_say(tr("CANCELLED"))
+		return
+	await purge.run()
+	GameState.money -= price
+	_passing.clear()
+	for f in range(mini(GameState.floor_num, target) + 1, maxi(GameState.floor_num, target)):
+		_passing.append(f)
+	_from_y = cabin.position.y
+	world.prepare_floor(target)
+	_target_y = world.level.position.y
+	_duration = absf(_target_y - _from_y) / SPEED
+	_ride_t = 0.0
+	moving = true
+
+
+func _arrive() -> void:
+	moving = false
+	for shell in _shells.values():
+		shell.free()
+	_shells.clear()
+	world.finish_ride()
+	_message_time = 0.0
+	riding = false
+	_try_open(ARRIVAL_OPEN_CHANCE)
+
+
+## Étages traversés : leur coque n'existe que tant que la cabine en est proche.
+func _stream_shells() -> void:
+	for f in _passing:
+		var y := Shaft.floor_y(f)  # la coque va jusqu'au haut de son compartiment, plus haut au-dessus d'un boss
+		var near := cabin.position.y > y - SPACING * 1.3 and cabin.position.y < y + Shaft.gap(f) + SPACING * 0.3
+		if near and not _shells.has(f):
+			_shells[f] = world.build_shell(f)
+		elif not near and _shells.has(f):
+			_shells[f].free()
+			_shells.erase(f)
+
+
+func _physics_process(delta: float) -> void:
+	if moving:
+		# Accélération et freinage en cosinus, puis un rebond amorti ; le joueur, libre de bouger, est transporté.
+		_ride_t += delta
+		var y := _target_y
+		if _ride_t < _duration:
+			var k := _ride_t / _duration  # courbe d'Hermite : pente START au départ, nulle à l'arrivée
+			y = lerpf(_from_y, _target_y, START * k + (3.0 - 2.0 * START) * k * k - (2.0 - START) * k * k * k)
+		elif _ride_t < _duration + BOUNCE:
+			var bt := (_ride_t - _duration) / BOUNCE
+			y += signf(_target_y - _from_y) * 0.05 * sin(TAU * bt) * (1.0 - bt)
+		var carried := _player_inside()
+		var dy := y - cabin.position.y
+		cabin.position.y = y
+		if carried:
+			world.player.global_position.y += dy
+		_stream_shells()
+		if _ride_t >= _duration + BOUNCE:
+			_arrive()
+		return
+	if is_open and not riding:
+		if _player_near():
+			_close_timer = CLOSE_DELAY
+		else:
+			_close_timer -= delta
+			if _close_timer <= 0.0:
+				_set_doors(0.0)
+				if not GameState.objective_seen:
+					GameState.objective_seen = true
+					GameState.save_game()
+
+
+func _process(delta: float) -> void:
+	_message_time -= delta
+	var f := Shaft.floor_at(cabin.position.y)
+	if f != _shown_floor:
+		_show_floor(f)
+	var energy := 0.8
+	lamp.light_color = Color.WHITE
+	if _orange > 0.0:
+		_orange -= delta
+		lamp.light_color = Color(1, 0.5, 0.1)
+		energy = 0.9 * float(int(_orange * 14) % 2)
+	lamp.light_energy = energy if powered and (light_on or _orange > 0.0) else 0.0
+	fixture_mat.albedo_color = lamp.light_color.darkened(0.5)
+	fixture_mat.emission = lamp.light_color
+	fixture_mat.emission_energy_multiplier = lamp.light_energy * 2.5
+	screen_floor.text = _message if _message_time > 0.0 else tr("YOU_ARE_ON") % GameState.floor_num
+	screen_entry.text = entry
+	var top: int = GameState.max_floor
+	if not GameState.objective_seen:
+		screen_price.text = ""
+	elif Economy.is_boss(top):  # après un boss, le prix de l'étage suivant reste secret
+		screen_price.text = "%d : ??? $" % (top + 1)
+	else:
+		screen_price.text = "%d : %s $" % [top + 1, UiKit.money(Economy.elevator_price(top))]
+
+
+## Indicateur d'étage : le nouveau numéro glisse depuis le sens du trajet.
+func _show_floor(f: int) -> void:
+	var dir := signf(f - _shown_floor)
+	_shown_floor = f
+	screen_level.text = str(f)
+	screen_level.position.y = -0.03 * dir
+	screen_level.modulate.a = 0.0
+	var t := screen_level.create_tween().set_parallel()
+	t.tween_property(screen_level, "position:y", 0.0, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(screen_level, "modulate:a", 1.0, 0.2)

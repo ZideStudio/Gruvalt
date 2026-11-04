@@ -1,0 +1,80 @@
+{
+	"floor_min": -13,
+	"last_floor": -6,
+	"value_growth": 1.25,
+	"elevator_prices": { "-13": 140, "-12": 1400, "-11": 13000, "-10": 25000, "-9": 40000, "-8": 90000, "-7": 200000, "-6": 450000 },
+	"bosses": { "-10": { "reward": 25000, "time": 15 } },
+	"fragment_cap": 150,
+	"swing_cooldown": 0.35,
+	"refill_mode": "slab",
+	"slab_delay": 2.5,
+	"cell_delay": 3.0,
+	"collector_speed": 4.0,
+	"collector_speed_bonus": 1.5,
+	"storage_speed": 3.5,
+	"vacuum_bag": 20,
+	"unlocks": { "vacuum": -12, "backpack": -9, "slot": -6, "collector": -3 },
+	"send_min_ratio": 0.2,
+	"send_ramp": 1.5,
+	"upgrades": {
+		"grab": { "name": "GLOVE_GRIP", "base": 1, "per": 1, "cost": 8, "growth": 1.45, "max": 9 },
+		"grab_assist": { "name": "NUGGET_DETECTION", "base": 0.0, "per": 0.15, "cost": 20, "growth": 2.2, "max": 3 },
+		"swing": { "name": "SWING_SPEED", "base": 1.0, "per": 0.12, "cost": 40, "growth": 1.9, "max": 8 },
+		"vacuum": { "name": "UNLOCK_VACUUM", "base": 0, "per": 1, "cost": 30, "growth": 1, "max": 1 },
+		"suction": { "name": "SUCTION", "base": 6.0, "per": 1.5, "cost": 40, "growth": 1.8, "max": 8 },
+		"range": { "name": "RANGE", "base": 3.0, "per": 0.5, "cost": 50, "growth": 1.8, "max": 6 },
+		"send": { "name": "THROW_SPEED", "base": 8.0, "per": 1.5, "cost": 50, "growth": 1.8, "max": 8 },
+		"backpack": { "name": "UNLOCK_INVENTORY", "base": 0, "per": 1, "cost": 2000, "growth": 1, "max": 1 },
+		"backpack_size": { "name": "INVENTORY_CAPACITY", "base": 25, "per": 10, "cost": 1500, "growth": 1.6, "max": 10 },
+		"collector_size": { "name": "MOUTH_SIZE", "base": 1.0, "per": 0.1, "cost": 300, "growth": 3, "max": 2, "from": 1 },
+		"collector_power": { "name": "SUCTION_POWER", "base": 0.0, "per": 0.1, "cost": 150, "growth": 1.6, "max": 10 },
+		"slot": { "name": "ACTIVATE_SLOT", "base": 0, "per": 1, "cost": 20000, "growth": 1, "max": 1 },
+		"slot_speed": { "name": "SPIN_SPEED", "base": 1.0, "per": 0.25, "cost": 8000, "growth": 1.8, "max": 4 },
+		"slot_bet": { "name": "BET", "base": 500, "per": 500, "cost": 10000, "growth": 1.7, "max": 8 },
+		"slot_heat": { "name": "OVERHEAT", "base": 5, "per": 1, "cost": 15000, "growth": 1.9, "max": 5 }
+	},
+	"slot": {
+		"period": 180,
+		"spin_time": 2.4,
+		"any_bars": 4,
+		"cherries": [0, 1, 3],
+		"symbols": {
+			"cherry": { "name": "CHERRY", "weight": 4, "three": 15 },
+			"bar": { "name": "BAR", "weight": 6, "three": 12 },
+			"bar2": { "name": "DOUBLE_BAR", "weight": 4, "three": 25 },
+			"bar3": { "name": "TRIPLE_BAR", "weight": 3, "three": 40 },
+			"bell": { "name": "BELL", "weight": 4, "three": 20 },
+			"heart": { "name": "HEART", "weight": 4, "three": 20 },
+			"diamond": { "name": "DIAMOND", "weight": 3, "three": 60 },
+			"seven": { "name": "LUCKY_7", "weight": 2, "three": 150 }
+		}
+	},
+	"rivals": {
+		"names": ["Gary", "Rockhopper", "Rookie", "Herbet", "Sensei", "Cadence"],
+		"money": [1000, 5000000]
+	},
+	"materials": {
+		"stone": { "name": "STONE", "hits": 4, "value": 1, "color": "#77736d" },
+		"copper": { "name": "COPPER", "hits": 5, "value": 4, "color": "#c26b38" },
+		"iron": { "name": "IRON", "hits": 6, "value": 10, "color": "#a9b0b8" },
+		"cobalt": { "name": "COBALT", "hits": 7, "value": 25, "color": "#3d6ed8" },
+		"thorium": { "name": "THORIUM", "hits": 8, "value": 60, "color": "#7bd65c" }
+	},
+	"floors": {
+		"-13": { "grid": 1, "ores": { "stone": 0.9, "copper": 0.1 } },
+		"-12": { "grid": 2, "ores": { "stone": 0.72, "copper": 0.28 } },
+		"-11": { "grid": 3, "ores": { "stone": 0.62, "copper": 0.26, "iron": 0.12 } },
+		"-10": { "grid": 3, "boss": true, "ores": { "stone": 1 } },
+		"-9": { "grid": 3, "top": [4], "ores": { "stone": 0.5, "copper": 0.25, "iron": 0.17, "cobalt": 0.08 } },
+		"-8": { "grid": 3, "top": [3, 4, 5], "ores": { "stone": 0.44, "copper": 0.23, "iron": 0.18, "cobalt": 0.15 } },
+		"-7": { "grid": 3, "top": [1, 3, 4, 5, 7], "ores": { "stone": 0.4, "copper": 0.2, "iron": 0.18, "cobalt": 0.14, "thorium": 0.08 } },
+		"-6": { "grid": 3, "top": [0, 1, 2, 3, 4, 5, 6, 7, 8], "ores": { "stone": 0.34, "copper": 0.18, "iron": 0.18, "cobalt": 0.17, "thorium": 0.13 } }
+	},
+	"pickaxes": [
+		{ "name": "WOOD", "color": "#8a6a3e" },
+		{ "name": "COPPER", "color": "#c26b38", "cost_money": 60, "cost_fragments": { "copper": 8 } },
+		{ "name": "IRON", "color": "#a9b0b8", "cost_money": 300, "cost_fragments": { "iron": 10 } },
+		{ "name": "COBALT", "color": "#3d6ed8", "cost_money": 6000, "cost_fragments": { "cobalt": 12 } },
+		{ "name": "THORIUM", "color": "#7bd65c", "cost_money": 30000, "cost_fragments": { "thorium": 14 } }
+	]
+}
