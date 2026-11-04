@@ -2,8 +2,8 @@ class_name Player
 extends CharacterBody3D
 ## Joueur FPS : déplacement, coup de pioche, gants (porter à la main les pépites visées, puis les lancer),
 ## aspirateur (remplit l'inventaire), utilisation du terminal, du collecteur, des leviers et des boutons. Action
-## principale (« hit », clic gauche par défaut) : frapper, aspirer, cliquer un écran, enfoncer un bouton ; action
-## secondaire (« alt », clic droit) : expulser ; E : utiliser, ramasser.
+## principale (« hit », clic gauche par défaut) : frapper, expulser, cliquer un écran, enfoncer un bouton ; action
+## secondaire (« alt », clic droit) : aspirer ; E : utiliser, ramasser.
 
 const SPEED := 5.0
 const JUMP := 4.5
@@ -24,7 +24,7 @@ var vac := VacuumGun.new()
 var locked := false
 var motion := PlayerMovement.new()  # posture, glissade, élan en l'air
 var cooldown := 0.0
-var _send_hold := 0.0  # durée du clic droit maintenu : l'envoi accélère
+var _send_hold := 0.0  # durée de l'action principale maintenue : l'envoi accélère
 var _grab_hold := 0.0  # durée de E maintenu : les gants continuent de ramasser
 var trauma := 0.0
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
@@ -226,8 +226,9 @@ func _push(body: Node3D) -> void:
 
 
 ## Le réticule vise un bouton : l'action principale l'enfonce au lieu d'aspirer.
+## Vise un bouton, un écran ou un levier : l'action principale y sert, l'aspirateur n'expulse pas.
 func _on_button() -> bool:
-	return is_instance_valid(target) and target.has_meta("press")
+	return is_instance_valid(target) and (target.has_meta("press") or target.has_method("click") or target.has_method("grab"))
 
 
 func _physics_process(delta: float) -> void:
@@ -246,12 +247,12 @@ func _physics_process(delta: float) -> void:
 	motion.step(self, delta, dir, want_crouch, jump, on_floor)
 	move_and_slide()
 	# Clics maintenus : aspirer, expulser en rafale, ou frapper au rythme du cooldown (comme en cliquant).
-	if not Input.is_action_pressed("alt"):
+	if not Input.is_action_pressed("hit"):
 		_send_hold = 0.0
 	if not locked and not is_instance_valid(grabbed) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		if tool == Tool.VACUUM and Input.is_action_pressed("hit") and not _on_button():
+		if tool == Tool.VACUUM and Input.is_action_pressed("alt"):
 			vac.suck()
-		elif tool == Tool.VACUUM and Input.is_action_pressed("alt"):
+		elif tool == Tool.VACUUM and Input.is_action_pressed("hit") and held.is_empty() and not _on_button():
 			_send_hold += delta
 			if cooldown <= 0.0:
 				var rates := send_rates()

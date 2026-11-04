@@ -94,18 +94,19 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
   s'enregistre pas : la DA ne doit pas fuiter.
 - Export : préréglages `Windows` et `macOS` (`export_presets.cfg`), sortie dans `build/` (ignoré par git).
   Version X.Y.Z dans `application/config/version` seulement : les préréglages la reprennent (champs de version vides).
-  Windows : `application/modify_resources=true`, sinon l'exe garde l'icône de Godot et n'a pas de version.
+  Windows : `application/modify_resources=true`, sinon l'exe garde l'icône de Godot et n'a pas de version ; icône de
+  l'exe : `application/icon` = `logo/gruvalt_icon.ico` (16 à 256 px, tirée de `gruvalt_icon.png`, à régénérer si elle change).
   `include_filter = "data/*"` : un nouveau fichier lu par `FileAccess` hors de `data/` doit y être ajouté.
 
 ## Vocabulaire
 - **Pépites** : les petits carrés qui sortent des blocs. Classe `Fragment`.
 - **Collecteur** : la bouche d'aspiration qui vend les pépites.
 - **Inventaire** : réserve fixe de l'aspirateur plus le sac à dos (onglet « inventaire » du terminal) ; rempli et vidé
-  seulement par l'aspirateur (clic droit pour expulser ses pépites).
+  seulement par l'aspirateur (clic gauche pour expulser ses pépites, clic droit pour aspirer).
 - **Stockage personnel** : rempli par le collecteur de stockage (la poubelle à côté du terminal) ; les achats du terminal
   qui demandent des pépites (pioches) y puisent.
-- **Actions** : principale (`hit`, clic gauche) pour frapper, aspirer, cliquer un écran, enfoncer un bouton (ascenseur
-  compris) ; secondaire (`alt`, clic droit) pour expulser ; E pour utiliser et ramasser. Toutes réglables (souris ou clavier).
+- **Actions** : principale (`hit`, clic gauche) pour frapper, expulser, cliquer un écran, enfoncer un bouton (ascenseur
+  compris) ; secondaire (`alt`, clic droit) pour aspirer ; E pour utiliser et ramasser. Toutes réglables (souris ou clavier).
 - **Salles voisines** (`Neighbors`) : la même salle de chaque côté, devinée par les vitres sales ; son grand écran
   montre un autre joueur, le même toute la partie (`GameState.rivals`).
 - **Pépites** : jamais plus que `fragment_cap` dans le monde (les plus anciennes partent en poussière) ; elles ne
