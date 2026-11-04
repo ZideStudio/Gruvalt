@@ -98,8 +98,10 @@ func upgrade_value(id: String, lvl: int) -> float:
 	return upgrade(id).base + upgrade(id).per * lvl
 
 
+## Prix entier, arrondi vers le bas comme l'affichage (UiKit.money tronque) : le prix affiché est celui
+## payé (8 × 1,45² = 16,82 affiché 16 demandait 17). La marge absorbe l'erreur des flottants (28 899,999… → 28 900).
 func upgrade_cost(id: String, lvl: int) -> float:
-	return upgrade(id).cost * pow(upgrade(id).growth, lvl)
+	return floorf(upgrade(id).cost * pow(upgrade(id).growth, lvl) + 0.001)
 
 
 ## Tire un matériau dans la table de l'étage.
