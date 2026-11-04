@@ -1,6 +1,14 @@
+SHELL  := /bin/bash
 GODOT  := /Applications/Godot.app/Contents/MacOS/Godot
 BUTLER := /Users/jules/Downloads/butler-darwin-arm64/butler
-TARGET := zidestudio/gruvalt:windows
+GAME   := zidestudio/gruvalt
+
+PLATFORMS := \
+	"Windows|windows|Gruvalt.exe|windows" \
+	"Windows ARM64|windows-arm64|Gruvalt.exe|windows-arm64" \
+	"Linux|linux|Gruvalt.x86_64|linux" \
+	"Linux ARM64|linux-arm64|Gruvalt.arm64|linux-arm64" \
+	"macOS|macos|Gruvalt.zip|mac"
 
 .PHONY: build-and-deploy
 
@@ -25,6 +33,15 @@ build-and-deploy:
 	esac; \
 	sed -i '' "s/^config\/version=\".*\"$$/config\/version=\"$$new\"/" project.godot; \
 	echo "Nouvelle version : $$new"; \
-	rm -rf build/windows; mkdir -p build/windows; \
-	"$(GODOT)" --headless --path . --export-release "Windows" build/windows/Gruvalt.exe; \
-	"$(BUTLER)" push build/windows $(TARGET) --userversion $$new
+	for p in $(PLATFORMS); do \
+		IFS='|' read preset dir file channel <<< "$$p"; \
+		echo "== $$preset =="; \
+		rm -rf "build/$$dir"; mkdir -p "build/$$dir"; \
+		"$(GODOT)" --headless --path . --export-release "$$preset" "build/$$dir/$$file"; \
+		[ -f "build/$$dir/$$file" ] || { echo "Export $$preset échoué"; exit 1; }; \
+	done; \
+	for p in $(PLATFORMS); do \
+		IFS='|' read preset dir file channel <<< "$$p"; \
+		src="build/$$dir"; [ "$$channel" = mac ] && src="build/$$dir/$$file"; \
+		"$(BUTLER)" push "$$src" $(GAME):$$channel --userversion $$new; \
+	done
