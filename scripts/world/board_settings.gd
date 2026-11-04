@@ -12,7 +12,7 @@ const VOLUME := [0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.5
 const ACTIONS := {
 	"forward": "FORWARD", "back": "BACKWARD", "left": "LEFT", "right": "RIGHT",
 	"jump": "JUMP", "crouch": "CROUCH", "hit": "MAIN_ACTION", "alt": "SECONDARY_ACTION", "grab": "USE_PICK_UP",
-	"tool_1": "PICKAXE", "tool_2": "VACUUM", "toggle_hud": "TOGGLE_HUD",
+	"tool_1": "PICKAXE", "tool_2": "VACUUM", "toggle_hud": "TOGGLE_HUD", "fullscreen": "FULLSCREEN",
 }
 const CONFLICT := Color(1.0, 0.35, 0.3)
 const GRAPHICS := ["MEDIUM", "HIGH", "EPIC"]  # valeurs 0 à 2 du paramètre "graphics" (voir ArtStyle.QUALITY)

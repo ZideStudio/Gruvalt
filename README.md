@@ -27,6 +27,7 @@ Ouvrir le projet dans Godot, puis F5
 - Étages : grille 3×3 dès le -11 ; au -9, -8, -7 et -6, des blocs par-dessus (1, 3 en ligne, 5 en croix, 9) qui retombent quand on casse celui du dessous. Avant chaque largage, on est chassé de la grille ; les pépites sous un bloc qui tombe sont écrasées
 - Boss (-10) : il se lance en sortant de l'ascenseur (éteint pendant l'alerte) ; pas encore de combat : après le décompte, il est battu et donne de quoi payer le -9 (son prix s'affiche une fois le boss battu). Tout dépenser oblige à retourner au -11
 - H : cacher / afficher le HUD (réglable, aussi dans Paramètres → Interface)
+- F11 : plein écran / fenêtré (réglable, aussi dans Paramètres → Vidéo) ; fenêtré, l'image remplit toute la fenêtre
 - Échap : libérer la souris (clic pour la reprendre)
 - Menu : roue crantée en bas à droite du grand écran ; icône en bas à droite du menu pour sauvegarder et quitter
 - Sauvegardes (menu) : 3 emplacements solo, avec vignette de l'étage, argent et étage ; jouer, renommer (au clavier, Entrée pour valider), supprimer (deux clics). Sauvegarde automatique toutes les 5 min (réglable de 2 à 20 min)

@@ -13,7 +13,7 @@ const DEFAULTS := {
 	"crosshair": true, "hints": true, "hud": true, "autosave": 5, "keys": {},
 }
 const LANG_DIR := "res://data/lang/"
-const REBINDABLE := ["forward", "back", "left", "right", "jump", "crouch", "hit", "alt", "grab", "tool_1", "tool_2", "toggle_hud"]
+const REBINDABLE := ["forward", "back", "left", "right", "jump", "crouch", "hit", "alt", "grab", "tool_1", "tool_2", "toggle_hud", "fullscreen"]
 ## Mode de la fenêtre, lu par Godot avant de la créer (application/config/project_settings_override) : elle
 ## s'ouvre directement en plein écran ou agrandie, sans redimensionnement visible au démarrage.
 const WINDOW_CFG := "user://window.cfg"
@@ -44,6 +44,13 @@ func _ready() -> void:
 		data.language = _system_language()
 		save()
 	apply()
+
+
+## Plein écran (F11 par défaut, réglable) : bascule partout, même devant un écran ou un menu.
+func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("fullscreen"):
+		set_value("fullscreen", not get_value("fullscreen"))
+		get_viewport().set_input_as_handled()
 
 
 func get_value(key: String) -> Variant:

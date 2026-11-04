@@ -11,7 +11,7 @@ const INDEX_PATH := "user://saves.json"
 const SAVE_KEY := "zide-gruvalt-7f3c91ab"
 const KEYS := {
 	"forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "jump": KEY_SPACE,
-	"grab": KEY_E, "tool_1": KEY_1, "tool_2": KEY_2, "crouch": KEY_C, "toggle_hud": KEY_H,
+	"grab": KEY_E, "tool_1": KEY_1, "tool_2": KEY_2, "crouch": KEY_C, "toggle_hud": KEY_H, "fullscreen": KEY_F11,
 	"hit": -MOUSE_BUTTON_LEFT, "alt": -MOUSE_BUTTON_RIGHT,  # actions principale et secondaire
 	"debug_reset": KEY_F9, "console": KEY_QUOTELEFT,
 }
