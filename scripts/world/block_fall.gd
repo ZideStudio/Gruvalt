@@ -2,12 +2,16 @@ class_name BlockFall
 extends Node
 ## Chutes de blocs d'un étage (grille : Blocks), nœud de l'étage : il se fige et disparaît avec lui. Largage depuis l'extracteur : dès l'alerte, le joueur est repoussé
 ## hors de la grille et n'y revient qu'une fois les blocs posés. Le bloc du dessus retombe d'une case quand on
-## casse celui qui le porte, frappable pendant sa chute. Toute pépite prise sous un bloc qui tombe est écrasée.
+## casse celui qui le porte, frappable pendant sa chute. Toute pépite prise sous un bloc qui tombe est chassée
+## vers les murs.
 
 const SETTLE := 0.32  # chute d'un bloc du dessus sur une case (s)
 const PUSH := 7.0  # élan de l'expulsion hors de la grille (m/s)
 const HOP := 3.0  # petit saut qui l'accompagne (m/s)
 const BODY := 0.4  # rayon du joueur, marge comprise
+const FLING := Vector2(22.0, 30.0)  # vitesse des pépites écrasées, filées vers les murs (m/s)
+const FLING_UP := Vector2(4.0, 6.5)  # ... et vers le haut : en l'air jusqu'au mur ou presque
+const SPREAD := 0.6  # écart à la direction qui part du centre de la grille (rad)
 
 var b: Blocks
 var guard_until := 0.0  # le joueur est tenu hors de la grille jusqu'à cet instant (s, horloge du moteur)
@@ -40,11 +44,14 @@ func _landed(cells: Array) -> void:
 	sm.albedo_color.a = 0.0
 	if not w.elevator.riding:
 		w.player.shake(0.6)
+	var fresh := []  # tous les blocs du largage : les pépites écrasées les traversent, pas les autres
+	for i in cells:
+		fresh.append_array(b.views[i].filter(func(v): return is_instance_valid(v)))
 	for i in cells:
 		var c := b.cell_center(i)
 		var h := b.layers(i) * MineFloor.CELL
 		w.dust(w.level.to_global(c + Vector3.UP * 0.1), Color(0.5, 0.5, 0.5))
-		crush(c + Vector3.UP * h / 2, Vector3(0.5, h / 2, 0.5) * MineFloor.CELL)
+		crush(c + Vector3.UP * h / 2, Vector3(0.5, h / 2, 0.5) * MineFloor.CELL, fresh)
 		_eject(c, h)
 
 
@@ -59,23 +66,30 @@ func _settled(i: int) -> void:
 	var w := b.w
 	var c := b.cell_center(i)
 	w.dust(w.level.to_global(c + Vector3.UP * 0.1), MineFloor.GREY)
-	crush(c + Vector3.UP * 0.5 * MineFloor.CELL, Vector3.ONE * 0.5 * MineFloor.CELL)
+	crush(c + Vector3.UP * 0.5 * MineFloor.CELL, Vector3.ONE * 0.5 * MineFloor.CELL, [b.views[i][0]])
 	_eject(c, MineFloor.CELL)
 	if w.player.global_position.distance_to(w.level.to_global(c)) < 4.0:
 		w.player.shake(0.2)
 
 
-## Pépites dans la boîte (centre en coordonnées de l'étage, demi-tailles) : écrasées, en poussière.
-func crush(center: Vector3, half: Vector3) -> void:
+## Pépites dans la boîte (centre en coordonnées de l'étage, demi-tailles) : écrasées, elles traversent tout un
+## instant les blocs fresh (ceux qui viennent de tomber) et filent vers les murs, à l'opposé du centre de la grille
+## (celui de la salle).
+func crush(center: Vector3, half: Vector3, fresh: Array) -> void:
 	var w := b.w
 	var g := w.level.to_global(center)
+	var mid := w.level.global_position
 	for f in w.pool:
 		if not f.active or f in w.player.held:
 			continue
 		var d := f.global_position - g
 		if absf(d.x) < half.x + 0.05 and absf(d.y) < half.y + 0.05 and absf(d.z) < half.z + 0.05:
-			w.dust(f.global_position, Economy.color(f.mat))
-			f.deactivate()
+			var out := f.global_position - mid
+			out.y = 0.0
+			if out.length_squared() < 0.01:
+				out = Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
+			out = out.normalized().rotated(Vector3.UP, randf_range(-SPREAD, SPREAD))
+			f.fling(out * randf_range(FLING.x, FLING.y) + Vector3.UP * randf_range(FLING_UP.x, FLING_UP.y), fresh)
 
 
 ## Filet de sécurité : un joueur encore sous un bloc posé (colonne de hauteur h) est sorti par le bord le plus proche.

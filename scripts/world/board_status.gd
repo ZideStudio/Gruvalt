@@ -53,7 +53,7 @@ static func refresh(b: Board) -> void:
 	var title := b.tr("INVENTORY")
 	if mine:
 		title += "  %d/%d" % [GameState.bag_count(), GameState.bag_capacity()]
-	_panel(b, "bag", title, _counts(GameState.inventory) if mine else b.rival.get("bag", {}))
+	_panel(b, "vacuum", title, _counts(GameState.inventory) if mine else b.rival.get("bag", {}))
 
 
 static func _counts(d: Dictionary) -> Dictionary:

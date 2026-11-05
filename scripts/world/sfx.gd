@@ -1,0 +1,123 @@
+class_name Sfx
+extends Node3D
+## Bruitages (sounds/) : chargés à leur première lecture, joués par des lecteurs réutilisés, en 3D pour ce qui a une
+## place dans la salle, sans position sinon (interface). Les sons fréquents ont un débit plafonné (LIMIT). Les chocs
+## des pépites se devinent à leur vitesse qui change d'un coup : pas de suivi de contacts sur des centaines de corps.
+## Rien en headless : son pilote audio factice ne libère jamais les lectures (fuites signalées à la fermeture).
+
+const FILES := {
+	"bell": "elevator_bell.wav", "beep": "extractor_beep.wav", "upgrade": "upgrade.mp3", "clink": "nugget_clink.wav",
+	"whoosh": "whoosh.wav", "step": "tutorial_step.wav", "break": "block_break.wav", "pick": "nugget_clink.wav",
+	"hit_1": "pickaxe/hit_1.wav", "hit_2": "pickaxe/hit_2.wav", "hit_3": "pickaxe/hit_3.wav",
+	"hit_4": "pickaxe/hit_4.wav", "hit_5": "pickaxe/hit_5.wav", "doors": "elevator_doors.wav",
+	"hover": "ui_hover.mp3", "click": "ui_click.mp3", "full": "vacuum_full.wav",
+}
+const HITS := 5  # coups de pioche enregistrés (sounds/pickaxe)
+const POOL := 16  # lecteurs 3D
+const FLAT := 3  # lecteurs d'interface
+const LIMIT := {"clink": 0.035, "pick": 0.05, "whoosh": 0.07}  # écart minimal entre deux lectures (s)
+const IMPACT := 1.2  # saut de vitesse d'une pépite entre deux passages qui fait un choc (m/s)
+
+var w: MineFloor
+var _streams := {}
+var _players: Array[AudioStreamPlayer3D] = []
+var _flat: Array[AudioStreamPlayer] = []
+var _next := 0
+var _last := {}  # son -> instant de sa dernière lecture (s)
+var _tick := 0
+var _mute := DisplayServer.get_name() == "headless"
+
+
+func _init(world: MineFloor) -> void:
+	w = world
+
+
+func _ready() -> void:
+	for i in POOL:
+		var p := AudioStreamPlayer3D.new()
+		p.unit_size = 3.0
+		p.max_distance = 45.0
+		add_child(p)
+		_players.append(p)
+	for i in FLAT:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		_flat.append(p)
+
+
+func _exit_tree() -> void:
+	for p in _players:
+		p.stop()
+	for p in _flat:
+		p.stop()
+
+
+func _stream(id: String) -> AudioStream:
+	if not _streams.has(id):
+		_streams[id] = load("res://sounds/" + FILES[id])
+	return _streams[id]
+
+
+func _allowed(id: String) -> bool:
+	var gap: float = LIMIT.get(id, 0.0)
+	if gap <= 0.0:
+		return true
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - float(_last.get(id, -1.0)) < gap:
+		return false
+	_last[id] = now
+	return true
+
+
+## Son placé dans le monde ; db : volume, pitch : écart de hauteur tiré au hasard (± fraction).
+func at(id: String, pos: Vector3, db := 0.0, pitch := 0.0) -> void:
+	if _mute or not _allowed(id):
+		return
+	var p := _players[_next]  # tous occupés : le plus ancien cède sa place
+	for k in POOL:
+		if not _players[(_next + k) % POOL].playing:
+			p = _players[(_next + k) % POOL]
+			break
+	_next = (_players.find(p) + 1) % POOL
+	p.stream = _stream(id)
+	p.global_position = pos
+	p.volume_db = db
+	p.pitch_scale = 1.0 + randf_range(-pitch, pitch)
+	p.play()
+
+
+## Son d'interface, sans position.
+func ui(id: String, db := 0.0) -> void:
+	if _mute:
+		return
+	var p := _flat[0]
+	for f in _flat:
+		if not f.playing:
+			p = f
+			break
+	p.stream = _stream(id)
+	p.volume_db = db
+	p.play()
+
+
+## Coup de pioche n sur un bloc (1 au premier) : au-delà des coups enregistrés, le dernier.
+func hit(n: int, pos: Vector3) -> void:
+	at("hit_%d" % clampi(n, 1, HITS), pos, -3.0, 0.03)
+
+
+## Chocs des pépites, une frame physique sur deux : un saut de vitesse que ne leur imposent ni les mains, ni
+## l'aspirateur, ni un collecteur (entre elles, contre un mur, au sol). Discrets, plus forts pour un gros choc.
+func _physics_process(_delta: float) -> void:
+	_tick += 1
+	if _tick % 2 == 1:
+		return
+	var frame := Engine.get_physics_frames()
+	var held := w.player.held
+	for f in w.pool:
+		if not f.active:
+			continue
+		var v := f.linear_velocity
+		var dv := (v - f.last_v).length()
+		f.last_v = v
+		if dv > IMPACT and frame - f.towed > 3 and frame - f.claimed > 3 and frame - f.pulled > 3 and not f in held:
+			at("clink", f.global_position, clampf(-22.0 + dv * 1.5, -22.0, -6.0), 0.15)

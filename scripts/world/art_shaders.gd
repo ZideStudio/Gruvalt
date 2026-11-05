@@ -1,13 +1,10 @@
 class_name ArtShaders
 extends RefCounted
-## Sources des shaders de la DA (ArtStyle) : surface procédurale (béton, carrelage, tissu, métal, tôle ; aplat en
-## alpha) et post-traitement plein écran (vignette, aberration, grain).
+## Sources des shaders de la DA (ArtStyle) : surface procédurale (béton, carrelage, tissu, métal, tôle) et post-traitement plein écran (vignette, aberration, grain).
 
 const SURFACE := """
 shader_type spatial;
 
-uniform bool art = false;
-uniform vec3 flat_color : source_color = vec3(0.5);
 uniform bool use_vertex = false;
 uniform vec3 tint : source_color = vec3(0.63, 0.61, 0.56);
 uniform bool world_space = true;
@@ -73,62 +70,59 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = flat_color;
-	ROUGHNESS = 1.0;
-	if (art) {
-		vec3 an = abs(nrm);
-		bool vertical = an.y < 0.5;
-		// u le long de la face, v vers le haut (au sol et au plafond : x et z).
-		vec2 uv = vertical ? vec2(an.x > an.z ? pos.z : pos.x, pos.y) : pos.xz;
-		float shade = mix(0.85, 1.1, fbm(pos * 0.3));
-		float metal = metallic;
-		float rough = roughness;
-		if (pattern == 1) {
-			// Carrelage : une nuance par carreau, joints sombres.
-			shade *= mix(0.86, 1.06, hash(vec3(floor(uv / tile), 3.0)));
-			shade *= 1.0 - 0.55 * max(line(uv.x, tile), line(uv.y, tile));
-		} else if (pattern == 2) {
-			// Tissu : trame croisée discrète.
-			shade *= 0.94 + 0.06 * (noise(vec3(uv.x * 160.0, uv.y * 5.0, 1.0)) + noise(vec3(uv.x * 5.0, uv.y * 160.0, 2.0)) - 1.0);
-		} else if (pattern >= 3) {
-			if (pattern == 3) {
-				// Métal brossé.
-				shade *= 0.92 + 0.08 * noise(vec3(uv.x * 2.0, uv.y * 220.0, 4.0));
-			} else {
-				// Tôle larmée : reliefs allongés, orientés en alternance à ±45°.
-				vec2 cell = uv / 0.05;
-				vec2 f = fract(cell) - 0.5;
-				float a = mod(floor(cell.x) + floor(cell.y), 2.0) < 1.0 ? 0.785 : -0.785;
-				f = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * f;
-				shade *= 0.8 + 0.3 * (1.0 - smoothstep(0.1, 0.16, length(f * vec2(0.3, 1.0))));
-			}
-			// Rouille, qui rend le métal mat.
-			float r = rust * smoothstep(0.5, 0.68, fbm(pos * 3.0 + 7.0));
-			c = mix(tint, rust_color, r);
-			metal *= 1.0 - r;
-			rough = mix(rough, 1.0, r);
+	vec3 c = tint;
+	vec3 an = abs(nrm);
+	bool vertical = an.y < 0.5;
+	// u le long de la face, v vers le haut (au sol et au plafond : x et z).
+	vec2 uv = vertical ? vec2(an.x > an.z ? pos.z : pos.x, pos.y) : pos.xz;
+	float shade = mix(0.85, 1.1, fbm(pos * 0.3));
+	float metal = metallic;
+	float rough = roughness;
+	if (pattern == 1) {
+		// Carrelage : une nuance par carreau, joints sombres.
+		shade *= mix(0.86, 1.06, hash(vec3(floor(uv / tile), 3.0)));
+		shade *= 1.0 - 0.55 * max(line(uv.x, tile), line(uv.y, tile));
+	} else if (pattern == 2) {
+		// Tissu : trame croisée discrète.
+		shade *= 0.94 + 0.06 * (noise(vec3(uv.x * 160.0, uv.y * 5.0, 1.0)) + noise(vec3(uv.x * 5.0, uv.y * 160.0, 2.0)) - 1.0);
+	} else if (pattern >= 3) {
+		if (pattern == 3) {
+			// Métal brossé.
+			shade *= 0.92 + 0.08 * noise(vec3(uv.x * 2.0, uv.y * 220.0, 4.0));
+		} else {
+			// Tôle larmée : reliefs allongés, orientés en alternance à ±45°.
+			vec2 cell = uv / 0.05;
+			vec2 f = fract(cell) - 0.5;
+			float a = mod(floor(cell.x) + floor(cell.y), 2.0) < 1.0 ? 0.785 : -0.785;
+			f = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * f;
+			shade *= 0.8 + 0.3 * (1.0 - smoothstep(0.1, 0.16, length(f * vec2(0.3, 1.0))));
 		}
-		if (pattern < 3) {
-			c = tint;
-		}
-		// Stries de planches (roche), coulures sous les arêtes, trous de banche.
-		shade *= 1.0 - grain * 0.5 * noise(vec3(uv.x * 70.0, uv.y * 1.5, 3.7));
-		if (vertical) {
-			shade *= 1.0 - drips * 0.45 * smoothstep(0.5, 0.8, fbm(vec3(uv.x * 6.0, uv.y * 0.12, 9.0)));
-			if (holes > 0.0) {
-				float d = length((fract(uv / holes + 0.5) - 0.5) * holes);
-				shade *= 1.0 - 0.6 * (1.0 - smoothstep(0.015, 0.025, d));
-			}
-		}
-		// Taches d'humidité et piqûres sombres.
-		shade *= 1.0 - grime * 0.6 * smoothstep(0.45, 0.8, fbm(pos * vec3(1.1, 0.3, 1.1)));
-		shade *= 1.0 - grime * 0.3 * smoothstep(0.6, 0.75, fbm(pos * 4.0 + 5.0));
-		c *= shade;
-		float m = moss * smoothstep(0.4, 0.9, nrm.y) * smoothstep(0.42, 0.58, fbm(pos * 1.7 + 11.0));
-		c = mix(c, moss_color * (0.7 + 0.6 * noise(pos * 25.0)), m);
-		ROUGHNESS = rough;
-		METALLIC = metal;
+		// Rouille, qui rend le métal mat.
+		float r = rust * smoothstep(0.5, 0.68, fbm(pos * 3.0 + 7.0));
+		c = mix(tint, rust_color, r);
+		metal *= 1.0 - r;
+		rough = mix(rough, 1.0, r);
 	}
+	if (pattern < 3) {
+		c = tint;
+	}
+	// Stries de planches (roche), coulures sous les arêtes, trous de banche.
+	shade *= 1.0 - grain * 0.5 * noise(vec3(uv.x * 70.0, uv.y * 1.5, 3.7));
+	if (vertical) {
+		shade *= 1.0 - drips * 0.45 * smoothstep(0.5, 0.8, fbm(vec3(uv.x * 6.0, uv.y * 0.12, 9.0)));
+		if (holes > 0.0) {
+			float d = length((fract(uv / holes + 0.5) - 0.5) * holes);
+			shade *= 1.0 - 0.6 * (1.0 - smoothstep(0.015, 0.025, d));
+		}
+	}
+	// Taches d'humidité et piqûres sombres.
+	shade *= 1.0 - grime * 0.6 * smoothstep(0.45, 0.8, fbm(pos * vec3(1.1, 0.3, 1.1)));
+	shade *= 1.0 - grime * 0.3 * smoothstep(0.6, 0.75, fbm(pos * 4.0 + 5.0));
+	c *= shade;
+	float m = moss * smoothstep(0.4, 0.9, nrm.y) * smoothstep(0.42, 0.58, fbm(pos * 1.7 + 11.0));
+	c = mix(c, moss_color * (0.7 + 0.6 * noise(pos * 25.0)), m);
+	ROUGHNESS = rough;
+	METALLIC = metal;
 	if (use_vertex) {
 		c *= COLOR.rgb;
 	}
@@ -137,16 +131,12 @@ void fragment() {
 
 void light() {
 	float ndl = max(dot(NORMAL, LIGHT), 0.0);
-	if (art) {
-		// Lumière douce, sans paliers (ils dessinaient des anneaux autour des lampes) : la courbe relève les
-		// pénombres comme avant mais s'éteint en douceur au bord de la portée.
-		float l = ndl * ATTENUATION;
-		DIFFUSE_LIGHT += l * 1.25 / (l + 0.25) * LIGHT_COLOR / PI;
-		float s = pow(max(dot(NORMAL, normalize(VIEW + LIGHT)), 0.0), 40.0) * l;
-		SPECULAR_LIGHT += s * (1.0 - ROUGHNESS) * LIGHT_COLOR / PI;
-	} else {
-		DIFFUSE_LIGHT += ndl * ATTENUATION * LIGHT_COLOR / PI;
-	}
+	// Lumière douce, sans paliers (ils dessinaient des anneaux autour des lampes) : la courbe relève les
+	// pénombres comme avant mais s'éteint en douceur au bord de la portée.
+	float l = ndl * ATTENUATION;
+	DIFFUSE_LIGHT += l * 1.25 / (l + 0.25) * LIGHT_COLOR / PI;
+	float s = pow(max(dot(NORMAL, normalize(VIEW + LIGHT)), 0.0), 40.0) * l;
+	SPECULAR_LIGHT += s * (1.0 - ROUGHNESS) * LIGHT_COLOR / PI;
 }
 """
 

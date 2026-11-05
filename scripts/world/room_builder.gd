@@ -66,6 +66,7 @@ static func room(w: MineFloor, f: int, n: int, r: float, open := false, skip := 
 	call.set_meta("out", Vector3.BACK)
 	if w.rival.is_empty():
 		w.call_button = call
+	_exit_sign(w, r)
 	# Au-dessus de la grille, l'extracteur (construit avec l'étage complet, pas avec les coques).
 	var fill := OmniLight3D.new()
 	fill.position = Vector3(0, MineFloor.HEIGHT - 1, r - 2)
@@ -76,6 +77,25 @@ static func room(w: MineFloor, f: int, n: int, r: float, open := false, skip := 
 	strips(w, Extractor.reach(f, n, r), r, Economy.is_boss(f))
 	if w.rival.is_empty() and w.rig.has("strip_lights"):  # l'alerte du boss colore aussi l'éclairage d'ensemble
 		w.rig.strip_lights.append(fill)
+
+
+## Panneau « EXIT » au-dessus des portes palières, vert et blanc : il luit par son émission (le bloom), sans lampe.
+static func _exit_sign(w: MineFloor, r: float) -> void:
+	var sign := Node3D.new()
+	sign.position = Vector3(0, Elevator.DOOR_H + 0.6, -r + 0.07)  # centré sur la porte, seulement penché
+	sign.rotation = Vector3(0.04, -0.02, 0.03)
+	w.level.add_child(sign)
+	w.box(sign, Vector3(0.96, 0.36, 0.08), Vector3.ZERO, w.material(Color(0.04, 0.6, 0.24), true))
+	w.box(sign, Vector3(0.84, 0.25, 0.01), Vector3(0, 0, 0.042), w.material(Color(0.02, 0.42, 0.16), true))
+	var l := Label3D.new()
+	l.text = w.tr("EXIT_SIGN")
+	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	l.font = UiKit.TEXT_FONT
+	l.font_size = UiKit.size(64)
+	l.pixel_size = 0.0042
+	l.outline_size = 0
+	l.position.z = 0.05
+	sign.add_child(l)
 
 
 ## Pavé du compartiment d'acheminement : calque sombre, seule sa lampe l'éclaire.
@@ -164,7 +184,6 @@ static func window(w: MineFloor, pos: Vector3, width := 2.8, clear := true) -> v
 ## à la même place de l'autre côté, contre le mur du collecteur (-x).
 static func furniture(w: MineFloor, r: float) -> void:
 	var iron := w.surface("iron", Color(0.2, 0.2, 0.22))
-	var steel := w.surface("steel", Color(0.6, 0.62, 0.65))
 	# Imperfections voulues : rien n'est tout à fait droit ni collé au mur.
 	var bed := Node3D.new()
 	bed.position = Vector3(r - 1.12, 0, r - 2.26)

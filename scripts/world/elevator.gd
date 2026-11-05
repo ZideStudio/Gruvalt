@@ -23,6 +23,7 @@ const DOOR_H := 2.5
 const CABIN_Z := -0.55 - HALF.z  # centre de la cabine ; le mur de l'étage occupe z ∈ [-0.5, 0]
 const SHAFT_X := HALF.x + 0.075  # demi-largeur intérieure de la gaine
 const CLOSE_DELAY := 5.0
+const BELL := 3.0  # du carillon d'arrivée (ElevatorSound.EARLY avant l'arrêt) à l'ouverture des portes (s)
 const ARRIVAL_OPEN_CHANCE := 0.9
 const BUTTON_OPEN_CHANCE := 0.99
 const HINTS := {"call": "CALL_ELEVATOR", "open": "OPEN_DOORS", "close": "CLOSE_DOORS", "alarm": "EMERGENCY_CALL"}
@@ -31,6 +32,7 @@ var world: MineFloor
 var cabin := Node3D.new()
 var lamp := OmniLight3D.new()
 var purge: CabinPurge  # avale les pépites de la cabine avant chaque trajet
+var sound: ElevatorSound  # musique d'attente, carillon, portes
 var fixture_mat := StandardMaterial3D.new()  # plafonnier, qui s'allume comme la lampe
 var glass := []  # panneaux vitrés (meta closed_x / open_x)
 var outer := []  # battants de la porte palière de l'étage courant
@@ -71,6 +73,8 @@ func setup(w: MineFloor) -> void:
 	add_child(cabin)
 	ElevatorCabin.build(self, w)
 	purge = CabinPurge.new(self, w)
+	sound = ElevatorSound.new(self)
+	cabin.add_child(sound)
 
 
 ## Place la cabine, portes fermées, à l'étage de hauteur y.
@@ -111,6 +115,7 @@ func lift(duration: float, delay: float) -> void:
 	_duration = duration
 	_ride_t = -delay
 	moving = true
+	sound.ride()
 
 
 ## Porte refermée, joueur dehors : l'objectif de l'étage se dévoile.
@@ -122,6 +127,8 @@ func _closed_behind() -> void:
 
 ## Portes à amount (0 fermées, 1 ouvertes).
 func _set_doors(amount: float, duration := 0.6) -> Tween:
+	if amount > 0.5 and not is_open:
+		sound.opened()
 	is_open = amount > 0.5
 	_close_timer = CLOSE_DELAY
 	var t := create_tween().set_parallel()
@@ -137,6 +144,7 @@ func _try_open(chance: float) -> void:
 		_set_doors(1.0)
 		return
 	_orange = 0.8
+	sound.stuck()
 	await _set_doors(0.15, 0.15).finished
 	_set_doors(0.0, 0.12)
 
@@ -238,6 +246,7 @@ func _ride(target: int, price: float) -> void:
 	_duration = absf(_target_y - _from_y) / SPEED
 	_ride_t = 0.0
 	moving = true
+	sound.ride()
 
 
 func _arrive() -> void:
@@ -249,8 +258,15 @@ func _arrive() -> void:
 		world.finish_ride()
 	_message_time = 0.0
 	riding = false
-	_try_open(1.0 if _rising else ARRIVAL_OPEN_CHANCE)
+	var chance := 1.0 if _rising else ARRIVAL_OPEN_CHANCE
 	_rising = false
+	get_tree().create_timer(BELL - ElevatorSound.EARLY, false).timeout.connect(_open_after_bell.bind(chance))
+
+
+## Après le carillon ; un bouton a pu ouvrir entre-temps, ou un départ garder la porte fermée.
+func _open_after_bell(chance: float) -> void:
+	if not riding and not is_open:
+		_try_open(chance)
 
 
 ## Étages traversés : leur coque n'existe que tant que la cabine en est proche.
@@ -282,6 +298,7 @@ func _physics_process(delta: float) -> void:
 		if carried:
 			world.player.global_position.y += dy
 		_stream_shells()
+		sound.tick(_duration + BOUNCE - _ride_t)
 		if _ride_t >= _duration + BOUNCE:
 			_arrive()
 		return

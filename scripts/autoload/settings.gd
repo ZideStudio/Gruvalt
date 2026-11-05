@@ -9,8 +9,8 @@ signal changed
 const PATH := "user://settings.json"
 const DEFAULTS := {
 	"language": "en", "sensitivity": 1.0, "invert_x": false, "invert_y": false, "fov": 75, "shake": true, "scroll_tools": true,
-	"fullscreen": true, "vsync": true, "max_fps": 60, "brightness": 1.0, "graphics": 2, "volume": 0.3,
-	"crosshair": true, "hints": true, "hud": true, "autosave": 5, "keys": {},
+	"fullscreen": true, "vsync": true, "max_fps": 60, "brightness": 1.0, "graphics": 1, "volume": 0.3, "music": 0.5,
+	"crosshair": true, "hints": true, "hud": true, "aberration": true, "autosave": 5, "keys": {},
 }
 const LANG_DIR := "res://data/lang/"
 const REBINDABLE := ["forward", "back", "left", "right", "jump", "crouch", "hit", "alt", "grab", "tool_1", "tool_2", "toggle_hud", "fullscreen"]

@@ -88,6 +88,7 @@ func _start() -> void:
 	phase = Phase.TITLE
 	t = 0.0
 	w.elevator.set_powered(false)
+	w.music.boss = true  # un morceau de boss, au hasard, pendant le décompte
 	var rig := w.rig
 	if rig.has("strip"):
 		_base.strip = rig.strip.emission
@@ -138,6 +139,7 @@ func _lights(c: Variant) -> void:
 
 func _finish() -> void:
 	phase = Phase.DONE
+	w.music.boss = false
 	_lights(null)
 	w.board.leds(false)
 	var before := GameState.money
@@ -149,5 +151,6 @@ func _finish() -> void:
 
 ## Étage reconstruit pendant l'alerte (console, sauvegarde changée) : l'ascenseur revient sous tension.
 func _exit_tree() -> void:
+	w.music.boss = false
 	if phase != Phase.WAIT and phase != Phase.DONE:
 		w.elevator.set_powered(true, false)

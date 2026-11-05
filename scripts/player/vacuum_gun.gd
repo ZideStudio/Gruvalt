@@ -1,19 +1,35 @@
 class_name VacuumGun
 extends Node3D
-## Aspirateur en main (le « pistorateur » à l'écran) : corps ardoise à bande orange, réservoir vitré où l'on voit
-## l'inventaire se remplir (une pépite pour chaque dixième de la capacité, à ses couleurs), buse cerclée de laiton
-## qui s'évase, voyant vert qui s'allume en aspirant. Clic gauche maintenu : aspire les pépites du cône vers
-## l'inventaire ; clic droit : en expulse une tirée au hasard, avec un petit recul. Seul moyen de le vider.
+## Aspirateur en main (l'« aspistoler » à l'écran) : corps ardoise à bande orange, réservoir vitré où l'on voit
+## l'inventaire se remplir (une pépite pour chaque dixième de la capacité, à ses couleurs), jauge de LED sur le flanc
+## (remplissage de l'aspirateur et du sac à dos), buse cerclée de laiton qui s'évase, voyant vert qui s'allume en
+## aspirant. Action secondaire maintenue : aspire les pépites du cône, autant qu'il reste de place (les plus proches ;
+## les autres frémissent à peine) ; action principale : en expulse une tirée au hasard, de la buse vers le réticule,
+## avec un petit recul. Seul moyen de le vider. Sons : moteur qui démarre, tourne en boucle, puis s'éteint (au
+## relâchement ou sac plein) ; un « pop » par pépite expulsée, dans l'ordre (1 à POPS, puis de nouveau 1).
 
 const CONE := 0.8  # cosinus du demi-angle d'aspiration (~37°)
 const SLOTS := 10  # pépites visibles dans le réservoir, sac plein
 const REST := Vector3(0.3, -0.3, -0.45)
+const GAUGE := 6  # LED de la jauge, sur le flanc tourné vers le joueur
+const TIP := Vector3(0, 0, -0.33)  # bout du pavillon, dans le repère de la buse
+const POPS := 11  # sons d'expulsion (sounds/vacuum_pop)
+const LOOP_FROM := 3.0  # vacuum_on.wav : démarrage du moteur, puis boucle jusqu'au bout (s)
 
 var p: Player
 var tank: Array[MeshInstance3D] = []
+var gauge: Array[MeshInstance3D] = []
 var nozzle := Node3D.new()
 var lamp := StandardMaterial3D.new()
 var _sucking := 0.0  # aspiration récente (vibration, voyant)
+var _motor := AudioStreamPlayer3D.new()  # démarrage puis boucle
+var _motor_off := AudioStreamPlayer3D.new()  # extinction
+var _humming := false
+var _zapped := false  # « sac plein » déjà signalé pendant cet appui
+var _pops: Array[AudioStream] = []
+var _pop := 0  # dernier pop joué
+var _popper := AudioStreamPlayer3D.new()  # polyphonique : les pops se chevauchent à pleine cadence
+var _mute := DisplayServer.get_name() == "headless"  # voir Sfx
 
 
 func build(player: Player) -> void:
@@ -60,6 +76,13 @@ func build(player: Player) -> void:
 	led.material_override = lamp
 	led.position = Vector3(0.066, 0.0, -0.06)
 	add_child(led)
+	for i in GAUGE:  # de l'arrière vers la buse
+		var g := MeshInstance3D.new()
+		g.mesh = Shapes.rounded_box(Vector3(0.006, 0.014, 0.022))
+		g.position = Vector3(-0.067, -0.025, 0.11 - i * 0.034)
+		add_child(g)
+		gauge.append(g)
+	_sounds()
 	GameState.items_changed.connect(_fill_tank)
 	GameState.money_changed.connect(_fill_tank)  # un achat peut agrandir l'inventaire
 	_fill_tank()
@@ -88,24 +111,42 @@ func _tube(back: float, front: float, length: float, pos: Vector3, mat: Material
 	parent.add_child(mi)
 
 
-## Clic gauche maintenu : attire les pépites du cône, les range dans le sac à bout de buse.
+## Action secondaire maintenue : attire les pépites du cône, les range dans le sac à bout de buse. Seules les plus
+## proches, autant qu'il reste de place, viennent : plein, il ne soulève plus toute la salle.
 func suck() -> void:
 	_sucking = 0.12
 	var fwd := -p.cam.global_basis.z
 	var tip := p.cam.global_position + fwd * 0.5
 	var reach := GameState.value("range")
 	var pull := GameState.value("suction")
+	var room := GameState.bag_capacity() - GameState.bag_count()
+	var cone := []  # [distance, pépite]
 	for f in p.world.pool:
 		if not f.active or f in p.held:
 			continue
 		var to := tip - f.global_position
 		var d := to.length()
-		if d < 0.5:
+		if d < 0.5 or (d < reach and fwd.dot(-to / d) > CONE):
+			cone.append([d, f])
+	if cone.size() > room:
+		cone.sort_custom(func(a, b): return a[0] < b[0])
+	for k in cone.size():
+		var f: Fragment = cone[k][1]
+		if k >= room:
+			_jiggle(f)
+		elif cone[k][0] < 0.5:
 			if GameState.store(f.mat, f.value):
+				p.world.sfx.at("pick", f.global_position, -10.0, 0.15)
 				f.deactivate()
-		elif d < reach and fwd.dot(-to / d) > CONE:
-			f.linear_velocity = to / d * pull
+		else:
+			f.linear_velocity = (tip - f.global_position).normalized() * pull
 			f.claimed = Engine.get_physics_frames()  # le collecteur la laisse à l'aspirateur
+
+
+## Pépite sans place dans le sac : un frémissement de temps en temps, sans venir.
+static func _jiggle(f: Fragment) -> void:
+	if randf() < 0.06 and f.linear_velocity.length_squared() < 0.05:
+		f.linear_velocity += Vector3(randf_range(-0.3, 0.3), randf_range(0.4, 0.8), randf_range(-0.3, 0.3))
 
 
 ## Clic droit : expulse une pépite tirée au hasard dans le sac.
@@ -120,8 +161,18 @@ func expel() -> void:
 		if r < 0:
 			m = k
 			break
-	var fwd := -p.cam.global_basis.z
-	p.world.spawn_fragment(m, GameState.take(m), p.cam.global_position + fwd * 0.7, fwd * Player.THROW + p.velocity * 0.5)
+	# Elle sort de la buse, à droite, et file vers ce que vise le réticule (tout droit si c'est trop près).
+	var cam := p.cam
+	var fwd := -cam.global_basis.z
+	var muzzle := nozzle.to_global(TIP)
+	var q := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position + fwd * 40.0, 1)
+	var hit := p.get_world_3d().direct_space_state.intersect_ray(q)
+	var aim: Vector3 = hit.position if hit and cam.global_position.distance_to(hit.position) > 1.2 else cam.global_position + fwd * 40.0
+	var dir := (aim - muzzle).normalized()
+	p.world.spawn_fragment(m, GameState.take(m), muzzle, dir * Player.THROW + p.velocity * 0.5)
+	_pop = _pop % POPS + 1
+	if not _mute:
+		(_popper.get_stream_playback() as AudioStreamPlaybackPolyphonic).play_stream(_pops[_pop - 1], 0.0, -4.0)
 	position = REST + Vector3(0, 0.01, 0.035)
 	create_tween().tween_property(self, "position", REST, 0.12)
 
@@ -131,6 +182,39 @@ func _process(delta: float) -> void:
 	var on := _sucking > 0.0
 	nozzle.position.x = randf_range(-0.003, 0.003) if on else 0.0
 	lamp.emission_energy_multiplier = 3.0 if on else 0.4
+	var full := GameState.bag_count() >= GameState.bag_capacity()
+	if on and full and not _zapped:  # plein en aspirant, ou aspiration lancée sac plein : un petit « zap »
+		p.world.sfx.at("full", global_position, -6.0)
+	_zapped = on and full
+	var hum := on and not full
+	if hum != _humming and not _mute:
+		_humming = hum
+		if hum:
+			_motor_off.stop()
+			_motor.play()
+		else:
+			_motor.stop()
+			_motor_off.play()
+
+
+func _sounds() -> void:
+	var on: AudioStreamWAV = load("res://sounds/vacuum_on.wav")
+	on.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	on.loop_begin = int(LOOP_FROM * on.mix_rate)
+	on.loop_end = int(on.get_length() * on.mix_rate) - 1
+	_motor.stream = on
+	_motor_off.stream = load("res://sounds/vacuum_off.wav")
+	for k in POPS:
+		_pops.append(load("res://sounds/vacuum_pop/pop_%d.wav" % (k + 1)))
+	var poly := AudioStreamPolyphonic.new()
+	poly.polyphony = 8
+	_popper.stream = poly
+	for a in [_motor, _motor_off, _popper]:
+		a.unit_size = 1.5
+		a.volume_db = -8.0 if a != _popper else 0.0
+		add_child(a)
+	if not _mute:
+		_popper.play()
 
 
 ## Réservoir : autant de pépites que de dixièmes de l'inventaire remplis, dans les couleurs de son contenu.
@@ -139,7 +223,14 @@ func _fill_tank() -> void:
 	for m in GameState.order(GameState.inventory):
 		for k in GameState.count(m):
 			colors.append(Economy.color(m))
-	var shown := mini(SLOTS, ceili(SLOTS * float(colors.size()) / maxi(GameState.bag_capacity(), 1)))
+	var fill := float(colors.size()) / maxi(GameState.bag_capacity(), 1)
+	var shown := mini(SLOTS, ceili(SLOTS * fill))
+	var lit := ceili(fill * GAUGE)  # une LED dès la première pépite ; plein : toutes rouges
+	for i in GAUGE:
+		var c := Color(0.3, 1.0, 0.4) if i < GAUGE * 0.5 else Color(1.0, 0.7, 0.15) if i < GAUGE - 1 else Color(1.0, 0.15, 0.1)
+		if fill >= 1.0:
+			c = Color(1.0, 0.15, 0.1)
+		gauge[i].material_override = p.world.material(c, true) if i < lit else p.world.material(Color(0.07, 0.08, 0.09))
 	for i in SLOTS:
 		tank[i].visible = i < shown
 		if i < shown:

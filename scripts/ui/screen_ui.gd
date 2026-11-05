@@ -36,6 +36,7 @@ var focused := false
 var focus_size := Vector2.ZERO  # zone centrale (m) cadrée exactement en vue écran ; nulle = tout l'écran, avec marge
 var key_handler := Callable()  # en focus : reçoit touches et clics d'abord (hors molette) ; true s'il les garde
 var _player: Player
+var _hovered: BaseButton  # bouton actif sous le curseur : un son quand il change, un autre au clic
 var _uv := Vector2(-1, -1)
 var _cam_rest: Transform3D
 
@@ -151,12 +152,15 @@ func _move(uv: Vector2) -> void:
 	motion.position = uv * Vector2(vp.size)
 	motion.global_position = motion.position
 	vp.push_input(motion)
+	_hover_sound()
 
 
 ## Clic au point visé par le réticule.
 func click() -> void:
 	if not _inside():
 		return
+	if _hovered:
+		_sfx("click", -8.0)
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT
@@ -168,13 +172,31 @@ func click() -> void:
 
 ## Vrai si le curseur est sur un bouton actif.
 func hovering_clickable() -> bool:
+	return _button() != null
+
+
+func _button() -> BaseButton:
 	if not _inside():
-		return false
+		return null
 	var p := _uv * Vector2(vp.size)
 	for b in root.find_children("*", "BaseButton", true, false):
 		if b.is_visible_in_tree() and not b.disabled and b.get_global_rect().has_point(p):
-			return true
-	return false
+			return b
+	return null
+
+
+func _hover_sound() -> void:
+	var b := _button()
+	if b != _hovered:
+		_hovered = b
+		if b:
+			_sfx("hover", -14.0)
+
+
+func _sfx(id: String, db: float) -> void:
+	var w := get_tree().current_scene as MineFloor
+	if w:
+		w.sfx.ui(id, db)
 
 
 func focus(player: Player) -> void:
@@ -228,4 +250,8 @@ func _input(e: InputEvent) -> void:
 		ev.position = _uv * Vector2(vp.size)
 		ev.global_position = ev.position
 		vp.push_input(ev)
+		if ev is InputEventMouseMotion:
+			_hover_sound()
+		elif ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and _hovered:
+			_sfx("click", -8.0)
 		get_viewport().set_input_as_handled()

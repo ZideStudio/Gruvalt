@@ -37,10 +37,19 @@ func _init(world: MineFloor, n: int) -> void:
 
 
 ## Centre d'une cellule au sol, en coordonnées de l'étage.
-@warning_ignore("integer_division")
 func cell_center(i: int) -> Vector3:
 	var n := field.size
-	return Vector3((i % n - (n - 1) / 2.0) * MineFloor.CELL, 0.0, (i / n - (n - 1) / 2.0) * MineFloor.CELL)
+	return Vector3((i % n - (n - 1) / 2.0) * MineFloor.CELL, 0.0, (floori(float(i) / n) - (n - 1) / 2.0) * MineFloor.CELL)
+
+
+## Pépites endormies au-dessus de la cellule i (le moteur ne les réveille pas quand leur appui disparaît) : sans
+## cela, elles restent en l'air sur un bloc cassé ou sur celui qui retombe.
+func wake(i: int) -> void:
+	var c := w.level.to_global(cell_center(i))
+	var half := MineFloor.CELL * 0.75
+	for f in w.pool:
+		if f.active and f.sleeping and absf(f.global_position.x - c.x) < half and absf(f.global_position.z - c.z) < half:
+			f.sleeping = false
 
 
 ## Nombre de blocs empilés sur la cellule i à chaque largage.
@@ -68,7 +77,6 @@ func drop(cells: Array) -> void:
 ## Bloc de roche grise, toujours entier, d'un seul matériau : de petits carrés de ce matériau dépassent de ses
 ## faces (pas dessous, ni dessus quand un bloc l'y recouvre), placés et tournés au hasard. Ce sont exactement les
 ## pépites qui tomberont, 5 à 9.
-@warning_ignore("integer_division")
 func _block_body(i: int, s: int) -> StaticBody3D:
 	var size := MineFloor.CELL
 	var nub := MineFloor.NUB
@@ -78,7 +86,7 @@ func _block_body(i: int, s: int) -> StaticBody3D:
 	var faces := [0, 1, 4, 5] if s == 0 and layers(i) > 1 else [0, 1, 3, 4, 5]
 	for t in w.rng.randi_range(5, 9):
 		var face: int = faces.pick_random()
-		var axis: int = face / 2
+		var axis := floori(face / 2.0)
 		var pos := Vector3.ZERO
 		pos[axis] = (size / 2 - w.rng.randf() * nub * 0.4) * (1.0 if face % 2 == 1 else -1.0)
 		pos[(axis + 1) % 3] = w.rng.randf_range(-0.5, 0.5) * size
@@ -127,6 +135,7 @@ func hit(body: Node3D, point: Vector3) -> void:
 	if b == null:
 		return
 	w.dust(point, MineFloor.GREY)
+	w.sfx.hit(int(b.hits) + 1, point)  # coups 1, 2, 3… dans l'ordre, à chaque bloc
 	var needed := Economy.hits_needed(b.mat, GameState.pickaxe)
 	if field.hit(i, s, needed):
 		_break(i, s, body, b.loot)
@@ -147,7 +156,10 @@ func _break(i: int, s: int, body: Node3D, loot: Array) -> void:
 		var vel := (pos - body.global_position).normalized() * 2.0 + Vector3.UP * 2.0
 		w.spawn_fragment(m, Economy.fragment_value(m, w.level_floor), pos, vel)
 	BlockDamage.shatter(w, body)
+	w.sfx.at("break", body.global_position, -9.0, 0.08)
 	body.free()
+	wake(i)
+	GameState.happened.emit("break")
 	w.player.shake(0.2)
 	if field.settle(i):
 		var above: Node3D = views[i][1]

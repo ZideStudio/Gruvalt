@@ -148,6 +148,8 @@ func _on_body_entered(body: Node3D) -> void:
 		return
 	f.active = false
 	GameState.deposit(f.mat, f.value)
+	GameState.happened.emit("store")
+	world.sfx.at("whoosh", f.global_position, -14.0, 0.1)
 	world.dust(f.global_position, Economy.color(f.mat))
 	f.call_deferred("deactivate")
 	_glow = 0.25

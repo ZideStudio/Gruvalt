@@ -94,18 +94,15 @@ static func build(b: Board, parent: Control) -> void:
 				btn.disabled = int(Settings.get_value("max_fps")) == n
 			_row(rows, b.tr("FPS_LIMIT"), fps)
 			_row(rows, b.tr("BRIGHTNESS"), _stepper("brightness", 0.1, 0.5, 1.5, "%.1f"))
-			# Graphismes : bloqués en mode alpha (aplats, sans effets).
 			var quality := HBoxContainer.new()
-			var locked: bool = b.world.look.alpha
 			for q in GRAPHICS.size():
 				var btn := _small(quality, b.tr(GRAPHICS[q]), Settings.set_value.bind("graphics", q), 76)
-				btn.disabled = locked or int(Settings.get_value("graphics")) == q
+				btn.disabled = int(Settings.get_value("graphics")) == q
 			_row(rows, b.tr("GRAPHICS"), quality)
-			if locked:
-				UiKit.label(rows, b.tr("LOCKED_IN_ALPHA"), SMALL, UiKit.DIM).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			_row(rows, b.tr("CHROMATIC_ABERRATION"), _toggle(b, "aberration"))
 		"SOUND":
 			_row(rows, b.tr("MASTER_VOLUME"), _slider(b, "volume", VOLUME, "%d%%", 100.0))
-			UiKit.label(rows, b.tr("NO_SOUNDS_YET"), SMALL, UiKit.DIM)
+			_row(rows, b.tr("MUSIC_VOLUME"), _slider(b, "music", VOLUME, "%d%%", 100.0))
 		"CONTROLS":
 			var uses := {}  # code -> nombre d'actions qui l'utilisent
 			for action in ACTIONS:

@@ -37,7 +37,9 @@ var board: Board  # grand écran de la salle (pas des voisines)
 var call_button: StaticBody3D  # bouton d'appel de la porte palière, éteint quand l'ascenseur est hors tension
 ## Lumières de la salle qui changent de couleur pendant un boss (bandeaux du plafond, balisage au sol).
 var rig := {}
-var look := Look.new(self)  # mode alpha ou jeu complet : matériaux, détails, environnement
+var look := Look.new(self)  # rendu : matériaux, détails, environnement
+var sfx := Sfx.new(self)  # bruitages
+var music := Music.new(self)
 ## Pendant la construction d'une salle voisine (Neighbors) : son joueur (nom, argent, sac, côté du mur commun).
 ## Les postes s'y construisent en simple décor : rien ne tourne, peu de lumières.
 var rival := {}
@@ -49,7 +51,6 @@ var _shapes := {}
 
 func _ready() -> void:
 	add_child(LoadingScreen.new())  # le monde reste en pause derrière le logo le temps du chargement
-	look.alpha = Look.initial_alpha()  # ici et pas à l'initialisation : les paramètres sont alors chargés
 	Settings.changed.connect(look.refresh)
 	rng.randomize()
 	ArtStyle.build_environment(self)
@@ -64,7 +65,9 @@ func _ready() -> void:
 	var console := AdminConsole.new()  # console de développement (² ou F1), gardée dans les versions exportées
 	console.world = self
 	add_child(console)
+	add_child(sfx)  # avant l'étage : sa construction fait déjà du bruit (largage)
 	build_level(GameState.floor_num)
+	add_child(music)  # après l'étage : elle lit la salle et le joueur
 	look.apply()
 
 
@@ -112,7 +115,7 @@ func material(c: Color, glow := false, dark := false) -> StandardMaterial3D:
 	return look.material(c, glow, dark)
 
 
-## Surface texturée hors alpha (voir Look et ArtStyle.SURFACES) ; dark : sans lumière ambiante (compartiment).
+## Surface texturée (voir Look et ArtStyle.SURFACES) ; dark : sans lumière ambiante (compartiment).
 func surface(kind: String, c: Color, vertex := false, dark := false) -> ShaderMaterial:
 	return look.surface(kind, c, vertex, dark)
 
@@ -193,9 +196,11 @@ func build_level(f: int, keep := false) -> void:
 		player.global_position = Vector3(0, level.position.y + 0.1, Elevator.CABIN_Z - Elevator.HALF.z + 0.58)
 		player.rotation = Vector3(0, PI, 0)
 		if GameState.intro and f == int(Economy.data.floor_min):
-			level.add_child(Tutorial.new(self))  # nouvelle partie : montée depuis le -14, puis cinématique
+			level.add_child(Tutorial.new(self))  # nouvelle partie : montée depuis le -14, puis objectifs
 		else:
 			elevator.intro()
+			if GameState.tutorial < Tutorial.STEPS.size():
+				level.add_child(Tutorial.new(self))  # tutoriel repris à son étape
 		player.cam.rotation = Vector3.ZERO
 		player.velocity = Vector3.ZERO
 	if not boss:

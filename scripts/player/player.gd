@@ -37,6 +37,7 @@ func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1
 	add_child(motion.col)
+	PlayerMovement.blob(self)
 	cam.position.y = 1.6
 	cam.near = 0.05
 	cam.fov = 75
@@ -108,9 +109,10 @@ func send_rates() -> Vector2:
 	return Vector2(top * Economy.data.send_min_ratio, top)
 
 
+## Tremblement : le plus fort l'emporte, sans cumul (casser pendant une chute ne l'amplifie pas).
 func shake(amount: float) -> void:
 	if Settings.get_value("shake"):
-		trauma = minf(trauma + amount, 1.0)
+		trauma = clampf(maxf(trauma, amount), 0.0, 1.0)
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -159,6 +161,12 @@ func _ray(mask: int) -> Dictionary:
 
 ## from_press : vrai pour un clic, faux pour le clic maintenu (qui ne frappe que les blocs).
 func _use(from_press := false) -> void:
+	# Pépite visée : l'action principale la ramasse aussi (pas avec l'aspirateur, qui expulse ; avec la pioche, seulement
+	# la pépite touchée par le rayon, pas celle qu'aide à viser la détection, pour ne pas voler les coups aux blocs).
+	var nub: Fragment = target as Fragment if is_instance_valid(target) else null  # le bloc visé a pu être cassé
+	if from_press and nub and tool != Tool.VACUUM and (tool == Tool.NONE or not held.is_empty() \
+			or _ray(1 | Fragment.LAYER).get("collider") == nub) and Gloves.collect(self, nub):
+		return
 	if not held.is_empty():
 		if from_press:
 			Gloves.throw(self)

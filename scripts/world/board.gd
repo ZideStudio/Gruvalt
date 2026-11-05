@@ -45,7 +45,7 @@ var renaming := 0  # emplacement de sauvegarde qu'on renomme au clavier (0 = auc
 var name_buffer := ""
 var confirm := 0  # emplacement dont on a demandé l'effacement, à confirmer
 var alert := {"text": "", "bg": Color.BLACK, "fg": Color.WHITE, "sub": ""}  # page d'alerte : texte, couleurs, sous-titre
-var feed := {"tex": null, "caption": ""}  # vue en jeu : image d'une caméra, clé du sous-titre (BoardFeed)
+var feed := {"tex": null, "caption": "", "done": 0.0, "money": false, "live": false}  # vue en jeu (BoardFeed)
 var alert_label: Label
 var alert_sub: Label
 var alert_rect: ColorRect
@@ -124,6 +124,8 @@ func _process(_delta: float) -> void:
 func _on_money() -> void:
 	if page == "status" and not counting and is_instance_valid(money_label):
 		money_label.text = UiKit.money(GameState.money)
+	elif page == "feed":
+		BoardFeed.show_money(self)
 
 
 func _on_items() -> void:
@@ -144,7 +146,7 @@ func _on_focus(on: bool) -> void:
 	renaming = 0
 	confirm = 0
 	if not on and page != "alert":
-		_go("status")
+		_go("feed" if feed.get("live", false) else "status")  # pendant le tutoriel, sa vidéo revient
 
 
 ## Change de page après le signal en cours (le bouton cliqué est détruit par la reconstruction).

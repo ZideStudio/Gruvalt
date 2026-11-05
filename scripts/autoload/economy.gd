@@ -70,8 +70,10 @@ func hits_needed(m: String, tier: int) -> int:
 	return maxi(1, int(mat(m).hits) - tier)
 
 
-func fragment_value(m: String, f: int) -> float:
-	return mat(m).value * pow(data.value_growth, idx(f))
+## Valeur d'une pépite : celle de son matériau, la même à tous les étages (les plus profonds paient par leurs
+## minerais rares, plus fréquents).
+func fragment_value(m: String, _f: int) -> float:
+	return mat(m).value
 
 
 ## Prix de l'ascenseur pour quitter l'étage f vers le suivant (table de balance.json).
@@ -102,6 +104,16 @@ func upgrade_value(id: String, lvl: int) -> float:
 ## payé (8 × 1,45² = 16,82 affiché 16 demandait 17). La marge absorbe l'erreur des flottants (28 899,999… → 28 900).
 func upgrade_cost(id: String, lvl: int) -> float:
 	return floorf(upgrade(id).cost * pow(upgrade(id).growth, lvl) + 0.001)
+
+
+## Pépites du stockage personnel demandées par une amélioration au niveau donné ({matériau: nombre}) : multipliées
+## par fragment_growth à chaque niveau.
+func upgrade_fragments(id: String, lvl: int) -> Dictionary:
+	var u := upgrade(id)
+	var out := {}
+	for m in u.get("fragments", {}):
+		out[m] = roundi(u.fragments[m] * pow(float(u.get("fragment_growth", 1.0)), lvl))
+	return out
 
 
 ## Tire un matériau dans la table de l'étage.

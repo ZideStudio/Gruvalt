@@ -5,6 +5,7 @@ extends Node
 
 signal money_changed  ## l'argent a bougé (écrans qui l'affichent, terminal qui grise ses achats)
 signal items_changed  ## l'inventaire ou le stockage a bougé
+signal happened(what: String)  ## faits que suit le tutoriel : "break" (bloc cassé), "sell" (vendue), "store" (stockée)
 
 const SAVES := 3
 const INDEX_PATH := "user://saves.json"
@@ -32,7 +33,8 @@ var slot := {"used": 0, "until": 0.0}  # machine à sous : coups joués dans la 
 var save_name := ""  # nom de la sauvegarde : sa date de création, sauf si on la renomme
 var rivals := []  # joueurs des salles voisines (gauche, droite) : tirés une fois pour toute la partie
 var prisoner := 0  # numéro du prisonnier (le joueur), tiré à la création de la partie
-var intro := false  # nouvelle partie : montée depuis le -14 et cinématique (Tutorial), jusqu'à l'arrivée au -13
+var intro := false  # nouvelle partie : montée depuis le -14 (Tutorial), jusqu'à l'arrivée au -13
+var tutorial := 0  # étape du tutoriel en cours (Tutorial.STEPS) ; au-delà de la dernière, il est fini
 var current := 1  # emplacement de sauvegarde en cours
 var _autosave := Timer.new()
 
@@ -88,6 +90,7 @@ func reset() -> void:
 	rivals = Rivals.generate()
 	prisoner = randi_range(1, int(Economy.data.prisoners))
 	intro = true
+	tutorial = 0
 	save_game()
 	items_changed.emit()
 
@@ -108,7 +111,7 @@ static func _write_save(path: String, d: Dictionary) -> void:
 		f.store_string(JSON.stringify(d))
 
 
-static func shot_path(i: int) -> String:
+func shot_path(i: int) -> String:
 	return "user://save_%d.png" % i
 
 
@@ -269,7 +272,7 @@ static func order(d: Dictionary) -> Array:
 
 
 func save_game() -> void:
-	_write_save(save_path(current), {"name": save_name, "rivals": rivals, "prisoner": prisoner, "intro": intro, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bosses": bosses, "slot": slot})
+	_write_save(save_path(current), {"name": save_name, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bosses": bosses, "slot": slot})
 
 
 ## Charge l'emplacement en cours ; vide ou illisible, une nouvelle partie y commence.
@@ -278,28 +281,30 @@ func load_game() -> void:
 	if not d is Dictionary:
 		reset()
 		return
-	if d is Dictionary:
-		# Sans nom (ancienne sauvegarde) : la date du fichier.
-		var stamp := Time.get_datetime_string_from_unix_time(FileAccess.get_modified_time(save_path(current)), true)
-		save_name = d.get("name", stamp.left(16))
-		rivals = d.get("rivals", [])
-		if rivals.size() < 2:
-			rivals = Rivals.generate()
-		for r in rivals:
-			if not r.has("storage"):
-				r.storage = Rivals.items(4)
-		prisoner = int(d.get("prisoner", 0))
-		if prisoner < 1:  # ancienne sauvegarde : son numéro est tiré maintenant
-			prisoner = randi_range(1, int(Economy.data.prisoners))
-		intro = d.get("intro", false)
-		money = d.get("money", 0.0)
-		floor_num = clampi(int(d.get("floor", -13)), int(Economy.data.floor_min), int(Economy.data.last_floor))
-		pickaxe = int(d.get("pickaxe", 0))
-		max_floor = clampi(int(d.get("max_floor", floor_num)), floor_num, int(Economy.data.last_floor))
-		objective_seen = d.get("objective_seen", false)
-		upgrades = d.get("upgrades", {})
-		inventory = d.get("inventory", {})
-		storage = d.get("storage", {})
-		bosses = d.get("bosses", []).map(func(f): return int(f))
-		slot = d.get("slot", slot)
-		items_changed.emit()
+	# Sans nom (ancienne sauvegarde) : la date du fichier.
+	var stamp := Time.get_datetime_string_from_unix_time(FileAccess.get_modified_time(save_path(current)), true)
+	save_name = d.get("name", stamp.left(16))
+	rivals = d.get("rivals", [])
+	if rivals.size() < 2:
+		rivals = Rivals.generate()
+	for r in rivals:
+		if not r.has("storage"):
+			r.storage = Rivals.items(4)
+	prisoner = int(d.get("prisoner", 0))
+	if prisoner < 1:  # ancienne sauvegarde : son numéro est tiré maintenant
+		prisoner = randi_range(1, int(Economy.data.prisoners))
+	intro = d.get("intro", false)
+	tutorial = int(d.get("tutorial", 1000))  # ancienne sauvegarde : tutoriel fini
+	money = d.get("money", 0.0)
+	floor_num = clampi(int(d.get("floor", -13)), int(Economy.data.floor_min), int(Economy.data.last_floor))
+	pickaxe = int(d.get("pickaxe", 0))
+	max_floor = clampi(int(d.get("max_floor", floor_num)), floor_num, int(Economy.data.last_floor))
+	objective_seen = d.get("objective_seen", false)
+	upgrades = d.get("upgrades", {})
+	if pickaxe > 0 or level("swing") > 0:  # ancienne sauvegarde : la pioche déjà améliorée est débloquée
+		upgrades.pick = maxi(level("pick"), 1)
+	inventory = d.get("inventory", {})
+	storage = d.get("storage", {})
+	bosses = d.get("bosses", []).map(func(f): return int(f))
+	slot = d.get("slot", slot)
+	items_changed.emit()

@@ -37,7 +37,7 @@ func _build() -> void:
 		c.free()
 	_k = GameState.value("collector_size")
 	var brick := _brick_material()
-	world.look.textured(brick, _brick_tex, Color(0.13, 0.12, 0.11))
+	brick.albedo_texture = _brick_tex
 	var iron := world.material(Color(0.12, 0.12, 0.13))
 	var front := D - RECESS / 2
 	var top := 0.45 + MOUTH.y
@@ -125,6 +125,7 @@ func _physics_process(_delta: float) -> void:
 		if d > 2.0:
 			to.y += minf(d * LIFT, 3.0)
 		f.linear_velocity = to.normalized() * speed
+		f.towed = frame
 
 
 ## Fait remonter n pépites dans le conduit : chacune gonfle le tuyau en passant (6 au plus à la fois).
@@ -195,6 +196,8 @@ func _on_body_entered(body: Node3D) -> void:
 		return
 	f.active = false
 	GameState.money += f.value
+	GameState.happened.emit("sell")
+	world.sfx.at("whoosh", f.global_position, -14.0, 0.1)
 	world.dust(f.global_position, Economy.color(f.mat))
 	f.call_deferred("deactivate")
 	pulse(1)

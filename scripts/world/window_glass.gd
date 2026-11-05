@@ -1,8 +1,7 @@
 class_name WindowGlass
 extends RefCounted
 ## Verres des fenêtres. Vitre des salles voisines : embuée, elle noie ce qu'il y a derrière dans un voile flou ;
-## on devine l'écran voisin, guère le reste (ni le détail d'un joueur). Buée texturée hors alpha, uniforme en
-## alpha. Verre sans tain : sombre et brillant, pour les fenêtres sur mur plein.
+## on devine l'écran voisin, guère le reste (ni le détail d'un joueur). Buée texturée. Verre sans tain : sombre et brillant, pour les fenêtres sur mur plein.
 
 const SHADER := """
 shader_type spatial;
@@ -10,7 +9,6 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform sampler2D mist : source_color, filter_linear_mipmap, repeat_enable;
-uniform bool art = false;
 uniform float blur = 2.4;  // flou minimal, en niveaux de mipmap d'une image de 360 lignes
 
 varying vec3 wpos;
@@ -20,9 +18,9 @@ void vertex() {
 }
 
 void fragment() {
-	// Buée fixée au monde, le long du mur (uniforme en alpha). Le flou suit la résolution : même angle à l'écran
+	// Buée fixée au monde, le long du mur. Le flou suit la résolution : même angle à l'écran
 	// en 720 lignes qu'en natif. Un voile clair mange les contrastes ; seul ce qui est vif (l'écran voisin) perce.
-	vec4 g = art ? texture(mist, vec2(wpos.z, -wpos.y) * 0.4) : vec4(0.62, 0.66, 0.68, 0.78);
+	vec4 g = texture(mist, vec2(wpos.z, -wpos.y) * 0.4);
 	float lod = blur + g.a + log2(max(VIEWPORT_SIZE.y, 360.0) / 360.0);
 	vec3 behind = textureLod(screen_tex, SCREEN_UV, lod).rgb;
 	vec3 glow = textureLod(screen_tex, SCREEN_UV, lod + 2.0).rgb;
@@ -44,7 +42,6 @@ static func frosted(w: MineFloor) -> ShaderMaterial:
 		_frosted = ShaderMaterial.new()
 		_frosted.shader = sh
 		_frosted.set_shader_parameter("mist", _mist())
-	w.look.styled(_frosted)
 	return _frosted
 
 

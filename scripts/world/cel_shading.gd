@@ -43,7 +43,7 @@ void fragment() {
 """
 
 
-## Contours : quad plein écran, détail affiché hors mode alpha.
+## Contours : quad plein écran, détail de niveau 1 (toujours affiché).
 static func outlines(w: MineFloor) -> void:
 	var sh := Shader.new()
 	sh.code = OUTLINE_SHADER
@@ -60,7 +60,7 @@ static func outlines(w: MineFloor) -> void:
 	w.look.detail(mi, 1)
 
 
-## Contour blanc de survol (coque inversée), dans les deux modes : en material_overlay sur les maillages visés.
+## Contour blanc de survol (coque inversée), en material_overlay sur les maillages visés.
 static func hover() -> ShaderMaterial:
 	if _hover == null:
 		var sh := Shader.new()
@@ -72,7 +72,7 @@ static func hover() -> ShaderMaterial:
 
 
 ## Aplats de MineFloor.material() : ombrage toon de Godot (lumière en deux tons nets, sans reflet) en DA.
-static func toon(m: StandardMaterial3D, on: bool) -> void:
-	m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON if on else BaseMaterial3D.DIFFUSE_BURLEY
-	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED if on else BaseMaterial3D.SPECULAR_SCHLICK_GGX
-	m.roughness = 0.15 if on else 1.0  # en toon, la rugosité règle la douceur de la transition
+static func toon(m: StandardMaterial3D) -> void:
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	m.roughness = 0.15  # en toon, la rugosité règle la douceur de la transition

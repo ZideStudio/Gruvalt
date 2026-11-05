@@ -4,7 +4,8 @@ extends StaticBody3D
 ## (clic ou E). Onglets (contenu : TerminalTabs) : gants, pioche, aspirateur, inventaire (le sac à dos), machine à
 ## sous, collecteur ; les quatre derniers se débloquent dans cet ordre en montant (balance.json, "unlocks"). On voit
 ## les onglets ouverts et le prochain, grisé ; des flèches font défiler la rangée quand elle déborde. L'écran suit
-## l'argent et les pépites en temps réel : un achat devient cliquable dès qu'on peut se l'offrir.
+## l'argent et les pépites en temps réel : un achat devient cliquable dès qu'on peut se l'offrir. Marche/arrêt :
+## TerminalPower.
 
 const RES := Vector2i(320, 240)
 const SCREEN := Vector2(0.9, 0.675)
@@ -12,8 +13,8 @@ const TABS := ["glove", "pickaxe", "vacuum", "backpack", "slot", "collector"]
 const ICONS := {"glove": "glove", "pickaxe": "pickaxe", "vacuum": "vacuum", "backpack": "bag", "slot": "slot", "collector": "collector"}
 const FIT := 5  # onglets qui tiennent sans flèches
 const WINDOW := 4  # onglets visibles entre les flèches
-## Onglets qui affichent des pépites (inventaire, stockage) : reconstruits quand elles changent.
-const SHOWS_ITEMS := ["pickaxe", "vacuum", "backpack"]
+## Onglets qui affichent des pépites (inventaire, stockage, coûts en pépites) : reconstruits quand elles changent.
+const SHOWS_ITEMS := ["glove", "pickaxe", "vacuum", "backpack", "slot"]
 
 const ICON := 16  # taille des icônes dans le texte (billet, pépites)
 var world: MineFloor
@@ -24,6 +25,8 @@ var content := VBoxContainer.new()
 var tab := 0
 var first := 0  # premier onglet visible quand la rangée défile
 var _pending := 0  # 1 : états des boutons à revoir ; 2 : tout l'onglet à reconstruire
+var power: TerminalPower
+var glow := OmniLight3D.new()
 
 
 func setup(w: MineFloor) -> void:
@@ -35,16 +38,13 @@ func setup(w: MineFloor) -> void:
 	head.rotation.x = -0.26  # penché en arrière
 	add_child(head)
 	_mesh(head, Vector3(1.05, 0.82, 0.45), Vector3(0, 0.41, 0), dark)
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(1.05, 1.8, 0.6)
-	var col := CollisionShape3D.new()
-	col.shape = shape
-	col.position.y = 0.9
-	add_child(col)
+	# Collisions au plus près (socle, tête penchée) : le bouton dépasse de la tête et reste visable.
+	_collide(Vector3(0.8, 0.95, 0.5), Transform3D(Basis(), Vector3(0, 0.475, 0)))
+	_collide(Vector3(1.05, 0.82, 0.45), head.transform * Transform3D(Basis(), Vector3(0, 0.41, 0)))
 	screen.position = Vector3(0, 0.43, 0.226)
 	head.add_child(screen)
 	screen.setup(RES, SCREEN, ScreenUI.make_theme(10, Color(0.08, 0.2, 0.62), Color(0.6, 0.8, 1), Color(0.85, 0.92, 1)), true)
-	var glow := OmniLight3D.new()
+	power = TerminalPower.new(self, head)
 	glow.light_color = Color(0.3, 0.5, 1.0)
 	glow.light_energy = 0.7
 	glow.omni_range = 2.5
@@ -54,13 +54,24 @@ func setup(w: MineFloor) -> void:
 	glow.distance_fade_length = 4.0
 	head.add_child(glow)
 	_build_ui()
-	if not w.rival.is_empty():  # salle voisine : écran figé
+	if not w.rival.is_empty():  # salle voisine : écran figé, allumé
+		power.show()
 		set_process(false)
 		screen.bake()
 		return
+	power.show()
 	Settings.changed.connect(_queue.bind(2))
 	GameState.money_changed.connect(_queue.bind(1))
 	GameState.items_changed.connect(func(): _queue(2 if TABS[tab] in SHOWS_ITEMS else 0))
+
+
+func _collide(size: Vector3, at: Transform3D) -> void:
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	col.transform = at
+	add_child(col)
 
 
 func _mesh(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> void:
@@ -98,16 +109,17 @@ func _process(_delta: float) -> void:
 
 
 func click() -> void:
-	screen.click()
+	if screen.visible:
+		screen.click()
 
 
 func hovering() -> bool:
-	return screen.hovering_clickable()
+	return screen.visible and screen.hovering_clickable()
 
 
 ## Regroupe les mises à jour d'une frame (l'argent peut bouger plusieurs fois) : 1 = états des boutons, 2 = tout.
 func _queue(level: int) -> void:
-	if level <= _pending:
+	if level <= _pending or not screen.visible:
 		return
 	if _pending == 0:
 		_flush.call_deferred()
@@ -271,27 +283,3 @@ func _icon(row: HBoxContainer, kind: String, c := Color.WHITE) -> void:
 static func _dim(b: Button) -> void:
 	if b.get_child_count() > 0:
 		b.get_child(0).modulate = Color(0.45, 0.45, 0.45) if b.disabled else Color.WHITE
-
-
-func upgrade(id: String) -> void:
-	var u := Economy.upgrade(id)
-	var lvl := GameState.level(id)
-	var title := tr(u.name)
-	if lvl >= int(u.max):
-		line(tr("UPGRADE_MAX") % title.to_upper())
-		return
-	var cost := Economy.upgrade_cost(id, lvl)
-	if int(u.max) > 1:
-		var from := int(u.get("from", 0))  # niveau affiché au départ (la taille du collecteur part de 1)
-		title = "%s %d/%d" % [title, lvl + from, int(u.max) + from]
-	button(tr("UPGRADE_COST") % [title.to_upper(), UiKit.money(cost)], _buy.bind(id), func(): return GameState.money >= cost)
-
-
-func _buy(id: String) -> void:
-	var cost := Economy.upgrade_cost(id, GameState.level(id))
-	if GameState.money < cost:
-		return
-	GameState.upgrades[id] = GameState.level(id) + 1
-	GameState.money -= cost  # après le niveau : l'écran se reconstruit avec le nouveau
-	GameState.save_game()
-	_queue(2)

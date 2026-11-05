@@ -132,6 +132,7 @@ func _beacons(outer: float) -> void:
 ## Largage : alerte, secousse, trappes ouvertes à OPEN, poussière, puis fermeture.
 func spit() -> void:
 	_alarm = OPEN + FALL + 0.6
+	w.sfx.at("beep", body.global_position, -16.0)  # bip discret du caisson, avec ses gyrophares
 	if _tween:
 		_tween.kill()
 	_tween = create_tween()

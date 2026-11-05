@@ -1,11 +1,8 @@
 class_name AdminConsole
 extends CanvasLayer
 ## Console admin (mode dev), gardée dans les versions exportées. S'ouvre avec la touche sous Échap (² / `) ou F1.
-## Dans une version exportée, quitter le mode alpha demande un mot de passe (seule son empreinte est ici) : la DA
-## ne doit pas fuiter.
 
-const HELP := "money [n] · floor <n> · pick <palier> · boss · alpha [on|off] [mot de passe] · reset · resetall · help"
-const ALPHA_HASH := "ddf3fa065a1b225eda41221d35385d687ba4b8985e8ca6349c57fae2db9d050d"  # SHA-256 du mot de passe
+const HELP := "money [n] · floor <n> · pick <palier> · boss · reset · resetall · help"
 
 var world: MineFloor
 var panel := PanelContainer.new()
@@ -70,14 +67,6 @@ func _run(text: String) -> void:
 			GameState.pickaxe = clampi(int(n), 0, d.pickaxes.size() - 1)
 			world.player.refresh_pickaxe()
 			_print("Pioche : %s" % Economy.pickaxe(GameState.pickaxe).name)
-		"alpha":
-			var on := args[1] == "on" if has_n and args[1] in ["on", "off"] else not world.look.alpha
-			var word: String = args[-1] if args.size() > 1 and not args[-1] in ["on", "off"] else ""
-			if not on and not OS.is_debug_build() and word.sha256_text() != ALPHA_HASH:
-				_print("Mot de passe requis : alpha off <mot de passe>")
-				return
-			world.look.set_alpha(on)  # version exportée : jamais enregistré, chaque lancement repart en alpha
-			_print("Mode alpha : %s" % ("activé (aplats)" if world.look.alpha else "désactivé (jeu complet)"))
 		"boss":
 			if not Economy.is_boss(GameState.floor_num):
 				_print("Pas de boss à cet étage")
@@ -92,9 +81,7 @@ func _run(text: String) -> void:
 			_print("Sauvegarde réinitialisée")
 		"resetall":
 			GameState.reset()
-			var alpha := world.look.alpha  # réglage de développement : survit au resetall
 			Settings.reset()
-			world.look.set_alpha(alpha)
 			world.player.refresh_pickaxe()
 			world.build_level(GameState.floor_num)
 			_print("Sauvegarde et paramètres réinitialisés")
