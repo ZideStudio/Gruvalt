@@ -27,7 +27,7 @@
 		"send": { "name": "THROW_SPEED", "base": 12.0, "per": 2.25, "cost": 50, "growth": 1.8, "max": 8 },
 		"backpack": { "name": "UNLOCK_INVENTORY", "base": 0, "per": 1, "cost": 400, "growth": 1, "max": 1, "fragments": { "iron": 10 } },
 		"backpack_size": { "name": "INVENTORY_CAPACITY", "base": 25, "per": 10, "cost": 500, "growth": 1.6, "max": 10 },
-		"collector_size": { "name": "MOUTH_SIZE", "base": 1.0, "per": 0.1, "cost": 300, "growth": 3, "max": 2, "from": 1 },
+		"collector_size": { "name": "MOUTH_SIZE", "base": 1.0, "per": 0.1, "cost": 300, "growth": 3, "max": 2 },
 		"collector_power": { "name": "SUCTION_POWER", "base": 0.0, "per": 0.1, "cost": 150, "growth": 1.6, "max": 10 },
 		"slot": { "name": "ACTIVATE_SLOT", "base": 0, "per": 1, "cost": 4000, "growth": 1, "max": 1, "fragments": { "cobalt": 8 } },
 		"slot_speed": { "name": "SPIN_SPEED", "base": 1.0, "per": 0.25, "cost": 1500, "growth": 1.8, "max": 4 },

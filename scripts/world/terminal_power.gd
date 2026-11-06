@@ -18,7 +18,7 @@ func _init(terminal: Terminal, head: Node3D) -> void:
 	_dead.material_override = w.material(Color(0.03, 0.035, 0.04))
 	_dead.position = Vector3(0, 0.43, 0.222)
 	head.add_child(_dead)
-	button = w.box(head, Vector3(0.06, 0.06, 0.04), Vector3(0.488, 0.13, 0.232), w.material(Color(0.75, 0.74, 0.7)))
+	button = w.box(head, Vector3(0.06, 0.06, 0.04), Vector3(Terminal.SCREEN.x / 2 + 0.038, 0.13, 0.232), w.material(Color(0.75, 0.74, 0.7)))
 	button.rotation.z = 0.04
 	if w.rival.is_empty() and Economy.is_boss(w.level_floor):
 		on = false  # hors tension : bouton inerte, sans aide
@@ -27,7 +27,7 @@ func _init(terminal: Terminal, head: Node3D) -> void:
 		button.set_meta("out", Vector3.BACK)
 		button.set_meta("on_press", toggle)
 	_led.mesh = Shapes.rounded_box(Vector3(0.022, 0.022, 0.01))
-	_led.position = Vector3(0.49, 0.21, 0.226)
+	_led.position = Vector3(Terminal.SCREEN.x / 2 + 0.04, 0.21, 0.226)
 	head.add_child(_led)
 
 
