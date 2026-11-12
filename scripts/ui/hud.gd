@@ -1,7 +1,7 @@
 class_name Hud
 extends CanvasLayer
-## Interface minimale : réticule, aide contextuelle (touche + action), barre d'outils (1 pioche, 2 aspirateur
-## une fois débloqué), fondu au noir. L'inventaire s'affiche sur le grand écran de la salle. Le paramètre « HUD »
+## Interface minimale : réticule, aide contextuelle (touche + action), barre d'outils (1 pioche, 2 seau, 3 aspirateur,
+## une fois débloqués), fondu au noir. L'inventaire s'affiche sur le grand écran de la salle. Le paramètre « HUD »
 ## (ou sa touche) cache tout le visuel : barre, réticule, aides.
 
 
@@ -37,11 +37,11 @@ func _ready() -> void:
 	bar.offset_bottom = -8
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bar)
-	for i in 2:
+	for i in 3:
 		var slot := Panel.new()
 		slot.custom_minimum_size = Vector2(40, 30)
 		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var icon := Icon.new(["pickaxe", "vacuum"][i])
+		var icon := Icon.new(["pickaxe", "bucket", "vacuum"][i])
 		slot.add_child(icon)
 		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		bar.add_child(slot)
@@ -91,11 +91,12 @@ func _process(_delta: float) -> void:
 		_hint_tail.text = parts[1] if parts.size() > 1 else ""
 		_hint_bill.visible = parts.size() > 1
 	_cross.visible = shown and Settings.get_value("crosshair")
-	slots[1].visible = GameState.vacuum_unlocked()
+	slots[1].visible = GameState.bucket_unlocked()
+	slots[2].visible = GameState.vacuum_unlocked()
 	if player.tool != _tool:  # styles changés seulement avec l'outil : chaque changement relance la mise en page
 		_tool = player.tool
-		for i in 2:
-			slots[i].add_theme_stylebox_override("panel", _slot_on if _tool == i + 1 else _slot_off)  # PICKAXE = 1, VACUUM = 2
+		for i in 3:
+			slots[i].add_theme_stylebox_override("panel", _slot_on if _tool == i + 1 else _slot_off)  # PICKAXE = 1, BUCKET = 2, VACUUM = 3
 
 
 func fade_to(alpha: float, duration: float) -> Tween:

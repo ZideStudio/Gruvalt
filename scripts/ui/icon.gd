@@ -1,6 +1,6 @@
 class_name Icon
 extends Control
-## Icône dessinée en code, sans image : "glove", "bag", "pickaxe", "vacuum", "collector", "slot", "bill", "gear",
+## Icône dessinée en code, sans image : "glove", "bag", "pickaxe", "bucket", "vacuum", "collector", "slot", "bill", "gear",
 ## "power" (quitter), "crate" (stockage), "left" / "right" (flèches, de la couleur color) ou "cube" (de la couleur color) ;
 ## pictos des achats du terminal : "target", "speed", "suction", "range", "throw", "flame". Dessinée pour une boîte de
 ## 34 px, mise à l'échelle de la taille du contrôle.
@@ -56,6 +56,16 @@ func _draw() -> void:
 		"pickaxe":
 			_line([Vector2(-7, 13), Vector2(6, -9)], Color(0.8, 0.6, 0.35), 3)
 			_line([Vector2(-7, -11), Vector2(4, -13), Vector2(14, -5)], Color(0.9, 0.95, 1), 3)
+		"bucket":
+			# Comme en main : seau blanc évasé, bord roulé, nervure, anse d'acier, pépites qui dépassent.
+			var white := Color(0.93, 0.93, 0.9)
+			_line([Vector2(-11, -6), Vector2(-9, -12), Vector2(-4, -15), Vector2(4, -15), Vector2(9, -12), Vector2(11, -6)],
+				Color(0.62, 0.64, 0.67), 1.5)
+			for nug in [[-8, -10, Color(0.76, 0.42, 0.22)], [-3, -11, Color(0.6, 0.6, 0.6)], [2, -10, Color(0.66, 0.69, 0.72)]]:
+				_rect(nug[0], nug[1], 5, 5, nug[2])
+			_poly([Vector2(-12, -6), Vector2(12, -6), Vector2(9, 13), Vector2(-9, 13)], white)
+			_rect(-13, -8, 26, 3, white.darkened(0.08))
+			_rect(-10.5, 4, 21, 1.5, white.darkened(0.2))
 		"vacuum":
 			# Comme en main : corps ardoise à bande orange, réservoir vitré plein de pépites, buse évasée.
 			var slate := Color(0.24, 0.27, 0.31)

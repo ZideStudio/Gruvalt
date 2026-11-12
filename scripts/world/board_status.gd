@@ -72,7 +72,7 @@ static func _panel(b: Board, icon: String, title: String, items: Dictionary) -> 
 	UiKit.label(row, title, 24, UiKit.DIM)
 	if items.is_empty():
 		UiKit.label(row, b.tr("EMPTY"), 26, UiKit.DIM.darkened(0.3))
-	for m in GameState.order(items):
+	for m in Stash.order(items):
 		var pill := UiKit.pill(row)
 		UiKit.icon(pill, "cube", 26, Economy.color(m))
 		UiKit.label(pill, str(int(items[m])), 26)

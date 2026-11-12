@@ -8,13 +8,13 @@ extends RefCounted
 
 ## Picto de chaque achat (Icon).
 const PICTOS := {"grab": "glove", "grab_assist": "target", "pick": "pickaxe", "forge": "pickaxe", "swing": "speed",
-	"vacuum": "vacuum", "suction": "suction", "range": "range", "send": "throw", "backpack": "bag",
+	"bucket": "bucket", "bucket_size": "bucket", "vacuum": "vacuum", "suction": "suction", "range": "range", "send": "throw", "backpack": "bag",
 	"backpack_size": "bag", "collector_size": "collector", "collector_power": "suction", "slot": "slot",
 	"slot_speed": "speed", "slot_bet": "bill", "slot_heat": "flame"}
 ## Effet chiffré d'une amélioration : format de la valeur (ou cas à part, voir _fx) et unité (clé de langue, ou icône).
 const FX := {"grab": ["%d", "UNIT_NUGGETS"], "grab_assist": ["cm", "UNIT_CM"], "swing": ["rate", "UNIT_HITS_S"],
 	"suction": ["%.1f", "UNIT_M_S"], "range": ["%.1f", "UNIT_M"], "send": ["%d", "UNIT_PER_S"],
-	"backpack_size": ["%d", "UNIT_NUGGETS"], "collector_size": ["×%.1f", ""], "collector_power": ["reach", ""],
+	"backpack_size": ["%d", "UNIT_NUGGETS"], "bucket_size": ["%d", "UNIT_NUGGETS"], "collector_size": ["×%.1f", ""], "collector_power": ["reach", ""],
 	"slot_speed": ["×%.2f", ""], "slot_bet": ["money", "{bill}"], "slot_heat": ["%d", "UNIT_SPINS"]}
 
 
@@ -27,6 +27,13 @@ static func build(t: Terminal, id: String) -> void:
 				upgrade(t, "grab_assist")
 		"pickaxe":
 			_pickaxe(t)
+		"bucket":
+			t.title(t.tr("BUCKET").to_upper())
+			if not GameState.bucket_unlocked():
+				upgrade(t, "bucket", "%d %s" % [GameState.bucket_capacity(), t.tr("UNIT_NUGGETS")])
+				return
+			t.state(t.tr("BUCKET_COUNT") % [GameState.bucket_count(), GameState.bucket_capacity()])
+			upgrade(t, "bucket_size")
 		"vacuum":
 			t.title(t.tr("VACUUM").to_upper())
 			if not GameState.vacuum_unlocked():
@@ -55,8 +62,8 @@ static func _pickaxe(t: Terminal) -> void:
 	if GameState.level("pick") == 0:
 		upgrade(t, "pick")
 		return
-	if not GameState.available("vacuum"):
-		t.state(t.tr("VACUUM_UNLOCKS_FROM") % int(Economy.data.unlocks.vacuum))
+	if not GameState.available("bucket"):
+		t.state(t.tr("BUCKET_UNLOCKS_FROM") % int(Economy.data.unlocks.bucket))
 	_forge_row(t)
 	upgrade(t, "swing")
 
@@ -164,7 +171,7 @@ static func _forge(t: Terminal) -> void:
 	_pay(next.cost_money, next.cost_fragments)
 	GameState.save_game()
 	t.world.sfx.ui("upgrade", -6.0)
-	t.world.player.refresh_pickaxe()
+	t.world.player.pick.refresh()
 	t.flash = "forge"
 	t._queue(2)
 

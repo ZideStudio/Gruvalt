@@ -1,18 +1,17 @@
 class_name Player
 extends CharacterBody3D
-## Joueur FPS : déplacement, coup de pioche, gants (porter à la main les pépites visées, puis les lancer),
-## aspirateur (remplit l'inventaire), utilisation du terminal, du collecteur, des leviers et des boutons. Action
-## principale (« hit », clic gauche par défaut) : frapper, expulser, cliquer un écran, enfoncer un bouton ; action
-## secondaire (« alt », clic droit) : aspirer ; E : utiliser, ramasser.
+## Joueur FPS : déplacement, coup de pioche, gants (porter à la main les pépites visées, puis les lancer), seau
+## (Bucket), aspirateur (remplit l'inventaire), utilisation du terminal, du collecteur, des leviers et des boutons.
+## Action principale (« hit », clic gauche par défaut) : frapper, expulser, ramasser au seau, cliquer un écran,
+## enfoncer un bouton ; action secondaire (« alt », clic droit) : aspirer, vider le seau ; E : utiliser, ramasser.
 
 const SPEED := 5.0
 const JUMP := 4.5
 const REACH := 3.5
 const SENS := 0.0025
 const THROW := 9.0
-const REST := -0.2
 
-enum Tool { NONE, PICKAXE, VACUUM }
+enum Tool { NONE, PICKAXE, BUCKET, VACUUM }
 
 var world: MineFloor
 var hud: Hud
@@ -21,6 +20,7 @@ var held: Array[Fragment] = []  # pépites portées à la main (autant que la pr
 var target: Object  # ce que vise le réticule, mis à jour à chaque frame physique
 var grabbed: Object  # levier tenu par le clic gauche (grab), jusqu'au relâchement (release)
 var vac := VacuumGun.new()
+var bucket := Bucket.new()
 var locked := false
 var menu_open := false  # menu d'Échap ouvert (PauseMenu) : le joueur ne bouge plus, le jeu continue
 var motion := PlayerMovement.new()  # posture, glissade, élan en l'air
@@ -30,8 +30,7 @@ var _grab_hold := 0.0  # durée de E maintenu : les gants continuent de ramasser
 var trauma := 0.0
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var cam := Camera3D.new()
-var pick := Node3D.new()
-var pick_head := MeshInstance3D.new()
+var pick := Pickaxe.new()
 
 
 func _ready() -> void:
@@ -43,30 +42,19 @@ func _ready() -> void:
 	cam.near = 0.05
 	cam.fov = 75
 	add_child(cam)
-	# Pioche : un manche et une tête, sur un pivot qui bascule vers l'avant pendant le coup.
-	pick.position = Vector3(0.35, -0.35, -0.5)
-	pick.rotation.x = REST
 	cam.add_child(pick)
-	var handle := MeshInstance3D.new()
-	var hm := Shapes.rounded_box(Vector3(0.04, 0.5, 0.04))
-	handle.mesh = hm
-	handle.position.y = 0.15
-	handle.material_override = world.material(Color(0.35, 0.24, 0.13))
-	pick.add_child(handle)
-	var head := Shapes.rounded_box(Vector3(0.05, 0.06, 0.4))
-	pick_head.mesh = head
-	pick_head.position = Vector3(0, 0.38, -0.08)
-	pick.add_child(pick_head)
-	refresh_pickaxe()
+	pick.build(world)
 	cam.add_child(vac)
 	vac.build(self)
+	cam.add_child(bucket)
+	bucket.build(self)
 	equip(Tool.PICKAXE)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-## Équipe l'outil, ou le range s'il est déjà en main. L'aspirateur doit être débloqué au terminal.
+## Équipe l'outil, ou le range s'il est déjà en main. Le seau et l'aspirateur se débloquent au terminal.
 func equip(t: Tool) -> void:
-	if t == Tool.VACUUM and not GameState.vacuum_unlocked():
+	if not t in unlocked_tools():
 		return
 	tool = Tool.NONE if tool == t else t
 	show_tools(true)
@@ -83,21 +71,23 @@ func empty_hands() -> void:
 func _scroll(step: int) -> void:
 	if not Settings.get_value("scroll_tools") or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
-	var tools := [Tool.PICKAXE, Tool.VACUUM] if GameState.vacuum_unlocked() else [Tool.PICKAXE]
+	var tools := unlocked_tools()
 	var i := tools.find(tool)
 	tool = tools[posmod(i + step, tools.size())] if i >= 0 else (tools[0] if step > 0 else tools[-1])
 	show_tools(true)
 
 
+## Outils débloqués, dans l'ordre de la barre (touches 1 à 3) : la pioche est toujours là.
+func unlocked_tools() -> Array:
+	return [Tool.PICKAXE] + ([Tool.BUCKET] if GameState.bucket_unlocked() else []) + ([Tool.VACUUM] if GameState.vacuum_unlocked() else [])
+
+
 ## Outil en main et HUD visibles ou non (masqués en vue écran).
 func show_tools(on: bool) -> void:
 	pick.visible = on and tool == Tool.PICKAXE
+	bucket.visible = on and tool == Tool.BUCKET
 	vac.visible = on and tool == Tool.VACUUM
 	hud.visible = on
-
-
-func refresh_pickaxe() -> void:
-	pick_head.material_override = world.material(Color.html(Economy.pickaxe(GameState.pickaxe).color))
 
 
 func swing_cooldown() -> float:
@@ -145,7 +135,11 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("tool_1"):
 		equip(Tool.PICKAXE)
 	elif e.is_action_pressed("tool_2"):
+		equip(Tool.BUCKET)
+	elif e.is_action_pressed("tool_3"):
 		equip(Tool.VACUUM)
+	elif e.is_action_pressed("alt") and tool == Tool.BUCKET:
+		bucket.pour()
 	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		_scroll(1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
 
@@ -165,6 +159,10 @@ func _use(from_press := false) -> void:
 	# Pépite visée : l'action principale la ramasse aussi (pas avec l'aspirateur, qui expulse ; avec la pioche, seulement
 	# la pépite touchée par le rayon, pas celle qu'aide à viser la détection, pour ne pas voler les coups aux blocs).
 	var nub: Fragment = target as Fragment if is_instance_valid(target) else null  # le bloc visé a pu être cassé
+	if nub and tool == Tool.BUCKET:  # au seau (maintenu : voir _physics_process)
+		if from_press:
+			bucket.scoop(nub, true)
+		return
 	if from_press and nub and tool != Tool.VACUUM and (tool == Tool.NONE or not held.is_empty() \
 			or _ray(1 | Fragment.LAYER).get("collider") == nub) and Gloves.collect(self, nub):
 		return
@@ -189,9 +187,7 @@ func _use(from_press := false) -> void:
 	if tool != Tool.PICKAXE or cooldown > 0.0 or hit.is_empty() or not hit.collider.has_meta("cell"):
 		return
 	cooldown = swing_cooldown()
-	var t := create_tween()
-	t.tween_property(pick, "rotation:x", -1.4, 0.07)
-	t.tween_property(pick, "rotation:x", REST, 0.18)
+	pick.swing()
 	world.blocks.hit(hit.collider, hit.position)
 	shake(0.25)
 
@@ -217,21 +213,25 @@ func _aim() -> Object:
 	return best if best else c
 
 
-## E : utilise ce qui est visé (terminal, bouton…) ou ramasse la pépite visée avec les gants.
+## E : utilise ce qui est visé (terminal, bouton…) ou ramasse la pépite visée avec les gants ; seau en main, il la
+## ramasse, ou se vide s'il n'y en a pas.
 func _grab() -> void:
 	_grab_hold = 0.0
 	var c := _aim()
-	if c == null:
-		held.clear()
-	elif c.has_method("click"):
+	if c and c.has_method("click"):
 		c.click()
-	elif c.has_method("interact"):
+	elif c and c.has_method("interact"):
 		c.interact()
-	elif c.has_meta("on_press"):
+	elif c and c.has_meta("on_press"):
 		_press(c)
-	elif c.has_meta("press"):
+	elif c and c.has_meta("press"):
 		pass  # bouton d'ascenseur : action principale
-	elif not Gloves.collect(self, c):
+	elif tool == Tool.BUCKET:
+		if c is Fragment:
+			bucket.scoop(c, true)
+		else:
+			bucket.pour()
+	elif not Gloves.collect(self, c):  # rien de visé, ou pas une pépite : les mains se vident
 		held.clear()
 
 
@@ -288,8 +288,10 @@ func _physics_process(delta: float) -> void:
 				vac.expel()
 		elif tool == Tool.PICKAXE and held.is_empty() and Input.is_action_pressed("hit"):
 			_use()
+		elif tool == Tool.BUCKET and (Input.is_action_pressed("hit") or Input.is_action_pressed("grab")):
+			bucket.hold(delta)
 		# E maintenu : les gants continuent de ramasser ce qu'on vise, toutes les 0,15 s.
-		if Input.is_action_pressed("grab"):
+		if Input.is_action_pressed("grab") and tool != Tool.BUCKET:
 			_grab_hold += delta
 			if _grab_hold > 0.25:
 				_grab_hold = 0.1

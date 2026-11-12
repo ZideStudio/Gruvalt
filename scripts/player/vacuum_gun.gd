@@ -151,16 +151,9 @@ static func _jiggle(f: Fragment) -> void:
 
 ## Clic droit : expulse une pépite tirée au hasard dans le sac.
 func expel() -> void:
-	var total := GameState.bag_count()
-	if total == 0:
+	var m := Stash.pick(GameState.inventory)
+	if m.is_empty():
 		return
-	var r := randi() % total
-	var m := ""
-	for k in GameState.inventory:
-		r -= int(GameState.inventory[k].n)
-		if r < 0:
-			m = k
-			break
 	# Elle sort de la buse, à droite, et file vers ce que vise le réticule (tout droit si c'est trop près).
 	var cam := p.cam
 	var fwd := -cam.global_basis.z
@@ -220,7 +213,7 @@ func _sounds() -> void:
 ## Réservoir : autant de pépites que de dixièmes de l'inventaire remplis, dans les couleurs de son contenu.
 func _fill_tank() -> void:
 	var colors: Array[Color] = []
-	for m in GameState.order(GameState.inventory):
+	for m in Stash.order(GameState.inventory):
 		for k in GameState.count(m):
 			colors.append(Economy.color(m))
 	var fill := float(colors.size()) / maxi(GameState.bag_capacity(), 1)

@@ -83,7 +83,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## Reconstruit le monde d'après la partie chargée (sauvegarde changée, effacée ou remise à zéro).
 func restart() -> void:
-	player.refresh_pickaxe()
+	player.pick.refresh()
 	build_level(GameState.floor_num)
 
 

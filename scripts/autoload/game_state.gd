@@ -12,7 +12,7 @@ const INDEX_PATH := "user://saves.json"
 const SAVE_KEY := "zide-gruvalt-7f3c91ab"
 const KEYS := {
 	"forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "jump": KEY_SPACE,
-	"grab": KEY_E, "tool_1": KEY_1, "tool_2": KEY_2, "crouch": KEY_C, "toggle_hud": KEY_H, "fullscreen": KEY_F11,
+	"grab": KEY_E, "tool_1": KEY_1, "tool_2": KEY_2, "tool_3": KEY_3, "crouch": KEY_C, "toggle_hud": KEY_H, "fullscreen": KEY_F11,
 	"hit": -MOUSE_BUTTON_LEFT, "alt": -MOUSE_BUTTON_RIGHT,  # actions principale et secondaire
 	"debug_reset": KEY_F9, "console": KEY_QUOTELEFT,
 }
@@ -28,6 +28,7 @@ var pickaxe := 0
 var upgrades := {}  # amélioration -> niveau
 var inventory := {}  # l'inventaire (aspirateur, puis sac à dos) : matériau -> {"n": nombre, "v": valeur totale}
 var storage := {}  # le stockage personnel, rempli par le collecteur de stockage ; même format, sans limite
+var bucket := {}  # le seau (outil 2) : même format, borné par sa capacité ; vidé seulement en le renversant
 var bosses := []  # étages dont le boss est battu
 var slot := {"used": 0, "until": 0.0}  # machine à sous : coups joués dans la période, fin de la période (temps Unix)
 var save_name := ""  # nom de la sauvegarde : sa date de création, sauf si on la renomme
@@ -84,6 +85,7 @@ func reset() -> void:
 	upgrades = {}
 	inventory = {}
 	storage = {}
+	bucket = {}
 	bosses = []
 	slot = {"used": 0, "until": 0.0}
 	save_name = Time.get_datetime_string_from_system(false, true).left(16)
@@ -180,6 +182,10 @@ func vacuum_unlocked() -> bool:
 	return level("vacuum") > 0
 
 
+func bucket_unlocked() -> bool:
+	return level("bucket") > 0
+
+
 func backpack_unlocked() -> bool:
 	return level("backpack") > 0
 
@@ -207,7 +213,7 @@ func stored(m: String) -> int:
 
 
 func bag_count() -> int:
-	return _total(inventory)
+	return Stash.total(inventory)
 
 
 ## Réserve fixe de l'aspirateur, plus le sac à dos une fois débloqué.
@@ -221,6 +227,27 @@ func store(m: String, v: float) -> bool:
 		return false
 	_add(inventory, m, v)
 	return true
+
+
+func bucket_count() -> int:
+	return Stash.total(bucket)
+
+
+func bucket_capacity() -> int:
+	return int(value("bucket_size"))
+
+
+## Met une pépite dans le seau ; false s'il est plein.
+func scoop(m: String, v: float) -> bool:
+	if bucket_count() >= bucket_capacity():
+		return false
+	_add(bucket, m, v)
+	return true
+
+
+## Retire une pépite du seau et renvoie sa valeur.
+func spill(m: String) -> float:
+	return _remove(bucket, m)
 
 
 ## Range une pépite dans le stockage personnel (sans limite).
@@ -239,40 +266,18 @@ func withdraw(m: String) -> float:
 
 
 func _add(d: Dictionary, m: String, v: float) -> void:
-	var e: Dictionary = d.get(m, {"n": 0, "v": 0.0})
-	e.n += 1
-	e.v += v
-	d[m] = e
+	Stash.add(d, m, v)
 	items_changed.emit()
 
 
 func _remove(d: Dictionary, m: String) -> float:
-	var e: Dictionary = d[m]
-	var v: float = e.v / e.n
-	e.n -= 1
-	e.v -= v
-	if e.n <= 0:
-		d.erase(m)
+	var v := Stash.remove(d, m)
 	items_changed.emit()
 	return v
 
 
-static func _total(d: Dictionary) -> int:
-	var total := 0
-	for m in d:
-		total += int(d[m].n)
-	return total
-
-
-## Matériaux d'un contenu (inventaire, stockage), du plus rare au plus commun ; la pierre toujours en dernier.
-static func order(d: Dictionary) -> Array:
-	var keys := d.keys()
-	keys.sort_custom(func(a, b): return a != "stone" and (b == "stone" or Economy.mat(a).value > Economy.mat(b).value))
-	return keys
-
-
 func save_game() -> void:
-	_write_save(save_path(current), {"name": save_name, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bosses": bosses, "slot": slot})
+	_write_save(save_path(current), {"name": save_name, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "bosses": bosses, "slot": slot})
 
 
 ## Charge l'emplacement en cours ; vide ou illisible, une nouvelle partie y commence.
@@ -305,6 +310,7 @@ func load_game() -> void:
 		upgrades.pick = maxi(level("pick"), 1)
 	inventory = d.get("inventory", {})
 	storage = d.get("storage", {})
+	bucket = d.get("bucket", {})
 	bosses = d.get("bosses", []).map(func(f): return int(f))
 	slot = d.get("slot", slot)
 	items_changed.emit()

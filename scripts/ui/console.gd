@@ -65,7 +65,7 @@ func _run(text: String) -> void:
 			_print("Étage %d" % GameState.floor_num)
 		"pick":
 			GameState.pickaxe = clampi(int(n), 0, d.pickaxes.size() - 1)
-			world.player.refresh_pickaxe()
+			world.player.pick.refresh()
 			_print("Pioche : %s" % Economy.pickaxe(GameState.pickaxe).name)
 		"boss":
 			if not Economy.is_boss(GameState.floor_num):
@@ -76,13 +76,13 @@ func _run(text: String) -> void:
 			_print("Boss du %d relancé" % GameState.floor_num)
 		"reset":
 			GameState.reset()
-			world.player.refresh_pickaxe()
+			world.player.pick.refresh()
 			world.build_level(GameState.floor_num)
 			_print("Sauvegarde réinitialisée")
 		"resetall":
 			GameState.reset()
 			Settings.reset()
-			world.player.refresh_pickaxe()
+			world.player.pick.refresh()
 			world.build_level(GameState.floor_num)
 			_print("Sauvegarde et paramètres réinitialisés")
 		"help":
