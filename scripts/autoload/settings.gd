@@ -13,7 +13,7 @@ const DEFAULTS := {
 	"crosshair": true, "hints": true, "hud": true, "aberration": true, "autosave": 5, "discord": false, "keys": {},
 }
 const LANG_DIR := "res://data/lang/"
-const REBINDABLE := ["forward", "back", "left", "right", "jump", "crouch", "hit", "alt", "grab", "tool_1", "tool_2", "tool_3", "toggle_hud", "fullscreen"]
+const REBINDABLE := ["forward", "back", "left", "right", "jump", "crouch", "hit", "alt", "grab", "tool_1", "tool_2", "tool_3", "inventory", "toggle_hud", "fullscreen"]
 ## Mode de la fenêtre, lu par Godot avant de la créer (application/config/project_settings_override) : elle
 ## s'ouvre directement en plein écran ou agrandie, sans redimensionnement visible au démarrage.
 const WINDOW_CFG := "user://window.cfg"

@@ -76,6 +76,9 @@ func _ready() -> void:
 	look.apply()
 	menu.world = self
 	add_child(menu)
+	var tools := ToolInventory.new()  # inventaire des outils (Tab)
+	tools.world = self
+	add_child(tools)
 	menu.open(true)
 
 

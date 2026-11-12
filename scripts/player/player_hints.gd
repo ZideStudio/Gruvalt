@@ -35,7 +35,7 @@ static func for_target(p: Player, c: Object) -> String:
 	if c.has_meta("hint"):
 		return use + p.tr(c.get_meta("hint"))
 	if c.has_meta("cell"):
-		return click + p.tr("BREAK") if p.tool == Player.Tool.PICKAXE else "[%s]  " % Settings.key_label("tool_1") + p.tr("EQUIP_PICKAXE")
+		return click + p.tr("BREAK") if p.tool == Player.Tool.PICKAXE else "[%s]  " % Settings.key_label(p.slot_action(Player.Tool.PICKAXE)) + p.tr("EQUIP_PICKAXE")
 	return ""
 
 

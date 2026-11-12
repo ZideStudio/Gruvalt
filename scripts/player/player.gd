@@ -15,6 +15,7 @@ const THROW := 9.0
 const TARGETS := 8  # calque des cibles de la pioche que rien ne heurte (pépites rouges du boss : on_hit)
 
 enum Tool { NONE, PICKAXE, BUCKET, VACUUM }
+const TOOL_IDS := {"pickaxe": Tool.PICKAXE, "bucket": Tool.BUCKET, "vacuum": Tool.VACUUM}
 
 signal moved(kind: String)  ## saut ("jump") ou accroupissement ("crouch") : les événements les suivent
 
@@ -83,9 +84,21 @@ func _scroll(step: int) -> void:
 	show_tools(true)
 
 
-## Outils débloqués, dans l'ordre de la barre (touches 1 à 3) : la pioche est toujours là.
+## Outils débloqués, dans l'ordre des emplacements (touches tool_1 à tool_3, réglé dans l'inventaire).
 func unlocked_tools() -> Array:
-	return [Tool.PICKAXE] + ([Tool.BUCKET] if GameState.bucket_unlocked() else []) + ([Tool.VACUUM] if GameState.vacuum_unlocked() else [])
+	return GameState.tool_slots().map(func(id): return TOOL_IDS[id])
+
+
+## Touche d'emplacement : son outil, s'il en a un.
+func equip_slot(i: int) -> void:
+	var tools := unlocked_tools()
+	if i < tools.size():
+		equip(tools[i])
+
+
+## Action de l'emplacement de l'outil (pour l'aide), celle du premier s'il est verrouillé.
+func slot_action(t: Tool) -> String:
+	return "tool_%d" % (maxi(unlocked_tools().find(t), 0) + 1)
 
 
 ## Outil en main et HUD visibles ou non (masqués en vue écran).
@@ -139,11 +152,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		_grab()
 		get_viewport().set_input_as_handled()
 	elif e.is_action_pressed("tool_1"):
-		equip(Tool.PICKAXE)
+		equip_slot(0)
 	elif e.is_action_pressed("tool_2"):
-		equip(Tool.BUCKET)
+		equip_slot(1)
 	elif e.is_action_pressed("tool_3"):
-		equip(Tool.VACUUM)
+		equip_slot(2)
 	elif e.is_action_pressed("alt") and tool == Tool.BUCKET:
 		bucket.pour()
 	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:

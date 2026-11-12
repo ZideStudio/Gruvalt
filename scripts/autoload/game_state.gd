@@ -10,9 +10,11 @@ signal happened(what: String)  ## faits que suit le tutoriel : "break" (bloc cas
 const SAVES := 9
 const INDEX_PATH := "user://saves.json"
 const SAVE_KEY := "zide-gruvalt-7f3c91ab"
+const TOOLS := ["pickaxe", "bucket", "vacuum"]
 const KEYS := {
 	"forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "jump": KEY_SPACE,
 	"grab": KEY_E, "tool_1": KEY_1, "tool_2": KEY_2, "tool_3": KEY_3, "crouch": KEY_C, "toggle_hud": KEY_H, "fullscreen": KEY_F11,
+	"inventory": KEY_TAB,
 	"hit": -MOUSE_BUTTON_LEFT, "alt": -MOUSE_BUTTON_RIGHT,  # actions principale et secondaire
 	"debug_reset": KEY_F9, "console": KEY_QUOTELEFT,
 }
@@ -41,6 +43,7 @@ var prisoner := 0  # numéro du prisonnier (le joueur), tiré à la création de
 var intro := false  # nouvelle partie : montée depuis le -14 (Tutorial), jusqu'à l'arrivée au -13
 var tutorial := 0  # étape du tutoriel en cours (Tutorial.STEPS) ; au-delà de la dernière, il est fini
 var current := 1  # emplacement de sauvegarde en cours
+var tools: Array = TOOLS.duplicate()  # ordre des outils dans les emplacements (touches tool_1 à tool_3), réglé dans l'inventaire
 var _autosave := Timer.new()
 
 
@@ -97,6 +100,7 @@ func reset() -> void:
 	boss_fails = {}
 	kicked = 0
 	slot = {"used": 0, "until": 0.0}
+	tools = TOOLS.duplicate()
 	save_name = Time.get_datetime_string_from_system(false, true).left(16)
 	rivals = Rivals.generate()
 	prisoner = randi_range(1, int(Economy.data.prisoners))
@@ -217,6 +221,16 @@ func bucket_unlocked() -> bool:
 	return level("bucket") > 0
 
 
+## Outils débloqués, dans l'ordre des emplacements : les premiers sont toujours remplis.
+func tool_slots() -> Array:
+	return tools.filter(func(t): return t == "pickaxe" or (t == "bucket" and bucket_unlocked()) or (t == "vacuum" and vacuum_unlocked()))
+
+
+## Nouvel ordre des outils débloqués ; les autres suivent, à leur place relative.
+func order_tools(order: Array) -> void:
+	tools = order + tools.filter(func(t): return not t in order)
+
+
 func backpack_unlocked() -> bool:
 	return level("backpack") > 0
 
@@ -333,7 +347,7 @@ func _remove(d: Dictionary, m: String) -> float:
 
 
 func save_game() -> void:
-	_write_save(save_path(current), {"name": save_name, "phase": phase, "comeback": comeback, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot})
+	_write_save(save_path(current), {"name": save_name, "phase": phase, "comeback": comeback, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot, "tools": tools})
 
 
 ## Charge l'emplacement en cours ; vide ou illisible, une nouvelle partie y commence.
@@ -375,4 +389,7 @@ func load_game() -> void:
 	boss_fails = d.get("boss_fails", {})
 	kicked = int(d.get("kicked", 0))
 	slot = d.get("slot", slot)
+	tools = d.get("tools", []).filter(func(t): return t in TOOLS)
+	if tools.size() != TOOLS.size():
+		tools = TOOLS.duplicate()
 	items_changed.emit()
