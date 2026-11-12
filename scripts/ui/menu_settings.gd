@@ -143,7 +143,10 @@ static func _choices() -> HBoxContainer:
 static func _choice(box: HBoxContainer, text: String, key: String, value: Variant) -> void:
 	var b := PauseMenu.item(box, text, Settings.set_value.bind(key, value), SMALL)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	if str(Settings.get_value(key)) == str(value):
+	var cur: Variant = Settings.get_value(key)
+	# Relus du JSON, les nombres sont des flottants (60.0) : comparer en texte ne les reconnaissait pas.
+	var numbers := typeof(cur) in [TYPE_INT, TYPE_FLOAT] and typeof(value) in [TYPE_INT, TYPE_FLOAT]
+	if is_equal_approx(float(cur), float(value)) if numbers else str(cur) == str(value):
 		b.add_theme_color_override("font_color", UiKit.ACCENT)
 
 
