@@ -10,6 +10,7 @@ const MAX_TIME := 1.6  # au-delà, les retardataires sont détruites sur place
 var e: Elevator
 var vents: Array[CPUParticles3D] = []
 var mouths: Array[Vector3] = []  # bouches, en coordonnées de la cabine
+var busy := false  # aspiration en cours
 
 
 func _init(elevator: Elevator, w: MineFloor) -> void:
@@ -51,7 +52,9 @@ func run() -> void:
 	var bits: Array = w.pool.filter(func(f): return f.active and _inside(f))
 	if bits.is_empty():
 		return
-	w.player.held.clear()
+	busy = true
+	for f in bits:
+		w.player.held.erase(f)
 	for v in vents:
 		v.emitting = true
 	var t := 0.0
@@ -69,6 +72,16 @@ func run() -> void:
 		_destroy(f)
 	for v in vents:
 		v.emitting = false
+	busy = false
+
+
+## Pépites posées dans la cabine (pas celles qu'on y tient en main).
+func count() -> int:
+	var n := 0
+	for f in e.world.pool:
+		if f.active and _inside(f) and not f in e.world.player.held:
+			n += 1
+	return n
 
 
 func _inside(f: Fragment) -> bool:

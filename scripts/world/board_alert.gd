@@ -1,7 +1,8 @@
 class_name BoardAlert
 extends RefCounted
-## Page d'alerte du grand écran (Board), pendant un boss : un texte énorme en Rubik Pixels, centré sur tout l'écran,
-## fond et texte aux couleurs de b.alert (BossEvent les alterne). Sous-titre facultatif, en Jersey, en dessous.
+## Page d'alerte du grand écran (Board), pendant un boss ou un événement : un texte énorme en Rubik Pixels, centré sur
+## tout l'écran, fond et texte aux couleurs de b.alert (BossEvent les alterne). Sous-titre facultatif, en Jersey, en
+## dessous. À la place du texte, des mots de couleurs différentes (événement « répète les mouvements »).
 
 const SUB := 42  # taille du sous-titre
 
@@ -22,6 +23,9 @@ static func build(b: Board) -> void:
 	b.alert_label.add_theme_font_override("font", UiKit.TITLE_FONT)
 	b.alert_label.add_theme_constant_override("line_spacing", 0)
 	box.add_child(b.alert_label)
+	b.alert_words = VBoxContainer.new()
+	b.alert_words.add_theme_constant_override("separation", 0)
+	box.add_child(b.alert_words)
 	b.alert_sub = UiKit.label(box, "", SUB)
 	b.alert_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var label := b.alert_label
@@ -39,14 +43,56 @@ static func paint(b: Board) -> void:
 	var sub: String = b.alert.get("sub", "")
 	b.alert_sub.text = sub
 	b.alert_sub.visible = not sub.is_empty()
+	var room := Vector2(b.res) * Vector2(0.92, 0.88)
+	if not sub.is_empty():
+		room.y -= b.alert_sub.get_minimum_size().y
+	var words: Array = b.alert.get("words", [])
+	b.alert_label.visible = words.is_empty()
+	b.alert_words.visible = not words.is_empty()
+	if not words.is_empty():
+		_words(b, words, room)
+		return
 	if b.alert_label.text != b.alert.text:
 		b.alert_label.text = b.alert.text
-		var room := Vector2(b.res) * Vector2(0.92, 0.88)
-		if not sub.is_empty():
-			room.y -= b.alert_sub.get_minimum_size().y
 		b.alert_label.add_theme_font_size_override("font_size", fit(b.alert.text, room))
 	# Couleurs qui peuvent changer sans le texte (clignotement) : le fond des lettres suit.
 	UiKit.backed(b.alert_label, b.alert_label.get_theme_font_size("font_size"), b.alert.fg.darkened(0.45), b.alert.fg.darkened(0.85))
+
+
+## Mots colorés un à un ([texte, couleur]), sur une ligne (jusqu'à 5) ou deux ; reconstruits seulement s'ils changent.
+static func _words(b: Board, words: Array, room: Vector2) -> void:
+	var plain := PackedStringArray(words.map(func(wd): return wd[0]))
+	var rows := 1 if plain.size() <= 5 else 2
+	var per := ceili(plain.size() / float(rows))
+	var key := " ".join(plain)
+	if b.alert_words.get_meta("key", "") != key:
+		b.alert_words.set_meta("key", key)
+		for c in b.alert_words.get_children():
+			c.free()
+		var lines := PackedStringArray()
+		for r in rows:
+			lines.append(" ".join(plain.slice(r * per, (r + 1) * per)))
+		var px := fit("\n".join(lines), room)
+		b.alert_words.set_meta("size", px)
+		for r in rows:
+			var row := HBoxContainer.new()
+			row.alignment = BoxContainer.ALIGNMENT_CENTER
+			row.add_theme_constant_override("separation", roundi(px * 0.3))
+			b.alert_words.add_child(row)
+			for k in range(r * per, mini((r + 1) * per, plain.size())):
+				var l := Label.new()
+				l.text = plain[k]
+				l.add_theme_font_override("font", UiKit.TITLE_FONT)
+				l.add_theme_font_size_override("font_size", px)
+				row.add_child(l)
+	var size: int = b.alert_words.get_meta("size")
+	var at := 0
+	for row in b.alert_words.get_children():
+		for l in row.get_children():
+			var c: Color = words[at][1]
+			l.add_theme_color_override("font_color", c)
+			UiKit.backed(l, size, c.darkened(0.45), c.darkened(0.85))
+			at += 1
 
 
 ## Plus grande taille de police (Rubik Pixels) où le texte tient dans la boîte room.

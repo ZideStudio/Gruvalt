@@ -74,8 +74,8 @@ static func room(w: MineFloor, f: int, n: int, r: float, open := false, skip := 
 	fill.light_energy = 1.4
 	fill.light_cull_mask = MineFloor.ROOM_LIGHTS
 	w.level.add_child(fill)
-	strips(w, Extractor.reach(f, n, r), r, Economy.is_boss(f))
-	if w.rival.is_empty() and w.rig.has("strip_lights"):  # l'alerte du boss colore aussi l'éclairage d'ensemble
+	strips(w, Extractor.reach(f, n, r), r)
+	if w.rival.is_empty() and w.rig.has("strip_lights"):  # éclairage d'ensemble : coloré par le boss, éteint par un événement
 		w.rig.strip_lights.append(fill)
 
 
@@ -122,9 +122,9 @@ static func _side_wall(w: MineFloor, x: float, top: float, r: float, mat: Materi
 
 ## Bandeaux lumineux au plafond, perpendiculaires au mur de la gaine et répartis sur toute la largeur de part et
 ## d'autre de l'extracteur (demi-largeur reach, il éclaire la grille), dans les deux modes de rendu. Quelques omnis
-## sans ombre par bandeau, sous le plafond, à décroissance douce : la lumière se fond d'un bandeau à l'autre. boss :
-## dans notre salle, matériau et lampes notés dans w.rig, l'alerte du boss les colore.
-static func strips(w: MineFloor, reach: float, r: float, boss := false) -> void:
+## sans ombre par bandeau, sous le plafond, à décroissance douce : la lumière se fond d'un bandeau à l'autre. Dans
+## notre salle, matériau et lampes notés dans w.rig (RoomLights : le boss les colore, un événement les éteint).
+static func strips(w: MineFloor, reach: float, r: float) -> void:
 	if _strip_mat == null:
 		_strip_mat = StandardMaterial3D.new()
 		_strip_mat.albedo_color = Color(0.85, 0.95, 1.0)
@@ -135,7 +135,7 @@ static func strips(w: MineFloor, reach: float, r: float, boss := false) -> void:
 	var lights := STRIP_LIGHTS if w.rival.is_empty() else 1
 	var strip := Shapes.rounded_box(Vector3(0.3, 0.06, length))
 	var mat := _strip_mat
-	var own := boss and w.rival.is_empty()
+	var own := w.rival.is_empty()
 	if own:
 		mat = _strip_mat.duplicate()
 		w.rig.strip = mat

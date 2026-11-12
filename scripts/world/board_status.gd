@@ -1,10 +1,11 @@
 class_name BoardStatus
 extends RefCounted
 ## Accueil du grand écran (Board) : nom en haut à gauche, argent en très grand au centre, puis en bas deux blocs
-## distincts : le stockage personnel à gauche, l'inventaire à droite. Après un boss, la récompense s'affiche à côté
-## de l'argent, qui monte jusqu'au nouveau total, puis la mention s'efface.
+## distincts : le stockage personnel à gauche, l'inventaire à droite. Après un boss ou un événement, le gain (ou la
+## perte) s'affiche à côté de l'argent, qui va jusqu'au nouveau total, puis la mention s'efface.
 
 const REWARD := Color(0.45, 0.95, 0.5)
+const LOSS := Color(1.0, 0.36, 0.3)
 
 
 static func build(b: Board, parent: Control) -> void:
@@ -78,16 +79,17 @@ static func _panel(b: Board, icon: String, title: String, items: Dictionary) -> 
 		UiKit.label(pill, str(int(items[m])), 26)
 
 
-## Récompense de boss : « +X » et sa mention apparaissent à côté de l'argent, qui part de before et monte jusqu'au
-## total ; la mention s'efface ensuite. Les pauses laissent le temps de lire.
-static func reward(b: Board, amount: float, before: float) -> void:
+## Gain (boss, événement) : « +X » et sa mention apparaissent à côté de l'argent, qui part de before et monte jusqu'au
+## total ; une perte (« -X », en rouge) le fait descendre. La mention s'efface ensuite. Les pauses laissent lire.
+static func reward(b: Board, amount: float, before: float, caption := "BOSS_REWARD") -> void:
 	var money := b.money_label
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", -6)
 	money.get_parent().add_child(box)
-	UiKit.label(box, "+" + UiKit.money(amount), 68, REWARD)
-	UiKit.label(box, b.tr("BOSS_REWARD"), 26, REWARD.darkened(0.2))
+	var c := REWARD if amount > 0.0 else LOSS
+	UiKit.label(box, ("+" if amount > 0.0 else "") + UiKit.money(amount), 68, c)
+	UiKit.label(box, b.tr(caption), 26, c.darkened(0.2))
 	box.modulate.a = 0.0
 	b.counting = true
 	money.text = UiKit.money(before)

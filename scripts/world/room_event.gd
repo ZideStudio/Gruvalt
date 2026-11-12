@@ -1,0 +1,148 @@
+class_name RoomEvent
+extends Node3D
+## Déroulé commun d'un événement de salle (Events) : lumières de la salle éteintes, gyrophares de l'extracteur
+## allumés, ascenseur hors tension ; « ÉVÉNEMENT IMMINENT » clignote sur le grand écran, puis l'épreuve (sous-classes :
+## begin, play, stop, qui appellent end), puis « RÉUSSI » ou « ÉCHEC ». Gagné : reward_share du prix du prochain étage
+## à débloquer, arrondi à un compte rond ; perdu : il ne reste que lose_keep de l'argent. L'accueil du grand écran anime
+## le gain ou la perte, comme la récompense d'un boss. Les LED de derrière l'écran prennent toujours la couleur de son
+## fond. Nœud de l'étage, en coordonnées de l'étage : il disparaît avec lui.
+
+const ORANGE := Color(1.0, 0.48, 0.06)
+const GREEN := Color(0.25, 1.0, 0.4)
+const WHITE := Color(1.0, 1.0, 1.0)
+const SCREEN_ORANGE := Color(0.72, 0.3, 0.02)
+const SCREEN_GREEN := Color(0.05, 0.55, 0.16)
+const SCREEN_RED := Color(0.66, 0.04, 0.03)
+const SCREEN_BLUE := Color(0.05, 0.13, 0.45)
+const BLINK := 0.25  # alternance des couleurs de l'écran (s)
+const INTRO := 3.5  # « ÉVÉNEMENT IMMINENT » (s)
+const OUTRO := 3.0  # « RÉUSSI » ou « ÉCHEC » (s)
+
+enum Phase { INTRO, PLAY, OUTRO, DONE }
+
+var w: MineFloor
+var kind := ""  # clé de l'événement dans balance.json (events)
+var level := 1  # difficulté, de 1 à 3
+var phase := Phase.INTRO
+var t := 0.0  # temps écoulé dans la phase (s)
+var won := false
+var lights: RoomLights
+var _shown := ""  # dernier état de l'écran appliqué
+var _led := Color(0, 0, 0, 0)  # couleur actuelle des LED de derrière l'écran
+
+
+func _init(world: MineFloor, lvl: int) -> void:
+	w = world
+	level = lvl
+
+
+func _ready() -> void:
+	lights = RoomLights.new(w)
+	lights.power(false)
+	w.extractor.alarm(true)
+	w.elevator.set_powered(false)
+	w.sfx.at("beep", w.extractor.global_position)
+
+
+## Réglage de l'événement à sa difficulté (balance.json : events.<kind>.<key>).
+func value(key: String) -> float:
+	return Economy.event_value(kind, key, level)
+
+
+## L'épreuve commence (après l'alerte).
+func begin() -> void:
+	pass
+
+
+## Chaque image de l'épreuve.
+func play(_delta: float) -> void:
+	pass
+
+
+## L'épreuve s'arrête (gagnée, perdue, ou étage reconstruit).
+func stop() -> void:
+	pass
+
+
+## Fin de l'épreuve.
+func end(win: bool) -> void:
+	if phase != Phase.PLAY:
+		return
+	won = win
+	stop()
+	_next(Phase.OUTRO)
+	if win:
+		w.sfx.ui("upgrade")
+
+
+func _process(delta: float) -> void:
+	if phase == Phase.DONE:
+		return
+	t += delta
+	var odd := floori(t / BLINK) % 2 == 1
+	match phase:
+		Phase.INTRO:
+			screen(tr("EVENT_IMMINENT"), SCREEN_ORANGE, WHITE, odd, tr("EVENT_FOLLOW"))
+			if t >= INTRO:
+				_next(Phase.PLAY)
+				begin()
+		Phase.PLAY:
+			play(delta)
+		Phase.OUTRO:
+			screen(tr("EVENT_WON") if won else tr("EVENT_LOST"), SCREEN_GREEN if won else SCREEN_RED, WHITE, odd)
+			if t >= OUTRO:
+				_finish()
+
+
+func _next(p: Phase) -> void:
+	phase = p
+	t = 0.0
+
+
+## Grand écran : fond bg et texte fg, inversés si swap ; sous-titre, mots colorés (BoardAlert). Les LED de derrière
+## prennent la couleur du fond au même instant. Rien n'est repeint tant que rien ne change.
+func screen(text: String, bg: Color, fg: Color, swap := false, sub := "", words := []) -> void:
+	var key := "%s|%s|%s|%s|%s|%s" % [text, sub, swap, bg.to_html(), fg.to_html(), str(words)]
+	if key == _shown:
+		return
+	_shown = key
+	var back := fg if swap else bg
+	w.board.show_alert(text, back, bg if swap else fg, sub, words)
+	if back != _led:
+		_led = back
+		w.board.leds(true, back)
+
+
+## Secondes restantes, à afficher.
+static func clock(left: float) -> String:
+	return "%d s" % ceili(maxf(left, 0.0))
+
+
+## Gain ou perte, salle rendue à la normale, puis le largage retenu.
+func _finish() -> void:
+	phase = Phase.DONE
+	var before := GameState.money
+	var next := Economy.elevator_price(GameState.max_floor)  # prix du prochain étage à débloquer
+	if won:
+		GameState.money += Economy.round_down(next * float(Economy.data.events.reward_share))
+	else:
+		GameState.money = before * float(Economy.data.events.lose_keep)
+	GameState.save_game()
+	w.board.leds(false)
+	w.board.show_status(GameState.money - before, before, "EVENT_REWARD" if won else "EVENT_PENALTY")
+	lights.power(true)
+	w.extractor.alarm(false)
+	w.elevator.hold(false)
+	w.elevator.set_powered(true)
+	w.blocks.resume()
+	queue_free()
+
+
+## Étage reconstruit pendant l'événement (console, sauvegarde changée) : l'ascenseur revient sous tension.
+func _exit_tree() -> void:
+	if phase == Phase.DONE:
+		return
+	if phase == Phase.PLAY:
+		stop()
+	w.elevator.hold(false)
+	w.elevator.set_powered(true, false)

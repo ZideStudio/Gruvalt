@@ -36,11 +36,12 @@ var collector: Collector
 var extractor: Extractor
 var board: Board  # grand écran de la salle (pas des voisines)
 var call_button: StaticBody3D  # bouton d'appel de la porte palière, éteint quand l'ascenseur est hors tension
-## Lumières de la salle qui changent de couleur pendant un boss (bandeaux du plafond, balisage au sol).
+## Lumières de la salle (bandeaux du plafond, balisage au sol) : RoomLights les colore (boss) ou les éteint (événement).
 var rig := {}
 var look := Look.new(self)  # rendu : matériaux, détails, environnement
 var sfx := Sfx.new(self)  # bruitages
 var music := Music.new(self)
+var events := Events.new(self)  # événements de salle (à partir du -9)
 ## Pendant la construction d'une salle voisine (Neighbors) : son joueur (nom, argent, sac, côté du mur commun).
 ## Les postes s'y construisent en simple décor : rien ne tourne, peu de lumières.
 var rival := {}
@@ -69,6 +70,7 @@ func _ready() -> void:
 	add_child(sfx)  # avant l'étage : sa construction fait déjà du bruit (largage)
 	build_level(GameState.floor_num)
 	add_child(music)  # après l'étage : elle lit la salle et le joueur
+	add_child(events)
 	look.apply()
 	menu.world = self
 	add_child(menu)
@@ -229,6 +231,7 @@ func build_shell(f: int) -> Node3D:
 	level = Node3D.new()
 	level.position = Vector3(0, Shaft.floor_y(f), r)
 	add_child(level)
+	rig = {}  # les lumières de la coque ne remplacent pas celles de l'étage
 	RoomBuilder.room(self, f, n, r)
 	Delivery.build(self, f, n, r)
 	var shell := level

@@ -249,10 +249,38 @@ func _on_cell_emptied(i: int) -> void:
 
 
 func _refill_cell(i: int) -> void:
-	if field.is_cell_empty(i):
+	if field.is_cell_empty(i) and not w.events.intercept():
 		drop([i])
 
 
+## Juste avant le largage, un événement peut commencer : la dalle attend alors sa fin (resume).
 func _drop_slab() -> void:
+	if w.events.intercept():
+		return
 	refill_pending = false
 	drop(field.empty_cells())
+
+
+## Fin d'un événement : le largage qu'il a retenu part (une dalle seulement si la grille est vide).
+func resume() -> void:
+	refill_pending = false
+	var empty := field.empty_cells()
+	if Economy.data.refill_mode == "cell" or empty.size() == field.cells.size():
+		drop(empty)
+
+
+## Grille vidée sur-le-champ et dalle complète larguée (événement « remplis l'ascenseur ») ; renvoie le nombre de
+## pépites qu'elle porte.
+func reload() -> int:
+	for i in views.size():
+		if views[i] is Array:
+			for body in views[i]:
+				if is_instance_valid(body):
+					body.free()
+	refill_pending = false
+	drop(range(field.cells.size()))
+	var count := 0
+	for stack in views:
+		for body in stack:
+			count += (body.get_meta("loot") as Array).size()
+	return count

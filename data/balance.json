@@ -4,6 +4,14 @@
 	"prisoners": 3333,
 	"elevator_prices": { "-13": 140, "-12": 900, "-11": 2500, "-10": 5000, "-9": 7800, "-8": 19000, "-7": 35000, "-6": 67000 },
 	"bosses": { "-10": { "reward": 5000, "time": 15 } },
+	"events": {
+		"chances": [[300, 0.3], [600, 0.5], [900, 0.75]],
+		"reward_share": 0.2,
+		"lose_keep": 0.5,
+		"moves": { "count": [5, 7, 10], "time": [20, 15, 10] },
+		"colors": { "time": [5, 4, 3], "hold": 1.0, "away": 3.5 },
+		"fill": { "share": [0.5, 0.7, 0.8], "time": [60, 40, 30] }
+	},
 	"fragment_cap": 500,
 	"swing_cooldown": 0.35,
 	"refill_mode": "slab",
@@ -70,10 +78,10 @@
 		"-12": { "grid": 2, "ores": { "stone": 0.72, "copper": 0.28 } },
 		"-11": { "grid": 3, "ores": { "stone": 0.62, "copper": 0.26, "iron": 0.12 } },
 		"-10": { "grid": 3, "boss": true, "ores": { "stone": 1 } },
-		"-9": { "grid": 3, "top": [4], "ores": { "stone": 0.5, "copper": 0.25, "iron": 0.17, "cobalt": 0.08 } },
-		"-8": { "grid": 3, "top": [3, 4, 5], "ores": { "stone": 0.44, "copper": 0.23, "iron": 0.18, "cobalt": 0.15 } },
-		"-7": { "grid": 3, "top": [1, 3, 4, 5, 7], "ores": { "stone": 0.4, "copper": 0.2, "iron": 0.18, "cobalt": 0.14, "thorium": 0.08 } },
-		"-6": { "grid": 3, "top": [0, 1, 2, 3, 4, 5, 6, 7, 8], "ores": { "stone": 0.34, "copper": 0.18, "iron": 0.18, "cobalt": 0.17, "thorium": 0.13 } }
+		"-9": { "grid": 3, "event": 1, "top": [4], "ores": { "stone": 0.5, "copper": 0.25, "iron": 0.17, "cobalt": 0.08 } },
+		"-8": { "grid": 3, "event": 1, "top": [3, 4, 5], "ores": { "stone": 0.44, "copper": 0.23, "iron": 0.18, "cobalt": 0.15 } },
+		"-7": { "grid": 3, "event": 1, "top": [1, 3, 4, 5, 7], "ores": { "stone": 0.4, "copper": 0.2, "iron": 0.18, "cobalt": 0.14, "thorium": 0.08 } },
+		"-6": { "grid": 3, "event": 1, "top": [0, 1, 2, 3, 4, 5, 6, 7, 8], "ores": { "stone": 0.34, "copper": 0.18, "iron": 0.18, "cobalt": 0.17, "thorium": 0.13 } }
 	},
 	"pickaxes": [
 		{ "name": "WOOD", "color": "#8a6a3e" },

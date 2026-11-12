@@ -28,7 +28,7 @@ var t := 0.0  # temps écoulé dans la phase (s)
 var _tick := -1  # dernier pas de chenillard appliqué
 var _shown := ""  # dernier état de l'écran appliqué (texte et couleurs)
 var _second := -1
-var _base := {}  # couleurs d'origine des lumières de w.rig
+var lights: RoomLights  # bandeaux du plafond et balisage au sol
 
 
 func _init(world: MineFloor) -> void:
@@ -52,11 +52,11 @@ func _process(delta: float) -> void:
 		Phase.TITLE:
 			_screen(tr("BOSS") if t < TITLE else tr("LIMITED_TIME"), SCREEN_RED, WHITE, odd)
 			if chase:
-				_lights(RED if step % 2 == 0 else ORANGE)
+				lights.paint(RED if step % 2 == 0 else ORANGE)
 				w.board.led_pattern(RED, ORANGE, step % 2 == 1)
 			if t >= TITLE * 2:
 				_next(Phase.COUNT)
-				_lights(ORANGE)  # et le reste tant que le boss n'est pas battu
+				lights.paint(ORANGE)  # et le reste tant que le boss n'est pas battu
 		Phase.COUNT:
 			var time := float(Economy.boss(floor_num).time)
 			var left := maxi(ceili(time - t), 0)
@@ -71,7 +71,7 @@ func _process(delta: float) -> void:
 		Phase.CHEER:
 			_screen(tr("CONGRATULATIONS"), SCREEN_GREEN, WHITE, odd)
 			if chase:
-				_lights(GREEN if step % 2 == 0 else WHITE)
+				lights.paint(GREEN if step % 2 == 0 else WHITE)
 				w.board.led_pattern(GREEN, WHITE, step % 2 == 1)
 			if t >= CHEER:
 				_finish()
@@ -89,17 +89,7 @@ func _start() -> void:
 	t = 0.0
 	w.elevator.set_powered(false)
 	w.music.boss = true  # un morceau de boss, au hasard, pendant le décompte
-	var rig := w.rig
-	if rig.has("strip"):
-		_base.strip = rig.strip.emission
-		_base.strip_lights = rig.strip_lights.map(func(l): return l.light_color)
-	for key in ["cross", "disc"]:
-		if rig.has(key):
-			_base[key] = rig[key].albedo_color
-	if rig.has("halo"):
-		_base.halo = rig.halo.albedo_color
-	if rig.has("spots") and not rig.spots.is_empty():
-		_base.spots = rig.spots[0].light_color
+	lights = RoomLights.new(w)
 
 
 func _next(p: Phase) -> void:
@@ -117,30 +107,10 @@ func _screen(text: String, bg: Color, fg: Color, swap: bool) -> void:
 	w.board.show_alert(text, fg if swap else bg, bg if swap else fg)
 
 
-## Bandeaux du plafond (et leurs lampes) et balisage au sol, d'une seule couleur ; null : leurs couleurs d'origine.
-func _lights(c: Variant) -> void:
-	var rig := w.rig
-	if rig.has("strip"):
-		var sc: Color = _base.strip if c == null else c
-		rig.strip.albedo_color = sc
-		rig.strip.emission = sc
-		for k in rig.strip_lights.size():
-			rig.strip_lights[k].light_color = _base.strip_lights[k] if c == null else c
-	for key in ["cross", "disc"]:
-		if rig.has(key):
-			var mc: Color = _base[key] if c == null else c
-			rig[key].albedo_color = mc
-			rig[key].emission = mc
-	if rig.has("halo"):
-		rig.halo.albedo_color = _base.halo if c == null else c
-	for s in rig.get("spots", []):
-		s.light_color = _base.spots if c == null else c
-
-
 func _finish() -> void:
 	phase = Phase.DONE
 	w.music.boss = false
-	_lights(null)
+	lights.paint(null)
 	w.board.leds(false)
 	var before := GameState.money
 	GameState.beat_boss(floor_num)

@@ -3,7 +3,8 @@ extends Node3D
 ## Extracteur au plafond, au-dessus de la grille : un caisson d'acier où les blocs attendent, cachés. À chaque
 ## largage, les gyrophares s'allument, le caisson tressaute, les deux trappes s'ouvrent comme des portes de
 ## soute et crachent les blocs dans un nuage de poussière, puis se referment. Origine = bas du caisson. Au-dessus
-## d'un boss, il est énorme (un quart de la largeur de la salle, plus profond) : il lâchera un bloc géant.
+## d'un boss, il est énorme (un quart de la largeur de la salle, plus profond) : il lâchera un bloc géant. Pendant un
+## événement (alarm), ses gyrophares tournent sans arrêt et leurs faisceaux balaient la salle éteinte.
 
 const DEPTH := 1.4  # hauteur du caisson sous le plafond
 const MOUTH_Y := MineFloor.HEIGHT - DEPTH  # bas du caisson, en coordonnées de l'étage
@@ -14,15 +15,21 @@ const WALL := 0.12
 const BAND := 0.3  # bandeau jaune et noir au bas du caisson
 const BOSS_SHARE := 0.25  # part de la largeur de la salle couverte par l'extracteur d'un boss
 const BOSS_DEPTH := 1.75
+const SWEEP := 4.5  # rotation des faisceaux des gyrophares (rad/s)
+const BEACON := Color(1, 0.45, 0.05)
 
 var w: MineFloor
 var body := Node3D.new()  # tout le caisson, qui tressaute
 var flaps: Array[Node3D] = []  # charnières des trappes (±x)
 var beacons: Array[OmniLight3D] = []
 var beacon_mat := StandardMaterial3D.new()
+var sweeps: Array[Node3D] = []  # pivots des faisceaux tournants des gyrophares (événement)
+var spot := SpotLight3D.new()  # éclaire la grille ; éteint pendant un événement
 var half := 0.0
 var depth := DEPTH
 var _alarm := 0.0
+var _event := false
+var _spin := 0.0
 var _tween: Tween
 
 
@@ -47,7 +54,7 @@ func setup(world: MineFloor, half_size: float, boss := false) -> void:
 	for s in [-1, 1]:
 		_flap(s)
 	_beacons(outer)
-	var spot := SpotLight3D.new()  # éclaire la grille, sous les trappes
+	# Projecteur qui éclaire la grille, sous les trappes.
 	spot.position.y = -0.2
 	spot.rotation.x = -PI / 2
 	spot.spot_range = position.y + 2
@@ -104,7 +111,7 @@ func _flap(s: int) -> void:
 
 
 func _beacons(outer: float) -> void:
-	beacon_mat.albedo_color = Color(1, 0.45, 0.05)
+	beacon_mat.albedo_color = BEACON
 	beacon_mat.emission_enabled = true
 	beacon_mat.emission = beacon_mat.albedo_color
 	beacon_mat.emission_energy_multiplier = 0.2
@@ -127,6 +134,32 @@ func _beacons(outer: float) -> void:
 		l.position = dome.position + Vector3.DOWN * 0.2
 		body.add_child(l)
 		beacons.append(l)
+		var pivot := Node3D.new()  # faisceau de gyrophare : un projecteur vers le mur, un peu plongeant, qui tourne
+		pivot.position = l.position
+		pivot.visible = false
+		body.add_child(pivot)
+		var beam := SpotLight3D.new()
+		beam.rotation.x = -0.3
+		beam.spot_range = MineFloor.room_half(Economy.grid_size(w.level_floor)) * 1.2
+		beam.spot_angle = 18.0
+		beam.light_energy = 7.0
+		beam.light_color = BEACON
+		beam.light_volumetric_fog_energy = 0.0
+		beam.light_cull_mask = MineFloor.ROOM_LIGHTS
+		pivot.add_child(beam)
+		sweeps.append(pivot)
+
+
+## Événement (on) : gyrophares allumés en continu, faisceaux qui balaient la salle, projecteur de la grille éteint.
+func alarm(on: bool) -> void:
+	_event = on
+	spot.visible = not on
+	for p in sweeps:
+		p.visible = on
+	for l in beacons:
+		l.visible = on
+		l.light_energy = 1.5 if on else 0.0
+	beacon_mat.emission_energy_multiplier = 4.0 if on else 0.2
 
 
 ## Largage : alerte, secousse, trappes ouvertes à OPEN, poussière, puis fermeture.
@@ -158,6 +191,11 @@ func _puff() -> void:
 
 
 func _process(delta: float) -> void:
+	if _event:
+		_spin += delta * SWEEP
+		for k in sweeps.size():
+			sweeps[k].rotation.y = _spin + k * PI
+		return
 	if _alarm <= 0.0:
 		return
 	_alarm -= delta

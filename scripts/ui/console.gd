@@ -2,7 +2,7 @@ class_name AdminConsole
 extends CanvasLayer
 ## Console admin (mode dev), gardée dans les versions exportées. S'ouvre avec la touche sous Échap (² / `) ou F1.
 
-const HELP := "money [n] · floor <n> · pick <palier> · boss · reset · resetall · help"
+const HELP := "money [n] · floor <n> · pick <palier> · boss · event [moves|colors|fill] [niveau] · reset · resetall · help"
 
 var world: MineFloor
 var panel := PanelContainer.new()
@@ -74,6 +74,16 @@ func _run(text: String) -> void:
 			GameState.bosses.erase(GameState.floor_num)
 			world.build_level(GameState.floor_num)
 			_print("Boss du %d relancé" % GameState.floor_num)
+		"event":  # event [type] [niveau] : au hasard et au niveau de l'étage par défaut
+			var kind := ""
+			var level := maxi(Economy.event_level(GameState.floor_num), 1)
+			for a in args.slice(1):
+				if a.is_valid_int():
+					level = a.to_int()
+				else:
+					kind = a
+			var err := world.events.start(kind, level)
+			_print(err if not err.is_empty() else "Événement %s, niveau %d" % [world.events.last, clampi(level, 1, 3)])
 		"reset":
 			GameState.reset()
 			world.player.pick.refresh()

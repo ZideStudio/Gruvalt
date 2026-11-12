@@ -47,6 +47,7 @@ var moving := false
 var _rising := false  # montée d'une nouvelle partie (lift)
 var light_on := true
 var powered := true  # hors tension pendant un boss
+var held_open := false  # portes tenues ouvertes, même hors tension (événement « remplis l'ascenseur »)
 var entry := ""
 var _message := ""
 var _message_time := 0.0
@@ -152,6 +153,13 @@ func _try_open(chance: float) -> void:
 func _say(text: String, duration := 2.0) -> void:
 	_message = text
 	_message_time = duration
+
+
+## Portes ouvertes et tenues ouvertes (on), ou rendues à la fermeture automatique.
+func hold(on: bool) -> void:
+	held_open = on
+	if on and not is_open:
+		_set_doors(1.0)
 
 
 ## Mise hors tension (boss) : portes fermées, cabine noire, boutons sans effet, bouton d'appel éteint (button :
@@ -302,7 +310,7 @@ func _physics_process(delta: float) -> void:
 		if _ride_t >= _duration + BOUNCE:
 			_arrive()
 		return
-	if is_open and not riding:
+	if is_open and not riding and not held_open:
 		if _player_near():
 			_close_timer = CLOSE_DELAY
 		else:

@@ -34,10 +34,12 @@ var led_mm: MultiMesh
 var led_parity := PackedByteArray()  # 0 ou 1 en alternance le long de chaque rangée de LED
 var wall_lights: Array[OmniLight3D] = []
 var page := "status"
-var alert := {"text": "", "bg": Color.BLACK, "fg": Color.WHITE, "sub": ""}  # page d'alerte : texte, couleurs, sous-titre
+## Page d'alerte : texte, couleurs, sous-titre ; words : mots colorés un à un ([texte, couleur]) à la place du texte.
+var alert := {"text": "", "bg": Color.BLACK, "fg": Color.WHITE, "sub": "", "words": []}
 var feed := {"tex": null, "caption": "", "done": 0.0, "money": false, "live": false}  # vue en jeu (BoardFeed)
 var alert_label: Label
 var alert_sub: Label
+var alert_words: VBoxContainer
 var alert_rect: ColorRect
 var money_label: Label
 var stocks: HBoxContainer  # blocs stockage et inventaire de l'accueil
@@ -132,20 +134,22 @@ func _go(p: String) -> void:
 	_show.call_deferred(p)
 
 
-## Alerte plein écran (boss) : texte énorme, fond et texte aux couleurs données ; sub : sous-titre, plus petit.
-func show_alert(text: String, bg: Color, fg: Color, sub := "") -> void:
-	alert = {"text": text, "bg": bg, "fg": fg, "sub": sub}
+## Alerte plein écran (boss, événement) : texte énorme, fond et texte aux couleurs données ; sub : sous-titre, plus
+## petit ; words : mots de couleurs différentes ([texte, couleur]) à la place du texte.
+func show_alert(text: String, bg: Color, fg: Color, sub := "", words := []) -> void:
+	alert = {"text": text, "bg": bg, "fg": fg, "sub": sub, "words": words}
 	if page != "alert":
 		_show("alert")
 	else:
 		BoardAlert.paint(self)
 
 
-## Retour à l'accueil ; reward > 0 : la récompense d'un boss s'anime à côté de l'argent (before = argent avant).
-func show_status(reward := 0.0, before := 0.0) -> void:
+## Retour à l'accueil ; reward non nul : le gain (ou la perte) s'anime à côté de l'argent (before = argent avant),
+## avec sa mention (clé de traduction).
+func show_status(reward := 0.0, before := 0.0, caption := "BOSS_REWARD") -> void:
 	_show("status")
-	if reward > 0.0:
-		BoardStatus.reward(self, reward, before)
+	if reward != 0.0:
+		BoardStatus.reward(self, reward, before, caption)
 
 
 func _show(p: String) -> void:

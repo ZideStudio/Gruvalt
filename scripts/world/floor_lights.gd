@@ -3,8 +3,8 @@ extends RefCounted
 ## Balisage lumineux au sol d'un étage complet, cerné de noir, dans les deux modes de rendu : des croix en X
 ## autour de la grille (aux coins, plus une toutes les deux cellules sur chaque côté) et des ronds le long des
 ## murs, sauf celui du grand écran. Chaque rond éclaire le mur au-dessus de lui (projecteur sans ombre) ; hors
-## alpha, un halo doux l'entoure au sol. Sur un étage de boss, notre salle a ses propres matériaux et note ses
-## projecteurs dans w.rig : l'alerte du boss les colore.
+## alpha, un halo doux l'entoure au sol. Notre salle a ses propres matériaux et note ses projecteurs dans w.rig
+## (RoomLights : le boss les colore, un événement les éteint).
 
 const MARGIN := 0.55  # recul des croix hors de la grille
 const ARM := Vector2(0.34, 0.07)  # bras d'une croix : longueur, largeur
@@ -33,8 +33,8 @@ static func build(w: MineFloor, n: int, r: float) -> void:
 	var cross_mat := w.material(CROSS_COLOR, true)
 	var disc_mat := w.material(DISC_COLOR, true)
 	var halo_mat := _halo_material()
-	var boss := w.rival.is_empty() and Economy.is_boss(w.level_floor)
-	if boss:
+	var own := w.rival.is_empty()
+	if own:
 		cross_mat = cross_mat.duplicate()
 		disc_mat = disc_mat.duplicate()
 		halo_mat = halo_mat.duplicate()
@@ -76,8 +76,7 @@ static func build(w: MineFloor, n: int, r: float) -> void:
 		spot.light_specular = 0.2
 		spot.light_volumetric_fog_energy = 0.0
 		w.level.add_child(spot)
-		if boss:
-			w.rig.spots.append(spot)
+		w.rig.spots.append(spot)
 
 
 static func _plane(size: Vector2) -> PlaneMesh:

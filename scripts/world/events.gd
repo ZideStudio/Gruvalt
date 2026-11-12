@@ -1,0 +1,68 @@
+class_name Events
+extends Node
+## Événements de salle, sur les étages qui en ont (« event » dans balance.json : difficulté de 1 à 3, dès le -9).
+## Juste avant qu'un largage de blocs ne parte, un événement peut le retenir et commencer, d'autant plus
+## probablement que le dernier est loin (events.chances : [secondes sans événement, probabilité]) ; jamais deux fois
+## le même d'affilée. Le largage part à sa fin (Blocks.resume). Déroulé commun : RoomEvent.
+
+const KINDS := ["moves", "colors", "fill"]
+
+var w: MineFloor
+var idle := 0.0  # temps passé sans événement sur un étage qui en a (s)
+var last := ""  # dernier événement joué : il ne revient pas tout de suite
+var current: RoomEvent
+
+
+func _init(world: MineFloor) -> void:
+	w = world
+
+
+func _process(delta: float) -> void:
+	if not is_instance_valid(current) and Economy.event_level(w.level_floor) > 0:
+		idle += delta
+
+
+## Avant un largage : true s'il doit attendre (un événement est en cours, ou commence).
+func intercept() -> bool:
+	if is_instance_valid(current):
+		return true
+	var level := Economy.event_level(w.level_floor)
+	if level == 0 or GameState.tutorial < Tutorial.STEPS.size() or randf() >= chance():
+		return false
+	return start("", level).is_empty()
+
+
+## Probabilité qu'un événement commence au prochain largage, d'après le temps passé sans.
+func chance() -> float:
+	var p := 0.0
+	for step in Economy.data.events.chances:
+		if idle >= float(step[0]):
+			p = float(step[1])
+	return p
+
+
+## Lance l'événement kind (au hasard si vide, jamais le dernier joué) à la difficulté level ; renvoie ce qui l'en
+## empêche (pour la console), ou "".
+func start(kind := "", level := 1) -> String:
+	if is_instance_valid(current):
+		return "Un événement est déjà en cours"
+	if w.elevator.riding or w.elevator._player_near():
+		return "Sortez d'abord de l'ascenseur"
+	if Economy.is_boss(w.level_floor):
+		return "Pas d'événement sur un étage de boss"
+	if kind.is_empty():
+		kind = KINDS.filter(func(k): return k != last).pick_random()
+	if not kind in KINDS:
+		return "Événement inconnu : %s (%s)" % [kind, ", ".join(PackedStringArray(KINDS))]
+	last = kind
+	idle = 0.0
+	level = clampi(level, 1, 3)
+	match kind:
+		"moves":
+			current = MovesEvent.new(w, level)
+		"colors":
+			current = ColorsEvent.new(w, level)
+		_:
+			current = FillEvent.new(w, level)
+	w.level.add_child(current)
+	return ""

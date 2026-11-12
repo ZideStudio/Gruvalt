@@ -13,6 +13,8 @@ const THROW := 9.0
 
 enum Tool { NONE, PICKAXE, BUCKET, VACUUM }
 
+signal moved(kind: String)  ## saut ("jump") ou accroupissement ("crouch") : les événements les suivent
+
 var world: MineFloor
 var hud: Hud
 var tool := Tool.NONE
@@ -272,6 +274,10 @@ func _physics_process(delta: float) -> void:
 		dir = global_basis * Vector3(v.x, 0, v.y)
 		want_crouch = Input.is_action_pressed("crouch")
 		jump = Input.is_action_just_pressed("jump") and on_floor
+		if jump:
+			moved.emit("jump")
+		elif Input.is_action_just_pressed("crouch"):
+			moved.emit("crouch")
 	motion.step(self, delta, dir, want_crouch, jump, on_floor)
 	move_and_slide()
 	# Clics maintenus : aspirer, expulser en rafale, ou frapper au rythme du cooldown (comme en cliquant).

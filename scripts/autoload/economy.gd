@@ -46,6 +46,25 @@ func boss(f: int) -> Dictionary:
 	return data.bosses.get(str(f), {"reward": 0, "time": 15})
 
 
+## Difficulté des événements de l'étage f, de 1 à 3 (0 : pas d'événement).
+func event_level(f: int) -> int:
+	return int(floor_spec(f).get("event", 0))
+
+
+## Réglage d'un événement (events.<kind> de balance.json) à la difficulté level : une liste en donne un par niveau.
+func event_value(kind: String, key: String, level: int) -> float:
+	var v = data.events[kind][key]
+	return float(v[clampi(level, 1, v.size()) - 1] if v is Array else v)
+
+
+## Arrondi vers le bas à un compte rond (gain d'un événement) : deux chiffres significatifs, à la dizaine au moins.
+func round_down(v: float) -> float:
+	if v < 10.0:
+		return floorf(v)
+	var step := maxf(10.0, pow(10.0, floorf(log(v) / log(10.0)) - 1.0))
+	return floorf(v / step) * step
+
+
 ## Matériaux qu'on peut croiser jusqu'à l'étage f, dans l'ordre de balance.json (du plus commun au plus rare).
 func materials_until(f: int) -> Array:
 	var out := []
