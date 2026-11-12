@@ -53,7 +53,7 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
     l'environnement et le rendu : résolution, bloom, brume, post-traitement). Un effet qui coûte a son niveau dans
     `ArtStyle.QUALITY`.
   - **Optimisation** : la 3D n'est jamais rendue à la résolution native (Retina : GPU saturé), même en épique
-    (`ArtStyle.QUALITY`, agrandie en FSR) ; graphismes « haut » par défaut. Tout rendu secondaire (SubViewport) ne se rend que s'il sert (écran éteint caché, vidéo
+    (`ArtStyle.QUALITY`, agrandie en FSR) ; graphismes « épique » par défaut. Tout rendu secondaire (SubViewport) ne se rend que s'il sert (écran éteint caché, vidéo
     du tutoriel à mi-cadence et seulement face au grand écran) ; un suivi de contacts ou un process ne tourne que
     le temps où il sert.
   - Lumières : sans ombre et `light_volumetric_fog_energy = 0` sauf raison (la brume se paie par lampe). Toute

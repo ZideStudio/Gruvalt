@@ -50,13 +50,14 @@ float fbm(vec3 x) {
 	return v;
 }
 
-// Joint fin (0 à 1) sur les multiples de step, antialiasé. Il s'efface quand les carreaux ne font plus que
-// quelques pixels à l'écran (de loin, ou en rendu réduit) : sinon les lignes se superposent et fourmillent.
+// Joint (0 à 1) sur les multiples de step, moyenné sur l'empreinte du pixel : de loin, de biais ou en rendu
+// réduit, les joints se fondent en une teinte à peine plus sombre au lieu de s'empiler en bandes noires.
+const float JOINT = 0.03;  // largeur du joint, en fraction du carreau
+float joint_sum(float x) { return floor(x) + min(fract(x) / JOINT, 1.0); }  // primitive du motif, ÷ JOINT
 float line(float v, float step) {
-	float d = abs(fract(v / step + 0.5) - 0.5) * step;
-	float w = max(fwidth(v), 0.004);
-	float fade = 1.0 - smoothstep(0.06, 0.2, fwidth(v) / step);
-	return (1.0 - smoothstep(w, w * 2.5, d)) * fade * joints;
+	float x = v / step + JOINT * 0.5;
+	float w = fwidth(x) + 1e-4;
+	return (joint_sum(x + 0.5 * w) - joint_sum(x - 0.5 * w)) * JOINT / w * joints;
 }
 
 void vertex() {

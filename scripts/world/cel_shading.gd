@@ -34,9 +34,16 @@ void fragment() {
 	float edge = 0.0;
 	for (int k = 0; k < 4; k++) {
 		vec2 uv = SCREEN_UV + offs[k];
-		edge = max(edge, step(depth_edge, abs(view_depth(uv, INV_PROJECTION_MATRIX) - d) / d));
 		edge = max(edge, step(normal_edge, 1.0 - dot(n, texture(normal_tex, uv).xyz * 2.0 - 1.0)));
 	}
+	// Saut de profondeur : sur un plan, 1/profondeur varie linéairement à l'écran, sa dérivée seconde est nulle.
+	// Un simple écart entre voisins encrait le sol vu de biais (accroupi, au loin, d'autant plus en rendu réduit).
+	vec2 c = (floor(FRAGCOORD.xy) + 0.5) / VIEWPORT_SIZE;
+	vec2 t = max(round(thickness), 1.0) / VIEWPORT_SIZE;  // pixels entiers : voisins symétriques
+	float iz = 1.0 / d;
+	float bx = 1.0 / view_depth(c + vec2(t.x, 0.0), INV_PROJECTION_MATRIX) + 1.0 / view_depth(c - vec2(t.x, 0.0), INV_PROJECTION_MATRIX);
+	float by = 1.0 / view_depth(c + vec2(0.0, t.y), INV_PROJECTION_MATRIX) + 1.0 / view_depth(c - vec2(0.0, t.y), INV_PROJECTION_MATRIX);
+	edge = max(edge, step(depth_edge, max(abs(bx - 2.0 * iz), abs(by - 2.0 * iz)) / iz));
 	ALBEDO = ink;
 	ALPHA = edge * (1.0 - smoothstep(fade * 0.5, fade, d));
 }
