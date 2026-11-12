@@ -5,7 +5,9 @@ extends RefCounted
 ## d'un étage à l'autre (seul le sac les emporte). Détruites comme au collecteur, sans rapporter d'argent.
 
 const PULL := 5.0  # vitesse d'aspiration (m/s)
-const MAX_TIME := 1.6  # au-delà, les retardataires sont détruites sur place
+const RATE := 25.0  # pépites happées par seconde, au moins
+const SPAN := 1.6  # toutes happées en ce temps au plus : le débit monte quand elles sont nombreuses
+const MAX_TIME := 4.0  # garde-fou : au-delà, les retardataires sont détruites sur place
 
 var e: Elevator
 var vents: Array[CPUParticles3D] = []
@@ -46,29 +48,44 @@ func _init(elevator: Elevator, w: MineFloor) -> void:
 		vents.append(draft)
 
 
-## Coroutine : rend la main une fois la cabine vide de pépites (tout de suite s'il n'y en a pas).
+## Coroutine : rend la main une fois la cabine vide de pépites (tout de suite s'il n'y en a pas). Une à une, la
+## plus proche d'une bouche d'abord : happée, elle traverse les autres, si bien qu'un tas ne bouche plus rien.
 func run() -> void:
 	var w := e.world
-	var bits: Array = w.pool.filter(func(f): return f.active and _inside(f))
-	if bits.is_empty():
+	var waiting: Array = w.pool.filter(func(f): return f.active and _inside(f))
+	if waiting.is_empty():
 		return
 	busy = true
-	for f in bits:
+	for f in waiting:
 		w.player.held.erase(f)
 	for v in vents:
 		v.emitting = true
+	var rate := maxf(RATE, waiting.size() / SPAN)
+	var flying: Array = []
+	var due := 1.0  # pépites à happer, cumulées (la première part aussitôt)
 	var t := 0.0
-	while not bits.is_empty() and t < MAX_TIME:
-		await w.get_tree().physics_frame
-		t += w.get_physics_process_delta_time()
-		for f in bits.duplicate():
+	while not (waiting.is_empty() and flying.is_empty()) and t < MAX_TIME:
+		while due >= 1.0 and not waiting.is_empty():
+			var f: Fragment = _closest(waiting)
+			waiting.erase(f)
+			if f.active and _inside(f):  # pas une pépite du pool repartie ailleurs
+				due -= 1.0
+				f.collision_layer = 0
+				f.collision_mask = 0
+				f.gravity_scale = 0.0
+				flying.append(f)
+		for f in flying.duplicate():
 			var to: Vector3 = e.cabin.to_global(_nearest(e.cabin.to_local(f.global_position))) - f.global_position
 			if not f.active or to.length() < 0.2:
 				_destroy(f)
-				bits.erase(f)
+				flying.erase(f)
 			else:
 				f.linear_velocity = to.normalized() * PULL
-	for f in bits:
+		await w.get_tree().physics_frame
+		var dt := w.get_physics_process_delta_time()
+		t += dt
+		due += rate * dt
+	for f in waiting + flying:
 		_destroy(f)
 	for v in vents:
 		v.emitting = false
@@ -87,6 +104,18 @@ func count() -> int:
 func _inside(f: Fragment) -> bool:
 	var p := e.cabin.to_local(f.global_position)
 	return absf(p.x) < Elevator.HALF.x and absf(p.z) < Elevator.HALF.z and p.y > -0.2 and p.y < Elevator.HALF.y
+
+
+func _closest(bits: Array) -> Fragment:
+	var best: Fragment = bits[0]
+	var d := INF
+	for f in bits:
+		var p := e.cabin.to_local(f.global_position)
+		var k := _nearest(p).distance_to(p)
+		if k < d:
+			d = k
+			best = f
+	return best
 
 
 func _nearest(p: Vector3) -> Vector3:
