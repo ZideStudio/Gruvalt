@@ -110,7 +110,10 @@ func _block_body(i: int, s: int) -> StaticBody3D:
 		mm.set_instance_color(k, Economy.color(loot[k][0]))
 	if _nub_mat == null:
 		_nub_mat = StandardMaterial3D.new()
+		# Même rendu que la pépite libre (Look.material) : couleur en sRGB, ombrage toon.
 		_nub_mat.vertex_color_use_as_albedo = true
+		_nub_mat.vertex_color_is_srgb = true
+		CelShading.toon(_nub_mat)
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = _nub_mat
