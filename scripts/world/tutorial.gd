@@ -12,7 +12,7 @@ const RISE := 8.0  # durée de la montée (s)
 const WELCOME := 2.5  # la bienvenue reste au moins ce temps après l'arrivée (s)
 const MOVE := 5.0  # travelling de la caméra au début d'une étape (s)
 const FADE := 0.4  # fondu au noir de la vidéo, en début et en fin d'étape (s)
-const BYE := 6.0  # durée du mot de la fin (s)
+const BYE := 6.0  # durée du mot de la fin, comptée face au grand écran (s)
 const OUT_AT := 1.1  # objectif coché : la vidéo s'éteint à partir de là, avant l'étape suivante (s)
 const FOV := 32.0  # vertical : l'écran est très large
 const NOT_IN_FEED := 1 << 18  # calque 19 : invisible pour la caméra (les outils en main du joueur)
@@ -88,6 +88,8 @@ func _process(delta: float) -> void:
 		Phase.DONE:
 			_film()
 		Phase.BYE:
+			if not _facing_board(0.5):  # le mot de la fin ne s'écoule que sous les yeux du joueur
+				t -= delta
 			if t >= BYE:
 				w.board.show_status()
 				queue_free()
@@ -243,10 +245,15 @@ func _film() -> void:
 	var look: Vector3 = _shot[2].lerp(_shot[3], e) + drift * 0.4
 	_cam.global_transform = Transform3D(Basis(), w.level.to_global(pos)).looking_at(w.level.to_global(look), Vector3.UP)
 	_frame += 1
+	if _frame % 2 == 0 and _facing_board(0.2):
+		_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## Le grand écran est devant le joueur : cosinus de l'angle entre la vue et l'écran au-dessus de `min_dot`.
+func _facing_board(min_dot: float) -> bool:
 	var cam := w.player.cam
 	var to_board := (w.board.global_position - cam.global_position).normalized()
-	if _frame % 2 == 0 and -cam.global_basis.z.dot(to_board) > 0.2:
-		_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	return -cam.global_basis.z.dot(to_board) > min_dot
 
 
 ## Étage reconstruit en cours de route (console, sauvegarde changée) : rien ne doit rester derrière.
