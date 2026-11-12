@@ -80,7 +80,7 @@ static func room(w: MineFloor, f: int, n: int, r: float, open := false, skip := 
 		w.rig.strip_lights.append(fill)
 
 
-## Panneau « EXIT » au-dessus des portes palières, vert et blanc : il luit par son émission (le bloom), sans lampe.
+## Panneau « EXIT » au-dessus des portes palières, vert et blanc : il luit par son émission (le bloom) et une faible lampe.
 static func _exit_sign(w: MineFloor, r: float) -> void:
 	var sign := Node3D.new()
 	sign.position = Vector3(0, Elevator.DOOR_H + 0.6, -r + 0.07)  # centré sur la porte, seulement penché
@@ -97,6 +97,19 @@ static func _exit_sign(w: MineFloor, r: float) -> void:
 	l.outline_size = 0
 	l.position.z = 0.05
 	sign.add_child(l)
+	if not w.rival.is_empty():  # salle voisine : derrière les vitres dépolies, la lampe ne se verrait pas
+		return
+	# Lueur verte à peine perceptible sur le mur et le sol autour ; décollée du mur et peu atténuée, pour une tache
+	# diffuse plutôt qu'un point chaud. Hors de RoomLights : éclairage de secours, il reste allumé pendant un événement.
+	var glow := OmniLight3D.new()
+	glow.position = Vector3(0, Elevator.DOOR_H + 0.45, -r + 0.6)
+	glow.omni_range = 4.5
+	glow.omni_attenuation = 0.5
+	glow.light_energy = 0.3
+	glow.light_color = Color(0.25, 1.0, 0.45)
+	glow.light_specular = 0.1
+	glow.light_volumetric_fog_energy = 0.0
+	w.level.add_child(glow)
 
 
 ## Pavé du compartiment d'acheminement : calque sombre, seule sa lampe l'éclaire.

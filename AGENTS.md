@@ -196,9 +196,10 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
   écran seulement**, rien au HUD : objectif et sa case sous la vidéo de l'étape (caméra qui glisse puis flotte ; outils
   du joueur cachés à la caméra : calque 19) ; atteint, la case se coche et les LED passent au vert ; « Non, pas ici ! »
   en alerte rouge et blanc. Les faits suivis passent par `GameState.happened` (`break`, `sell`, `store`).
-- **Panneau EXIT** : vert et blanc, au-dessus des portes palières, côté salle (`RoomBuilder`).
+- **Panneau EXIT** : vert et blanc, au-dessus des portes palières, côté salle (`RoomBuilder`) ; une faible lampe verte
+  éclaire le mur et le sol autour (notre salle seulement), restée allumée pendant les événements (éclairage de secours).
 - **Machine à sous** (`SlotMachine`) : activée au terminal, lancée seulement au levier ; quelques coups par période, puis surchauffe.
-- **Balisage** (`FloorLights`) : croix autour de la grille et ronds le long des murs, au sol.
+- **Balisage** (`FloorLights`) : croix au sol autour de la grille.
 
 ## Git
 Ne jamais commiter sans l'accord explicite de l'utilisateur.

@@ -1,7 +1,7 @@
 class_name RoomLights
 extends RefCounted
 ## Éclairage de notre salle, noté dans w.rig : bandeaux du plafond et leurs lampes (lampe d'ensemble comprise),
-## balisage au sol et ses projecteurs, projecteurs de la grille (GridSpots). L'alerte du boss le colore (paint, sauf la
+## croix du balisage au sol, projecteurs de la grille (GridSpots). L'alerte du boss le colore (paint, sauf la
 ## grille : grid), un événement l'éteint (power) ou n'en laisse que le plafond, atténué (ceiling). Les couleurs d'origine
 ## sont celles du moment de sa création : un événement pendant un boss rallume aux couleurs du boss.
 
@@ -19,11 +19,8 @@ func _init(world: MineFloor) -> void:
 		_base.strip_energy = rig.strip.emission_energy_multiplier
 		_base.strip_lights = rig.strip_lights.map(func(l): return l.light_color)
 		_base.strip_energies = rig.strip_lights.map(func(l): return l.light_energy)
-	for key in ["cross", "disc", "halo"]:
-		if rig.has(key):
-			_base[key] = rig[key].albedo_color
-	if rig.has("spots") and not rig.spots.is_empty():
-		_base.spots = rig.spots[0].light_color
+	if rig.has("cross"):
+		_base.cross = rig.cross.albedo_color
 	if rig.has("grid_spots"):
 		_base.grid = rig.grid_spots.map(func(l): return l.light_color)
 		_base.grid_energies = rig.grid_spots.map(func(l): return l.light_energy)
@@ -39,15 +36,10 @@ func paint(c: Variant) -> void:
 		rig.strip.emission = sc
 		for k in rig.strip_lights.size():
 			rig.strip_lights[k].light_color = _base.strip_lights[k] if c == null else c
-	for key in ["cross", "disc"]:
-		if rig.has(key):
-			var mc: Color = _base[key] if c == null else c
-			rig[key].albedo_color = mc
-			rig[key].emission = mc
-	if rig.has("halo"):
-		rig.halo.albedo_color = _base.halo if c == null else c
-	for s in rig.get("spots", []):
-		s.light_color = _base.spots if c == null else c
+	if rig.has("cross"):
+		var mc: Color = _base.cross if c == null else c
+		rig.cross.albedo_color = mc
+		rig.cross.emission = mc
 
 
 ## Éteint tout (les lampes cachées ne comptent plus dans l'éclairage), ou rallume aux couleurs d'origine.
@@ -62,14 +54,9 @@ func power(on: bool) -> void:
 		for k in rig.strip_lights.size():
 			rig.strip_lights[k].visible = on
 			rig.strip_lights[k].light_energy = _base.strip_energies[k]
-	for key in ["cross", "disc"]:
-		if rig.has(key) and not on:
-			rig[key].albedo_color = OFF
-			rig[key].emission = Color.BLACK
-	if rig.has("halo") and not on:
-		rig.halo.albedo_color = Color(_base.halo, 0.0)
-	for s in rig.get("spots", []):
-		s.visible = on
+	if rig.has("cross") and not on:
+		rig.cross.albedo_color = OFF
+		rig.cross.emission = Color.BLACK
 	if rig.has("grid_spots"):
 		grid(null)
 		for l in rig.grid_spots:

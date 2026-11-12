@@ -204,7 +204,7 @@ func build_level(f: int, keep := false) -> void:
 	extractor.setup(self, Extractor.reach(f, n, r), boss)
 	GridSpots.build(self, Extractor.reach(f, n, r), r, boss)
 	blocks = Blocks.new(self, Economy.grid_size(f - 1), f - 1) if boss else Blocks.new(self, n, f)
-	FloorLights.build(self, roundi(Extractor.reach(f, n, r) * 2) if boss else n, r)
+	FloorLights.build(self, roundi(Extractor.reach(f, n, r) * 2) if boss else n)
 	collector = RoomBuilder.stations(self, r)
 	Neighbors.build(self, n, r)
 	if not keep:
