@@ -262,7 +262,7 @@ static func screens(e: Elevator) -> void:
 	var top: int = GameState.max_floor
 	var price := ""  # caché (voir Elevator) : porte pas encore refermée derrière soi, ou boss vivant
 	if GameState.objective_seen and not (Economy.is_boss(top) and not GameState.boss_beaten(top)):
-		price = "%d : %s" % [top + 1, UiKit.money(Economy.elevator_price(top))]
+		price = "%d : %s" % [top + 1, UiKit.money(GameState.unlock_price(top))]
 	if e.price_label.text != price:  # l'écran 2D ne se remet en page qu'au changement
 		e.price_label.text = price
 		e.price_label.get_parent().get_child(1).visible = not price.is_empty()  # le billet

@@ -72,6 +72,7 @@ func _run(text: String) -> void:
 				_print("Pas de boss à cet étage")
 				return
 			GameState.bosses.erase(GameState.floor_num)
+			GameState.kicked = 0
 			world.build_level(GameState.floor_num)
 			_print("Boss du %d relancé" % GameState.floor_num)
 		"event":  # event [type] [niveau] : au hasard et au niveau de l'étage par défaut

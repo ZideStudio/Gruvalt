@@ -106,12 +106,15 @@ func _eject(c: Vector3, h: float) -> void:
 ## Pendant un largage, le joueur est chassé de la grille par un petit saut vers l'extérieur, et repoussé s'il essaie
 ## d'y revenir.
 func _physics_process(delta: float) -> void:
-	var w := b.w
-	if _now() > guard_until or w.elevator.riding:
-		return
+	if _now() <= guard_until and not b.w.elevator.riding:
+		repel(b.w, b.field.size * MineFloor.CELL / 2.0 + BODY, 3.0 * MineFloor.CELL, delta)
+
+
+## Joueur dans le carré de demi-côté half centré sur la salle, sous la hauteur top : chassé par le bord le plus proche,
+## d'un petit saut (largage, bloc du boss qui réapparaît).
+static func repel(w: MineFloor, half: float, top: float, delta: float) -> void:
 	var p := w.level.to_local(w.player.global_position)
-	var half := b.field.size * MineFloor.CELL / 2.0 + BODY
-	if absf(p.x) >= half or absf(p.z) >= half or p.y > 3.0 * MineFloor.CELL:
+	if absf(p.x) >= half or absf(p.z) >= half or p.y > top:
 		return
 	var out := Vector3(signf(p.x) if p.x != 0.0 else 1.0, 0, 0) if absf(p.x) > absf(p.z) else Vector3(0, 0, signf(p.z) if p.z != 0.0 else -1.0)
 	w.player.global_position += out * minf(half - absf(p.dot(out)) + 0.02, PUSH * 1.5 * delta)

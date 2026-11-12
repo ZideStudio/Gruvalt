@@ -5,7 +5,8 @@ extends Node3D
 ## begin, play, stop, qui appellent end), puis « RÉUSSI » ou « ÉCHEC ». Gagné : reward_share du prix du prochain étage
 ## à débloquer, arrondi à un compte rond ; perdu : il ne reste que lose_keep de l'argent. L'accueil du grand écran anime
 ## le gain ou la perte, comme la récompense d'un boss. Les LED de derrière l'écran prennent toujours la couleur de son
-## fond. Nœud de l'étage, en coordonnées de l'étage : il disparaît avec lui.
+## fond. Nœud de l'étage, en coordonnées de l'étage : il disparaît avec lui. Pendant un boss (boss), ni gain ni perte :
+## il dit seulement s'il est réussi (ended), et le boss garde l'ascenseur hors tension.
 
 const ORANGE := Color(1.0, 0.48, 0.06)
 const GREEN := Color(0.25, 1.0, 0.4)
@@ -20,12 +21,15 @@ const OUTRO := 3.0  # « RÉUSSI » ou « ÉCHEC » (s)
 
 enum Phase { INTRO, PLAY, OUTRO, DONE }
 
+signal ended(won: bool)  ## résultat affiché, salle rendue (boss)
+
 var w: MineFloor
 var kind := ""  # clé de l'événement dans balance.json (events)
 var level := 1  # difficulté, de 1 à 3
 var phase := Phase.INTRO
 var t := 0.0  # temps écoulé dans la phase (s)
 var won := false
+var boss := false  # entre deux faces d'un boss (Events.for_boss)
 var lights: RoomLights
 var _shown := ""  # dernier état de l'écran appliqué
 var _led := Color(0, 0, 0, 0)  # couleur actuelle des LED de derrière l'écran
@@ -121,8 +125,15 @@ static func clock(left: float) -> String:
 ## Gain ou perte, salle rendue à la normale, puis le largage retenu.
 func _finish() -> void:
 	phase = Phase.DONE
+	if boss:
+		lights.power(true)
+		w.extractor.alarm(false)
+		w.elevator.hold(false)
+		ended.emit(won)
+		queue_free()
+		return
 	var before := GameState.money
-	var next := Economy.elevator_price(GameState.max_floor)  # prix du prochain étage à débloquer
+	var next := GameState.unlock_price(GameState.max_floor)  # prix du prochain étage à débloquer
 	if won:
 		GameState.money += Economy.round_down(next * float(Economy.data.events.reward_share))
 	else:

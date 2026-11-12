@@ -162,9 +162,10 @@ func alarm(on: bool) -> void:
 	beacon_mat.emission_energy_multiplier = 4.0 if on else 0.2
 
 
-## Largage : alerte, secousse, trappes ouvertes à OPEN, poussière, puis fermeture.
-func spit() -> void:
-	_alarm = OPEN + FALL + 0.6
+## Largage : alerte, secousse, trappes ouvertes à OPEN, poussière, puis fermeture ; hold : trappes ouvertes plus
+## longtemps (s), le temps que le bloc du boss y remonte.
+func spit(hold := 0.0) -> void:
+	_alarm = OPEN + FALL + 0.6 + hold
 	w.sfx.at("beep", body.global_position, -16.0)  # bip discret du caisson, avec ses gyrophares
 	if _tween:
 		_tween.kill()
@@ -178,7 +179,7 @@ func spit() -> void:
 	_tween.chain().tween_callback(_puff)
 	_tween.tween_property(body, "position:y", -0.12, 0.06)
 	_tween.chain().tween_property(body, "position:y", 0.0, 0.25).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	_tween.chain().tween_interval(FALL * 0.6)
+	_tween.chain().tween_interval(FALL * 0.6 + hold)
 	for k in flaps.size():
 		var t := _tween.chain() if k == 0 else _tween
 		t.tween_property(flaps[k], "rotation:z", 0.0, 0.5).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)

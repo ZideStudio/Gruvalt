@@ -222,7 +222,7 @@ func press(k: String) -> void:
 	elif target >= int(Economy.data.floor_min) and target <= top:
 		_ride(target, 0.0)
 	elif target == top + 1:
-		var price := Economy.elevator_price(top)
+		var price := GameState.unlock_price(top)
 		if Economy.is_boss(top) and not GameState.boss_beaten(top):
 			_say(tr("BOSS_FIRST"))
 		elif GameState.money < price:

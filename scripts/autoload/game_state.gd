@@ -30,6 +30,8 @@ var inventory := {}  # l'inventaire (aspirateur, puis sac à dos) : matériau ->
 var storage := {}  # le stockage personnel, rempli par le collecteur de stockage ; même format, sans limite
 var bucket := {}  # le seau (outil 2) : même format, borné par sa capacité ; vidé seulement en le renversant
 var bosses := []  # étages dont le boss est battu
+var boss_fails := {}  # étage -> boss ratés : on y remonte moins cher (unlock_price)
+var kicked := 0  # étage dont le boss vient de chasser le joueur, tant qu'il n'en est pas parti (0 : aucun)
 var slot := {"used": 0, "until": 0.0}  # machine à sous : coups joués dans la période, fin de la période (temps Unix)
 var save_name := ""  # nom de la sauvegarde : sa date de création, sauf si on la renomme
 var rivals := []  # joueurs des salles voisines (gauche, droite) : tirés une fois pour toute la partie
@@ -87,6 +89,8 @@ func reset() -> void:
 	storage = {}
 	bucket = {}
 	bosses = []
+	boss_fails = {}
+	kicked = 0
 	slot = {"used": 0, "until": 0.0}
 	save_name = Time.get_datetime_string_from_system(false, true).left(16)
 	rivals = Rivals.generate()
@@ -203,6 +207,30 @@ func beat_boss(f: int) -> void:
 	save_game()
 
 
+## Boss raté : le joueur est chassé de l'étage, qui se reverrouille dès qu'il l'a quitté (leave_kicked).
+func kick(f: int) -> void:
+	boss_fails[str(f)] = int(boss_fails.get(str(f), 0)) + 1
+	kicked = f
+	save_game()
+
+
+## Arrivée sur un autre étage que celui d'où le boss l'a chassé : il faudra repayer pour y remonter.
+func leave_kicked() -> void:
+	if kicked == 0 or floor_num == kicked:
+		return
+	if floor_num < kicked:
+		max_floor = mini(max_floor, kicked - 1)
+	kicked = 0
+
+
+## Prix de l'ascenseur pour quitter l'étage top vers le suivant ; vers un boss raté, réduit à chaque échec jusqu'au
+## dernier palier de boss_retry (balance.json).
+func unlock_price(top: int) -> float:
+	var steps: Array = Economy.data.boss_retry
+	var fails := int(boss_fails.get(str(top + 1), 0))
+	return Economy.elevator_price(top) * float(steps[mini(fails, steps.size() - 1)])
+
+
 func count(m: String) -> int:
 	return int(inventory[m].n) if inventory.has(m) else 0
 
@@ -277,7 +305,7 @@ func _remove(d: Dictionary, m: String) -> float:
 
 
 func save_game() -> void:
-	_write_save(save_path(current), {"name": save_name, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "bosses": bosses, "slot": slot})
+	_write_save(save_path(current), {"name": save_name, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot})
 
 
 ## Charge l'emplacement en cours ; vide ou illisible, une nouvelle partie y commence.
@@ -312,5 +340,7 @@ func load_game() -> void:
 	storage = d.get("storage", {})
 	bucket = d.get("bucket", {})
 	bosses = d.get("bosses", []).map(func(f): return int(f))
+	boss_fails = d.get("boss_fails", {})
+	kicked = int(d.get("kicked", 0))
 	slot = d.get("slot", slot)
 	items_changed.emit()

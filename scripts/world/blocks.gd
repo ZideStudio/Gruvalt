@@ -4,13 +4,15 @@ extends RefCounted
 ## un second par-dessus sur les cellules « top » de l'étage (balance.json) ; celui-ci retombe quand on casse le bloc
 ## qui le porte. Largage, chutes, pépites écrasées et joueur repoussé : BlockFall. Un bloc est un cube de roche
 ## entier d'un seul matériau, d'où dépassent ses pépites ; sa roche, d'autant plus sombre que le minerai est rare,
-## déborde en franges sur ses voisins (blend).
+## déborde en franges sur ses voisins (blend). Sur un étage de boss, la grille ne sert qu'à l'événement « remplissez
+## l'ascenseur », aux réglages de l'étage du dessous (spec), sans largage de remplacement.
 
 const FADE := 0.3  # fondu des franges quand un voisin arrive, casse ou retombe (s)
 
 static var _nub_mat: StandardMaterial3D
 
 var w: MineFloor
+var spec := 0  # étage dont la grille suit les réglages (couche du dessus, minerais)
 var field: BlockField
 var fall: BlockFall
 var views := []  # cellule -> Array de StaticBody3D, du sol vers le haut (null une fois détruit)
@@ -20,11 +22,12 @@ var shadow: MeshInstance3D  # ombre au sol qui annonce la dalle
 var veins := Vector3.ZERO  # décalage du bruit des franges (ArtShaders), tiré à chaque dalle
 
 
-func _init(world: MineFloor, n: int) -> void:
+func _init(world: MineFloor, n: int, spec_floor: int) -> void:
 	w = world
+	spec = spec_floor
 	field = BlockField.new(n)
 	views.resize(n * n)
-	top = Economy.top_cells(w.level_floor)
+	top = Economy.top_cells(spec)
 	fall = BlockFall.new(self)  # un nœud de l'étage : pas de cycle de références avec la grille
 	w.level.add_child(fall)
 	var plane := PlaneMesh.new()
@@ -87,7 +90,7 @@ func drop(cells: Array) -> void:
 func _block_body(i: int, s: int) -> StaticBody3D:
 	var size := MineFloor.CELL
 	var nub := MineFloor.NUB
-	var m := Economy.roll_material(w.level_floor, w.rng)
+	var m := Economy.roll_material(spec, w.rng)
 	var shade := ArtStyle.rock_shade(m)
 	var loot := []  # [matériau, position locale]
 	var tilts := []
@@ -169,7 +172,7 @@ func _break(i: int, s: int, body: Node3D, loot: Array) -> void:
 		var m: String = n[0]
 		var pos := body.to_global(n[1])
 		var vel := (pos - body.global_position).normalized() * 2.0 + Vector3.UP * 2.0
-		w.spawn_fragment(m, Economy.fragment_value(m, w.level_floor), pos, vel)
+		w.spawn_fragment(m, Economy.fragment_value(m, spec), pos, vel)
 	BlockDamage.shatter(w, body)
 	w.sfx.at("break", body.global_position, -9.0, 0.08)
 	body.free()
@@ -239,6 +242,8 @@ func _fade(rock: MeshInstance3D, up: Vector3, down: Vector3) -> void:
 
 
 func _on_cell_emptied(i: int) -> void:
+	if Economy.is_boss(w.level_floor):
+		return
 	if Economy.data.refill_mode == "cell":
 		w._after(Economy.data.cell_delay, _refill_cell.bind(i))
 	elif field.empty_cells().size() == field.cells.size() and not refill_pending:
@@ -267,6 +272,21 @@ func resume() -> void:
 	var empty := field.empty_cells()
 	if Economy.data.refill_mode == "cell" or empty.size() == field.cells.size():
 		drop(empty)
+
+
+## Grille vidée sur-le-champ, en poussière (le bloc du boss réapparaît par-dessus).
+func clear() -> void:
+	for i in views.size():
+		if views[i] is Array:
+			for body in views[i]:
+				if is_instance_valid(body):
+					w.dust(body.global_position, MineFloor.GREY)
+					body.free()
+		views[i] = []
+		field.cells[i] = []
+	refill_pending = false
+	var sm: StandardMaterial3D = shadow.material_override
+	sm.albedo_color.a = 0.0
 
 
 ## Grille vidée sur-le-champ et dalle complète larguée (événement « remplis l'ascenseur ») ; renvoie le nombre de

@@ -56,13 +56,25 @@ func start(kind := "", level := 1) -> String:
 		return "Événement inconnu : %s (%s)" % [kind, ", ".join(PackedStringArray(KINDS))]
 	last = kind
 	idle = 0.0
-	level = clampi(level, 1, 3)
-	match kind:
-		"moves":
-			current = MovesEvent.new(w, level)
-		"colors":
-			current = ColorsEvent.new(w, level)
-		_:
-			current = FillEvent.new(w, level)
+	current = _make(kind, clampi(level, 1, 3))
 	w.level.add_child(current)
 	return ""
+
+
+## Événement entre deux faces du boss (BossEvent), au hasard (jamais le dernier joué), à la difficulté level : sans
+## gain ni perte d'argent, il dit seulement s'il est réussi (RoomEvent.ended).
+func for_boss(level: int) -> RoomEvent:
+	last = KINDS.filter(func(k): return k != last).pick_random()
+	current = _make(last, clampi(level, 1, 3))
+	current.boss = true
+	w.level.add_child(current)
+	return current
+
+
+func _make(kind: String, level: int) -> RoomEvent:
+	match kind:
+		"moves":
+			return MovesEvent.new(w, level)
+		"colors":
+			return ColorsEvent.new(w, level)
+	return FillEvent.new(w, level)

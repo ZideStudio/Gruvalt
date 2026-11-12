@@ -190,11 +190,15 @@ func build_level(f: int, keep := false) -> void:
 	extractor = Extractor.new()
 	level.add_child(extractor)
 	extractor.setup(self, Extractor.reach(f, n, r), boss)
-	blocks = Blocks.new(self, n)
+	blocks = Blocks.new(self, Economy.grid_size(f - 1), f - 1) if boss else Blocks.new(self, n, f)
 	FloorLights.build(self, roundi(Extractor.reach(f, n, r) * 2) if boss else n, r)
 	collector = RoomBuilder.stations(self, r)
 	Neighbors.build(self, n, r)
-	if boss and not GameState.boss_beaten(f):
+	if not keep:
+		GameState.leave_kicked()  # étage changé sans l'ascenseur (console, sauvegarde)
+	if boss and (GameState.boss_beaten(f) or GameState.kicked == f):
+		BossEvent.idle(self)
+	elif boss:
 		level.add_child(BossEvent.new(self))
 	if not keep:
 		elevator.place(level.position.y, outer_doors)
@@ -250,6 +254,7 @@ func finish_ride() -> void:
 			f.deactivate()
 	_after(4.0, func(): SaveShot.take(self))
 	GameState.floor_num = level_floor
+	GameState.leave_kicked()
 	if level_floor > GameState.max_floor:  # nouvel étage : son objectif attend que la porte s'y referme (Elevator)
 		GameState.max_floor = level_floor
 		GameState.objective_seen = false

@@ -12,6 +12,7 @@ const FALL := 2.0  # gravité × en chute : retomber vite sans changer la hauteu
 const REACH := 3.5
 const SENS := 0.0025
 const THROW := 9.0
+const TARGETS := 8  # calque des cibles de la pioche que rien ne heurte (pépites rouges du boss : on_hit)
 
 enum Tool { NONE, PICKAXE, BUCKET, VACUUM }
 
@@ -174,7 +175,7 @@ func _use(from_press := false) -> void:
 		if from_press:
 			Gloves.throw(self)
 		return
-	var hit := _ray(1)
+	var hit := _ray(1 | TARGETS)
 	if from_press and not hit.is_empty() and hit.collider.has_method("grab"):
 		grabbed = hit.collider
 		grabbed.grab()
@@ -187,12 +188,16 @@ func _use(from_press := false) -> void:
 		if from_press:
 			_press(hit.collider)
 		return
-	# Pas d'animation dans le vide : on ne frappe que si un bloc est visé.
-	if tool != Tool.PICKAXE or cooldown > 0.0 or hit.is_empty() or not hit.collider.has_meta("cell"):
+	# Pas d'animation dans le vide : on ne frappe que si un bloc est visé, ou ce qui se frappe (on_hit : Callable qui
+	# reçoit le point touché).
+	if tool != Tool.PICKAXE or cooldown > 0.0 or hit.is_empty() or not (hit.collider.has_meta("cell") or hit.collider.has_meta("on_hit")):
 		return
 	cooldown = swing_cooldown()
 	pick.swing()
-	world.blocks.hit(hit.collider, hit.position)
+	if hit.collider.has_meta("on_hit"):
+		hit.collider.get_meta("on_hit").call(hit.position)
+	else:
+		world.blocks.hit(hit.collider, hit.position)
 	shake(0.25)
 
 
