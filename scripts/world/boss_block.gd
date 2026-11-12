@@ -7,7 +7,6 @@ extends Node3D
 
 signal landed  ## posé au sol après sa chute
 
-const SIZE := 4.5  # côté (m) : il passe entre les trappes de l'extracteur géant
 const TONE := 0.45  # éclat de sa roche (ArtStyle.rock_shade) : plus sombre que le plus rare des minerais
 const RISE := 1.4  # remontée dans l'extracteur (s)
 const SHARDS := 90  # éclats de l'explosion
@@ -15,6 +14,7 @@ const SHARD_LIFE := Vector2(2.5, 4.5)  # avant de partir en poussière (s)
 const SHARD_SPEED := Vector2(6.0, 14.0)  # vitesse des éclats, depuis le centre (m/s)
 
 var w: MineFloor
+var size := 0.0  # côté (m), propre à chaque boss (balance.json : bosses) ; il passe entre les trappes de l'extracteur géant
 var rig := Node3D.new()  # tout ce qui tombe, remonte ou disparaît
 var body := StaticBody3D.new()
 var rock := MeshInstance3D.new()
@@ -22,24 +22,25 @@ var nubs := BossNubs.new()
 var _shards := []  # [corps, instant où il part en poussière (s)]
 
 
-func setup(world: MineFloor, count: int) -> void:
+func setup(world: MineFloor, count: int, side: float) -> void:
 	w = world
+	size = side
 	rig.visible = false
 	add_child(rig)
-	rock.mesh = w.cube(SIZE)
+	rock.mesh = w.cube(size)
 	rock.material_override = w.surface("rock", MineFloor.GREY)
 	rock.set_instance_shader_parameter("seed", Vector3(randf(), randf(), randf()) * 50.0)
 	rock.set_instance_shader_parameter("tone", TONE)
 	body.add_child(rock)
 	var col := CollisionShape3D.new()
-	col.shape = w.shape(SIZE)
+	col.shape = w.shape(size)
 	body.add_child(col)
-	body.position.y = SIZE / 2.0
+	body.position.y = size / 2.0
 	body.collision_layer = 0  # solide une fois posé, sa place libre
 	body.set_meta("on_hit", _thud)
 	rig.add_child(body)
 	rig.add_child(nubs)
-	nubs.setup(w, SIZE, count)
+	nubs.setup(w, size, count)
 	set_process(false)  # le temps de l'explosion seulement
 	set_physics_process(false)  # le temps de chasser le joueur seulement
 
@@ -78,12 +79,12 @@ func _landed() -> void:
 func _ring(c: Color) -> void:
 	for k in 8:
 		var a := k * TAU / 8.0
-		w.dust(to_global(Vector3(cos(a), 0.0, sin(a)) * SIZE * 0.6 + Vector3.UP * 0.1), c)
+		w.dust(to_global(Vector3(cos(a), 0.0, sin(a)) * size * 0.6 + Vector3.UP * 0.1), c)
 
 
 ## Pépites prises dans sa place : elles filent vers les murs, comme sous un bloc qui tombe.
 func _crush() -> void:
-	w.blocks.fall.crush(position + Vector3.UP * SIZE / 2.0, Vector3.ONE * SIZE / 2.0, [body])
+	w.blocks.fall.crush(position + Vector3.UP * size / 2.0, Vector3.ONE * size / 2.0, [body])
 
 
 ## Il remonte dans l'extracteur, trappes grandes ouvertes, dans un souffle d'air comprimé ; gone (temps écoulé) : il
@@ -106,19 +107,19 @@ func explode() -> void:
 	body.collision_layer = 0
 	rig.visible = false
 	set_process(true)
-	var center := to_global(Vector3.UP * SIZE / 2.0)
+	var center := to_global(Vector3.UP * size / 2.0)
 	w.player.shake(1.0)
 	w.sfx.at("break", center, 4.0, 0.05)
 	w.sfx.at("whoosh", center)
 	w.sfx.hit(Sfx.HITS, center)
 	for k in 10:
-		w.dust(center + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * SIZE * 0.4, BossNubs.BLACK)
+		w.dust(center + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * size * 0.4, BossNubs.BLACK)
 	for k in SHARDS:
 		_shard(center)
 
 
 func _shard(center: Vector3) -> void:
-	var from := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * SIZE * 0.45
+	var from := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * size * 0.45
 	var rb := RigidBody3D.new()
 	rb.collision_layer = 0  # personne ne les heurte, eux rebondissent sur la salle
 	rb.collision_mask = 1
@@ -160,9 +161,9 @@ func _chase(on: bool) -> void:
 
 ## Posé et sa place libre, le bloc redevient solide.
 func _physics_process(delta: float) -> void:
-	var half := SIZE / 2.0 + BlockFall.BODY
-	BlockFall.repel(w, half, SIZE + 1.0, delta)
+	var half := size / 2.0 + BlockFall.BODY
+	BlockFall.repel(w, half, size + 1.0, delta)
 	var p := to_local(w.player.global_position)
-	if rig.position.y == 0.0 and (absf(p.x) >= half or absf(p.z) >= half or p.y > SIZE):
+	if rig.position.y == 0.0 and (absf(p.x) >= half or absf(p.z) >= half or p.y > size):
 		_chase(false)
 		body.collision_layer = 1

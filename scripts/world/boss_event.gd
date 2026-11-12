@@ -5,7 +5,8 @@ extends Node
 ## clignote rouge et blanc (« BOSS », puis « TEMPS LIMITÉ »), les LED de derrière font un chenillard rouge et orange,
 ## les bandeaux du plafond et le balisage alternent rouge et orange puis restent orange. Le décompte part ; une seconde
 ## après, un bloc géant tombe de l'extracteur (BossBlock). Quatre faces à débarrasser de leurs pépites rouges
-## (BossNubs) : devant (face à l'ascenseur), un côté au choix, derrière (face au grand écran), puis l'autre côté. Entre
+## (BossNubs) : devant (face à l'ascenseur), un côté au choix, derrière (face au grand écran), puis l'autre côté, autant
+## de tours que le boss en demande (rounds : les pépites reviennent à chaque tour, le côté se choisit de nouveau). Entre
 ## deux, le bloc remonte dans l'extracteur et un événement de salle se joue (Events.for_boss : chacun une fois avant
 ## qu'un autre ne revienne), décompte en pause et caché ; raté, il coûte des secondes (penalty). Le décompte revient,
 ## malus affiché, et le bloc retombe une seconde après. La dernière pépite cassée, le bloc explose : « FÉLICITATIONS »
@@ -137,7 +138,7 @@ func _caption() -> String:
 func _drop() -> void:
 	block = BossBlock.new()
 	w.level.add_child(block)
-	block.setup(w, int(spec.nubs))
+	block.setup(w, int(spec.nubs), float(spec.size))
 	block.landed.connect(func(): block.nubs.stage(stage))
 	block.nubs.cleared.connect(_on_cleared)
 	block.drop()
@@ -148,7 +149,7 @@ func _drop() -> void:
 func _on_cleared() -> void:
 	if phase != Phase.FIGHT:
 		return
-	if stage >= 3:
+	if stage >= 4 * int(spec.rounds) - 1:
 		block.explode()
 		_next(Phase.CHEER)
 		w.sfx.ui("boss_won")
@@ -158,6 +159,9 @@ func _on_cleared() -> void:
 	_next(Phase.EVENT)
 	var kinds: Array = spec.get("events", Events.KINDS)
 	var fresh := kinds.filter(func(k): return not k in played)
+	if fresh.is_empty() and not played.is_empty():  # tous joués : un nouveau cycle, sans rejouer le dernier d'affilée
+		played = [played.back()]
+		fresh = kinds.filter(func(k): return not k in played)
 	var ev := w.events.for_boss(int(spec.event), fresh if not fresh.is_empty() else kinds)
 	played.append(ev.kind)
 	ev.ended.connect(_on_event)

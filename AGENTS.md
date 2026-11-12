@@ -75,7 +75,7 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
 - **Équilibrage dans `data/balance.json`** : jamais de chiffre de jeu en dur dans le code. Une pépite vaut la valeur de
   son matériau à tous les étages : les plus profonds paient par leurs minerais rares. Par étage (`floors`) : grille,
   cellules à deux blocs (`top`), boss, minerais ; boss (`bosses`) : temps, pépites rouges par face, malus d'un
-  événement raté, difficulté des événements, `events` (ceux qu'il peut lancer) ; `boss_retry` : prix de la remontée vers un boss raté, à chaque échec.
+  événement raté, difficulté des événements, `rounds` (tours des quatre faces), `size` (côté du bloc), `events` (ceux qu'il peut lancer) ; `boss_retry` : prix de la remontée vers un boss raté, à chaque échec.
 - **Polices** : Jersey 15 (`fonts/Jersey15-Regular.ttf`) pour tous les textes, police par défaut du projet
   (`gui/theme/custom_font`, thèmes des écrans via `UiKit.TEXT_FONT`, `font = UiKit.TEXT_FONT` sur chaque `Label3D`) ;
   Rubik Pixels (`fonts/RubikPixels-Regular.ttf`) pour les titres seulement, via `UiKit.title()` : alerte du boss, argent
@@ -137,7 +137,8 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
 - **Boss** (`BossEvent`, -10, -5, -1 ; réglages dans `bosses`) : se lance à la sortie de l'ascenseur (hors tension jusqu'à
   la fin), en temps limité. Un bloc géant (`BossBlock`) tombe de l'extracteur ; ses pépites rouges (`BossNubs`, un coup de
   pioche, zone de frappe ×1,5) à casser face par face : devant (face à l'ascenseur), un côté au choix (le premier touché ;
-  l'autre repasse au noir), derrière, l'autre côté. Entre deux faces : le bloc remonte dans l'extracteur, événement de
+  l'autre repasse au noir), derrière, l'autre côté ; autant de tours que `rounds` (-5 : 2, -1 : 3 ; pépites revenues, côté
+  à rechoisir), bloc de côté `size` (plus grand à chaque boss). Entre deux faces : le bloc remonte dans l'extracteur, événement de
   salle (`Events.for_boss` : chacun une fois avant qu'un autre ne revienne, sans argent, raté il retire `penalty`
   secondes ; « remplissez l'ascenseur » largue la grille de l'étage du dessous), décompte en pause et caché ; il revient,
   puis le bloc retombe en chassant le joueur (`BlockFall.repel`). Dernière pépite : le bloc explose ; pas d'argent, mais
@@ -155,6 +156,8 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
   Épreuves : répéter des suites de mouvements (`MovesEvent`, `Player.moved` ; 3, 5 ou 10 suites), se placer sur sa couleur au sol (`ColorsEvent`, carrés de
   2 × 2 dalles), remplir l'ascenseur (`FillEvent` : pépites du joueur vidées, gagné dès 90 % déposés ; plafond orange à moitié, porte vitrée seule, `CabinPurge`).
   Console : `event [type] [niveau]`.
+- **Étages** : du -13 au -1 (`last_floor`) ; thorium dès le -4. Équilibrage visé : ~40 min par étage. Le boss du -1 débloque
+  le 0, pas encore accessible (TODO dans `Elevator.press` : ce ne sera pas un étage classique).
 - **Objectif** : prix de l'étage suivant, sur l'écran de la cabine ; sur un nouvel étage, caché tant que la porte ne s'est
   pas refermée derrière le joueur (`GameState.objective_seen`), et sur un boss tant qu'il n'est pas battu.
 - **Nouvelle partie** (`Tutorial`, `GameState.intro`) : cabine fermée dans une coque du -13 un étage plus bas, montée,

@@ -232,6 +232,8 @@ func press(k: String) -> void:
 			_say(tr("INSUFFICIENT_FUNDS"))
 			world.sfx.ui("error", -6.0)
 		elif Economy.is_last_floor(top):  # l'objectif du dernier étage s'affiche, mais la démo s'arrête là
+			# TODO étage 0 : débloqué par le boss du -1, mais pas encore accessible ; ce ne sera pas un étage classique
+			# (à construire à part, hors de floors dans balance.json).
 			_say(tr("DEMO_END"), 6.0)
 		else:
 			_ride(target, price)

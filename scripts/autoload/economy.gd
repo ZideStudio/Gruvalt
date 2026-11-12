@@ -41,10 +41,11 @@ func boss_floors() -> Array[int]:
 	return _bosses
 
 
-## Boss de l'étage f : temps limite (s), pépites rouges par face, secondes perdues par événement raté, difficulté des
-## événements ; events (facultatif) : ceux qu'il peut lancer.
+## Boss de l'étage f : temps limite (s), pépites rouges par face, tours des quatre faces, côté du bloc (m), secondes
+## perdues par événement raté, difficulté des événements ; events (facultatif) : ceux qu'il peut lancer.
 func boss(f: int) -> Dictionary:
-	return data.bosses.get(str(f), {"time": 55, "nubs": 9, "penalty": 10, "event": 1})
+	var spec: Dictionary = data.bosses.get(str(f), data.bosses[str(boss_floors()[0])])  # à défaut, le premier boss
+	return spec.merged({"rounds": 1})
 
 
 ## Difficulté des événements de l'étage f, de 1 à 3 (0 : pas d'événement).

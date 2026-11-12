@@ -5,7 +5,7 @@ extends Node3D
 ## à hauteur de pioche (ni trop bas, ni trop haut). Une face en jeu : ses pépites rougissent et clignotent entre rouge
 ## et rouge clair lumineux ; un coup de pioche en casse une, dans une zone de frappe HIT fois plus grande qu'elle
 ## (calque Player.TARGETS, que rien ne heurte). Les deux côtés en jeu : le premier touché est choisi, l'autre repasse
-## au noir.
+## au noir. Un nouveau tour (BossEvent, rounds) fait revenir toutes les pépites rouges cassées.
 
 signal cleared  ## plus aucune pépite rouge sur la face en jeu
 
@@ -14,7 +14,8 @@ const HIT := 1.5  # zone de frappe, en côtés de pépite
 const LOW := 0.6  # hauteurs des pépites rouges (m) : à portée de pioche sans se baisser ni sauter
 const HIGH := 2.4
 const EDGE := 0.35  # écart des pépites rouges aux arêtes du bloc (m)
-const SPECKS := 48  # pépites noires par face de côté (le dessus en a moitié moins)
+const SPECKS := 48  # pépites noires par face de côté d'un bloc de SPECK_SIDE (le dessus en a moitié moins)
+const SPECK_SIDE := 4.5  # plus grand, il en a d'autant plus : la densité reste la même
 const ROOM := 0.4  # rayon laissé libre autour d'un emplacement rouge (m)
 const BLINK := 0.7  # période du clignotement (s)
 const RED := Color(0.8, 0.04, 0.03)
@@ -27,7 +28,7 @@ const BACK := 3
 
 var w: MineFloor
 var half := 0.0  # demi-côté du bloc
-var slots := [[], [], [], []]  # par face : {mesh, hit, face, alive}
+var slots := [[], [], [], []]  # par face : {pos, face, alive, mesh, hit}
 var live: Array[int] = []  # faces en jeu
 var chosen := 1  # côté choisi (1 ou 2) : le premier touché quand les deux sont en jeu
 var red_mat := StandardMaterial3D.new()  # partagé par les pépites rouges, qui clignotent ensemble
@@ -60,8 +61,16 @@ func _on_face(f: int, along: float, h: float, depth: float) -> Vector3:
 	return n * (half + depth) + Vector3(-n.z, 0, n.x) * along + Vector3.UP * h
 
 
-## Emplacement rouge, noir et inerte tant que sa face n'est pas en jeu ; sa zone de frappe porte on_hit (Player).
+## Emplacement rouge, noir et inerte tant que sa face n'est pas en jeu.
 func _slot(p: Vector3, f: int) -> Dictionary:
+	var s := {"pos": p, "face": f, "alive": false}
+	_spawn(s)
+	return s
+
+
+## Pépite de l'emplacement s, (re)créée noire ; sa zone de frappe porte on_hit (Player).
+func _spawn(s: Dictionary) -> void:
+	var p: Vector3 = s.pos
 	var mi := MeshInstance3D.new()
 	mi.mesh = w.cube(SIZE)
 	mi.material_override = w.material(BLACK)
@@ -75,18 +84,20 @@ func _slot(p: Vector3, f: int) -> Dictionary:
 	hit.position = p
 	hit.add_child(col)
 	add_child(hit)
-	var s := {"mesh": mi, "hit": hit, "face": f, "alive": true}
+	s.mesh = mi
+	s.hit = hit
+	s.alive = true
 	hit.set_meta("on_hit", _strike.bind(s))
-	return s
 
 
 ## Pépites noires, placées et tournées au hasard sur les côtés et le dessus, loin des emplacements rouges.
 func _specks(used: Array) -> void:
 	var xf := []
+	var per := roundi(SPECKS * pow(half * 2.0 / SPECK_SIDE, 2.0))
 	for f in NORMALS.size() + 1:
-		var n := SPECKS / 2 if f == NORMALS.size() else SPECKS
+		var n := per / 2 if f == NORMALS.size() else per
 		var tries := 0
-		while n > 0 and tries < SPECKS * 10:
+		while n > 0 and tries < per * 10:
 			tries += 1
 			var depth := -randf() * SIZE * 0.4
 			var p: Vector3 = _on_face(f, randf_range(-half, half) * 0.95, randf_range(0.1, half * 2.0 - 0.1), depth) \
@@ -106,9 +117,15 @@ func _specks(used: Array) -> void:
 	add_child(specks)
 
 
-## Faces mises en jeu à l'étape k (BossEvent) : devant, les deux côtés au choix, derrière, puis l'autre côté.
+## Faces mises en jeu à l'étape k (BossEvent) : devant, les deux côtés au choix, derrière, puis l'autre côté ; et
+## ainsi de suite à chaque tour, toutes les pépites revenues.
 func stage(k: int) -> void:
-	live.assign([[FRONT], [1, 2], [BACK], [3 - chosen]][clampi(k, 0, 3)])
+	if k > 0 and k % 4 == 0:
+		for face in slots:
+			for s in face:
+				if not s.alive:
+					_spawn(s)
+	live.assign([[FRONT], [1, 2], [BACK], [3 - chosen]][k % 4])
 	for f in live:
 		for s in slots[f]:
 			_light(s, true)
