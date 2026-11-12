@@ -114,12 +114,19 @@ func _process(_delta: float) -> void:
 		_build()
 
 
+## Puissance d'aspiration : la sienne, sauf si le terminal l'a donnée au collecteur de stockage (en service).
+func reach() -> float:
+	if GameState.pull_storage and is_instance_valid(world.storage) and world.storage.powered:
+		return 0.0
+	return GameState.value("collector_power")
+
+
 ## Aspiration : les pépites devant la gueule, celles à portée (puissance × span), toutes au niveau maximal.
 ## Celles que le joueur porte ou aspire lui restent.
 func _physics_process(_delta: float) -> void:
 	var target := to_global(Vector3(0, 0.45 + MOUTH.y / 2, D - RECESS) * _k)
-	var power := GameState.value("collector_power")
-	var speed: float = Economy.data.collector_speed * (1.0 + power * Economy.data.collector_speed_bonus)
+	var power := reach()
+	var speed: float = Economy.data.collector_speed * (1.0 + GameState.value("collector_power") * Economy.data.collector_speed_bonus)
 	var near := {}  # dictionnaires : recherche directe, plutôt qu'un parcours par pépite
 	for b in suck.get_overlapping_bodies():
 		near[b] = true

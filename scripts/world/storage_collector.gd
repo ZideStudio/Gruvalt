@@ -135,20 +135,35 @@ func _area(size: Vector3, pos: Vector3) -> Area3D:
 	return area
 
 
-## Les pépites devant la bouche y sont tirées, sauf celles que le joueur porte ou aspire.
+## Les pépites devant la bouche y sont tirées, sauf celles que le joueur porte ou aspire ; avec la puissance du
+## collecteur (switch du terminal), aussi celles à sa portée, comme lui.
 func _physics_process(_delta: float) -> void:
 	var near := suck.get_overlapping_bodies()
-	if near.is_empty():
+	var power := GameState.value("collector_power") if GameState.pull_storage else 0.0
+	if near.is_empty() and power <= 0.0:
 		return
 	var target := to_global(Vector3(0, MOUTH_Y, HEAD.z / 2))
-	var speed: float = Economy.data.storage_speed
+	var speed: float = Economy.data.storage_speed * (1.0 + power * Economy.data.collector_speed_bonus)
 	var frame := Engine.get_physics_frames()
-	for body in near:
+	var bodies: Array = near
+	if power > 0.0:
+		var span: float = world.collector.span
+		bodies = world.pool.filter(func(f: Fragment) -> bool:
+			var d := f.global_position.distance_to(target)
+			return power >= 1.0 or d < power * span or near.has(f))
+	for body in bodies:
 		var f := body as Fragment
 		if f == null or not f.active or f in world.player.held or frame - f.claimed < 3:
 			continue
-		f.linear_velocity = (target - f.global_position).normalized() * speed
+		var to := target - f.global_position
+		if absf(to.y) > MineFloor.HEIGHT:
+			continue
+		var d := to.length()
+		if d > 2.0:  # de loin, viser plus haut : par-dessus les blocs
+			to.y += minf(d * Collector.LIFT, 3.0)
+		f.linear_velocity = to.normalized() * speed
 		f.pulled = frame  # le collecteur de vente la laisse
+		f.towed = frame
 
 
 func _process(delta: float) -> void:

@@ -51,6 +51,8 @@ static func build(t: Terminal, id: String) -> void:
 			t.title(t.tr("COLLECTOR"))
 			upgrade(t, "collector_size")
 			upgrade(t, "collector_power")
+			if GameState.level("collector_power") > 0:
+				_pull_switch(t)
 		"extractor":
 			t.title(t.tr("EXTRACTOR").to_upper())
 			t.state(t.tr("EXTRACTOR_SLAB") % Economy.data.slab_delay)
@@ -105,6 +107,29 @@ static func _backpack(t: Terminal) -> void:
 		return
 	t.state(t.tr("INVENTORY_COUNT") % [GameState.bag_count(), GameState.bag_capacity()])
 	upgrade(t, "backpack_size")
+
+
+## Switch : qui a la puissance d'aspiration, le collecteur de vente ou celui de stockage (toujours l'un des deux).
+static func _pull_switch(t: Terminal) -> void:
+	t.line(t.tr("PULL_TARGET"))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	t.content.add_child(row)
+	var group := ButtonGroup.new()
+	for storage in [false, true]:
+		var b := Button.new()
+		b.text = t.tr("STORAGE" if storage else "PULL_SALE").to_upper()
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = GameState.pull_storage == storage
+		b.pressed.connect(func() -> void:
+			if GameState.pull_storage == storage:
+				return
+			GameState.pull_storage = storage
+			GameState.save_game()
+			t.world.sfx.ui("upgrade", -12.0)
+			t._queue(2))
+		row.add_child(b)
 
 
 static func _slot(t: Terminal) -> void:

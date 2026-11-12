@@ -170,6 +170,8 @@
 	"COLOR_BLUE": "BLEU",
 	"COLOR_ORANGE": "ORANGE",
 	"COLOR_PINK": "ROSE",
+	"PULL_TARGET": "Puissance d'aspiration pour :",
+	"PULL_SALE": "VENTE",
 	"STORAGE": "Stockage",
 	"INVENTORY": "Inventaire",
 	"EMPTY": "Vide",

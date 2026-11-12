@@ -126,7 +126,8 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
   d'expulsion (`throw_range`, distance avant d'être tombée d'un mètre) : gravité réduite le temps de la couvrir (`Fragment.glide`).
 - **Stockage personnel** : rempli par le collecteur de stockage (la poubelle à côté du terminal) ; les achats du terminal
   qui demandent des pépites y puisent (`"fragments"` d'une amélioration dans `balance.json`, × `"fragment_growth"` par
-  niveau ; `cost_fragments` d'une pioche). Tout déblocage en demande.
+  niveau ; `cost_fragments` d'une pioche). Tout déblocage en demande. Switch de l'onglet collecteur (`GameState.pull_storage`) : la
+  puissance d'aspiration va au collecteur de vente ou à celui de stockage, jamais aux deux ; l'autre n'aspire que devant sa bouche.
 - **Actions** : principale (`hit`, clic gauche) pour frapper, expulser, ramasser au seau, cliquer un écran, enfoncer un bouton (ascenseur
   compris), ramasser la pépite visée (sauf aspirateur en main) ou lancer celles qu'on tient ; secondaire (`alt`, clic droit) pour aspirer ou vider le seau ; E pour utiliser et ramasser. Toutes réglables (souris ou clavier).
   Molette : outil suivant ou précédent (paramètre `scroll_tools`, activé par défaut). Les touches `tool_1` à `tool_3`

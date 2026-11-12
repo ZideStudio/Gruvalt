@@ -170,6 +170,8 @@
 	"COLOR_BLUE": "BLUE",
 	"COLOR_ORANGE": "ORANGE",
 	"COLOR_PINK": "PINK",
+	"PULL_TARGET": "Suction power goes to:",
+	"PULL_SALE": "SALE",
 	"STORAGE": "Storage",
 	"INVENTORY": "Inventory",
 	"EMPTY": "Empty",
