@@ -67,6 +67,7 @@ static func room(w: MineFloor, f: int, n: int, r: float, open := false, skip := 
 	if w.rival.is_empty():
 		w.call_button = call
 	_exit_sign(w, r)
+	FloorNumber.paint(w, f, r)
 	# Au-dessus de la grille, l'extracteur (construit avec l'étage complet, pas avec les coques).
 	var fill := OmniLight3D.new()
 	fill.position = Vector3(0, MineFloor.HEIGHT - 1, r - 2)
