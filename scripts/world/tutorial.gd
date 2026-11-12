@@ -109,6 +109,7 @@ func _start_steps() -> void:
 	_vp.size = w.board.res
 	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+	_vp.positional_shadow_atlas_16_bits = false  # comme le rendu principal : les biais faibles des projecteurs l'exigent
 	add_child(_vp)
 	_cam = Camera3D.new()
 	_cam.fov = FOV

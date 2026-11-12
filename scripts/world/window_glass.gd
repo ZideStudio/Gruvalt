@@ -5,7 +5,7 @@ extends RefCounted
 
 const SHADER := """
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled;
+render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_always;  // cache les contours de derrière
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform sampler2D mist : source_color, filter_linear_mipmap, repeat_enable;

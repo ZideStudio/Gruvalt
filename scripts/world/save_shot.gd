@@ -12,6 +12,7 @@ static func take(w: MineFloor) -> void:
 	var vp := SubViewport.new()
 	vp.size = SIZE
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	vp.positional_shadow_atlas_16_bits = false  # biais faibles des projecteurs : acné en 16 bits
 	var cam := Camera3D.new()
 	cam.fov = 60
 	vp.add_child(cam)

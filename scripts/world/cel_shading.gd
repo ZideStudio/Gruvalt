@@ -7,7 +7,7 @@ static var _hover: ShaderMaterial
 
 const OUTLINE_SHADER := """
 shader_type spatial;
-render_mode unshaded, fog_disabled, depth_test_disabled, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, fog_disabled, depth_draw_never, cull_disabled, shadows_disabled;
 
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform sampler2D normal_tex : hint_normal_roughness_texture, filter_nearest;
@@ -44,6 +44,8 @@ void fragment() {
 	float bx = 1.0 / view_depth(c + vec2(t.x, 0.0), INV_PROJECTION_MATRIX) + 1.0 / view_depth(c - vec2(t.x, 0.0), INV_PROJECTION_MATRIX);
 	float by = 1.0 / view_depth(c + vec2(0.0, t.y), INV_PROJECTION_MATRIX) + 1.0 / view_depth(c - vec2(0.0, t.y), INV_PROJECTION_MATRIX);
 	edge = max(edge, step(depth_edge, max(abs(bx - 2.0 * iz), abs(by - 2.0 * iz)) / iz));
+	// Écrit à la profondeur de la scène, testé : une vitre des salles voisines (qui écrit la sienne) le masque.
+	DEPTH = texture(depth_tex, SCREEN_UV).r * 1.001;
 	ALBEDO = ink;
 	ALPHA = edge * (1.0 - smoothstep(fade * 0.5, fade, d));
 }
@@ -57,6 +59,7 @@ static func outlines(w: MineFloor, parent: Node = null) -> void:
 	sh.code = OUTLINE_SHADER
 	var mat := ShaderMaterial.new()
 	mat.shader = sh
+	mat.render_priority = Material.RENDER_PRIORITY_MAX  # après les vitres
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2, 2)
 	var mi := MeshInstance3D.new()
