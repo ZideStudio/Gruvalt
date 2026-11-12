@@ -9,13 +9,15 @@ signal changed
 const PATH := "user://settings.json"
 const DEFAULTS := {
 	"language": "en", "sensitivity": 1.0, "invert_x": false, "invert_y": false, "fov": 75, "shake": true, "scroll_tools": true,
-	"fullscreen": true, "vsync": true, "max_fps": 60, "brightness": 1.0, "graphics": 2, "volume": 0.3, "music": 0.5, "background_audio": true, "pause_music": true,
+	"fullscreen": true, "exclusive": false, "vsync": true, "max_fps": 60, "brightness": 1.0, "graphics": 2, "volume": 0.3, "music": 0.5, "background_audio": true, "pause_music": true,
 	"crosshair": true, "hints": true, "hud": true, "aberration": true, "autosave": 5, "discord": false, "keys": {},
 }
 const LANG_DIR := "res://data/lang/"
 const REBINDABLE := ["forward", "back", "left", "right", "jump", "crouch", "hit", "alt", "grab", "tool_1", "tool_2", "tool_3", "inventory", "toggle_hud", "fullscreen"]
 ## Mode de la fenêtre, lu par Godot avant de la créer (application/config/project_settings_override) : elle
 ## s'ouvre directement en plein écran ou agrandie, sans redimensionnement visible au démarrage.
+## Modes du menu : fenêtré, plein écran fenêtré (sans bordure, multi-fenêtres), plein écran exclusif.
+const WINDOW_MODES := [DisplayServer.WINDOW_MODE_MAXIMIZED, DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 const WINDOW_CFG := "user://window.cfg"
 const UNFOCUSED_FPS := 15  # fenêtre en arrière-plan : le jeu tourne au ralenti, la machine refroidit
 
@@ -59,6 +61,19 @@ func get_value(key: String) -> Variant:
 	return forced[key] if forced.has(key) else data.get(key, DEFAULTS[key])
 
 
+## Mode de la fenêtre, indice de WINDOW_MODES. Deux réglages : F11 bascule le plein écran en gardant son genre.
+func window() -> int:
+	return (2 if get_value("exclusive") else 1) if get_value("fullscreen") else 0
+
+
+func set_window(i: int) -> void:
+	data.fullscreen = i > 0
+	if i > 0:
+		data.exclusive = i == 2
+	apply()
+	save()
+
+
 ## Réglage du joueur (menu, touche) : enregistré ; il reprend la main sur une valeur imposée.
 func set_value(key: String, value: Variant) -> void:
 	forced.erase(key)
@@ -96,7 +111,7 @@ func apply() -> void:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if get_value("vsync") else DisplayServer.VSYNC_DISABLED)
 		# Fenêtré = agrandi : remplit l'écran, sans taille imposée. On compare au dernier mode demandé, pas à celui
 		# de la fenêtre : pendant la transition vers le plein écran (macOS), elle se dit encore fenêtrée.
-		var mode := DisplayServer.WINDOW_MODE_FULLSCREEN if get_value("fullscreen") else DisplayServer.WINDOW_MODE_MAXIMIZED
+		var mode: int = WINDOW_MODES[window()]
 		if mode != _window_mode:
 			_window_mode = mode
 			DisplayServer.window_set_mode(mode)

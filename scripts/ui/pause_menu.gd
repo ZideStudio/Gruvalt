@@ -310,6 +310,7 @@ static func _theme() -> Theme:
 	t.set_color("font_pressed_color", "Button", UiKit.ACCENT.lightened(0.3))
 	t.set_color("font_hover_pressed_color", "Button", UiKit.ACCENT.lightened(0.3))
 	t.set_color("font_disabled_color", "Button", OFF)
+	MenuSettings.style(t)
 	for type in ["Button", "Label"]:
 		t.set_color("font_outline_color", type, Color(0, 0, 0, 0.85))
 		t.set_constant("outline_size", type, 4)

@@ -14,6 +14,7 @@ const ACTIONS := {
 	"tool_1": "SLOT_1", "tool_2": "SLOT_2", "tool_3": "SLOT_3", "inventory": "INVENTORY", "toggle_hud": "TOGGLE_HUD", "fullscreen": "FULLSCREEN",
 }
 const CONFLICT := Color(1.0, 0.35, 0.3)
+const WINDOW := ["WINDOWED", "BORDERLESS_FULLSCREEN", "EXCLUSIVE_FULLSCREEN"]  # Settings.WINDOW_MODES
 const GRAPHICS := ["MEDIUM", "HIGH", "EPIC"]  # valeurs 0 à 2 du paramètre "graphics" (voir ArtStyle.QUALITY)
 const FONT := 14  # intitulés
 const SMALL := 13  # commandes
@@ -68,10 +69,9 @@ static func build(m: PauseMenu, parent: Control) -> void:
 	scroll.get_v_scroll_bar().value_changed.connect(func(v: float): m.settings_scroll = int(v))
 	match TABS[m.settings_tab]:
 		"GENERAL":
-			var langs := _choices()
-			for code in Settings.languages:
-				_choice(langs, Settings.languages[code], "language", code)
-			_row(rows, m.tr("LANGUAGE"), langs)
+			var codes := Settings.languages.keys()
+			_row(rows, m.tr("LANGUAGE"), _selector(Settings.languages.values(), codes.find(Settings.get_value("language")),
+					func(i: int): Settings.set_value("language", codes[i])))
 			_row(rows, m.tr("MOUSE_SENSITIVITY"), _slider(m, "sensitivity", range(1, 31).map(func(i): return i / 10.0), "%.1f"))
 			_row(rows, m.tr("INVERT_Y"), _toggle(m, "invert_y"))
 			_row(rows, m.tr("INVERT_X"), _toggle(m, "invert_x"))
@@ -85,7 +85,7 @@ static func build(m: PauseMenu, parent: Control) -> void:
 			_row(rows, m.tr("SCREEN_SHAKE"), _toggle(m, "shake"))
 			_row(rows, m.tr("HUD"), _toggle(m, "hud"))
 		"VIDEO":
-			_row(rows, m.tr("FULLSCREEN"), _toggle(m, "fullscreen"))
+			_row(rows, m.tr("DISPLAY_MODE"), _selector(WINDOW.map(m.tr), Settings.window(), Settings.set_window))
 			_row(rows, m.tr("VSYNC"), _toggle(m, "vsync"))
 			var fps := _choices()
 			for n in [30, 60, 120, 0]:
@@ -150,6 +150,47 @@ static func _choice(box: HBoxContainer, text: String, key: String, value: Varian
 	var numbers := typeof(cur) in [TYPE_INT, TYPE_FLOAT] and typeof(value) in [TYPE_INT, TYPE_FLOAT]
 	if is_equal_approx(float(cur), float(value)) if numbers else str(cur) == str(value):
 		b.add_theme_color_override("font_color", UiKit.ACCENT)
+
+
+## Liste déroulante : la valeur en cours, toutes les options au clic ; pick reçoit l'indice choisi.
+static func _selector(labels: Array, index: int, pick: Callable) -> OptionButton:
+	var b := OptionButton.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.custom_minimum_size.x = 190
+	b.add_theme_font_size_override("font_size", UiKit.size(SMALL))
+	b.add_theme_color_override("font_color", UiKit.ACCENT)
+	for l in labels:
+		b.add_item(l)
+	b.select(index)
+	b.get_popup().add_theme_font_size_override("font_size", UiKit.size(SMALL))
+	b.item_selected.connect(func(i: int):
+		if i != index:
+			pick.call(i))
+	return b
+
+
+## Listes déroulantes (_selector), dans le thème du menu : le bouton comme un texte, la liste sur un panneau sombre.
+static func style(t: Theme) -> void:
+	var box := UiKit.flat(Color(1, 1, 1, 0.06), 3)
+	box.content_margin_left = 8
+	for st in ["normal", "pressed", "disabled", "focus"]:
+		t.set_stylebox(st, "OptionButton", box)
+	var lit := UiKit.flat(Color(1, 1, 1, 0.12), 3)
+	lit.content_margin_left = 8
+	t.set_stylebox("hover", "OptionButton", lit)
+	t.set_stylebox("hover_pressed", "OptionButton", lit)
+	t.set_color("font_hover_color", "OptionButton", UiKit.ACCENT.lightened(0.2))
+	t.set_color("font_pressed_color", "OptionButton", UiKit.ACCENT.lightened(0.2))
+	var list := UiKit.flat(UiKit.PANEL, 4, Color(1, 1, 1, 0.12))
+	list.set_border_width_all(1)
+	list.set_content_margin_all(6)
+	t.set_stylebox("panel", "PopupMenu", list)
+	t.set_stylebox("hover", "PopupMenu", UiKit.flat(Color(1, 1, 1, 0.08), 3))
+	t.set_color("font_color", "PopupMenu", UiKit.TEXT)
+	t.set_color("font_hover_color", "PopupMenu", UiKit.ACCENT)
+	t.set_constant("v_separation", "PopupMenu", 6)
 
 
 ## - valeur + ; scale : facteur d'affichage (0,3 → 30 %).
