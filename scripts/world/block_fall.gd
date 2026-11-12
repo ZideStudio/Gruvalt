@@ -1,7 +1,7 @@
 class_name BlockFall
 extends Node
-## Chutes de blocs d'un étage (grille : Blocks), nœud de l'étage : il se fige et disparaît avec lui. Largage depuis l'extracteur : dès l'alerte, le joueur est repoussé
-## hors de la grille et n'y revient qu'une fois les blocs posés. Le bloc du dessus retombe d'une case quand on
+## Chutes de blocs d'un étage (grille : Blocks), nœud de l'étage : il se fige et disparaît avec lui. Largage depuis l'extracteur : on peut rester sous les
+## blocs jusqu'au dernier moment ; celui qui arrive sur la tête du joueur l'éjecte hors de la grille, écran secoué. Le bloc du dessus retombe d'une case quand on
 ## casse celui qui le porte, frappable pendant sa chute. Toute pépite prise sous un bloc qui tombe est chassée
 ## vers les murs.
 
@@ -9,16 +9,22 @@ const SETTLE := 0.32  # chute d'un bloc du dessus sur une case (s)
 const PUSH := 7.0  # élan de l'expulsion hors de la grille (m/s)
 const HOP := 3.0  # petit saut qui l'accompagne (m/s)
 const BODY := 0.4  # rayon du joueur, marge comprise
+const HEAD := 2.4  # dessous d'un bloc qui tombe plus bas que les pieds + HEAD : il touche le joueur (marge : il va vite)
+const BLOW := 30.0  # vitesse de l'éjection au contact d'un bloc (m/s) : hors de la grille avant qu'il ne se pose
+const STRIKE := Vector2(1.7, 0.6)  # tremblement au contact : force (au-delà de 1 : choc violent), durée (s)
 const FLING := Vector2(22.0, 30.0)  # vitesse des pépites écrasées, filées vers les murs (m/s)
 const FLING_UP := Vector2(4.0, 6.5)  # ... et vers le haut : en l'air jusqu'au mur ou presque
 const SPREAD := 0.6  # écart à la direction qui part du centre de la grille (rad)
 
 var b: Blocks
-var guard_until := 0.0  # le joueur est tenu hors de la grille jusqu'à cet instant (s, horloge du moteur)
+var guard_until := 0.0  # fin du largage en cours (s, horloge du moteur)
+var _falling := []  # blocs du largage en cours
+var _struck := false  # touché par un bloc : éjecté jusqu'à être sorti de la grille
 
 
 func _init(blocks: Blocks) -> void:
 	b = blocks
+	set_physics_process(false)
 
 
 static func _now() -> float:
@@ -30,6 +36,9 @@ func from_extractor(bodies: Array, cells: Array) -> void:
 	var w := b.w
 	w.extractor.spit()
 	guard_until = _now() + Extractor.OPEN + Extractor.FALL + 0.1
+	_falling = bodies
+	_struck = false
+	set_physics_process(true)
 	for body in bodies:
 		var y: float = body.position.y
 		body.position.y += Extractor.MOUTH_Y + 0.05
@@ -105,20 +114,51 @@ func _eject(c: Vector3, h: float) -> void:
 	w.player.global_position += out * (half - absf(p.dot(out)) + 0.02)
 
 
-## Pendant un largage, le joueur est chassé de la grille par un petit saut vers l'extérieur, et repoussé s'il essaie
-## d'y revenir.
+## Pendant un largage, le joueur n'est chassé qu'au contact d'un bloc : éjecté hors de la grille par un saut vers
+## l'extérieur, écran secoué.
 func _physics_process(delta: float) -> void:
-	if _now() <= guard_until and not b.w.elevator.riding:
-		repel(b.w, b.field.size * MineFloor.CELL / 2.0 + BODY, 3.0 * MineFloor.CELL, delta)
+	var w := b.w
+	var falling := _now() <= guard_until
+	if not falling and not _struck:
+		set_physics_process(false)
+		return
+	if w.elevator.riding:
+		_struck = false
+		return
+	if falling and not _struck and _hit():
+		_struck = true
+		w.player.shake(STRIKE.x, STRIKE.y)
+	if _struck:
+		_struck = repel(w, b.field.size * MineFloor.CELL / 2.0 + BODY, 3.0 * MineFloor.CELL, delta, BLOW)
 
 
-## Joueur dans le carré de demi-côté half centré sur la salle, sous la hauteur top : chassé par le bord le plus proche,
-## d'un petit saut (largage, bloc du boss qui réapparaît).
-static func repel(w: MineFloor, half: float, top: float, delta: float) -> void:
+## Un bloc du largage arrive sur le joueur : au-dessus de lui, son dessous déjà à hauteur de tête.
+func _hit() -> bool:
+	var p := b.w.level.to_local(b.w.player.global_position)
+	var reach := MineFloor.CELL / 2 + BODY
+	for body in _falling:
+		if not is_instance_valid(body):
+			continue
+		var c: Vector3 = body.position
+		if absf(c.x - p.x) < reach and absf(c.z - p.z) < reach and reaches(b.w, c.y - MineFloor.CELL / 2) \
+				and c.y + MineFloor.CELL / 2 > p.y:
+			return true
+	return false
+
+
+## Le dessous d'un bloc qui tombe (hauteur dans l'étage) est assez bas pour toucher la tête du joueur.
+static func reaches(w: MineFloor, bottom: float) -> bool:
+	return bottom < w.level.to_local(w.player.global_position).y + HEAD
+
+
+## Joueur dans le carré de demi-côté half centré sur la salle, sous la hauteur top : chassé par le bord le plus proche
+## (à rate m/s), d'un petit saut (bloc d'un largage ou du boss qui lui tombe dessus). Vrai s'il y était encore.
+static func repel(w: MineFloor, half: float, top: float, delta: float, rate := PUSH * 1.5) -> bool:
 	var p := w.level.to_local(w.player.global_position)
 	if absf(p.x) >= half or absf(p.z) >= half or p.y > top:
-		return
+		return false
 	var out := Vector3(signf(p.x) if p.x != 0.0 else 1.0, 0, 0) if absf(p.x) > absf(p.z) else Vector3(0, 0, signf(p.z) if p.z != 0.0 else -1.0)
-	w.player.global_position += out * minf(half - absf(p.dot(out)) + 0.02, PUSH * 1.5 * delta)
+	w.player.global_position += out * minf(half - absf(p.dot(out)) + 0.02, rate * delta)
 	if w.player.is_on_floor():
 		w.player.velocity = out * PUSH + Vector3.UP * HOP
+	return true

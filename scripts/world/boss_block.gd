@@ -19,6 +19,7 @@ var rig := Node3D.new()  # tout ce qui tombe, remonte ou disparaît
 var body := StaticBody3D.new()
 var rock := MeshInstance3D.new()
 var nubs := BossNubs.new()
+var _struck := false  # le bloc a touché le joueur pendant ce largage (écran déjà secoué)
 var _shards := []  # [corps, instant où il part en poussière (s)]
 
 
@@ -50,12 +51,13 @@ static func _now() -> float:
 
 
 ## Largage (au début, puis après chaque événement) : caché dans l'extracteur, il tombe à l'ouverture des trappes ; le
-## joueur est chassé de sa place.
+## joueur n'est chassé de sa place qu'au contact du bloc.
 func drop() -> void:
 	rig.position.y = Extractor.MOUTH_Y + 0.05
 	rig.visible = true
 	w.extractor.spit()
 	_chase(true)
+	_struck = false
 	var t := rig.create_tween()
 	t.tween_property(rig, "position:y", 0.0, Extractor.FALL).set_delay(Extractor.OPEN) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -154,7 +156,8 @@ func _process(_delta: float) -> void:
 		queue_free()
 
 
-## Le joueur est chassé de sa place, et repoussé s'il y revient (on), le temps que le bloc redevienne solide.
+## Le joueur est chassé de sa place quand le bloc l'atteint, et repoussé s'il y revient (on), le temps que le bloc
+## redevienne solide.
 func _chase(on: bool) -> void:
 	set_physics_process(on)
 
@@ -162,7 +165,10 @@ func _chase(on: bool) -> void:
 ## Posé et sa place libre, le bloc redevient solide.
 func _physics_process(delta: float) -> void:
 	var half := size / 2.0 + BlockFall.BODY
-	BlockFall.repel(w, half, size + 1.0, delta)
+	if BlockFall.reaches(w, w.level.to_local(rig.global_position).y) \
+			and BlockFall.repel(w, half, size + 1.0, delta, BlockFall.BLOW) and not _struck:
+		_struck = true
+		w.player.shake(BlockFall.STRIKE.x, BlockFall.STRIKE.y)
 	var p := to_local(w.player.global_position)
 	if rig.position.y == 0.0 and (absf(p.x) >= half or absf(p.z) >= half or p.y > size):
 		_chase(false)

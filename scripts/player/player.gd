@@ -12,6 +12,8 @@ const FALL := 2.0  # gravité × en chute : retomber vite sans changer la hauteu
 const REACH := 3.5
 const SENS := 0.0025
 const THROW := 9.0
+const SHAKE_FADE := 1.5  # amortissement par défaut du tremblement (par seconde)
+const SHAKE_MAX := 2.0  # tremblement le plus fort accepté (1 : chute de l'ascenseur)
 const TARGETS := 8  # calque des cibles de la pioche que rien ne heurte (pépites rouges du boss : on_hit)
 
 enum Tool { NONE, PICKAXE, BUCKET, VACUUM }
@@ -35,6 +37,7 @@ var cooldown := 0.0
 var _send_hold := 0.0  # durée de l'action principale maintenue : l'envoi accélère
 var _grab_hold := 0.0  # durée de E maintenu : les gants continuent de ramasser
 var trauma := 0.0
+var _fade := SHAKE_FADE  # amortissement du tremblement en cours (par seconde)
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var cam := Camera3D.new()
 var pick := Pickaxe.new()
@@ -119,10 +122,13 @@ func send_rates() -> Vector2:
 	return Vector2(top * Economy.data.send_min_ratio, top)
 
 
-## Tremblement : le plus fort l'emporte, sans cumul (casser pendant une chute ne l'amplifie pas).
-func shake(amount: float) -> void:
-	if Settings.get_value("shake"):
-		trauma = clampf(maxf(trauma, amount), 0.0, 1.0)
+## Tremblement : le plus fort l'emporte, sans cumul (casser pendant une chute ne l'amplifie pas). amount de 0 à 1,
+## jusqu'à SHAKE_MAX pour un choc violent (bloc sur la tête) ; time : durée jusqu'à l'arrêt (s), par défaut il
+## s'amortit de SHAKE_FADE par seconde.
+func shake(amount: float, time := 0.0) -> void:
+	if Settings.get_value("shake") and amount >= trauma:
+		trauma = clampf(amount, 0.0, SHAKE_MAX)
+		_fade = trauma / time if time > 0.0 else SHAKE_FADE
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -338,7 +344,7 @@ func _physics_process(delta: float) -> void:
 				_grab_hold = 0.1
 				Gloves.collect(self, _aim())
 	Gloves.carry(self)
-	trauma = maxf(trauma - delta * 1.5, 0.0)
+	trauma = maxf(trauma - delta * _fade, 0.0)
 	var s := trauma * trauma * 0.06
 	cam.h_offset = randf_range(-s, s)
 	cam.v_offset = randf_range(-s, s)
