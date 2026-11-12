@@ -8,9 +8,9 @@ extends StaticBody3D
 ## (TerminalRow) ; en bas, la description de ce que vise le réticule (ligne ou onglet). L'écran suit l'argent et les
 ## pépites en temps réel : un achat devient cliquable dès qu'on peut se l'offrir. Marche/arrêt : TerminalPower.
 
-const RES := Vector2i(320, 240)
-const SCREEN := Vector2(0.9, 0.675)
-const TAB_W := 36  # les huit onglets tiennent sur la largeur de l'écran, sans flèches
+const RES := Vector2i(400, 240)  # assez large pour le nom, la jauge, l'effet et un prix en pépites sur une ligne
+const SCREEN := Vector2(1.125, 0.675)  # même densité de pixels qu'en hauteur
+const TAB_W := 40  # les huit onglets tiennent sur la largeur de l'écran, sans flèches
 const TABS := ["glove", "pickaxe", "bucket", "vacuum", "backpack", "slot", "collector", "extractor"]
 const ICONS := {"glove": "glove", "pickaxe": "pickaxe", "bucket": "bucket", "vacuum": "vacuum", "backpack": "bag", "slot": "slot",
 	"collector": "collector", "extractor": "extractor"}

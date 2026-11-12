@@ -8,12 +8,12 @@ extends RefCounted
 
 ## Picto de chaque achat (Icon).
 const PICTOS := {"grab": "glove", "grab_assist": "target", "pick": "pickaxe", "forge": "pickaxe", "swing": "speed",
-	"bucket": "bucket", "bucket_size": "bucket", "vacuum": "vacuum", "suction": "suction", "range": "range", "send": "throw", "backpack": "bag",
+	"bucket": "bucket", "bucket_size": "bucket", "vacuum": "vacuum", "suction": "suction", "range": "range", "send": "throw", "throw_range": "range", "backpack": "bag",
 	"backpack_size": "bag", "collector_size": "collector", "collector_power": "suction", "slot": "slot",
 	"slot_speed": "speed", "slot_bet": "bill", "slot_heat": "flame", "extractor": "extractor"}
 ## Effet chiffré d'une amélioration : format de la valeur (ou cas à part, voir _fx) et unité (clé de langue, ou icône).
 const FX := {"grab": ["%d", "UNIT_NUGGETS"], "grab_assist": ["cm", "UNIT_CM"], "swing": ["rate", "UNIT_HITS_S"],
-	"suction": ["%.1f", "UNIT_M_S"], "range": ["%.1f", "UNIT_M"], "send": ["%d", "UNIT_PER_S"],
+	"suction": ["%.1f", "UNIT_M_S"], "range": ["%.1f", "UNIT_M"], "send": ["%d", "UNIT_PER_S"], "throw_range": ["%.1f", "UNIT_M"],
 	"backpack_size": ["%d", "UNIT_NUGGETS"], "bucket_size": ["%d", "UNIT_NUGGETS"], "collector_size": ["×%.1f", ""], "collector_power": ["reach", ""],
 	"slot_speed": ["×%.2f", ""], "slot_bet": ["money", "{bill}"], "slot_heat": ["%d", "UNIT_SPINS"],
 	"extractor": ["refill", "UNIT_S"]}
@@ -44,6 +44,7 @@ static func build(t: Terminal, id: String) -> void:
 			upgrade(t, "suction")
 			upgrade(t, "range")
 			upgrade(t, "send")
+			upgrade(t, "throw_range")
 		"backpack":
 			_backpack(t)
 		"collector":

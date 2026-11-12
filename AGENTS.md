@@ -26,6 +26,7 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
 | `scripts/player/` | `Player` (outils, touche d'action) + `Gloves` (pépites tenues à la main), `Pickaxe` (pioche en main : modèle, coup), `Bucket` (seau en main : ramassage, vidage, contenu visible), `VacuumGun` (aspirateur en main, « aspistoler » à l'écran : modèle, aspiration, expulsion), `PlayerHints` (aide contextuelle), `PlayerMovement` (marche, accroupi, glissade, élan en l'air ; ombre du joueur, un Decal) |
 | `scripts/ui/` | `Hud`, `PauseMenu` (menu d'Échap : fond flouté, textes cliquables ; partie en pause derrière au lancement) + `MenuSaves` (page Sauvegardes, 3 par page) + `MenuSettings` (page Paramètres), `AdminConsole` (debug), `ScreenUI` (écran 3D cliquable via SubViewport), `UiKit` (briques d'interface et palette des écrans), `Icon` (icônes dessinées), `SlotSymbol` (symboles des rouleaux, cernés), `TickBox` (case d'objectif cochée en animation), `LoadingScreen` (écran de chargement du démarrage : logo, barre de blocs, monde en pause derrière) |
 | `data/` | `balance.json` (toutes les valeurs d'équilibrage), `lang/<code>.json` (une langue par fichier : `en`, `fr`) |
+| `tools/` | `balance_sim.py` : simulation d'équilibrage (joueur moyen, chiffres dans `PLAYER`) : temps par étage, achats ; `--solve --write` recalcule les prix d'ascenseur des durées visées (`TARGETS`) |
 | `sounds/` | Sons du jeu : `music/` (salle, au hasard), `boss/` (décompte du boss), `event/<événement>` (musique d'un événement, en boucle ; `event/spare/` : en réserve), `pickaxe/hit_1..5.wav` (coups dans l'ordre, à chaque bloc), bruitages à la racine (`Sfx.FILES`). Bruitages placés dans la salle en WAV mono 16 bits, sans métadonnées (sinon erreurs d'import) ; musiques en MP3, boucles courtes en WAV (MP3 : coupure au bouclage ; pas d'encodeur Vorbis) |
 | `fonts/` | Les deux seules polices (et leur licence OFL) : Jersey 15 (textes), Rubik Pixels (titres) |
 | `logo/` | `gruvalt_full_white.png` : écran de démarrage (`application/boot_splash`, fond noir), repris par `LoadingScreen`, le logo `gruvalt_full.png` passé en blanc ; `gruvalt_icon.png` : icône de la fenêtre et des exécutables (`application/config/icon`), le G de `gruvalt_g.png` sur un carré blanc arrondi |
@@ -120,7 +121,8 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
 - **Collecteur** : la bouche d'aspiration qui vend les pépites.
 - **Inventaire** : réserve fixe de l'aspirateur plus le sac à dos (onglet « sac à dos » du terminal) ; rempli et vidé
   seulement par l'aspirateur (clic gauche pour expulser ses pépites, de la buse vers le réticule ; clic droit pour
-  aspirer, autant de pépites qu'il reste de place). Jauge de LED sur son flanc.
+  aspirer, autant de pépites qu'il reste de place). Jauge de LED sur son flanc. Aspirateur faible au départ ; portée
+  d'expulsion (`throw_range`, distance avant d'être tombée d'un mètre) : gravité réduite le temps de la couvrir (`Fragment.glide`).
 - **Stockage personnel** : rempli par le collecteur de stockage (la poubelle à côté du terminal) ; les achats du terminal
   qui demandent des pépites y puisent (`"fragments"` d'une amélioration dans `balance.json`, × `"fragment_growth"` par
   niveau ; `cost_fragments` d'une pioche). Tout déblocage en demande.
@@ -166,8 +168,9 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
   Épreuves : répéter des suites de mouvements (`MovesEvent`, `Player.moved` ; 3, 5 ou 10 suites ; icônes `Icon` "jump", "crouch"), se placer sur sa couleur au sol (`ColorsEvent`, carrés de
   2 × 2 dalles), remplir l'ascenseur (`FillEvent` : pépites du joueur vidées, gagné dès 90 % déposés ; plafond orange à moitié, porte vitrée seule, `CabinPurge`).
   Console : `event [type] [niveau]`.
-- **Étages** : phase 1 du -13 au -1 (`last_floor`) ; thorium dès le -2. Équilibrage visé : ~40 min par étage. Le boss du -1
-  débloque le 0.
+- **Étages** : phase 1 du -13 au -1 (`last_floor`) ; thorium dès le -2. Durées visées (au plus, joueur moyen) : -13 5 min,
+  -12 7 min, -11 10 min, puis 15 min ; phase 2 : 20 min par étage. Tout changement d'équilibrage se vérifie avec
+  `python3 tools/balance_sim.py --buys` ; `--solve --write` réécrit les prix d'ascenseur. Le boss du -1 débloque le 0.
 - **Phases** (`GameState.phase`, trois prévues, la 3 pas encore faite) : chacune remonte sa propre mine jusqu'au 0 ;
   l'argent, les améliorations et les pépites restent, boss et étages repartent de zéro (`GameState.start_phase`).
   Phase 2 : du -23 au -1, grille 5 × 5 puis volume croissant (`top`, `high`), boss au -20, -15, -10, -5 et -1 ; or

@@ -289,7 +289,7 @@ func _after(sec: float, fn: Callable) -> void:
 	level.add_child(t)
 
 
-func spawn_fragment(m: String, value: float, pos: Vector3, vel: Vector3) -> void:
+func spawn_fragment(m: String, value: float, pos: Vector3, vel: Vector3) -> Fragment:
 	var f: Fragment = null
 	for p in pool:
 		if not p.active:
@@ -308,6 +308,7 @@ func spawn_fragment(m: String, value: float, pos: Vector3, vel: Vector3) -> void
 	pool.erase(f)
 	pool.append(f)
 	f.activate(m, value, material(Economy.color(m)), pos, vel)
+	return f
 
 
 ## Pépites actives dans le rayon, de la plus proche à la plus lointaine.

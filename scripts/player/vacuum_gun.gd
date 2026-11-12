@@ -5,7 +5,7 @@ extends Node3D
 ## (remplissage de l'aspirateur et du sac à dos), buse cerclée de laiton qui s'évase, voyant vert qui s'allume en
 ## aspirant. Action secondaire maintenue : aspire les pépites du cône, autant qu'il reste de place (les plus proches ;
 ## les autres frémissent à peine) ; action principale : en expulse une tirée au hasard, de la buse vers le réticule,
-## avec un petit recul. Seul moyen de le vider. Sons : moteur qui démarre, tourne en boucle, puis s'éteint (au
+## avec un petit recul, d'autant moins tombante que la portée d'envoi est grande. Seul moyen de le vider. Sons : moteur qui démarre, tourne en boucle, puis s'éteint (au
 ## relâchement ou sac plein) ; un « pop » par pépite expulsée, dans l'ordre (1 à POPS, puis de nouveau 1).
 
 const CONE := 0.8  # cosinus du demi-angle d'aspiration (~37°)
@@ -162,7 +162,12 @@ func expel() -> void:
 	var hit := p.get_world_3d().direct_space_state.intersect_ray(q)
 	var aim: Vector3 = hit.position if hit and cam.global_position.distance_to(hit.position) > 1.2 else cam.global_position + fwd * 40.0
 	var dir := (aim - muzzle).normalized()
-	p.world.spawn_fragment(m, GameState.take(m), muzzle, dir * Player.THROW + p.velocity * 0.5)
+	var f := p.world.spawn_fragment(m, GameState.take(m), muzzle, dir * Player.THROW + p.velocity * 0.5)
+	# Portée d'envoi : distance parcourue avant d'être tombée d'un mètre ; la gravité s'y plie le temps de la couvrir.
+	var reach := GameState.value("throw_range")
+	var g := 2.0 * Player.THROW * Player.THROW / (float(ProjectSettings.get_setting("physics/3d/default_gravity")) * reach * reach)
+	if f and g < 1.0:
+		f.glide(g, reach / Player.THROW)
 	_pop = _pop % POPS + 1
 	if not _mute:
 		(_popper.get_stream_playback() as AudioStreamPlaybackPolyphonic).play_stream(_pops[_pop - 1], 0.0, -4.0)

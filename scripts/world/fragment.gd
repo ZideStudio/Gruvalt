@@ -74,12 +74,21 @@ func fling(vel: Vector3, through: Array) -> void:
 			add_collision_exception_with(body)
 			_through.append(body)
 	linear_velocity = vel
+	gravity_scale = 1.0
 	angular_velocity = Vector3(randf_range(-25, 25), randf_range(-25, 25), randf_range(-25, 25))
 	physics_material_override = _bouncy
 	contact_monitor = true
 	var tree := get_tree()
 	tree.create_timer(GHOST, false, true).timeout.connect(_solid.bind(_flight))
 	tree.create_timer(FLIGHT, false, true).timeout.connect(_end_flight.bind(_flight))
+
+
+## Expulsée par l'aspirateur : gravité réduite le temps de couvrir sa portée d'envoi (time), puis normale. Plus la
+## portée est grande, moins elle tombe en route.
+func glide(g: float, time: float) -> void:
+	_flight += 1
+	gravity_scale = g
+	get_tree().create_timer(time, false, true).timeout.connect(_end_flight.bind(_flight))
 
 
 func _solid(id: int) -> void:
@@ -103,6 +112,7 @@ func _calm() -> void:
 	_flight += 1
 	_forgive()
 	_dir = Vector3.ZERO
+	gravity_scale = 1.0
 	physics_material_override = null
 	contact_monitor = false
 
