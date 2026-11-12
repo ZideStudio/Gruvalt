@@ -42,7 +42,6 @@ func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1
 	add_child(motion.col)
-	PlayerMovement.blob(self)
 	cam.position.y = 1.6
 	cam.near = 0.05
 	cam.fov = 75
@@ -53,6 +52,7 @@ func _ready() -> void:
 	vac.build(self)
 	cam.add_child(bucket)
 	bucket.build(self)
+	PlayerShadow.new().setup(self)  # après les outils, dont elle reprend les gestes
 	equip(Tool.PICKAXE)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 

@@ -11,6 +11,8 @@ const WALL_GAP := 0.4  # recul des deux murs du coin
 const DROP := 0.35  # de la platine au plafond à la tête du projecteur
 const REACH := 1.6  # portée, en multiple de la distance à la grille
 const COLOR := Color(1.0, 0.97, 0.92)
+const SHADOW_BLUR := 3.0  # ombres floues : approximatives, celles des outils comprises (atlas réduit à 2048)
+const CONTACT := 0.08  # décollement de l'ombre le long du rayon (m) : assez pour que le flou n'ombre pas le sol lui-même
 
 static var _lens_mat: StandardMaterial3D
 
@@ -68,6 +70,14 @@ static func _light(w: MineFloor, to: Vector3, reach: float, boss: bool, own: boo
 	spot.light_cull_mask = MineFloor.ROOM_LIGHTS
 	if own:
 		spot.light_volumetric_fog_energy = 0.5  # quatre faisceaux dans la brume, là où il n'y en avait qu'un
+		spot.shadow_blur = SHADOW_BLUR
+		# Biais faibles, sinon l'ombre décolle des pieds. Celui de profondeur se paie en proportion de la portée, longue
+		# ici : 0,015 décollait l'ombre d'environ 0,8 m le long du rayon (≈ 2 × portée × biais), effaçant le bas des
+		# jambes ; il est donc rapporté à la portée. normal_bias se compte en texels (doublés par l'atlas réduit).
+		# L'atlas en 32 bits (project.godot) donne la précision : en 16 bits, la profondeur au sol avance par paliers
+		# et l'ombre du bas des jambes en mouvement sautait de l'un à l'autre.
+		spot.shadow_normal_bias = 0.5
+		spot.shadow_bias = CONTACT / (2.0 * spot.spot_range)
 		w.look.shadow(spot)
 		w.rig.grid_spots.append(spot)
 	else:

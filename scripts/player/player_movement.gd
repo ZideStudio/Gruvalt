@@ -80,26 +80,3 @@ func _head_clear(p) -> bool:
 	q.exclude = [p.get_rid()]
 	return p.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
-
-## Ombre du joueur : une tache sous les pieds, projetée vers le bas (le corps n'a pas de maillage : seuls les outils
-## en main portaient une ombre). Un seul Decal, qui s'efface avec la hauteur et sur les faces verticales.
-static func blob(p: Node3D) -> void:
-	var g := Gradient.new()
-	g.set_color(0, Color(0, 0, 0, 1))
-	g.set_color(1, Color(0, 0, 0, 0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = g
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	tex.width = 64
-	tex.height = 64
-	var d := Decal.new()
-	d.texture_albedo = tex
-	d.modulate = Color(1, 1, 1, 0.55)
-	d.size = Vector3(0.8, 3.0, 0.8)
-	d.position.y = -1.3  # de 2,8 m sous les pieds à 0,2 m au-dessus : suit le sol pendant un saut
-	d.lower_fade = 0.6
-	d.upper_fade = 0.05
-	d.normal_fade = 0.6
-	p.add_child(d)
