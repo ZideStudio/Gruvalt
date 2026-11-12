@@ -8,6 +8,8 @@ extends Node3D
 ## avec un petit recul, d'autant moins tombante que la portée d'envoi est grande. Seul moyen de le vider. Sons : moteur qui démarre, tourne en boucle, puis s'éteint (au
 ## relâchement ou sac plein) ; un « pop » par pépite expulsée, dans l'ordre (1 à POPS, puis de nouveau 1).
 
+signal expelled(f: Fragment)  ## pépite qui sort de la buse (TargetsEvent la suit jusqu'aux cibles)
+
 const CONE := 0.8  # cosinus du demi-angle d'aspiration (~37°)
 const SLOTS := 10  # pépites visibles dans le réservoir, sac plein
 const REST := Vector3(0.3, -0.3, -0.45)
@@ -163,6 +165,8 @@ func expel() -> void:
 	var aim: Vector3 = hit.position if hit and cam.global_position.distance_to(hit.position) > 1.2 else cam.global_position + fwd * 40.0
 	var dir := (aim - muzzle).normalized()
 	var f := p.world.spawn_fragment(m, GameState.take(m), muzzle, dir * Player.THROW + p.velocity * 0.5)
+	if f:
+		expelled.emit(f)
 	# Portée d'envoi : distance parcourue avant d'être tombée d'un mètre ; la gravité s'y plie le temps de la couvrir.
 	var reach := GameState.value("throw_range")
 	var g := 2.0 * Player.THROW * Player.THROW / (float(ProjectSettings.get_setting("physics/3d/default_gravity")) * reach * reach)

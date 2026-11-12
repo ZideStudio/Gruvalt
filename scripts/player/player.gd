@@ -29,6 +29,7 @@ var bucket := Bucket.new()
 var locked := false
 var menu_open := false  # menu d'Échap ouvert (PauseMenu) : le joueur ne bouge plus, le jeu continue
 var motion := PlayerMovement.new()  # posture, glissade, élan en l'air
+var inverted := false  # contrôles inversés (PressureEvent) : avant et arrière, gauche et droite ; pas la caméra
 var cooldown := 0.0
 var _send_hold := 0.0  # durée de l'action principale maintenue : l'envoi accélère
 var _grab_hold := 0.0  # durée de E maintenu : les gants continuent de ramasser
@@ -283,6 +284,8 @@ func _physics_process(delta: float) -> void:
 	var jump := false
 	if not locked and not menu_open:
 		var v := Input.get_vector("left", "right", "forward", "back")
+		if inverted:
+			v = -v
 		dir = global_basis * Vector3(v.x, 0, v.y)
 		want_crouch = Input.is_action_pressed("crouch")
 		jump = Input.is_action_just_pressed("jump") and on_floor

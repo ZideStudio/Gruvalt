@@ -6,7 +6,8 @@ extends Node
 ## silence (hush) le temps du jingle de fin. sounds/event/spare : morceaux en réserve. Fondus d'entrée et de sortie,
 ## courts autour d'un événement ; volume du paramètre « musique ». Les morceaux se chargent en tâche de fond (plusieurs Mo).
 ## Dans la cabine, elle s'étouffe (bus « Music » : volume baissé et passe-bas), comme entendue à travers les parois.
-## Coupée pendant le tutoriel. Rien en headless (voir Sfx).
+## Coupée pendant le tutoriel. Rien en headless (voir Sfx). Chaque morceau a son gain (data/music_levels.json, écrit
+## par tools/music_levels.py) : toutes au même volume perçu.
 
 const FADE_IN := 3.0
 const FADE_OUT := 1.5
@@ -18,6 +19,7 @@ const BUS := "Music"
 const MUFFLED_HZ := 500.0  # coupure du passe-bas, joueur dans la cabine
 const MUFFLED_DB := -9.0
 const MUFFLE_TIME := 0.6  # passage d'un état à l'autre (s)
+const LEVELS := "res://data/music_levels.json"
 
 var w: MineFloor
 var boss := false
@@ -25,6 +27,7 @@ var event := ""  # événement en cours ("" : aucun)
 var _set := ""  # morceaux en cours ("" : silence)
 var _player: AudioStreamPlayer  # celui qui joue ; l'ancien s'efface de son côté
 var _tracks := {}  # jeu -> chemins
+var _gains := {}  # chemin -> gain (dB)
 var _last := ""
 var _pending := ""  # morceau en cours de chargement
 var _pending_set := ""
@@ -50,6 +53,9 @@ func _ready() -> void:
 	for file in ResourceLoader.list_directory(EVENT_DIR):
 		if file.get_extension() in ["mp3", "ogg", "wav"]:
 			_tracks[file.get_basename()] = PackedStringArray([EVENT_DIR + file])
+	var levels = JSON.parse_string(FileAccess.get_file_as_string(LEVELS))
+	if levels is Dictionary:
+		_gains = levels
 	Settings.changed.connect(_volume)
 	_bus = AudioServer.get_bus_index(BUS)
 	if _bus < 0:
@@ -111,13 +117,14 @@ func _is_event(s: String) -> bool:
 	return not s.is_empty() and not s in DIRS and _tracks.has(s)
 
 
-func _target_db() -> float:
-	return linear_to_db(maxf(float(Settings.get_value("music")), 0.001)) - 6.0
+## Volume du lecteur p : celui du paramètre, plus le gain de son morceau.
+func _target_db(p: AudioStreamPlayer) -> float:
+	return linear_to_db(maxf(float(Settings.get_value("music")), 0.001)) - 6.0 + float(_gains.get(p.stream.resource_path, 0.0))
 
 
 func _volume() -> void:
 	if is_instance_valid(_player) and not _player.has_meta("fading"):
-		_player.volume_db = _target_db()
+		_player.volume_db = _target_db(_player)
 
 
 ## Morceau suivant, au hasard (pas deux fois le même de suite).
@@ -167,7 +174,7 @@ func _start(stream: AudioStream) -> void:
 	p.play()
 	p.set_meta("fading", true)
 	var t := p.create_tween()
-	t.tween_property(p, "volume_db", _target_db(), FADE_EVENT if looped else FADE_IN).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	t.tween_property(p, "volume_db", _target_db(p), FADE_EVENT if looped else FADE_IN).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	t.tween_callback(p.remove_meta.bind("fading"))
 	p.finished.connect(_on_finished.bind(p))
 	_player = p

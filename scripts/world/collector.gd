@@ -4,7 +4,7 @@ extends StaticBody3D
 ## une part croissante de la salle avec la puissance d'aspiration), les avale (→ argent) et on les voit remonter
 ## le conduit, qui se gonfle à leur passage ; l'inventaire s'y vend en expulsant ses pépites à l'aspirateur. La taille
 ## achetée au terminal l'agrandit tout entier : il se reconstruit alors. Origine = contre le mur, la gueule
-## s'ouvre vers +z local.
+## s'ouvre vers +z local. Coupé pendant un événement (set_powered) : il n'aspire ni ne vend plus rien.
 
 const W := 1.8  # largeur, le long du mur
 const H := 1.9
@@ -21,6 +21,8 @@ var chimney_mat: Material
 var suck: Area3D
 var span := 0.0  # distance de la gueule au coin le plus lointain : la puissance 1 couvre toute la salle
 var _k := 0.0  # échelle construite (taille du collecteur)
+var powered := true
+var _draft: CPUParticles3D  # poussière qui s'engouffre : elle s'arrête quand il est coupé
 
 
 func setup(w: MineFloor) -> void:
@@ -64,6 +66,8 @@ func _build() -> void:
 	# Zone d'aspiration juste en face de la gueule (pas sur les côtés), et poussière qui s'y engouffre.
 	suck = _area(Vector3(MOUTH.x, MOUTH.y + 0.2, 1.8), Vector3(0, 0.8, D + 0.8))
 	var draft := CPUParticles3D.new()
+	_draft = draft
+	draft.emitting = powered
 	var dm := BoxMesh.new()
 	dm.size = Vector3.ONE * 0.02
 	draft.mesh = dm
@@ -95,6 +99,14 @@ func _area(size: Vector3, pos: Vector3) -> Area3D:
 	area.add_child(col)
 	add_child(area)
 	return area
+
+
+## Coupé (événement) : plus d'aspiration ni de vente, plus de courant d'air ; ce qui entre dans la gueule y reste.
+func set_powered(on: bool) -> void:
+	powered = on
+	set_physics_process(on and world.rival.is_empty())
+	if is_instance_valid(_draft):
+		_draft.emitting = on
 
 
 func _process(_delta: float) -> void:
@@ -192,7 +204,7 @@ static func _brick_material() -> StandardMaterial3D:
 
 func _on_body_entered(body: Node3D) -> void:
 	var f := body as Fragment
-	if f == null or not f.active:
+	if f == null or not f.active or not powered:
 		return
 	f.active = false
 	GameState.money += f.value

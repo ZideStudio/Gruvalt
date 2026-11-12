@@ -1,0 +1,21 @@
+{
+	"res://sounds/music/fallen_asper.mp3": 0.7,
+	"res://sounds/music/feedback_dreams.mp3": 3.0,
+	"res://sounds/music/infinity.mp3": -2.3,
+	"res://sounds/music/opalescent.mp3": -3.0,
+	"res://sounds/music/rest_now.mp3": 1.7,
+	"res://sounds/music/smooth_meditation.mp3": 1.8,
+	"res://sounds/music/sonor_2.mp3": -0.7,
+	"res://sounds/music/vastness.mp3": 1.9,
+	"res://sounds/music/voxscape.mp3": -3.0,
+	"res://sounds/boss/game_level.mp3": -2.7,
+	"res://sounds/boss/glitchy_bass_suspense.mp3": 0.3,
+	"res://sounds/boss/glitchy_sci_fi_bass.mp3": 0.6,
+	"res://sounds/event/colors.wav": -4.8,
+	"res://sounds/event/dino.mp3": 2.8,
+	"res://sounds/event/fill.mp3": -1.1,
+	"res://sounds/event/moves.wav": -0.2,
+	"res://sounds/event/pressure.mp3": -0.6,
+	"res://sounds/event/targets.mp3": 4.1,
+	"res://sounds/event/spare/kicking_110bpm.mp3": 1.0
+}

@@ -169,7 +169,7 @@ func _on_cleared() -> void:
 	w.sfx.ui("step", -12.0)
 	block.retreat()
 	_next(Phase.EVENT)
-	var kinds: Array = spec.get("events", Events.KINDS)
+	var kinds: Array = spec.get("events", Economy.data.event_kinds)
 	var fresh := kinds.filter(func(k): return not k in played)
 	if fresh.is_empty() and not played.is_empty():  # tous joués : un nouveau cycle, sans rejouer le dernier d'affilée
 		played = [played.back()]

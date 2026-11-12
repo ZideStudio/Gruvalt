@@ -1,11 +1,12 @@
 class_name Events
 extends Node
-## Événements de salle, sur les étages qui en ont (« event » dans balance.json : difficulté de 1 à 3, dès le -9).
+## Événements de salle, sur les étages qui en ont (« event » dans balance.json : difficulté de 1 à 3, dès le -9),
+## tirés parmi ceux de l'étage (Economy.event_kinds : sa liste « events », sinon « event_kinds » de la phase).
 ## Juste avant qu'un largage de blocs ne parte, un événement peut le retenir et commencer, d'autant plus
 ## probablement que le dernier est loin (events.chances : [secondes sans événement, probabilité]) ; jamais deux fois
 ## le même d'affilée. Le largage part à sa fin (Blocks.resume). Déroulé commun : RoomEvent.
 
-const KINDS := ["moves", "colors", "fill"]
+const KINDS := ["moves", "colors", "fill", "pressure", "targets", "dino"]  # tous ceux qui existent
 
 var w: MineFloor
 var idle := 0.0  # temps passé sans événement sur un étage qui en a (s)
@@ -59,7 +60,9 @@ func start(kind := "", level := 1) -> String:
 	if Economy.is_boss(w.level_floor):
 		return "Pas d'événement sur un étage de boss"
 	if kind.is_empty():
-		kind = KINDS.filter(func(k): return k != last).pick_random()
+		var kinds: Array = Economy.event_kinds(w.level_floor)
+		var fresh := kinds.filter(func(k): return k != last)
+		kind = (fresh if not fresh.is_empty() else kinds).pick_random()
 	if not kind in KINDS:
 		return "Événement inconnu : %s (%s)" % [kind, ", ".join(PackedStringArray(KINDS))]
 	last = kind
@@ -86,4 +89,10 @@ func _make(kind: String, level: int) -> RoomEvent:
 			return MovesEvent.new(w, level)
 		"colors":
 			return ColorsEvent.new(w, level)
+		"pressure":
+			return PressureEvent.new(w, level)
+		"targets":
+			return TargetsEvent.new(w, level)
+		"dino":
+			return DinoEvent.new(w, level)
 	return FillEvent.new(w, level)

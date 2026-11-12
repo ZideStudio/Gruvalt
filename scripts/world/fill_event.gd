@@ -8,7 +8,6 @@ extends RoomEvent
 
 const DOOR := 0.6  # fermeture, et réouverture, de la porte vitrée (s)
 const CEILING := 0.5  # intensité des bandeaux du plafond, en orange, pendant l'épreuve
-const PUFFS := 40  # nuages de poussière au plus, quand les pépites du sol disparaissent
 const CABIN_GLOW := 0.35  # lampe de la cabine, hors tension : assez pour voir dedans
 
 enum Stage { FILL, SHUT, PURGE, OPEN }
@@ -26,17 +25,7 @@ func _init(world: MineFloor, lvl: int) -> void:
 
 
 func begin() -> void:
-	var puffs := 0
-	for f in w.pool:
-		if f.active:
-			if puffs < PUFFS:
-				w.dust(f.global_position, Economy.color(f.mat))
-				puffs += 1
-			f.deactivate()
-	w.player.held.clear()
-	GameState.inventory = {}  # rien d'avance : toutes les pépites viennent de la dalle
-	GameState.bucket = {}
-	GameState.items_changed.emit()
+	wipe()  # rien d'avance : toutes les pépites viennent de la dalle
 	total = w.blocks.reload()
 	need = ceili(total * value("share"))
 	left = value("time")

@@ -95,6 +95,11 @@ func event_level(f: int) -> int:
 	return int(floor_spec(f).get("event", 0))
 
 
+## Événements que l'étage f peut tirer au hasard : sa liste (events), sinon ceux de la phase (event_kinds).
+func event_kinds(f: int) -> Array:
+	return floor_spec(f).get("events", data.event_kinds)
+
+
 ## Réglage d'un événement (events.<kind> de balance.json) à la difficulté level : une liste en donne un par niveau.
 func event_value(kind: String, key: String, level: int) -> float:
 	var v = data.events[kind][key]

@@ -3,7 +3,7 @@ extends StaticBody3D
 ## Écran géant qui couvre presque tout le mur face à l'ascenseur, légèrement incurvé (coque : BoardFrame). Accueil
 ## (BoardStatus) : nom du joueur, argent (billet), stockage et inventaire, lisibles de loin. Pendant un boss,
 ## tout l'écran sert à l'alerte (BoardAlert) et les LED de derrière s'allument ; pendant la cinématique d'une nouvelle
-## partie (Tutorial), à la vue en jeu (BoardFeed).
+## partie (Tutorial), à la vue en jeu (BoardFeed) ; pendant la course du dino (DinoEvent), au jeu (BoardDino).
 
 const BOTTOM := 1.5  # hauteur du bas de l'écran
 const MARGIN := 3.0  # espace laissé à chaque coin du mur (lit, toilettes)
@@ -37,6 +37,7 @@ var page := "status"
 ## Page d'alerte : texte, couleurs, sous-titre ; words : mots colorés un à un ([texte, couleur]) à la place du texte.
 var alert := {"text": "", "bg": Color.BLACK, "fg": Color.WHITE, "sub": "", "words": []}
 var feed := {"tex": null, "caption": "", "done": 0.0, "money": false, "live": false}  # vue en jeu (BoardFeed)
+var dino: DinoRun  # course du dino en cours (DinoEvent), dessinée par BoardDino
 var alert_label: Label
 var alert_sub: Label
 var alert_words: VBoxContainer
@@ -144,6 +145,12 @@ func show_alert(text: String, bg: Color, fg: Color, sub := "", words := []) -> v
 		BoardAlert.paint(self)
 
 
+## Course du dino (DinoEvent) sur tout l'écran, dessinée d'après run (BoardDino).
+func show_dino(run: DinoRun) -> void:
+	dino = run
+	_show("dino")
+
+
 ## Retour à l'accueil ; reward non nul : le gain (ou la perte) s'anime à côté de l'argent (before = argent avant),
 ## avec sa mention (clé de traduction).
 func show_status(reward := 0.0, before := 0.0, caption := "BOSS_REWARD") -> void:
@@ -162,6 +169,9 @@ func _show(p: String) -> void:
 		return
 	if p == "feed":
 		BoardFeed.build(self)
+		return
+	if p == "dino":
+		BoardDino.build(self)
 		return
 	var bg := TextureRect.new()
 	bg.texture = _backdrop()

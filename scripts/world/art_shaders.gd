@@ -235,3 +235,26 @@ void fragment() {
 	ROUGHNESS = 0.85;
 }
 """
+
+## Faisceau vertical de la plaque de pression (PressureEvent) : additif, plus dense sur ses bords (on y regarde à
+## travers plus de lumière) et en bas, effacé vers le haut, parcouru d'ondes qui montent. strength : son éclat.
+const BEAM := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+
+uniform vec3 tint : source_color = vec3(1.0, 0.74, 0.2);
+uniform float height = 10.0;
+uniform float strength = 0.5;
+varying float h;
+
+void vertex() {
+	h = clamp(VERTEX.y / height + 0.5, 0.0, 1.0);  // 0 au sol, 1 en haut
+}
+
+void fragment() {
+	float edge = 1.0 - abs(dot(NORMAL, VIEW));
+	float fade = (1.0 - h) * (1.0 - h);
+	float wave = 0.8 + 0.2 * sin(h * 18.0 - TIME * 4.0);
+	ALBEDO = tint * strength * fade * wave * (0.2 + edge * edge);
+}
+"""

@@ -4,7 +4,7 @@ extends CanvasLayer
 ## commandes sont toujours rappelées en haut. Une commande validée referme la console, et le menu s'il est ouvert ;
 ## flèche du haut : la dernière commande revient (seulement celle-là).
 
-const COMMANDS := "money [n] · floor <étage> [phase : 0, 1…] · pick <palier> · boss · skipboss · event [moves|colors|fill] [niveau] · skipevent · reset · resetall"
+const COMMANDS := "money [n] · floor <étage> [phase : 0, 1…] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino] [niveau] · skipevent · reset · resetall"
 
 var world: MineFloor
 var panel := PanelContainer.new()
