@@ -4,18 +4,18 @@
 	"prisoners": 3333,
 	"elevator_prices": { "-13": 140, "-12": 900, "-11": 2500, "-10": 5000, "-9": 7800, "-8": 19000, "-7": 35000, "-6": 67000 },
 	"bosses": {
-		"-10": { "reward": 5000, "time": 50, "nubs": 8, "penalty": 10, "event": 1 },
-		"-5": { "reward": 120000, "time": 45, "nubs": 10, "penalty": 12, "event": 2 },
-		"-1": { "reward": 1500000, "time": 42, "nubs": 12, "penalty": 15, "event": 3 }
+		"-10": { "time": 55, "nubs": 9, "penalty": 10, "event": 1, "events": ["fill", "colors", "moves"] },
+		"-5": { "time": 50, "nubs": 11, "penalty": 12, "event": 2 },
+		"-1": { "time": 46, "nubs": 13, "penalty": 15, "event": 3 }
 	},
 	"boss_retry": [1, 0.5, 0.25],
 	"events": {
-		"chances": [[300, 0.3], [600, 0.5], [900, 0.75]],
+		"chances": [[300, 0.5], [600, 0.75], [900, 0.90]],
 		"reward_share": 0.2,
 		"lose_keep": 0.5,
-		"moves": { "count": [5, 7, 10], "time": [20, 15, 10] },
-		"colors": { "time": [5, 4, 3], "hold": 1.0, "away": 3.5 },
-		"fill": { "share": [0.5, 0.7, 0.8], "time": [60, 40, 30] }
+		"moves": { "rounds": [3, 5, 10], "count": [4, 5, 5], "time": [7, 6, 5.5] },
+		"colors": { "time": [4, 3, 2], "hold": 0.5, "away": 4 },
+		"fill": { "share": 0.9, "time": [60, 40, 30] }
 	},
 	"fragment_cap": 500,
 	"swing_cooldown": 0.35,

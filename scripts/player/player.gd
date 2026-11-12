@@ -288,9 +288,16 @@ func _physics_process(delta: float) -> void:
 		jump = Input.is_action_just_pressed("jump") and on_floor
 		if jump:
 			moved.emit("jump")
+			world.sfx.ui("jump", -14.0)
 		elif Input.is_action_just_pressed("crouch"):
 			moved.emit("crouch")
+	var was_sliding := motion.sliding
+	var was_crouching := motion.crouching
 	motion.step(self, delta, dir, want_crouch, jump, on_floor)
+	if motion.sliding and not was_sliding:
+		world.sfx.ui("slide", -18.0)
+	elif motion.crouching and not was_crouching:
+		world.sfx.ui("crouch", -16.0)  # le saut à l'envers
 	move_and_slide()
 	# Clics maintenus : aspirer, expulser en rafale, ou frapper au rythme du cooldown (comme en cliquant).
 	if not Input.is_action_pressed("hit"):

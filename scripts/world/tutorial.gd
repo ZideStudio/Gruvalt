@@ -146,7 +146,7 @@ func _begin() -> void:
 ## Objectif atteint : coche et LED vertes, la vidéo s'éteint (OUT_AT), puis l'étape suivante.
 func _complete() -> void:
 	w.board.leds(true, GREEN)
-	w.sfx.ui("step", -6.0)
+	w.sfx.ui("step", -16.0)
 	var tw := BoardFeed.tick(w.board)
 	tw.tween_interval(OUT_AT + FADE - 0.35)
 	tw.tween_callback(_advance)
@@ -218,6 +218,7 @@ func _on_happened(what: String) -> void:
 	_fired[what] = true
 	if what == "store" and phase == Phase.STEPS and STEPS[GameState.tutorial] in SELLING:
 		w.board.show_alert(tr("TUTO_NOT_HERE"), BossEvent.SCREEN_RED, Color.WHITE)  # comme l'alerte du boss
+		w.sfx.ui("error")
 		BoardAlert.pulse(w.board)
 		get_tree().create_timer(WARN).timeout.connect(_back_to_feed)
 

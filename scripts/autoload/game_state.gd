@@ -198,12 +198,11 @@ func boss_beaten(f: int) -> bool:
 	return f in bosses
 
 
-## Boss battu : sa récompense est versée tout de suite (l'écran l'anime ensuite).
+## Boss battu : l'étage du dessus est débloqué, gratuitement (unlock_price).
 func beat_boss(f: int) -> void:
 	if f in bosses:
 		return
 	bosses.append(f)
-	money += float(Economy.boss(f).reward)
 	save_game()
 
 
@@ -223,9 +222,11 @@ func leave_kicked() -> void:
 	kicked = 0
 
 
-## Prix de l'ascenseur pour quitter l'étage top vers le suivant ; vers un boss raté, réduit à chaque échec jusqu'au
-## dernier palier de boss_retry (balance.json).
+## Prix de l'ascenseur pour quitter l'étage top vers le suivant : rien au-dessus d'un boss battu ; vers un boss raté,
+## réduit à chaque échec jusqu'au dernier palier de boss_retry (balance.json).
 func unlock_price(top: int) -> float:
+	if boss_beaten(top):
+		return 0.0
 	var steps: Array = Economy.data.boss_retry
 	var fails := int(boss_fails.get(str(top + 1), 0))
 	return Economy.elevator_price(top) * float(steps[mini(fails, steps.size() - 1)])

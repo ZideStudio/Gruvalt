@@ -1,13 +1,17 @@
 class_name Music
 extends Node
 ## Musique (sounds/music) : morceaux au hasard, à la suite, dès que le joueur sort de la cabine sur un étage ; elle
-## s'efface au départ de l'ascenseur. Pendant un boss (boss, mis par BossEvent), un morceau de sounds/boss. Fondus
-## d'entrée et de sortie ; volume du paramètre « musique ». Les morceaux se chargent en tâche de fond (plusieurs Mo).
+## s'efface au départ de l'ascenseur. Pendant un boss (boss, mis par BossEvent), un morceau de sounds/boss ; pendant
+## un événement (event, mis par RoomEvent), le sien (sounds/event/<événement>), en boucle sans coupure (WAV), puis un
+## silence (hush) le temps du jingle de fin. sounds/event/spare : morceaux en réserve. Fondus d'entrée et de sortie,
+## courts autour d'un événement ; volume du paramètre « musique ». Les morceaux se chargent en tâche de fond (plusieurs Mo).
 ## Dans la cabine, elle s'étouffe (bus « Music » : volume baissé et passe-bas), comme entendue à travers les parois.
 ## Coupée pendant le tutoriel. Rien en headless (voir Sfx).
 
 const FADE_IN := 3.0
 const FADE_OUT := 1.5
+const FADE_EVENT := 0.4  # fondus autour d'un événement
+const EVENT_DIR := "res://sounds/event/"
 const SILENT := -50.0  # dB : début et fin des fondus
 const DIRS := {"room": "res://sounds/music/", "boss": "res://sounds/boss/"}
 const BUS := "Music"
@@ -17,6 +21,7 @@ const MUFFLE_TIME := 0.6  # passage d'un état à l'autre (s)
 
 var w: MineFloor
 var boss := false
+var event := ""  # événement en cours ("" : aucun)
 var _set := ""  # morceaux en cours ("" : silence)
 var _player: AudioStreamPlayer  # celui qui joue ; l'ancien s'efface de son côté
 var _tracks := {}  # jeu -> chemins
@@ -25,6 +30,7 @@ var _pending := ""  # morceau en cours de chargement
 var _pending_set := ""
 var _in_room := false  # sorti de la cabine depuis la dernière arrivée
 var _wait := 0.0
+var _quiet := 0.0  # silence imposé restant (s), après un événement
 var _muffle := 0.0  # 0 : dans la salle, 1 : dans la cabine
 var _bus := -1
 var _lowpass: AudioEffectLowPassFilter
@@ -41,6 +47,9 @@ func _ready() -> void:
 			if file.get_extension() in ["mp3", "ogg", "wav"]:
 				paths.append(DIRS[k] + file)
 		_tracks[k] = paths
+	for file in ResourceLoader.list_directory(EVENT_DIR):
+		if file.get_extension() in ["mp3", "ogg", "wav"]:
+			_tracks[file.get_basename()] = PackedStringArray([EVENT_DIR + file])
 	Settings.changed.connect(_volume)
 	_bus = AudioServer.get_bus_index(BUS)
 	if _bus < 0:
@@ -71,6 +80,7 @@ func _process(delta: float) -> void:
 		_muffle = move_toward(_muffle, inside, delta / MUFFLE_TIME)
 		_lowpass.cutoff_hz = 20000.0 * pow(MUFFLED_HZ / 20000.0, _muffle)  # pente régulière à l'oreille
 		AudioServer.set_bus_volume_db(_bus, MUFFLED_DB * _muffle)
+	_quiet -= delta
 	_wait -= delta
 	if _wait > 0.0:
 		return
@@ -82,12 +92,23 @@ func _process(delta: float) -> void:
 	elif not _in_room and not e._player_inside() and absf(p.global_position.y - w.level.global_position.y) < 3.0:
 		_in_room = true
 	var tutorial := GameState.tutorial < Tutorial.STEPS.size()  # musique coupée jusqu'à la fin du tutoriel
-	var want := "" if tutorial else "boss" if boss else "room" if _in_room else ""
+	var want := "" if tutorial or _quiet > 0.0 else event if _tracks.has(event) else "boss" if boss else "room" if _in_room else ""
 	if want != _set:
+		var quick := _is_event(_set) or _is_event(want)
 		_set = want
-		_fade_out()
+		_fade_out(FADE_EVENT if quick else FADE_OUT)
 		if not want.is_empty() and _pending.is_empty():  # un chargement en cours sera relancé par _poll
 			_queue()
+
+
+## Silence pendant sec secondes (jingle de fin d'un événement).
+func hush(sec: float) -> void:
+	_quiet = sec
+	_wait = 0.0
+
+
+func _is_event(s: String) -> bool:
+	return not s.is_empty() and not s in DIRS and _tracks.has(s)
 
 
 func _target_db() -> float:
@@ -130,6 +151,14 @@ func _poll() -> void:
 
 
 func _start(stream: AudioStream) -> void:
+	var looped := _is_event(_set)
+	if looped and stream is AudioStreamWAV:
+		var wav := stream as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = int(wav.get_length() * wav.mix_rate)
+	elif looped:
+		stream.set("loop", true)
 	var p := AudioStreamPlayer.new()
 	p.stream = stream
 	p.bus = BUS
@@ -138,7 +167,7 @@ func _start(stream: AudioStream) -> void:
 	p.play()
 	p.set_meta("fading", true)
 	var t := p.create_tween()
-	t.tween_property(p, "volume_db", _target_db(), FADE_IN).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	t.tween_property(p, "volume_db", _target_db(), FADE_EVENT if looped else FADE_IN).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	t.tween_callback(p.remove_meta.bind("fading"))
 	p.finished.connect(_on_finished.bind(p))
 	_player = p
@@ -152,12 +181,12 @@ func _on_finished(p: AudioStreamPlayer) -> void:
 			_queue()
 
 
-func _fade_out() -> void:
+func _fade_out(time := FADE_OUT) -> void:
 	if not is_instance_valid(_player):
 		return
 	var p := _player
 	_player = null
 	p.set_meta("fading", true)
 	var t := p.create_tween()
-	t.tween_property(p, "volume_db", SILENT, FADE_OUT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	t.tween_property(p, "volume_db", SILENT, time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	t.tween_callback(p.queue_free)

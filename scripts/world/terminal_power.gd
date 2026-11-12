@@ -21,7 +21,9 @@ func _init(terminal: Terminal, head: Node3D) -> void:
 	button = w.box(head, Vector3(0.06, 0.06, 0.04), Vector3(Terminal.SCREEN.x / 2 + 0.038, 0.13, 0.232), w.material(Color(0.75, 0.74, 0.7)))
 	button.rotation.z = 0.04
 	if w.rival.is_empty() and Economy.is_boss(w.level_floor):
-		on = false  # hors tension : bouton inerte, sans aide
+		on = false  # hors tension : bouton inerte, sans aide ; il grésille une erreur
+		button.set_meta("press", "power")
+		button.set_meta("on_press", func(): w.sfx.ui("error", -6.0))
 	else:
 		button.set_meta("press", "power")
 		button.set_meta("out", Vector3.BACK)

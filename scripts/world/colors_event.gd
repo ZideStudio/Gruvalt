@@ -1,6 +1,6 @@
 class_name ColorsEvent
 extends RoomEvent
-## « Trouvez votre couleur » : le sol s'allume par carrés de 2 × 2 dalles (1 m), aux couleurs d'un motif tiré au
+## « Placez-vous sur la couleur » : le sol s'allume par carrés de 2 × 2 dalles (1 m), aux couleurs d'un motif tiré au
 ## hasard (lignes, colonnes, croix, damier, spirale, losanges, carrés emboîtés) ; le fond du grand écran prend l'une
 ## d'elles, son nom en dessous : si possible, aucune case de cette couleur à moins de `away` mètres du joueur. Y rester
 ## `hold` secondes, ou s'y trouver à la fin du décompte (time) : gagné.
@@ -28,6 +28,7 @@ var _second := -1
 func _init(world: MineFloor, lvl: int) -> void:
 	super(world, lvl)
 	kind = "colors"
+	dim = 0.0  # les dalles allumées luisent seules dans le noir
 
 
 func begin() -> void:

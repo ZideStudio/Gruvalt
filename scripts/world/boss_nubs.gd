@@ -12,9 +12,9 @@ signal cleared  ## plus aucune pépite rouge sur la face en jeu
 const SIZE := 0.24  # côté d'une pépite (m)
 const HIT := 1.5  # zone de frappe, en côtés de pépite
 const LOW := 0.6  # hauteurs des pépites rouges (m) : à portée de pioche sans se baisser ni sauter
-const HIGH := 2.1
+const HIGH := 2.4
 const EDGE := 0.35  # écart des pépites rouges aux arêtes du bloc (m)
-const SPECKS := 40  # pépites noires par face de côté (le dessus en a moitié moins)
+const SPECKS := 48  # pépites noires par face de côté (le dessus en a moitié moins)
 const ROOM := 0.4  # rayon laissé libre autour d'un emplacement rouge (m)
 const BLINK := 0.7  # période du clignotement (s)
 const RED := Color(0.8, 0.04, 0.03)
@@ -140,19 +140,6 @@ func _light(s: Dictionary, on: bool) -> void:
 		s.hit.collision_layer = Player.TARGETS if on else 0
 
 
-## Hologramme (mat) ou retour au noir (null), pour toutes les pépites encore là.
-func ghost(mat: Material) -> void:
-	var m: Material = mat if mat else w.material(BLACK)
-	var shadow: GeometryInstance3D.ShadowCastingSetting = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if mat else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	specks.material_override = m
-	specks.cast_shadow = shadow
-	for face in slots:
-		for s in face:
-			if s.alive:
-				s.mesh.material_override = m
-				s.mesh.cast_shadow = shadow
-
-
 ## Coup de pioche sur une pépite rouge : elle éclate. La première touchée sur un côté, quand les deux sont en jeu :
 ## ce côté est choisi, l'autre repasse au noir.
 func _strike(_point: Vector3, s: Dictionary) -> void:
@@ -164,8 +151,9 @@ func _strike(_point: Vector3, s: Dictionary) -> void:
 	s.hit.queue_free()
 	w.dust(pos, RED)
 	w.dust(pos, GLOW)
-	w.sfx.hit(Sfx.HITS, pos)
-	w.sfx.at("clink", pos, -4.0, 0.2)
+	w.sfx.at("hit_%d" % Sfx.HITS, pos, 8.0, 0.05)
+	w.sfx.at("break", pos, 2.0, 0.1)
+	w.sfx.at("clink", pos, 4.0, 0.2)
 	w.player.shake(0.15)
 	if live.size() > 1:
 		chosen = s.face

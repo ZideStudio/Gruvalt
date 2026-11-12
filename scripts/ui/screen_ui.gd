@@ -161,6 +161,8 @@ func click() -> void:
 		return
 	if _hovered:
 		_sfx("click", -8.0)
+	elif _disabled_under():
+		_sfx("error", -6.0)  # achat impossible, bouton désactivé
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT
@@ -188,6 +190,15 @@ func _button() -> BaseButton:
 		if b.is_visible_in_tree() and not b.disabled and b.get_global_rect().has_point(p):
 			return b
 	return null
+
+
+## Vrai si le curseur est sur un bouton désactivé.
+func _disabled_under() -> bool:
+	var p := _uv * Vector2(vp.size)
+	for b in root.find_children("*", "BaseButton", true, false):
+		if b.is_visible_in_tree() and b.disabled and b.get_global_rect().has_point(p):
+			return true
+	return false
 
 
 func _hover_sound() -> void:

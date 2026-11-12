@@ -61,10 +61,11 @@ func start(kind := "", level := 1) -> String:
 	return ""
 
 
-## Événement entre deux faces du boss (BossEvent), au hasard (jamais le dernier joué), à la difficulté level : sans
-## gain ni perte d'argent, il dit seulement s'il est réussi (RoomEvent.ended).
-func for_boss(level: int) -> RoomEvent:
-	last = KINDS.filter(func(k): return k != last).pick_random()
+## Événement entre deux faces du boss (BossEvent), au hasard parmi kinds (jamais le dernier joué s'il y a le choix), à
+## la difficulté level : sans gain ni perte d'argent, il dit seulement s'il est réussi (RoomEvent.ended).
+func for_boss(level: int, kinds: Array) -> RoomEvent:
+	var pick := kinds.filter(func(k): return k != last and k in KINDS)
+	last = pick.pick_random() if not pick.is_empty() else kinds[0]
 	current = _make(last, clampi(level, 1, 3))
 	current.boss = true
 	w.level.add_child(current)

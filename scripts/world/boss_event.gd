@@ -6,10 +6,10 @@ extends Node
 ## les bandeaux du plafond et le balisage alternent rouge et orange puis restent orange. Le décompte part ; une seconde
 ## après, un bloc géant tombe de l'extracteur (BossBlock). Quatre faces à débarrasser de leurs pépites rouges
 ## (BossNubs) : devant (face à l'ascenseur), un côté au choix, derrière (face au grand écran), puis l'autre côté. Entre
-## deux, le bloc passe en hologramme et un événement de salle se joue (Events.for_boss), décompte en pause et caché ;
-## raté, il coûte des secondes (penalty). Le décompte revient, malus affiché, et le bloc réapparaît une seconde après.
-## La dernière pépite cassée, le bloc explose : « FÉLICITATIONS » en vert et blanc, puis la récompense s'anime sur
-## l'accueil. Décompte écoulé : le bloc remonte, « je ne veux plus vous voir ici », et l'étage se reverrouille
+## deux, le bloc remonte dans l'extracteur et un événement de salle se joue (Events.for_boss : chacun une fois avant
+## qu'un autre ne revienne), décompte en pause et caché ; raté, il coûte des secondes (penalty). Le décompte revient,
+## malus affiché, et le bloc retombe une seconde après. La dernière pépite cassée, le bloc explose : « FÉLICITATIONS »
+## en vert et blanc, puis « BOSS VAINCU » ; l'étage du dessus est débloqué (pas d'argent). Décompte écoulé : le bloc remonte, « je ne veux plus vous voir ici », et l'étage se reverrouille
 ## (GameState.kick) : on y remonte en payant, moins cher à chaque échec (balance.json : boss_retry).
 
 const RED := Color(1.0, 0.12, 0.08)
@@ -39,6 +39,7 @@ var left := 0.0  # décompte (s), en pause pendant les événements
 var stage := 0  # faces débarrassées (BossNubs.stage)
 var penalty := 0.0  # malus du dernier événement, affiché au retour du décompte (s)
 var block: BossBlock
+var played := []  # événements déjà joués pendant ce boss
 var lights: RoomLights  # bandeaux du plafond et balisage au sol
 var _tick := -1  # dernier pas de chenillard appliqué
 var _shown := ""  # dernier état de l'écran appliqué (texte et couleurs)
@@ -137,12 +138,12 @@ func _drop() -> void:
 	block = BossBlock.new()
 	w.level.add_child(block)
 	block.setup(w, int(spec.nubs))
-	block.landed.connect(func(): block.nubs.stage(0))
+	block.landed.connect(func(): block.nubs.stage(stage))
 	block.nubs.cleared.connect(_on_cleared)
 	block.drop()
 
 
-## Face débarrassée de ses pépites rouges : la dernière, le bloc explose ; sinon il passe en hologramme et un
+## Face débarrassée de ses pépites rouges : la dernière, le bloc explose ; sinon il remonte dans l'extracteur et un
 ## événement commence, décompte en pause.
 func _on_cleared() -> void:
 	if phase != Phase.FIGHT:
@@ -150,12 +151,16 @@ func _on_cleared() -> void:
 	if stage >= 3:
 		block.explode()
 		_next(Phase.CHEER)
-		w.sfx.ui("upgrade")
+		w.sfx.ui("boss_won")
 		return
-	w.sfx.ui("step")
-	block.hologram()
+	w.sfx.ui("step", -12.0)
+	block.retreat()
 	_next(Phase.EVENT)
-	w.events.for_boss(int(spec.event)).ended.connect(_on_event)
+	var kinds: Array = spec.get("events", Events.KINDS)
+	var fresh := kinds.filter(func(k): return not k in played)
+	var ev := w.events.for_boss(int(spec.event), fresh if not fresh.is_empty() else kinds)
+	played.append(ev.kind)
+	ev.ended.connect(_on_event)
 
 
 ## Fin de l'événement : raté, il coûte des secondes ; le décompte revient, et le bloc avec lui BACK s après.
@@ -169,11 +174,10 @@ func _on_event(won: bool) -> void:
 		w.sfx.ui("full")
 
 
-## Le bloc réapparaît (le joueur qui s'y trouve en est chassé), sa face suivante en jeu.
+## Le bloc retombe (le joueur qui se trouve dessous en est chassé) ; posé, sa face suivante passe en jeu.
 func _resume() -> void:
 	stage += 1
-	block.solidify()
-	block.nubs.stage(stage)
+	block.drop()
 	_next(Phase.FIGHT)
 
 
@@ -181,9 +185,8 @@ func _resume() -> void:
 func _fail() -> void:
 	_next(Phase.FAIL)
 	if is_instance_valid(block):
-		block.retreat()
-	w.sfx.ui("full")
-	w.sfx.at("beep", w.extractor.global_position)
+		block.retreat(true)
+	w.sfx.ui("boss_lost", -8.0)
 
 
 ## Le joueur est sorti de la cabine, à cet étage, ascenseur à l'arrêt.
@@ -227,10 +230,9 @@ func _end() -> void:
 
 
 func _finish() -> void:
-	var before := GameState.money
 	GameState.beat_boss(floor_num)
 	_end()
-	w.board.show_status(GameState.money - before, before)
+	idle(w)
 
 
 ## Chassé : l'écran le prie de partir (idle) ; l'étage se reverrouille dès qu'il l'aura quitté.

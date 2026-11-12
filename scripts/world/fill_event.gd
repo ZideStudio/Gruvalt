@@ -1,14 +1,15 @@
 class_name FillEvent
 extends RoomEvent
-## « Remplissez l'ascenseur » : les pépites au sol partent en poussière et une dalle complète retombe de l'extracteur ;
-## portes de l'ascenseur ouvertes (hors tension), plafond rallumé à moitié en orange, il faut en déposer une part
-## (events.fill : share) dans la cabine avant la fin du décompte (time) ; l'écran passe au vert une fois la part atteinte.
-## Toutes déposées, ou la part atteinte à la fin : la porte vitrée se ferme en chassant le joueur, la cabine avale les
-## pépites (CabinPurge), la porte se rouvre et c'est gagné.
+## « Remplissez l'ascenseur » : les pépites au sol et celles du joueur (mains, seau, inventaire) partent en poussière,
+## et une dalle complète retombe de l'extracteur ; portes de l'ascenseur ouvertes (hors tension), plafond rallumé à
+## moitié en orange, il faut en déposer une part (events.fill : share) dans la cabine avant la fin du décompte (time).
+## Part atteinte : la porte vitrée se ferme aussitôt en chassant le joueur, la cabine avale les pépites (CabinPurge),
+## la porte se rouvre et c'est gagné.
 
 const DOOR := 0.6  # fermeture, et réouverture, de la porte vitrée (s)
 const CEILING := 0.5  # intensité des bandeaux du plafond, en orange, pendant l'épreuve
 const PUFFS := 40  # nuages de poussière au plus, quand les pépites du sol disparaissent
+const CABIN_GLOW := 0.35  # lampe de la cabine, hors tension : assez pour voir dedans
 
 enum Stage { FILL, SHUT, PURGE, OPEN }
 
@@ -27,15 +28,20 @@ func _init(world: MineFloor, lvl: int) -> void:
 func begin() -> void:
 	var puffs := 0
 	for f in w.pool:
-		if f.active and not f in w.player.held:
+		if f.active:
 			if puffs < PUFFS:
 				w.dust(f.global_position, Economy.color(f.mat))
 				puffs += 1
 			f.deactivate()
+	w.player.held.clear()
+	GameState.inventory = {}  # rien d'avance : toutes les pépites viennent de la dalle
+	GameState.bucket = {}
+	GameState.items_changed.emit()
 	total = w.blocks.reload()
 	need = ceili(total * value("share"))
 	left = value("time")
 	w.elevator.hold(true)
+	w.elevator.glow = CABIN_GLOW
 	lights.ceiling(ORANGE, CEILING)
 
 
@@ -45,9 +51,9 @@ func play(delta: float) -> void:
 		Stage.FILL:
 			left -= delta
 			var n := w.elevator.purge.count()
-			var sub := tr("EVENT_FILL") % need + "  ·  " + clock(left)
-			screen("%d / %d" % [n, total], SCREEN_GREEN if n >= need else SCREEN_ORANGE, WHITE, false, sub)
-			if n >= total or (left <= 0.0 and n >= need):
+			var sub := tr("EVENT_NAME_FILL") + "  ·  " + clock(left)
+			screen("%d / %d" % [mini(n, need), need], SCREEN_GREEN if n >= need else SCREEN_ORANGE, WHITE, false, sub)
+			if n >= need:
 				_go(Stage.SHUT)
 				_glass(false)
 			elif left <= 0.0:
@@ -63,6 +69,10 @@ func play(delta: float) -> void:
 		Stage.OPEN:
 			if _t >= DOOR:
 				end(true)
+
+
+func stop() -> void:
+	w.elevator.glow = 0.0
 
 
 func _go(s: Stage) -> void:

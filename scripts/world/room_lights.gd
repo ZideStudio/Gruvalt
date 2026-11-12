@@ -67,6 +67,12 @@ func power(on: bool) -> void:
 		s.visible = on
 
 
+## Bandeaux du plafond et leurs lampes seuls, à leur couleur, à la fraction k de leur intensité.
+func dim(k: float) -> void:
+	if w.rig.has("strip"):
+		ceiling(_base.strip, k)
+
+
 ## Bandeaux du plafond et leurs lampes seuls, d'une couleur, à la fraction k de leur intensité.
 func ceiling(c: Color, k: float) -> void:
 	var rig := w.rig

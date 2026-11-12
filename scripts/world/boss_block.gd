@@ -1,48 +1,24 @@
 class_name BossBlock
 extends Node3D
 ## Bloc géant du boss (BossEvent), au centre de la salle, origine au centre de sa base : un cube de roche sombre couvert
-## de pépites noires (BossNubs). Il tombe de l'extracteur géant ; entre deux faces, il passe en hologramme bleuté (on
-## voit le grand écran à travers, on le traverse), puis réapparaît en chassant le joueur de sa place (BlockFall.repel).
-## Battu, il explose en éclats noirs qui rebondissent partout ; temps écoulé, il remonte dans l'extracteur.
+## de pépites noires (BossNubs). Il tombe de l'extracteur géant en chassant le joueur de sa place (BlockFall.repel) ;
+## entre deux faces, il y remonte (le grand écran se voit) puis retombe. Battu, il explose en éclats noirs qui
+## rebondissent partout ; temps écoulé, il remonte dans l'extracteur pour de bon.
 
 signal landed  ## posé au sol après sa chute
 
 const SIZE := 4.5  # côté (m) : il passe entre les trappes de l'extracteur géant
 const TONE := 0.45  # éclat de sa roche (ArtStyle.rock_shade) : plus sombre que le plus rare des minerais
-const RISE := 1.4  # remontée dans l'extracteur, temps écoulé (s)
+const RISE := 1.4  # remontée dans l'extracteur (s)
 const SHARDS := 90  # éclats de l'explosion
 const SHARD_LIFE := Vector2(2.5, 4.5)  # avant de partir en poussière (s)
 const SHARD_SPEED := Vector2(6.0, 14.0)  # vitesse des éclats, depuis le centre (m/s)
-## Hologramme : bleu translucide, bords et arêtes plus vifs, lignes qui défilent ; flash : éclat du passage.
-const GHOST := """
-shader_type spatial;
-render_mode unshaded, depth_draw_never, shadows_disabled;
-uniform vec3 tint : source_color = vec3(0.3, 0.7, 1.0);
-uniform float half_size = 2.25;
-uniform float flash = 0.0;
-varying vec3 lp;
-void vertex() {
-	lp = VERTEX;
-}
-void fragment() {
-	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
-	vec3 a = step(vec3(0.985), abs(lp) / half_size);
-	float edge = step(2.0, a.x + a.y + a.z);
-	float line = step(0.7, fract(wp.y * 4.0 - TIME * 0.6));
-	ALBEDO = tint * (1.0 + rim + edge * 2.0 + flash * 2.0);
-	ALPHA = clamp(0.1 + rim * 0.3 + line * 0.05 + edge * 0.6 + flash * 0.7, 0.0, 1.0);
-}
-"""
-
-static var _ghost_shader: Shader
 
 var w: MineFloor
 var rig := Node3D.new()  # tout ce qui tombe, remonte ou disparaît
 var body := StaticBody3D.new()
 var rock := MeshInstance3D.new()
 var nubs := BossNubs.new()
-var ghost := ShaderMaterial.new()
 var _shards := []  # [corps, instant où il part en poussière (s)]
 
 
@@ -64,11 +40,6 @@ func setup(world: MineFloor, count: int) -> void:
 	rig.add_child(body)
 	rig.add_child(nubs)
 	nubs.setup(w, SIZE, count)
-	if _ghost_shader == null:
-		_ghost_shader = Shader.new()
-		_ghost_shader.code = GHOST
-	ghost.shader = _ghost_shader
-	ghost.set_shader_parameter("half_size", SIZE / 2.0)
 	set_process(false)  # le temps de l'explosion seulement
 	set_physics_process(false)  # le temps de chasser le joueur seulement
 
@@ -77,7 +48,8 @@ static func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0
 
 
-## Largage : caché dans l'extracteur, il tombe à l'ouverture des trappes ; le joueur est chassé de sa place.
+## Largage (au début, puis après chaque événement) : caché dans l'extracteur, il tombe à l'ouverture des trappes ; le
+## joueur est chassé de sa place.
 func drop() -> void:
 	rig.position.y = Extractor.MOUTH_Y + 0.05
 	rig.visible = true
@@ -89,8 +61,12 @@ func drop() -> void:
 	t.tween_callback(_landed)
 
 
+## Posé : les blocs d'un événement (remplissez l'ascenseur) partent en poussière, les pépites prises dessous filent
+## vers les murs.
 func _landed() -> void:
+	w.blocks.clear()
 	w.player.shake(0.8)
+	w.sfx.at("land", to_global(Vector3.UP), 4.0, 0.05)
 	w.sfx.at("break", to_global(Vector3.UP), 0.0, 0.05)
 	w.sfx.hit(Sfx.HITS, to_global(Vector3.UP))
 	_ring(Color(0.5, 0.5, 0.5))
@@ -110,45 +86,18 @@ func _crush() -> void:
 	w.blocks.fall.crush(position + Vector3.UP * SIZE / 2.0, Vector3.ONE * SIZE / 2.0, [body])
 
 
-## Hologramme bleuté : on voit le grand écran à travers et on le traverse.
-func hologram() -> void:
-	_chase(false)
-	body.collision_layer = 0
-	rock.material_override = ghost
-	rock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	nubs.ghost(ghost)
-	ghost.set_shader_parameter("flash", 1.0)
-	create_tween().tween_method(func(k: float): ghost.set_shader_parameter("flash", k), 1.0, 0.0, 0.6)
-	w.sfx.at("whoosh", to_global(Vector3.UP * SIZE / 2.0))
-
-
-## De nouveau en roche, d'un bond ; le joueur qui s'y trouve en est chassé. Les blocs d'un événement (remplissez
-## l'ascenseur) partent en poussière et les pépites prises dedans filent vers les murs.
-func solidify() -> void:
-	rock.material_override = w.surface("rock", MineFloor.GREY)
-	rock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	nubs.ghost(null)
-	w.blocks.clear()
-	_crush()
-	_chase(true)
-	rig.position.y = 0.25
-	rig.create_tween().tween_property(rig, "position:y", 0.0, 0.35).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	_ring(Color(0.4, 0.6, 0.8))
-	w.player.shake(0.4)
-	w.sfx.at("whoosh", to_global(Vector3.UP * SIZE / 2.0))
-	w.sfx.at("break", to_global(Vector3.UP), -6.0, 0.05)
-
-
-## Temps écoulé : il remonte dans l'extracteur, trappes grandes ouvertes, et disparaît.
-func retreat() -> void:
+## Il remonte dans l'extracteur, trappes grandes ouvertes, dans un souffle d'air comprimé ; gone (temps écoulé) : il
+## disparaît, sinon il y attend le prochain largage.
+func retreat(gone := false) -> void:
 	_chase(false)
 	body.collision_layer = 0
 	nubs.stop()
 	w.extractor.spit(RISE)
+	w.sfx.at("lift", w.extractor.global_position, 2.0, 0.05)
 	var t := rig.create_tween()
 	t.tween_property(rig, "position:y", Extractor.MOUTH_Y + 0.05, RISE).set_delay(Extractor.OPEN) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
-	t.tween_callback(queue_free)
+	t.tween_callback(queue_free if gone else rig.hide)
 
 
 ## Battu : il vole en éclats noirs qui rebondissent partout, puis partent en poussière.

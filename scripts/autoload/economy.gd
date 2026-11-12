@@ -41,10 +41,10 @@ func boss_floors() -> Array[int]:
 	return _bosses
 
 
-## Boss de l'étage f : récompense, temps limite (s), pépites rouges par face, secondes perdues par événement raté,
-## difficulté des événements.
+## Boss de l'étage f : temps limite (s), pépites rouges par face, secondes perdues par événement raté, difficulté des
+## événements ; events (facultatif) : ceux qu'il peut lancer.
 func boss(f: int) -> Dictionary:
-	return data.bosses.get(str(f), {"reward": 0, "time": 50, "nubs": 8, "penalty": 10, "event": 1})
+	return data.bosses.get(str(f), {"time": 55, "nubs": 9, "penalty": 10, "event": 1})
 
 
 ## Difficulté des événements de l'étage f, de 1 à 3 (0 : pas d'événement).

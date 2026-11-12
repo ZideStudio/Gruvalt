@@ -26,7 +26,7 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
 | `scripts/player/` | `Player` (outils, touche d'action) + `Gloves` (pépites tenues à la main), `Pickaxe` (pioche en main : modèle, coup), `Bucket` (seau en main : ramassage, vidage, contenu visible), `VacuumGun` (aspirateur en main, « aspistoler » à l'écran : modèle, aspiration, expulsion), `PlayerHints` (aide contextuelle), `PlayerMovement` (marche, accroupi, glissade, élan en l'air ; ombre du joueur, un Decal) |
 | `scripts/ui/` | `Hud`, `PauseMenu` (menu d'Échap : fond flouté, textes cliquables ; partie en pause derrière au lancement) + `MenuSaves` (page Sauvegardes, 3 par page) + `MenuSettings` (page Paramètres), `AdminConsole` (debug), `ScreenUI` (écran 3D cliquable via SubViewport), `UiKit` (briques d'interface et palette des écrans), `Icon` (icônes dessinées), `SlotSymbol` (symboles des rouleaux, cernés), `TickBox` (case d'objectif cochée en animation), `LoadingScreen` (écran de chargement du démarrage : logo, barre de blocs, monde en pause derrière) |
 | `data/` | `balance.json` (toutes les valeurs d'équilibrage), `lang/<code>.json` (une langue par fichier : `en`, `fr`) |
-| `sounds/` | Sons du jeu : `music/` (salle, au hasard), `boss/` (décompte du boss), `pickaxe/hit_1..5.wav` (coups dans l'ordre, à chaque bloc), bruitages à la racine (`Sfx.FILES`). Bruitages placés dans la salle en WAV mono 16 bits ; musiques en MP3 |
+| `sounds/` | Sons du jeu : `music/` (salle, au hasard), `boss/` (décompte du boss), `event/<événement>` (musique d'un événement, en boucle ; `event/spare/` : en réserve), `pickaxe/hit_1..5.wav` (coups dans l'ordre, à chaque bloc), bruitages à la racine (`Sfx.FILES`). Bruitages placés dans la salle en WAV mono 16 bits, sans métadonnées (sinon erreurs d'import) ; musiques en MP3, boucles courtes en WAV (MP3 : coupure au bouclage ; pas d'encodeur Vorbis) |
 | `fonts/` | Les deux seules polices (et leur licence OFL) : Jersey 15 (textes), Rubik Pixels (titres) |
 | `logo/` | `gruvalt_full_white.png` : écran de démarrage (`application/boot_splash`, fond noir), repris par `LoadingScreen`, le logo `gruvalt_full.png` passé en blanc ; `gruvalt_icon.png` : icône de la fenêtre et des exécutables (`application/config/icon`), le G de `gruvalt_g.png` sur un carré blanc arrondi |
 
@@ -74,8 +74,8 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
     `on_hit` (Callable qui reçoit le point touché : ce que la pioche frappe hors de la grille).
 - **Équilibrage dans `data/balance.json`** : jamais de chiffre de jeu en dur dans le code. Une pépite vaut la valeur de
   son matériau à tous les étages : les plus profonds paient par leurs minerais rares. Par étage (`floors`) : grille,
-  cellules à deux blocs (`top`), boss, minerais ; boss (`bosses`) : récompense, temps, pépites rouges par face, malus d'un
-  événement raté, difficulté des événements ; `boss_retry` : prix de la remontée vers un boss raté, à chaque échec.
+  cellules à deux blocs (`top`), boss, minerais ; boss (`bosses`) : temps, pépites rouges par face, malus d'un
+  événement raté, difficulté des événements, `events` (ceux qu'il peut lancer) ; `boss_retry` : prix de la remontée vers un boss raté, à chaque échec.
 - **Polices** : Jersey 15 (`fonts/Jersey15-Regular.ttf`) pour tous les textes, police par défaut du projet
   (`gui/theme/custom_font`, thèmes des écrans via `UiKit.TEXT_FONT`, `font = UiKit.TEXT_FONT` sur chaque `Label3D`) ;
   Rubik Pixels (`fonts/RubikPixels-Regular.ttf`) pour les titres seulement, via `UiKit.title()` : alerte du boss, argent
@@ -137,20 +137,23 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
 - **Boss** (`BossEvent`, -10, -5, -1 ; réglages dans `bosses`) : se lance à la sortie de l'ascenseur (hors tension jusqu'à
   la fin), en temps limité. Un bloc géant (`BossBlock`) tombe de l'extracteur ; ses pépites rouges (`BossNubs`, un coup de
   pioche, zone de frappe ×1,5) à casser face par face : devant (face à l'ascenseur), un côté au choix (le premier touché ;
-  l'autre repasse au noir), derrière, l'autre côté. Entre deux faces : bloc en hologramme traversable, événement de salle
-  (`Events.for_boss` : sans argent, raté il retire `penalty` secondes ; « remplissez l'ascenseur » largue la grille de
-  l'étage du dessous), décompte en pause et caché ; il revient, puis le bloc réapparaît en chassant le joueur
-  (`BlockFall.repel`). Dernière pépite : le bloc explose, récompense (elle paie l'étage suivant). Temps écoulé : le bloc
+  l'autre repasse au noir), derrière, l'autre côté. Entre deux faces : le bloc remonte dans l'extracteur, événement de
+  salle (`Events.for_boss` : chacun une fois avant qu'un autre ne revienne, sans argent, raté il retire `penalty`
+  secondes ; « remplissez l'ascenseur » largue la grille de l'étage du dessous), décompte en pause et caché ; il revient,
+  puis le bloc retombe en chassant le joueur (`BlockFall.repel`). Dernière pépite : le bloc explose ; pas d'argent, mais
+  l'étage du dessus est débloqué gratuitement (`GameState.unlock_price`). Temps écoulé : le bloc
   remonte, « je ne veux plus vous voir ici » ; l'étage se reverrouille une fois quitté (`GameState.kick`, `kicked`),
   remontée moins chère à chaque échec (`boss_retry`). Battu, le grand écran affiche « BOSS VAINCU ».
 - **Événements** (`Events`, dès le -9 : `"event"` d'un étage dans `balance.json`, difficulté de 1 à 3 ; réglages dans
   `events`) : juste avant un largage, une chance selon le temps passé sans événement (`chances`), jamais deux fois le même
   d'affilée ; le largage attend leur fin (`Blocks.resume`). Salle éteinte (`RoomLights`), gyrophares de l'extracteur qui
-  tournent (`Extractor.alarm`), ascenseur hors tension ; « ÉVÉNEMENT IMMINENT » puis l'épreuve, sur le grand écran, ses
+  tournent (`Extractor.alarm`), ascenseur hors tension, alarme ; « ÉVÉNEMENT » et le nom de l'épreuve, puis l'épreuve sur sa musique (`Music.event`) et
+  le plafond à 10 % (`RoomEvent.dim`, 0 pour les couleurs), sur le grand écran, ses
   LED à la couleur de son fond (`RoomEvent.screen`). Gagné : `reward_share` du prix du prochain étage à débloquer, en
-  compte rond (`Economy.round_down`) ; perdu : il reste `lose_keep` de l'argent ; animés comme la récompense du boss.
-  Épreuves : répéter des mouvements (`MovesEvent`, `Player.moved`), trouver sa couleur au sol (`ColorsEvent`, carrés de
-  2 × 2 dalles), remplir l'ascenseur (`FillEvent` : plafond orange à moitié, porte vitrée seule, `CabinPurge`).
+  compte rond (`Economy.round_down`) ; perdu : il reste `lose_keep` de l'argent ; animés sur l'accueil. Jingle de fin, puis 5 s de silence avant la musique
+  habituelle (`Music.hush`).
+  Épreuves : répéter des suites de mouvements (`MovesEvent`, `Player.moved` ; 3, 5 ou 10 suites), se placer sur sa couleur au sol (`ColorsEvent`, carrés de
+  2 × 2 dalles), remplir l'ascenseur (`FillEvent` : pépites du joueur vidées, gagné dès 90 % déposés ; plafond orange à moitié, porte vitrée seule, `CabinPurge`).
   Console : `event [type] [niveau]`.
 - **Objectif** : prix de l'étage suivant, sur l'écran de la cabine ; sur un nouvel étage, caché tant que la porte ne s'est
   pas refermée derrière le joueur (`GameState.objective_seen`), et sur un boss tant qu'il n'est pas battu.

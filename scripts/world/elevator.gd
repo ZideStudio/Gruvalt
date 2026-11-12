@@ -47,6 +47,7 @@ var moving := false
 var _rising := false  # montée d'une nouvelle partie (lift)
 var light_on := true
 var powered := true  # hors tension pendant un boss
+var glow := 0.0  # lampe de la cabine hors tension (événement « remplissez l'ascenseur »)
 var held_open := false  # portes tenues ouvertes, même hors tension (événement « remplis l'ascenseur »)
 var entry := ""
 var _message := ""
@@ -188,6 +189,7 @@ func _player_near() -> bool:
 
 func press(k: String) -> void:
 	if not powered:
+		world.sfx.ui("error", -6.0)  # bouton sans effet, hors tension
 		return
 	match k:
 		"alarm":
@@ -225,14 +227,17 @@ func press(k: String) -> void:
 		var price := GameState.unlock_price(top)
 		if Economy.is_boss(top) and not GameState.boss_beaten(top):
 			_say(tr("BOSS_FIRST"))
+			world.sfx.ui("error", -6.0)
 		elif GameState.money < price:
 			_say(tr("INSUFFICIENT_FUNDS"))
+			world.sfx.ui("error", -6.0)
 		elif Economy.is_last_floor(top):  # l'objectif du dernier étage s'affiche, mais la démo s'arrête là
 			_say(tr("DEMO_END"), 6.0)
 		else:
 			_ride(target, price)
 	else:
 		_say(tr("ACCESS_DENIED"))
+		world.sfx.ui("error", -6.0)
 
 
 func _ride(target: int, price: float) -> void:
@@ -327,7 +332,7 @@ func _process(delta: float) -> void:
 		_orange -= delta
 		lamp.light_color = Color(1, 0.5, 0.1)
 		energy = 0.9 * float(int(_orange * 14) % 2)
-	lamp.light_energy = energy if powered and (light_on or _orange > 0.0) else 0.0
+	lamp.light_energy = energy if powered and (light_on or _orange > 0.0) else glow
 	fixture_mat.albedo_color = lamp.light_color.darkened(0.5)
 	fixture_mat.emission = lamp.light_color
 	fixture_mat.emission_energy_multiplier = lamp.light_energy * 2.5

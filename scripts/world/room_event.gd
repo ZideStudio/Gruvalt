@@ -1,8 +1,9 @@
 class_name RoomEvent
 extends Node3D
-## Déroulé commun d'un événement de salle (Events) : lumières de la salle éteintes, gyrophares de l'extracteur
-## allumés, ascenseur hors tension ; « ÉVÉNEMENT IMMINENT » clignote sur le grand écran, puis l'épreuve (sous-classes :
-## begin, play, stop, qui appellent end), puis « RÉUSSI » ou « ÉCHEC ». Gagné : reward_share du prix du prochain étage
+## Déroulé commun d'un événement de salle (Events) : alarme, lumières de la salle presque éteintes (plafond à dim de
+## son intensité), gyrophares de l'extracteur allumés, ascenseur hors tension ; « ÉVÉNEMENT » clignote sur le grand
+## écran, le nom de l'épreuve dessous, puis l'épreuve (sous-classes : begin, play, stop, qui appellent end) sur sa
+## musique (Music.event), puis « RÉUSSI » ou « ÉCHEC » et leur jingle ; la musique habituelle reprend 5 s après. Gagné : reward_share du prix du prochain étage
 ## à débloquer, arrondi à un compte rond ; perdu : il ne reste que lose_keep de l'argent. L'accueil du grand écran anime
 ## le gain ou la perte, comme la récompense d'un boss. Les LED de derrière l'écran prennent toujours la couleur de son
 ## fond. Nœud de l'étage, en coordonnées de l'étage : il disparaît avec lui. Pendant un boss (boss), ni gain ni perte :
@@ -16,8 +17,10 @@ const SCREEN_GREEN := Color(0.05, 0.55, 0.16)
 const SCREEN_RED := Color(0.66, 0.04, 0.03)
 const SCREEN_BLUE := Color(0.05, 0.13, 0.45)
 const BLINK := 0.25  # alternance des couleurs de l'écran (s)
-const INTRO := 3.5  # « ÉVÉNEMENT IMMINENT » (s)
+const INTRO := 3.5  # « ÉVÉNEMENT » et le nom de l'épreuve (s)
 const OUTRO := 3.0  # « RÉUSSI » ou « ÉCHEC » (s)
+const HUSH := 5.0  # silence après le jingle de fin, avant que la musique habituelle ne reprenne (s)
+const TITLES := {"fill": "EVENT_NAME_FILL", "colors": "EVENT_NAME_COLORS", "moves": "EVENT_NAME_MOVES"}
 
 enum Phase { INTRO, PLAY, OUTRO, DONE }
 
@@ -30,6 +33,7 @@ var phase := Phase.INTRO
 var t := 0.0  # temps écoulé dans la phase (s)
 var won := false
 var boss := false  # entre deux faces d'un boss (Events.for_boss)
+var dim := 0.1  # intensité du plafond pendant l'événement : on y voit un peu
 var lights: RoomLights
 var _shown := ""  # dernier état de l'écran appliqué
 var _led := Color(0, 0, 0, 0)  # couleur actuelle des LED de derrière l'écran
@@ -43,9 +47,11 @@ func _init(world: MineFloor, lvl: int) -> void:
 func _ready() -> void:
 	lights = RoomLights.new(w)
 	lights.power(false)
+	if dim > 0.0:
+		lights.dim(dim)
 	w.extractor.alarm(true)
 	w.elevator.set_powered(false)
-	w.sfx.at("beep", w.extractor.global_position)
+	w.sfx.ui("alarm", -4.0)
 
 
 ## Réglage de l'événement à sa difficulté (balance.json : events.<kind>.<key>).
@@ -75,8 +81,9 @@ func end(win: bool) -> void:
 	won = win
 	stop()
 	_next(Phase.OUTRO)
-	if win:
-		w.sfx.ui("upgrade")
+	w.music.event = ""
+	w.music.hush(HUSH)
+	w.sfx.ui("event_won" if win else "event_lost", -2.0)
 
 
 func _process(delta: float) -> void:
@@ -86,9 +93,10 @@ func _process(delta: float) -> void:
 	var odd := floori(t / BLINK) % 2 == 1
 	match phase:
 		Phase.INTRO:
-			screen(tr("EVENT_IMMINENT"), SCREEN_ORANGE, WHITE, odd, tr("EVENT_FOLLOW"))
+			screen(tr("EVENT_TITLE"), SCREEN_ORANGE, WHITE, odd, tr(TITLES[kind]))
 			if t >= INTRO:
 				_next(Phase.PLAY)
+				w.music.event = kind
 				begin()
 		Phase.PLAY:
 			play(delta)
@@ -133,7 +141,7 @@ func _finish() -> void:
 		queue_free()
 		return
 	var before := GameState.money
-	var next := GameState.unlock_price(GameState.max_floor)  # prix du prochain étage à débloquer
+	var next := Economy.elevator_price(GameState.max_floor)  # prix du prochain étage à débloquer
 	if won:
 		GameState.money += Economy.round_down(next * float(Economy.data.events.reward_share))
 	else:
@@ -151,6 +159,7 @@ func _finish() -> void:
 
 ## Étage reconstruit pendant l'événement (console, sauvegarde changée) : l'ascenseur revient sous tension.
 func _exit_tree() -> void:
+	w.music.event = ""
 	if phase == Phase.DONE:
 		return
 	if phase == Phase.PLAY:

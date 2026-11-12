@@ -44,6 +44,7 @@ func _landed(cells: Array) -> void:
 	sm.albedo_color.a = 0.0
 	if not w.elevator.riding:
 		w.player.shake(0.6)
+	w.sfx.at("land", w.level.to_global(Vector3.UP * 0.5), -6.0, 0.08)
 	var fresh := []  # tous les blocs du largage : les pépites écrasées les traversent, pas les autres
 	for i in cells:
 		fresh.append_array(b.views[i].filter(func(v): return is_instance_valid(v)))

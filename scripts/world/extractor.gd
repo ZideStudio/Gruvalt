@@ -17,6 +17,9 @@ const BOSS_SHARE := 0.25  # part de la largeur de la salle couverte par l'extrac
 const BOSS_DEPTH := 1.75
 const SWEEP := 4.5  # rotation des faisceaux des gyrophares (rad/s)
 const BEACON := Color(1, 0.45, 0.05)
+const FLAP_DB := Vector2(-14.0, 0.0)  # trappes qui s'ouvrent et se ferment : au-dessus d'une grille, d'un boss
+const FLAP_SHUT := 1.39  # du largage au claquement des trappes refermées (suit le tween de spit), hors hold (s)
+const CLOSE_HIT := 1.15  # coup de la fermeture dans son son (le son d'ouverture à l'envers)
 
 var w: MineFloor
 var body := Node3D.new()  # tout le caisson, qui tressaute
@@ -27,6 +30,7 @@ var sweeps: Array[Node3D] = []  # pivots des faisceaux tournants des gyrophares 
 var spot := SpotLight3D.new()  # éclaire la grille ; éteint pendant un événement
 var half := 0.0
 var depth := DEPTH
+var giant := false  # au-dessus d'un boss
 var _alarm := 0.0
 var _event := false
 var _spin := 0.0
@@ -40,6 +44,7 @@ static func reach(f: int, n: int, r: float) -> float:
 
 func setup(world: MineFloor, half_size: float, boss := false) -> void:
 	w = world
+	giant = boss
 	depth = BOSS_DEPTH if boss else DEPTH
 	position.y = MineFloor.HEIGHT - depth
 	add_child(body)
@@ -167,6 +172,13 @@ func alarm(on: bool) -> void:
 func spit(hold := 0.0) -> void:
 	_alarm = OPEN + FALL + 0.6 + hold
 	w.sfx.at("beep", body.global_position, -16.0)  # bip discret du caisson, avec ses gyrophares
+	# Trappes : le métal claque à l'ouverture ; à la fermeture, le même son à l'envers, son coup au claquement.
+	var db := FLAP_DB.y if giant else FLAP_DB.x
+	var s := create_tween()
+	s.tween_interval(OPEN * 0.4)
+	s.tween_callback(w.sfx.at.bind("flap_open", body.global_position, db, 0.05))
+	s.tween_interval(FLAP_SHUT + hold - CLOSE_HIT - OPEN * 0.4)
+	s.tween_callback(w.sfx.at.bind("flap_close", body.global_position, db, 0.05))
 	if _tween:
 		_tween.kill()
 	_tween = create_tween()
