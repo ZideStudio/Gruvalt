@@ -22,6 +22,7 @@ static func build(w: MineFloor, n: int, r: float) -> void:
 		var ex := Extractor.new()
 		room.add_child(ex)
 		ex.setup(w, Extractor.reach(f, n, r), boss)
+		GridSpots.build(w, Extractor.reach(f, n, r), r, boss)
 		if not boss:
 			_blocks(w, n)
 		FloorLights.build(w, roundi(Extractor.reach(f, n, r) * 2) if boss else n, r)

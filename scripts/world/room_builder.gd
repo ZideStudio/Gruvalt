@@ -156,7 +156,7 @@ static func strips(w: MineFloor, reach: float, r: float) -> void:
 				l.omni_range = MineFloor.HEIGHT + 6.0
 				l.omni_attenuation = 0.5
 				l.light_energy = 0.9 / lights
-				l.light_volumetric_fog_energy = 0.0  # chaque lampe dans la brume coûte : seul l'extracteur y trace des rayons
+				l.light_volumetric_fog_energy = 0.0  # chaque lampe dans la brume coûte : seuls les projecteurs de la grille y tracent des rayons
 				l.light_cull_mask = MineFloor.ROOM_LIGHTS
 				l.light_color = _strip_mat.emission
 				w.level.add_child(l)

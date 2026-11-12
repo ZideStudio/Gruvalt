@@ -27,7 +27,6 @@ var flaps: Array[Node3D] = []  # charnières des trappes (±x)
 var beacons: Array[OmniLight3D] = []
 var beacon_mat := StandardMaterial3D.new()
 var sweeps: Array[Node3D] = []  # pivots des faisceaux tournants des gyrophares (événement)
-var spot := SpotLight3D.new()  # éclaire la grille ; éteint pendant un événement
 var half := 0.0
 var depth := DEPTH
 var giant := false  # au-dessus d'un boss
@@ -59,19 +58,9 @@ func setup(world: MineFloor, half_size: float, boss := false) -> void:
 	for s in [-1, 1]:
 		_flap(s)
 	_beacons(outer)
-	# Projecteur qui éclaire la grille, sous les trappes.
-	spot.position.y = -0.2
-	spot.rotation.x = -PI / 2
-	spot.spot_range = position.y + 2
-	spot.spot_angle = 65 if boss else 55
-	spot.light_energy = 7 if boss else 5
-	spot.light_cull_mask = MineFloor.ROOM_LIGHTS
-	add_child(spot)
 	# Dedans, rien qu'un vide noir (sans lumière ambiante) : trappes ouvertes, on ne voit pas le plafond, et les
 	# blocs en sortent.
 	_mesh(Vector3(half * 2 - 0.02, depth - 0.15, half * 2 - 0.02), Vector3(0, (depth + 0.15) / 2, 0), w.material(Color.BLACK, false, true))
-	if w.rival.is_empty():  # pas d'ombre dans une salle voisine
-		w.look.shadow(spot)
 
 
 ## Bandeau jaune autour du bas, rayé de noir en biais (rayures en MultiMesh, une seule passe de dessin).
@@ -155,10 +144,9 @@ func _beacons(outer: float) -> void:
 		sweeps.append(pivot)
 
 
-## Événement (on) : gyrophares allumés en continu, faisceaux qui balaient la salle, projecteur de la grille éteint.
+## Événement (on) : gyrophares allumés en continu, faisceaux qui balaient la salle.
 func alarm(on: bool) -> void:
 	_event = on
-	spot.visible = not on
 	for p in sweeps:
 		p.visible = on
 	for l in beacons:

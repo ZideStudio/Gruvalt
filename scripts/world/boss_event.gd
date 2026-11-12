@@ -32,6 +32,7 @@ const KICK := 4.0  # « je ne veux plus vous voir ici » qui clignote, avant que
 const FLASH := 5  # dernières secondes du décompte : elles clignotent et bipent
 const BONUS := 1.6  # « +N s » d'une pépite dorée, sous le décompte (s)
 const LOOT_SPEED := Vector2(3.0, 7.0)  # pépites lâchées à l'explosion
+const SPOTS := 0.5  # projecteurs de la grille (GridSpots) en rouge faible pendant le combat, hors événements
 
 enum Phase { WAIT, TITLE, FIGHT, EVENT, RETURN, CHEER, FAIL, DONE }
 
@@ -91,6 +92,7 @@ func _process(delta: float) -> void:
 				_next(Phase.FIGHT)
 				left = float(spec.time)
 				lights.paint(ORANGE)  # et le reste tant que le boss n'est pas battu
+				lights.grid(RED, SPOTS)  # le bloc, seul éclairé de rouge
 		Phase.FIGHT, Phase.RETURN:
 			_count(delta, odd)
 		Phase.CHEER:
@@ -183,6 +185,7 @@ func _win() -> void:
 		block.explode()
 		_loot()
 	_next(Phase.CHEER)
+	lights.grid(null)
 	w.sfx.ui("boss_won")
 
 
@@ -243,6 +246,7 @@ func _resume() -> void:
 ## Décompte écoulé : le bloc remonte dans l'extracteur et le boss chasse le joueur.
 func _fail() -> void:
 	_next(Phase.FAIL)
+	lights.grid(null)
 	if is_instance_valid(block):
 		block.retreat(true)
 	w.sfx.ui("boss_lost", -8.0)
@@ -284,6 +288,7 @@ func _end() -> void:
 	phase = Phase.DONE
 	w.music.boss = false
 	lights.paint(null)
+	lights.grid(null)
 	w.board.leds(false)
 	w.elevator.set_powered(true)
 	w.storage.set_powered(true)
