@@ -7,16 +7,17 @@ extends RefCounted
 ## Réglages par type de surface, complétés par DEFAULTS : teinte (null = la couleur de l'aplat), motif (0 béton,
 ## 1 carrelage, 2 tissu, 3 métal, 4 tôle larmée), côté des carreaux (m), stries de planches, taches, coulures verticales,
 ## trous de banche (espacement en m, 0 = aucun), mousse sur les faces tournées vers le haut, métal (metallic,
-## roughness, rouille), et world = motif fixé au monde (false pour ce qui bouge, comme les blocs qui tombent).
+## roughness, rouille), world = motif fixé au monde (false pour ce qui bouge, comme les blocs qui tombent), et veins =
+## roche des blocs (éclat selon le minerai, franges entre voisins : rock_shade, Blocks.blend).
 const DEFAULTS := {
 	"tint": null, "pattern": 0, "tile": 0.5, "grain": 0.0, "grime": 0.5, "drips": 0.0, "holes": 0.0, "moss": 0.0,
-	"metallic": 0.0, "roughness": 0.92, "rust": 0.0, "world": true,
+	"metallic": 0.0, "roughness": 0.92, "rust": 0.0, "world": true, "veins": false,
 }
 const SURFACES := {
 	"wall": {"tint": Color(0.63, 0.61, 0.56), "grime": 0.6, "drips": 0.7, "holes": 0.9, "moss": 0.35},
 	"ceiling": {"tint": Color(0.5, 0.49, 0.47), "grime": 0.9},
 	"floor": {"tint": Color(0.56, 0.53, 0.48), "pattern": 1, "tile": 0.5, "grime": 0.45, "roughness": 0.7},
-	"rock": {"tint": Color(0.45, 0.41, 0.37), "grain": 0.1, "grime": 0.9, "world": false},
+	"rock": {"tint": Color(0.45, 0.41, 0.37), "grain": 0.1, "grime": 0.9, "world": false, "veins": true},
 	"fabric": {"pattern": 2, "grime": 0.5, "roughness": 1.0},
 	"iron": {"pattern": 3, "grime": 0.3, "metallic": 0.6, "roughness": 0.55, "rust": 0.5},
 	"steel": {"pattern": 3, "grime": 0.2, "metallic": 0.85, "roughness": 0.3, "rust": 0.05},
@@ -37,28 +38,48 @@ const QUALITY := [
 	{"height": 1080, "msaa": Viewport.MSAA_DISABLED, "ssao": true, "ssil": true, "fog": true},
 ]
 
-static var _shader: Shader
-static var _dark_shader: Shader  # même surface, sans lumière ambiante (compartiment d'acheminement)
+## Éclat de la roche des blocs, du minerai le plus commun au plus rare (facteurs de la teinte « rock », en sRGB) :
+## un bloc est d'autant plus sombre que son minerai est rare, sans tourner au noir.
+const ROCK_SHADE := Vector2(1.1, 0.7)
+
+static var _shaders := {}  # variantes de la surface (sombre, roche des blocs) -> Shader
 static var _focus := false  # vue cadrée sur un écran
 
 
 ## Matériau d'une surface de type kind (clé de SURFACES) : teinte c (si le type n'en impose pas) ; vertex = teinte multipliée par la
 ## couleur de sommet (MultiMesh coloré par instance).
 static func surface(kind: String, c: Color, vertex: bool, dark := false) -> ShaderMaterial:
-	if _shader == null:
-		_shader = Shader.new()
-		_shader.code = ArtShaders.SURFACE
-		_dark_shader = Shader.new()
-		_dark_shader.code = ArtShaders.SURFACE.replace("shader_type spatial;", "shader_type spatial;\nrender_mode ambient_light_disabled;")
-	var m := ShaderMaterial.new()
-	m.shader = _dark_shader if dark else _shader
-	m.set_shader_parameter("use_vertex", vertex)
 	var s: Dictionary = DEFAULTS.merged(SURFACES[kind], true)
+	var m := ShaderMaterial.new()
+	m.shader = _variant(dark, s.veins)
+	m.set_shader_parameter("use_vertex", vertex)
+	if s.veins:
+		m.set_shader_parameter("half_cell", MineFloor.CELL / 2)
 	m.set_shader_parameter("tint", c if s.tint == null else s.tint)
 	m.set_shader_parameter("world_space", s.world)
 	for p in ["pattern", "tile", "grain", "grime", "drips", "holes", "moss", "metallic", "roughness", "rust"]:
 		m.set_shader_parameter(p, s[p])
 	return m
+
+
+## Shader de surface : dark = sans lumière ambiante (compartiment d'acheminement), veins = roche des blocs.
+static func _variant(dark: bool, veins: bool) -> Shader:
+	var key := int(dark) + 2 * int(veins)
+	if not _shaders.has(key):
+		var head := "shader_type spatial;"
+		if dark:
+			head += "\nrender_mode ambient_light_disabled;"
+		if veins:
+			head += "\n#define VEINS"
+		var sh := Shader.new()
+		sh.code = ArtShaders.SURFACE.replace("shader_type spatial;", head)
+		_shaders[key] = sh
+	return _shaders[key]
+
+
+## Facteur linéaire (celui du shader et des couleurs d'instance) de la teinte « rock » d'un bloc du minerai m.
+static func rock_shade(m: String) -> float:
+	return pow(lerpf(ROCK_SHADE.x, ROCK_SHADE.y, Economy.rarity(m)), 2.2)
 
 
 ## Environnement (brume, ambiance, luminosité réglable) et couche de post-traitement de la racine du jeu.

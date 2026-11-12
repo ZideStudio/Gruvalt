@@ -59,7 +59,8 @@ static func _queue(w: MineFloor, n: int, floor_y: float, x_end: float, x_far: fl
 		RoomBuilder.dark(w, Vector3(x_far - x_end, 0.3, 0.9), Vector3((x_end + x_far) / 2, floor_y + 0.15, cz), belt_mat)
 		for q in MineFloor.QUEUE:
 			mm.set_instance_transform(z * MineFloor.QUEUE + q, Transform3D(Basis(), Vector3(x_end + 0.55 + q * 1.1, floor_y + 0.725, cz)))
-			mm.set_instance_color(z * MineFloor.QUEUE + q, Color.WHITE.darkened(w.rng.randf() * 0.2))
+			var f := ArtStyle.rock_shade(Economy.roll_material(w.level_floor, w.rng))  # roche plus sombre si minerai rare
+			mm.set_instance_color(z * MineFloor.QUEUE + q, Color(f, f, f))
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.layers = MineFloor.DARK

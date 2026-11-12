@@ -35,6 +35,7 @@ static func build(w: MineFloor, n: int, r: float) -> void:
 static func _blocks(w: MineFloor, n: int) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
 	mm.mesh = w.cube(MineFloor.CELL)
 	var at: Array[Transform3D] = []
 	var top := Economy.top_cells(w.level_floor)
@@ -47,7 +48,9 @@ static func _blocks(w: MineFloor, n: int) -> void:
 	mm.instance_count = at.size()
 	for i in at.size():
 		mm.set_instance_transform(i, at[i])
+		var f := ArtStyle.rock_shade(Economy.roll_material(w.level_floor, w.rng))  # roche plus sombre si minerai rare
+		mm.set_instance_color(i, Color(f, f, f))
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
-	mmi.material_override = w.surface("rock", MineFloor.GREY)
+	mmi.material_override = w.surface("rock", MineFloor.GREY, true)
 	w.level.add_child(mmi)

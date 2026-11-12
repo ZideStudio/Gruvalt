@@ -1,6 +1,6 @@
 class_name ArtShaders
 extends RefCounted
-## Sources des shaders de la DA (ArtStyle) : surface procédurale (béton, carrelage, tissu, métal, tôle) et post-traitement plein écran (vignette, aberration, grain).
+## Sources des shaders de la DA (ArtStyle) : surface procédurale (béton, carrelage, tissu, métal, tôle ; roche des blocs avec VEINS) et post-traitement plein écran (vignette, aberration, grain).
 
 const SURFACE := """
 shader_type spatial;
@@ -21,6 +21,16 @@ uniform float rust = 0.0;
 uniform float joints = 1.0;  // force des joints du carrelage (0 en graphismes moyens)
 uniform vec3 rust_color : source_color = vec3(0.36, 0.17, 0.07);
 uniform vec3 moss_color : source_color = vec3(0.24, 0.3, 0.1);
+#ifdef VEINS
+// Roche des blocs (Blocks.blend) : facteurs linéaires de la teinte, le sien et l'écart avec chaque voisin.
+uniform float half_cell = 0.5;  // demi-côté d'un bloc (m)
+instance uniform float tone = 1.0;  // éclat de la roche, selon la rareté de son minerai
+instance uniform vec3 bleed_pos;  // éclat du voisin moins le sien, côtés +x, +y, +z (0 : pas de voisin)
+instance uniform vec3 bleed_neg;  // ... côtés -x, -y, -z
+instance uniform vec3 anchor;  // place du bloc dans la grille : repère commun aux franges de deux voisins
+instance uniform vec3 seed;  // décalage de la texture, propre au bloc
+varying vec3 lp;
+#endif
 
 varying vec3 pos;
 varying vec3 nrm;
@@ -60,6 +70,29 @@ float line(float v, float step) {
 	return (joint_sum(x + 0.5 * w) - joint_sum(x - 0.5 * w)) * JOINT / w * joints;
 }
 
+#ifdef VEINS
+// Éclat d'un point du bloc : le sien, et celui de chaque voisin qui déborde jusqu'à un front irrégulier. Le bruit du
+// front est pris dans le repère de la grille (at + p), de signe opposé de part et d'autre du joint : les deux blocs y
+// voient la même frange, sans couture, le foncé mordant sur le clair et le clair sur le foncé.
+float veins(vec3 p, vec3 at, float own, vec3 up, vec3 down) {
+	vec3 g = at + p;
+	float f = own;
+	float lo = own;
+	float hi = own;
+	for (int k = 0; k < 3; k++) {
+		if (up[k] == 0.0 && down[k] == 0.0) {
+			continue;
+		}
+		float n = fbm(g * 3.0 + float(k) * 19.0) - 0.5;  // écart du front au joint (m)
+		f += up[k] * smoothstep(-0.04, 0.04, p[k] - half_cell + n);
+		f += down[k] * smoothstep(-0.04, 0.04, -p[k] - half_cell - n);
+		lo = min(lo, own + min(up[k], down[k]));
+		hi = max(hi, own + max(up[k], down[k]));
+	}
+	return clamp(f, lo, hi);  // dans un coin, deux voisins ne s'additionnent pas
+}
+#endif
+
 void vertex() {
 	if (world_space) {
 		pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -68,6 +101,10 @@ void vertex() {
 		pos = VERTEX;
 		nrm = NORMAL;
 	}
+#ifdef VEINS
+	lp = VERTEX;
+	pos += seed;
+#endif
 }
 
 void fragment() {
@@ -127,6 +164,9 @@ void fragment() {
 	if (use_vertex) {
 		c *= COLOR.rgb;
 	}
+#ifdef VEINS
+	c *= veins(lp, anchor, tone, bleed_pos, bleed_neg);
+#endif
 	ALBEDO = c;
 }
 

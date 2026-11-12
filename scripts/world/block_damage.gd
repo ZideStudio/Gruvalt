@@ -36,7 +36,7 @@ static func show(w: MineFloor, body: Node3D, s: int) -> void:
 		var from := Vector3(randf_range(-size, size), randf_range(0.0, size), randf_range(-size, size))
 		from[randi() % 3] = size * signf(randf() - 0.3)  # sur une face, plutôt en haut et devant
 		var out := (from.normalized() + Vector3.UP) * randf_range(1.2, 2.2)
-		_fly(w, w.cube([0.08, 0.11, 0.14].pick_random()), body.position + from, out, 0.7)
+		_fly(w, w.cube([0.08, 0.11, 0.14].pick_random()), body.position + from, out, 0.7, null, body.get_meta("shade", 1.0))
 
 
 ## Effondrement : huit morceaux du bloc partent de leurs coins, roulent au sol et disparaissent.
@@ -46,14 +46,15 @@ static func shatter(w: MineFloor, body: Node3D) -> void:
 	for corner in 8:
 		var off := Vector3(1 if corner & 1 else -1, 1 if corner & 2 else -1, 1 if corner & 4 else -1) * q
 		var out := off.normalized() * randf_range(1.5, 2.6) + Vector3.UP * randf_range(0.8, 1.6)
-		_fly(w, w.cube(MineFloor.CELL / 2 * 0.92), body.position + off, out, 0.9, mat)
+		_fly(w, w.cube(MineFloor.CELL / 2 * 0.92), body.position + off, out, 0.9, mat, body.get_meta("shade", 1.0))
 
 
-## Débris animé sans physique : parabole, rotation, puis il rétrécit ; il s'arrête au sol.
-static func _fly(w: MineFloor, mesh: Mesh, from: Vector3, vel: Vector3, time: float, mat: Material = null) -> void:
+## Débris animé sans physique : parabole, rotation, puis il rétrécit ; il s'arrête au sol. Roche de l'éclat du bloc.
+static func _fly(w: MineFloor, mesh: Mesh, from: Vector3, vel: Vector3, time: float, mat: Material = null, shade := 1.0) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = mat if mat else w.surface("rock", MineFloor.GREY.darkened(0.15))
+	mi.set_instance_shader_parameter("tone", shade)
 	mi.position = from
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	w.level.add_child(mi)

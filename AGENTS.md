@@ -103,6 +103,9 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
 
 ## Vocabulaire
 - **Pépites** : les petits carrés qui sortent des blocs. Classe `Fragment`.
+- **Roche des blocs** : d'autant plus sombre que leur minerai est rare (`ArtStyle.ROCK_SHADE`, rang dans `balance.json`) ;
+  elle déborde en franges irrégulières sur les blocs voisins (`Blocks.blend`, à rappeler dès que la grille change ;
+  variante `VEINS` du shader de surface, instance uniforms).
 - **Collecteur** : la bouche d'aspiration qui vend les pépites.
 - **Inventaire** : réserve fixe de l'aspirateur plus le sac à dos (onglet « sac à dos » du terminal) ; rempli et vidé
   seulement par l'aspirateur (clic gauche pour expulser ses pépites, de la buse vers le réticule ; clic droit pour

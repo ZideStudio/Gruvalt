@@ -65,6 +65,12 @@ func color(m: String) -> Color:
 	return Color.html(mat(m).color)
 
 
+## Rareté d'un matériau, de 0 (le plus commun) à 1 (le plus rare) : son rang dans balance.json.
+func rarity(m: String) -> float:
+	var all: Array = data.materials.keys()
+	return all.find(m) / maxf(1.0, all.size() - 1.0)
+
+
 ## Coups pour casser un bloc de ce matériau : fixe, un de moins par palier de pioche (au moins 1).
 func hits_needed(m: String, tier: int) -> int:
 	return maxi(1, int(mat(m).hits) - tier)
