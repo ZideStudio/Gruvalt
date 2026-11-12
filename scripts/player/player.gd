@@ -7,6 +7,8 @@ extends CharacterBody3D
 
 const SPEED := 5.0
 const JUMP := 4.5
+const SHORT_HOP := 3.0  # gravité × en montée, saut relâché : hauteur selon l'appui, maximum inchangé
+const FALL := 2.0  # gravité × en chute : retomber vite sans changer la hauteur
 const REACH := 3.5
 const SENS := 0.0025
 const THROW := 9.0
@@ -265,7 +267,12 @@ func _physics_process(delta: float) -> void:
 	cooldown -= delta
 	var on_floor := is_on_floor()
 	if not on_floor:
-		velocity.y -= gravity * delta
+		var g := gravity
+		if velocity.y < 0.0:
+			g *= FALL
+		elif locked or menu_open or not Input.is_action_pressed("jump"):
+			g *= SHORT_HOP
+		velocity.y -= g * delta
 	var dir := Vector3.ZERO
 	var want_crouch := false
 	var jump := false
