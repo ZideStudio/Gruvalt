@@ -15,6 +15,7 @@ const FILES := {
 const HITS := 5  # coups de pioche enregistrés (sounds/pickaxe)
 const POOL := 16  # lecteurs 3D
 const FLAT := 3  # lecteurs d'interface
+const HOVER_DB := -4.0  # survol d'un texte ou d'un bouton (menu, écrans du jeu)
 const LIMIT := {"clink": 0.035, "pick": 0.05, "whoosh": 0.07}  # écart minimal entre deux lectures (s)
 const IMPACT := 1.2  # saut de vitesse d'une pépite entre deux passages qui fait un choc (m/s)
 
@@ -41,6 +42,7 @@ func _ready() -> void:
 		_players.append(p)
 	for i in FLAT:
 		var p := AudioStreamPlayer.new()
+		p.process_mode = Node.PROCESS_MODE_ALWAYS  # sons du menu, partie en pause comprise
 		add_child(p)
 		_flat.append(p)
 

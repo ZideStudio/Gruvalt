@@ -1,0 +1,178 @@
+class_name MenuSaves
+extends RefCounted
+## Page Sauvegardes du menu (PauseMenu) : neuf emplacements solo, trois par page. Chevron droit dès que la page est
+## pleine (ou que la suivante sert déjà), chevron gauche hors de la première. Chaque emplacement montre la vignette
+## de son étage (SaveShot), son nom (la date de création, renommable au clavier), son argent et son étage le plus
+## haut (entre parenthèses, celui où l'on s'est arrêté s'il diffère). Jouer charge l'emplacement et rend la main au
+## jeu ; Supprimer demande confirmation.
+
+const NAME_MAX := 24
+const PER_PAGE := 3
+const WIDTH := 160.0
+const HEIGHT := 196.0  # au-dessus du contenu d'une carte pleine : même taille, vide ou non
+const TEXT := 12  # détail des cartes
+const CHEVRON := Vector2(30, 60)
+
+
+static func build(m: PauseMenu, parent: Control) -> void:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10)
+	parent.add_child(column)
+	var top := HBoxContainer.new()
+	column.add_child(top)
+	UiKit.title(top, m.tr("SAVES"), 26)
+	UiKit.spacer(top)
+	PauseMenu.item(top, m.tr("BACK"), m._go.bind("menu"))
+	var push := Control.new()
+	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(push)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(row)
+	var pages := ceili(GameState.SAVES / float(PER_PAGE))
+	m.saves_page = clampi(m.saves_page, 0, pages - 1)
+	var first := m.saves_page * PER_PAGE + 1
+	var full := true
+	for i in range(first, first + PER_PAGE):
+		full = full and not GameState.save_info(i).is_empty()
+	var later := false  # la page suivante sert déjà : on ne la cache pas derrière un emplacement vide
+	for i in range(first + PER_PAGE, GameState.SAVES + 1):
+		later = later or FileAccess.file_exists(GameState.save_path(i))
+	_chevron(m, row, "left", m.saves_page > 0, -1)
+	for i in range(first, first + PER_PAGE):
+		_card(m, row, i)
+	_chevron(m, row, "right", m.saves_page < pages - 1 and (full or later), 1)
+	if m.renaming > 0:
+		UiKit.label(column, m.tr("TYPE_NAME"), TEXT, UiKit.DIM).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var push2 := Control.new()
+	push2.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(push2)
+
+
+## Triangle qui tourne la page ; absent, sa place reste réservée (les cartes ne bougent pas).
+static func _chevron(m: PauseMenu, row: HBoxContainer, kind: String, on: bool, step: int) -> void:
+	if not on:
+		var hole := Control.new()
+		hole.custom_minimum_size = CHEVRON
+		row.add_child(hole)
+		return
+	var btn := Button.new()
+	btn.custom_minimum_size = CHEVRON
+	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var icon := Icon.new(kind, Color.WHITE)
+	icon.modulate = UiKit.TEXT
+	btn.add_child(icon)
+	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	btn.mouse_entered.connect(func(): icon.modulate = UiKit.ACCENT)
+	btn.mouse_exited.connect(func(): icon.modulate = UiKit.TEXT)
+	btn.pressed.connect(func():
+		m.saves_page += step
+		m.confirm = 0
+		m.renaming = 0
+		m._go("saves"))
+	row.add_child(btn)
+
+
+static func _card(m: PauseMenu, row: HBoxContainer, i: int) -> void:
+	var info := GameState.save_info(i)
+	var on := i == GameState.current
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(WIDTH, HEIGHT)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0, 0, 0, 0.4)
+	style.border_color = UiKit.ACCENT if on else Color(1, 1, 1, 0.14)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(4)
+	style.set_content_margin_all(6)
+	card.add_theme_stylebox_override("panel", style)
+	row.add_child(card)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	card.add_child(box)
+	var shot := TextureRect.new()
+	shot.custom_minimum_size = Vector2(WIDTH - 12, (WIDTH - 12) * 9 / 16)
+	shot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	if FileAccess.file_exists(GameState.shot_path(i)):
+		var img := Image.load_from_file(GameState.shot_path(i))
+		if img:
+			shot.texture = ImageTexture.create_from_image(img)
+	box.add_child(shot)
+	if info.is_empty():
+		UiKit.label(box, m.tr("EMPTY_SLOT"), TEXT + 1, UiKit.DIM)
+		_push(box)
+		PauseMenu.item(box, m.tr("NEW_GAME"), _play.bind(m, i), TEXT + 1)
+		return
+	var title: String = m.name_buffer + "_" if m.renaming == i else str(info.get("name", ""))
+	UiKit.label(box, title, TEXT + 1, UiKit.ACCENT if m.renaming == i else UiKit.TEXT).clip_text = true
+	var money := HBoxContainer.new()
+	box.add_child(money)
+	UiKit.icon(money, "bill", 14)
+	UiKit.label(money, UiKit.money(info.get("money", 0.0)), TEXT)
+	var top := int(info.get("max_floor", -13))
+	var at := int(info.get("floor", top))
+	UiKit.label(box, m.tr("FLOOR_N") % top + ("  (%d)" % at if at != top else ""), TEXT - 1, UiKit.DIM)
+	_push(box)
+	PauseMenu.item(box, m.tr("CURRENT_GAME") if on else m.tr("PLAY"), _play.bind(m, i), TEXT + 1).disabled = on
+	var tools := HBoxContainer.new()
+	tools.add_theme_constant_override("separation", 10)
+	box.add_child(tools)
+	PauseMenu.item(tools, m.tr("RENAME"), _rename.bind(m, i, str(info.get("name", ""))), TEXT)
+	var del := PauseMenu.item(tools, m.tr("SURE") if m.confirm == i else m.tr("DELETE"), _delete.bind(m, i), TEXT)
+	if m.confirm == i:
+		del.add_theme_color_override("font_color", Color(1, 0.4, 0.3))
+
+
+## Écart qui pousse les actions en bas de la carte : elles s'alignent d'une carte à l'autre.
+static func _push(box: VBoxContainer) -> void:
+	var c := Control.new()
+	c.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(c)
+
+
+## Charge l'emplacement et rend la main au jeu ; le monde se reconstruit après le signal en cours.
+static func _play(m: PauseMenu, i: int) -> void:
+	m.close()
+	GameState.switch_save(i)
+	m.world.restart.call_deferred()
+
+
+static func _rename(m: PauseMenu, i: int, current: String) -> void:
+	m.renaming = i
+	m.name_buffer = current
+	m.confirm = 0
+	m._go("saves")
+
+
+static func _delete(m: PauseMenu, i: int) -> void:
+	if m.confirm != i:
+		m.confirm = i
+		m._go("saves")
+		return
+	m.confirm = 0
+	GameState.delete_save(i)
+	if i == GameState.current:  # la partie en cours recommence de zéro : directement en jeu
+		m.close()
+		m.world.restart.call_deferred()
+	else:
+		m._go("saves")
+
+
+## Saisie du nom : Entrée valide, Échap annule.
+static func key(m: PauseMenu, e: InputEventKey) -> void:
+	match e.keycode:
+		KEY_ENTER, KEY_KP_ENTER:
+			if m.name_buffer.strip_edges() != "":
+				GameState.rename_save(m.renaming, m.name_buffer.strip_edges())
+			m.renaming = 0
+		KEY_ESCAPE:
+			m.renaming = 0
+		KEY_BACKSPACE:
+			m.name_buffer = m.name_buffer.left(-1)
+		_:
+			if e.unicode >= 32 and m.name_buffer.length() < NAME_MAX:
+				m.name_buffer += String.chr(e.unicode)
+	m._go("saves")

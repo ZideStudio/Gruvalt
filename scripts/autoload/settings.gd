@@ -9,7 +9,7 @@ signal changed
 const PATH := "user://settings.json"
 const DEFAULTS := {
 	"language": "en", "sensitivity": 1.0, "invert_x": false, "invert_y": false, "fov": 75, "shake": true, "scroll_tools": true,
-	"fullscreen": true, "vsync": true, "max_fps": 60, "brightness": 1.0, "graphics": 1, "volume": 0.3, "music": 0.5,
+	"fullscreen": true, "vsync": true, "max_fps": 60, "brightness": 1.0, "graphics": 1, "volume": 0.3, "music": 0.5, "background_audio": true,
 	"crosshair": true, "hints": true, "hud": true, "aberration": true, "autosave": 5, "keys": {},
 }
 const LANG_DIR := "res://data/lang/"
@@ -22,6 +22,7 @@ const UNFOCUSED_FPS := 15  # fenêtre en arrière-plan : le jeu tourne au ralent
 var data := {}
 var languages := {}  # code -> nom affiché, d'après les fichiers de data/lang
 var forced := {}  # valeurs imposées un temps (cinématique), jamais enregistrées ; un réglage du joueur les lève
+var _focused := true  # fenêtre au premier plan ; sinon, le son se coupe si le joueur l'a choisi
 var _window_mode: int = ProjectSettings.get_setting("display/window/size/mode")  # dernier mode demandé
 
 
@@ -104,7 +105,7 @@ func apply() -> void:
 			cfg.save(WINDOW_CFG)
 	var volume: float = get_value("volume")
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.001)))
-	AudioServer.set_bus_mute(0, volume <= 0.0)
+	_mute()
 	for action in REBINDABLE:
 		InputMap.action_erase_events(action)
 		InputMap.action_add_event(action, GameState.input_event(code(action)))
@@ -114,8 +115,17 @@ func apply() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		Engine.max_fps = UNFOCUSED_FPS
+		_focused = false
+		_mute()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		Engine.max_fps = int(get_value("max_fps"))
+		_focused = true
+		_mute()
+
+
+## Son coupé à volume nul, ou fenêtre en arrière-plan quand le paramètre « son en arrière-plan » est désactivé.
+func _mute() -> void:
+	AudioServer.set_bus_mute(0, float(get_value("volume")) <= 0.0 or (not _focused and not get_value("background_audio")))
 
 
 ## Code lié à l'action : touche physique, ou bouton de souris en négatif (voir GameState.input_event).

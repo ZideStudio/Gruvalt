@@ -33,7 +33,22 @@ static func title(parent: Control, text: String, font_size: int, color := ACCENT
 	var l := label(parent, text, font_size, color)
 	l.add_theme_font_override("font", TITLE_FONT)
 	l.add_theme_font_size_override("font_size", font_size)
+	backed(l, font_size, color.darkened(0.45), color.darkened(0.85))
 	return l
+
+
+## Rubik Pixels est faite de points espacés, transparents entre eux : un contour de couleur fill, à peine plus large
+## que ces trous, les comble ; edge (si opaque) cerne le tout d'un fin liseré, par l'ombre sans décalage.
+static func backed(l: Label, font_size: int, fill: Color, edge := Color(0, 0, 0, 0)) -> void:
+	var k := maxi(1, ceili(font_size * 0.015))
+	l.add_theme_color_override("font_outline_color", fill)
+	l.add_theme_constant_override("outline_size", k)
+	if edge.a <= 0.0:
+		return
+	l.add_theme_color_override("font_shadow_color", edge)
+	l.add_theme_constant_override("shadow_outline_size", k + maxi(2, roundi(font_size * 0.02)))
+	l.add_theme_constant_override("shadow_offset_x", 0)
+	l.add_theme_constant_override("shadow_offset_y", 0)
 
 
 static func button(parent: Control, text: String, fn: Callable, min_size := Vector2.ZERO) -> Button:

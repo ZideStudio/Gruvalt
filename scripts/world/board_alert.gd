@@ -45,6 +45,8 @@ static func paint(b: Board) -> void:
 		if not sub.is_empty():
 			room.y -= b.alert_sub.get_minimum_size().y
 		b.alert_label.add_theme_font_size_override("font_size", fit(b.alert.text, room))
+	# Couleurs qui peuvent changer sans le texte (clignotement) : le fond des lettres suit.
+	UiKit.backed(b.alert_label, b.alert_label.get_theme_font_size("font_size"), b.alert.fg.darkened(0.45), b.alert.fg.darkened(0.85))
 
 
 ## Plus grande taille de police (Rubik Pixels) où le texte tient dans la boîte room.

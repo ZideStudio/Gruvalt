@@ -41,6 +41,7 @@
 	"MULTIPLAYER": "Multijoueur",
 	"DIFFICULTY": "Difficulté",
 	"SETTINGS": "Paramètres",
+	"QUIT": "Quitter",
 	"BACK": "Retour",
 	"GENERAL": "Général",
 	"VIDEO": "Vidéo",
@@ -189,5 +190,6 @@
 	"EXIT_SIGN": "EXIT",
 	"BACKPACK": "Sac à dos",
 	"CHROMATIC_ABERRATION": "Aberration chromatique",
-	"MUSIC_VOLUME": "Musique"
+	"MUSIC_VOLUME": "Musique",
+	"BACKGROUND_AUDIO": "Jouer le son en arrière-plan"
 }

@@ -220,6 +220,7 @@ func title(text: String) -> void:
 	l.text = text
 	l.add_theme_font_override("font", UiKit.TITLE_FONT)
 	l.add_theme_font_size_override("font_size", 12)
+	UiKit.backed(l, 12, Color.WHITE)  # fond blanc : lisible sur l'écran du terminal
 	content.add_child(l)
 
 

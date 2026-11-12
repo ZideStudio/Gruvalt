@@ -190,7 +190,7 @@ func _hover_sound() -> void:
 	if b != _hovered:
 		_hovered = b
 		if b:
-			_sfx("hover", -14.0)
+			_sfx("hover", Sfx.HOVER_DB)
 
 
 func _sfx(id: String, db: float) -> void:

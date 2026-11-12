@@ -42,7 +42,7 @@ func _process(delta: float) -> void:
 	if _progress < 1.0:
 		return
 	set_process(false)
-	get_tree().paused = false
+	get_tree().paused = PauseMenu.holding  # le menu du lancement garde la partie en pause
 	var t := create_tween()
 	t.tween_property(_canvas, "modulate:a", 0.0, FADE)
 	t.tween_callback(queue_free)

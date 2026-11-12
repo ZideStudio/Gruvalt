@@ -28,9 +28,8 @@ Ouvrir le projet dans Godot, puis F5
 - Boss (-10) : il se lance en sortant de l'ascenseur (éteint pendant l'alerte) ; pas encore de combat : après le décompte, il est battu et donne de quoi payer le -9 (son prix s'affiche une fois le boss battu). Tout dépenser oblige à retourner au -11
 - H : cacher / afficher le HUD (réglable, aussi dans Paramètres → Interface)
 - F11 : plein écran / fenêtré (réglable, aussi dans Paramètres → Vidéo) ; fenêtré, l'image remplit toute la fenêtre
-- Échap : libérer la souris (clic pour la reprendre)
-- Menu : roue crantée en bas à droite du grand écran ; icône en bas à droite du menu pour sauvegarder et quitter
-- Sauvegardes (menu) : 3 emplacements solo, avec vignette de l'étage, argent et étage ; jouer, renommer (au clavier, Entrée pour valider), supprimer (deux clics). Sauvegarde automatique toutes les 5 min (réglable de 2 à 20 min)
+- Échap : menu (le jeu continue derrière ; au lancement, il attend en pause qu'on quitte le menu) : Jouer, Sauvegardes, Paramètres, Quitter (sauvegarde d'abord)
+- Sauvegardes (menu) : 9 emplacements solo, 3 par page (chevrons dès qu'une page est pleine), avec vignette de l'étage, argent et étage ; jouer, renommer (au clavier, Entrée pour valider), supprimer (deux clics). Sauvegarde automatique toutes les 5 min (réglable de 2 à 20 min)
 - Paramètres : langue, souris, champ de vision, sauvegarde automatique, interface (réticule, aides, secousses, HUD), vidéo et graphismes moyens / hauts / épiques, son (curseur de volume), touches (dont les actions principale et secondaire, clic gauche et clic droit par défaut ; clavier ou souris, en rouge si deux actions partagent la même ; la liste défile à la molette). Anglais par défaut, français dans Général. Enregistrés dans `user://settings.json`, ils survivent au reset.
 
 ## Mode dev (aussi dans les versions exportées ; sur Mac : fn + touche F)

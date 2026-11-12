@@ -26,6 +26,7 @@ var flicker := 1.0  # facteur courant des lampes qui grésillent (0 à 1)
 var player := Player.new()
 var hud := Hud.new()
 var elevator := Elevator.new()
+var menu := PauseMenu.new()  # menu d'Échap, ouvert au lancement (partie en pause derrière)
 var pool: Array[Fragment] = []
 var rng := RandomNumberGenerator.new()
 var _old_level: Node3D
@@ -69,6 +70,9 @@ func _ready() -> void:
 	build_level(GameState.floor_num)
 	add_child(music)  # après l'étage : elle lit la salle et le joueur
 	look.apply()
+	menu.world = self
+	add_child(menu)
+	menu.open(true)
 
 
 func _unhandled_input(e: InputEvent) -> void:

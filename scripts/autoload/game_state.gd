@@ -1,5 +1,5 @@
 extends Node
-## Autoload : état de la partie et sauvegarde JSON chiffrée, sur trois emplacements solo (user://save_N.sav, avec la
+## Autoload : état de la partie et sauvegarde JSON chiffrée, sur neuf emplacements solo (user://save_N.sav, avec la
 ## vignette de l'étage en save_N.png ; l'emplacement en cours dans user://saves.json). Déclare aussi les actions
 ## en touches physiques (KEY_W = Z sur un clavier AZERTY) ; un code négatif désigne un bouton de souris.
 
@@ -7,7 +7,7 @@ signal money_changed  ## l'argent a bougé (écrans qui l'affichent, terminal qu
 signal items_changed  ## l'inventaire ou le stockage a bougé
 signal happened(what: String)  ## faits que suit le tutoriel : "break" (bloc cassé), "sell" (vendue), "store" (stockée)
 
-const SAVES := 3
+const SAVES := 9
 const INDEX_PATH := "user://saves.json"
 const SAVE_KEY := "zide-gruvalt-7f3c91ab"
 const KEYS := {

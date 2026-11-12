@@ -23,17 +23,6 @@ static func build(b: Board, parent: Control) -> void:
 	b.stocks.add_theme_constant_override("separation", 16)
 	column.add_child(b.stocks)
 	refresh(b)
-	var gear := Button.new()
-	gear.custom_minimum_size = Vector2(64, 64)
-	gear.add_theme_stylebox_override("normal", UiKit.flat(Color(0, 0, 0, 0), 32))
-	gear.add_theme_stylebox_override("hover", UiKit.flat(Color(1, 1, 1, 0.1), 32))
-	gear.add_theme_stylebox_override("pressed", UiKit.flat(Color(1, 1, 1, 0.18), 32))
-	var icon := Icon.new("gear", UiKit.DIM)
-	gear.add_child(icon)
-	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	gear.pressed.connect(b.open_menu)
-	b.screen.root.add_child(gear)
-	gear.position = Vector2(b.res) - Vector2(86, 86)  # coin bas droit de l'écran
 
 
 static func _vspace(parent: Control) -> void:

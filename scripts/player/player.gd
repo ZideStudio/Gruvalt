@@ -22,6 +22,7 @@ var target: Object  # ce que vise le réticule, mis à jour à chaque frame phys
 var grabbed: Object  # levier tenu par le clic gauche (grab), jusqu'au relâchement (release)
 var vac := VacuumGun.new()
 var locked := false
+var menu_open := false  # menu d'Échap ouvert (PauseMenu) : le joueur ne bouge plus, le jeu continue
 var motion := PlayerMovement.new()  # posture, glissade, élan en l'air
 var cooldown := 0.0
 var _send_hold := 0.0  # durée de l'action principale maintenue : l'envoi accélère
@@ -116,6 +117,8 @@ func shake(amount: float) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if menu_open:
+		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var d: Vector2 = e.screen_relative * SENS * float(Settings.get_value("sensitivity"))
 		if Settings.get_value("invert_x"):
@@ -127,8 +130,6 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_released("hit") and is_instance_valid(grabbed):
 		grabbed.release()
 		grabbed = null
-	elif e.is_action_pressed("ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif locked:
 		return
 	elif e.is_action_pressed("toggle_hud"):
@@ -266,7 +267,7 @@ func _physics_process(delta: float) -> void:
 	var dir := Vector3.ZERO
 	var want_crouch := false
 	var jump := false
-	if not locked:
+	if not locked and not menu_open:
 		var v := Input.get_vector("left", "right", "forward", "back")
 		dir = global_basis * Vector3(v.x, 0, v.y)
 		want_crouch = Input.is_action_pressed("crouch")

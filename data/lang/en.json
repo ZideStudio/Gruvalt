@@ -41,6 +41,7 @@
 	"MULTIPLAYER": "Multiplayer",
 	"DIFFICULTY": "Difficulty",
 	"SETTINGS": "Settings",
+	"QUIT": "Quit",
 	"BACK": "Back",
 	"GENERAL": "General",
 	"VIDEO": "Video",
@@ -189,5 +190,6 @@
 	"EXIT_SIGN": "EXIT",
 	"BACKPACK": "Backpack",
 	"CHROMATIC_ABERRATION": "Chromatic aberration",
-	"MUSIC_VOLUME": "Music"
+	"MUSIC_VOLUME": "Music",
+	"BACKGROUND_AUDIO": "Play sound in background"
 }

@@ -1,0 +1,279 @@
+class_name PauseMenu
+extends CanvasLayer
+## Menu d'Échap, par-dessus le jeu qui continue de tourner : fond flouté et assombri qui apparaît en fondu, textes
+## cliquables (survol : couleur, léger grossissement, son), cernés de noir pour rester lisibles si le fond est clair ;
+## une option bloquée est assombrie. Pages : menu (Jouer, multijoueur et difficulté à venir, sauvegardes, paramètres,
+## quitter), Sauvegardes (MenuSaves), Paramètres (MenuSettings). Au lancement, la partie reste en pause derrière le
+## menu tant qu'on ne l'a pas quitté (la montée de l'ascenseur ne se joue pas sans le joueur).
+
+const FADE := 0.25
+const HOVER_SCALE := 1.06
+const OFF := Color(0.36, 0.37, 0.39)  # option bloquée
+const BLUR_SHADER := """
+shader_type canvas_item;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+uniform float amount = 0.0;
+void fragment() {
+	float lod = 3.0 * amount;
+	vec2 px = SCREEN_PIXEL_SIZE * 5.0 * amount;
+	vec3 c = textureLod(screen_tex, SCREEN_UV, lod).rgb * 0.4;
+	c += textureLod(screen_tex, SCREEN_UV + vec2(px.x, px.y), lod).rgb * 0.15;
+	c += textureLod(screen_tex, SCREEN_UV + vec2(-px.x, px.y), lod).rgb * 0.15;
+	c += textureLod(screen_tex, SCREEN_UV + vec2(px.x, -px.y), lod).rgb * 0.15;
+	c += textureLod(screen_tex, SCREEN_UV - px, lod).rgb * 0.15;
+	// Assombri, et plus encore à gauche, sous les textes : un fond clair ne les noie pas.
+	float dark = mix(0.28, 0.5, smoothstep(0.1, 0.8, UV.x));
+	COLOR = vec4(c * mix(1.0, dark, amount), 1.0);
+}
+"""
+
+static var holding := false  ## partie en pause derrière le menu (lancement) : l'écran de chargement ne la relance pas
+
+var world: MineFloor
+var is_open := false
+var page := "menu"
+var settings_tab := 0
+var settings_scroll := 0  # défilement de l'onglet de paramètres, gardé quand la page se reconstruit
+var saves_page := 0  # trois emplacements par page
+var listening := ""  # action qui attend sa nouvelle touche
+var sliding := false  # curseur tenu : la page attend son relâchement pour se reconstruire
+var renaming := 0  # emplacement qu'on renomme au clavier (0 = aucun)
+var name_buffer := ""
+var confirm := 0  # emplacement dont on a demandé l'effacement, à confirmer
+var _bg := ColorRect.new()
+var _mat := ShaderMaterial.new()
+var _root := Control.new()
+var _fade: Tween
+var _amount := 0.0  # flou et opacité du menu, de 0 à 1
+
+
+func _ready() -> void:
+	layer = 50
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	visible = false
+	var sh := Shader.new()
+	sh.code = BLUR_SHADER
+	_mat.shader = sh
+	_bg.material = _mat
+	add_child(_bg)
+	_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.theme = _theme()
+	_root.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED  # les textes passent déjà par tr()
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Settings.changed.connect(func():
+		if is_open and not sliding:
+			_go(page))
+
+
+## hold : la partie se met en pause jusqu'à la fermeture (lancement du jeu).
+func open(hold := false) -> void:
+	if is_open:
+		return
+	is_open = true
+	holding = hold
+	if hold:
+		get_tree().paused = true
+	world.player.menu_open = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	listening = ""
+	renaming = 0
+	confirm = 0
+	_show("menu")
+	visible = true
+	_fade_to(1.0)
+
+
+func close() -> void:
+	if not is_open:
+		return
+	is_open = false
+	listening = ""
+	renaming = 0
+	confirm = 0
+	if holding:
+		holding = false
+		get_tree().paused = false
+	world.player.menu_open = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_fade_to(0.0).tween_callback(func():
+		if not is_open:
+			visible = false)
+
+
+func _fade_to(v: float) -> Tween:
+	if _fade:
+		_fade.kill()
+	_fade = create_tween()
+	_fade.tween_method(func(a: float):
+		_amount = a
+		_mat.set_shader_parameter("amount", a)
+		_root.modulate.a = a, _amount, v, FADE)
+	return _fade
+
+
+## Saisie (nom d'une sauvegarde, nouvelle touche) avant tout le reste ; Échap y annule.
+func _input(e: InputEvent) -> void:
+	if not is_open or (renaming == 0 and listening == ""):
+		return
+	var button: bool = e is InputEventMouseButton and (e.button_index < MOUSE_BUTTON_WHEEL_UP or e.button_index > MOUSE_BUTTON_WHEEL_RIGHT)
+	if not (e is InputEventKey or button) or not e.is_pressed() or e.is_echo():
+		return
+	get_viewport().set_input_as_handled()
+	if renaming > 0:
+		if e is InputEventKey:
+			MenuSaves.key(self, e)
+		return
+	if e is InputEventKey and e.keycode != KEY_ESCAPE:
+		Settings.bind(listening, e.physical_keycode)
+	elif e is InputEventMouseButton:
+		Settings.bind(listening, -e.button_index)
+	listening = ""
+	_go("settings")
+
+
+## Échap : ouvre le menu (sauf en vue écran ou console), revient au menu depuis une page, ou le ferme.
+func _unhandled_input(e: InputEvent) -> void:
+	if not e.is_action_pressed("ui_cancel"):
+		return
+	get_viewport().set_input_as_handled()
+	if not is_open:
+		if not world.player.locked:
+			open()
+	elif page != "menu":
+		_go("menu")
+	else:
+		close()
+
+
+## Change de page après le signal en cours (le texte cliqué est détruit par la reconstruction).
+func _go(p: String) -> void:
+	_show.call_deferred(p)
+
+
+func _go_tab(i: int) -> void:
+	settings_tab = i
+	settings_scroll = 0
+	listening = ""
+	_go("settings")
+
+
+func _go_saves() -> void:
+	saves_page = floori((GameState.current - 1) / float(MenuSaves.PER_PAGE))
+	confirm = 0
+	_go("saves")
+
+
+func _listen(action: String) -> void:
+	listening = action
+	_go("settings")
+
+
+func _show(p: String) -> void:
+	page = p
+	for c in _root.get_children():
+		c.free()
+	var margin := MarginContainer.new()
+	for side in ["left", "right"]:
+		margin.add_theme_constant_override("margin_" + side, 40 if p == "menu" else 28)
+	for side in ["top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 24)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	match p:
+		"menu":
+			_main(margin)
+		"saves":
+			MenuSaves.build(self, margin)
+		_:
+			MenuSettings.build(self, margin)
+	for b in _root.find_children("*", "BaseButton", true, false):
+		_wire(b)
+
+
+func _main(parent: Control) -> void:
+	var column := VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 0)
+	parent.add_child(column)
+	UiKit.title(column, "GRUVALT", 52)
+	UiKit.label(column, tr("CLOSED_ALPHA_DEMO") + "  ·  Zide Studio", 13, UiKit.DIM)
+	column.add_child(_gap(18))
+	item(column, tr("PLAY"), close, 22)
+	for soon in ["DIFFICULTY", "MULTIPLAYER"]:
+		item(column, tr(soon) + "  ·  " + tr("COMING_SOON"), Callable(), 22).disabled = true
+	item(column, tr("SAVES"), _go_saves, 22)
+	item(column, tr("SETTINGS"), _go.bind("settings"), 22)
+	column.add_child(_gap(10))
+	item(column, tr("QUIT"), _quit, 22)
+
+
+func _quit() -> void:
+	GameState.save_game()
+	get_tree().quit()
+
+
+static func _gap(h: float) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size.y = h
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+
+## Texte cliquable (sans fond ni cadre) ; parent nul : à placer soi-même. La zone cliquable s'arrête au texte.
+static func item(parent: Control, text: String, fn: Callable, font := 18) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.add_theme_font_size_override("font_size", UiKit.size(font))
+	if fn.is_valid():
+		b.pressed.connect(fn)
+	if parent:
+		parent.add_child(b)
+	return b
+
+
+## Survol : un son (plus fort que sur les écrans du jeu), le texte grossit un peu ; clic : un autre son.
+func _wire(b: BaseButton) -> void:
+	b.mouse_entered.connect(func():
+		if b.disabled:
+			return
+		world.sfx.ui("hover", Sfx.HOVER_DB)
+		b.pivot_offset = Vector2(0.0 if b is Button and b.alignment == HORIZONTAL_ALIGNMENT_LEFT else b.size.x / 2, b.size.y / 2)
+		b.create_tween().tween_property(b, "scale", Vector2.ONE * HOVER_SCALE, 0.08))
+	b.mouse_exited.connect(func(): b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.1))
+	b.pressed.connect(func(): world.sfx.ui("click", -6.0))
+
+
+## Textes sans fond, cernés de noir ; survol orangé, option bloquée assombrie. Curseurs et barres discrets.
+static func _theme() -> Theme:
+	var t := Theme.new()
+	t.default_font = UiKit.TEXT_FONT
+	t.default_font_size = UiKit.size(18)
+	for s in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
+		t.set_stylebox(s, "Button", StyleBoxEmpty.new())
+	t.set_color("font_color", "Button", UiKit.TEXT)
+	t.set_color("font_hover_color", "Button", UiKit.ACCENT)
+	t.set_color("font_pressed_color", "Button", UiKit.ACCENT.lightened(0.3))
+	t.set_color("font_hover_pressed_color", "Button", UiKit.ACCENT.lightened(0.3))
+	t.set_color("font_disabled_color", "Button", OFF)
+	for type in ["Button", "Label"]:
+		t.set_color("font_outline_color", type, Color(0, 0, 0, 0.85))
+		t.set_constant("outline_size", type, 4)
+	var line := UiKit.flat(Color(1, 1, 1, 0.25), 2)
+	line.content_margin_top = 2
+	line.content_margin_bottom = 2
+	t.set_stylebox("slider", "HSlider", line)
+	t.set_stylebox("grabber_area", "HSlider", UiKit.flat(UiKit.ACCENT, 2))
+	t.set_stylebox("grabber_area_highlight", "HSlider", UiKit.flat(UiKit.ACCENT.lightened(0.2), 2))
+	var bar := UiKit.flat(Color(1, 1, 1, 0.06), 2)
+	bar.set_content_margin_all(2)
+	t.set_stylebox("scroll", "VScrollBar", bar)
+	for s in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		t.set_stylebox(s, "VScrollBar", UiKit.flat(Color(1, 1, 1, 0.35 if s == "grabber" else 0.55), 2))
+	return t
