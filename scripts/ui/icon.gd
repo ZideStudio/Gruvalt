@@ -1,7 +1,8 @@
 class_name Icon
 extends Control
-## Icône dessinée en code, sans image : "glove", "bag", "pickaxe", "bucket", "vacuum", "collector", "slot", "bill", "gear",
-## "power" (quitter), "crate" (stockage), "left" / "right" (flèches, de la couleur color) ou "cube" (de la couleur color) ;
+## Icône dessinée en code, sans image : "glove", "bag", "pickaxe", "bucket", "vacuum", "collector", "extractor", "slot", "bill", "gear",
+## "power" (quitter), "crate" (stockage), "left" / "right" (flèches, de la couleur color), "cube" (de la couleur color),
+## "jump" / "crouch" (bonshommes de l'épreuve des mouvements, de la couleur color, cernés de sombre) ;
 ## pictos des achats du terminal : "target", "speed", "suction", "range", "throw", "flame". Dessinée pour une boîte de
 ## 34 px, mise à l'échelle de la taille du contrôle.
 
@@ -35,6 +36,16 @@ func _line(points: Array, c: Color, width: float) -> void:
 	for v in points:
 		p.append(_o + v * _k)
 	draw_polyline(p, c, width * _k)
+
+
+## Bonhomme en traits (strokes) et tête ronde, de la couleur color, cerné de sombre pour se lire sur tout fond.
+func _figure(strokes: Array, head: Vector2) -> void:
+	for pass_k in 2:
+		var c := color.darkened(0.8) if pass_k == 0 else color
+		var thick := 4.2 if pass_k == 0 else 2.4
+		for s in strokes:
+			_line(s, c, thick)
+		draw_circle(_o + head * _k, (3.6 + (0.9 if pass_k == 0 else 0.0)) * _k, c)
 
 
 func _draw() -> void:
@@ -88,6 +99,24 @@ func _draw() -> void:
 			_rect(-3, -16, 6, 9, brick)
 			_rect(-13, -8, 26, 22, brick)
 			_rect(-8, 0, 16, 9, Color(0.02, 0.02, 0.025))
+		"jump":  # mains en l'air, traits sous les pieds
+			_figure([[Vector2(0, -5), Vector2(0, 4)], [Vector2(-6, -13), Vector2(0, -3), Vector2(6, -13)],
+				[Vector2(-4, 10), Vector2(0, 4), Vector2(4, 10)], [Vector2(-6, 12), Vector2(-6, 16)], [Vector2(0, 13), Vector2(0, 17)],
+				[Vector2(6, 12), Vector2(6, 16)]], Vector2(0, -9))
+		"crouch":  # jambes en V, traits au-dessus de la tête
+			_figure([[Vector2(-4, -17), Vector2(-4, -13)], [Vector2(0, -18), Vector2(0, -14)], [Vector2(4, -17), Vector2(4, -13)],
+				[Vector2(0, -2), Vector2(0, 5)], [Vector2(-7, 4), Vector2(0, 0), Vector2(7, 4)],
+				[Vector2(-3, 15), Vector2(-8, 9), Vector2(0, 5), Vector2(8, 9), Vector2(3, 15)]], Vector2(0, -6))
+		"extractor":  # caisson du plafond, bandeau jaune et noir, trappes ouvertes, un bloc qui tombe
+			var steel := Color(0.45, 0.47, 0.5)
+			_rect(-13, -15, 26, 9, steel)
+			for k in 4:
+				_rect(-13 + k * 6.5, -7, 3.25, 2, Color(0.95, 0.75, 0.1))
+				_rect(-9.75 + k * 6.5, -7, 3.25, 2, Color(0.1, 0.1, 0.1))
+			_line([Vector2(-13, -5), Vector2(-16, 2)], steel, 2)
+			_line([Vector2(13, -5), Vector2(16, 2)], steel, 2)
+			_rect(-5, 3, 10, 10, Color(0.55, 0.5, 0.45))
+			_rect(-2, 6, 3, 3, Color(0.3, 0.8, 0.4))
 		"slot":
 			_rect(-12, -13, 20, 27, Color(0.75, 0.12, 0.12))
 			_rect(-9, -7, 14, 10, Color(0.96, 0.93, 0.85))

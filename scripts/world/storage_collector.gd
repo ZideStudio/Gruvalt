@@ -3,7 +3,7 @@ extends StaticBody3D
 ## Collecteur de stockage, à côté du terminal : une poubelle d'acier sarcelle, plus petite que le collecteur de
 ## vente, dont la bouche aspirante est à hauteur d'homme. Les pépites qu'on y envoie (aspirateur, gants) rejoignent
 ## le stockage personnel, où puisent les achats du terminal ; le grand écran l'affiche. Origine = au sol, la bouche
-## s'ouvre vers +z local.
+## s'ouvre vers +z local. Hors service pendant un boss (set_powered) : il n'aspire plus, voyant rouge.
 
 const R := 0.36  # rayon de la cuve
 const H := 1.15  # hauteur de la cuve
@@ -17,6 +17,8 @@ var suck: Area3D
 var sign_label := Label3D.new()
 var led := StandardMaterial3D.new()
 var head := Node3D.new()  # tête, qui tressaute à chaque pépite avalée
+var mouth: Area3D
+var powered := true
 var _glow := 0.0
 
 
@@ -72,7 +74,7 @@ func setup(w: MineFloor) -> void:
 	col2.shape = box
 	col2.position.y = H + box.size.y / 2
 	add_child(col2)
-	var mouth := _area(Vector3(MOUTH.x + 0.12, MOUTH.y + 0.14, 0.32), Vector3(0, MOUTH_Y, front + 0.12))
+	mouth = _area(Vector3(MOUTH.x + 0.12, MOUTH.y + 0.14, 0.32), Vector3(0, MOUTH_Y, front + 0.12))
 	mouth.body_entered.connect(_on_body_entered)
 	suck = _area(Vector3(MOUTH.x + 0.5, MOUTH.y + 0.6, PULL), Vector3(0, MOUTH_Y, front + PULL / 2))
 	if not w.rival.is_empty():  # salle voisine : décor
@@ -83,7 +85,19 @@ func setup(w: MineFloor) -> void:
 
 
 func _relabel() -> void:
-	sign_label.text = tr("STORAGE").to_upper()
+	sign_label.text = tr("STORAGE").to_upper() if powered else tr("OUT_OF_ORDER").to_upper()
+
+
+## Hors service (boss) : bouche et aspiration coupées, voyant rouge, panneau « hors service ».
+func set_powered(on: bool) -> void:
+	powered = on
+	mouth.set_deferred("monitoring", on)  # appelé parfois au milieu d'un pas physique
+	suck.set_deferred("monitoring", on)
+	set_physics_process(on)
+	var c := Color(0.3, 0.9, 1.0) if on else Color(1.0, 0.15, 0.1)
+	led.albedo_color = c
+	led.emission = c
+	_relabel()
 
 
 func _cylinder(top: float, bottom: float, h: float, y: float, mat: Material, parent: Node3D) -> void:

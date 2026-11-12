@@ -1,8 +1,8 @@
 class_name Blocks
 extends RefCounted
 ## Grille de blocs d'un étage : données (BlockField) + affichage, coups et casse. Chaque cellule porte un bloc, plus
-## un second par-dessus sur les cellules « top » de l'étage (balance.json) ; celui-ci retombe quand on casse le bloc
-## qui le porte. Largage, chutes, pépites écrasées et joueur repoussé : BlockFall. Un bloc est un cube de roche
+## un second par-dessus sur les cellules « top » de l'étage (balance.json), et un troisième sur les « high » ; ceux du
+## dessus retombent quand on casse le bloc qui les porte. Largage, chutes, pépites écrasées et joueur repoussé : BlockFall. Un bloc est un cube de roche
 ## entier d'un seul matériau, d'où dépassent ses pépites ; sa roche, d'autant plus sombre que le minerai est rare,
 ## déborde en franges sur ses voisins (blend). Sur un étage de boss, la grille ne sert qu'à l'événement « remplissez
 ## l'ascenseur », aux réglages de l'étage du dessous (spec), sans largage de remplacement.
@@ -17,6 +17,7 @@ var field: BlockField
 var fall: BlockFall
 var views := []  # cellule -> Array de StaticBody3D, du sol vers le haut (null une fois détruit)
 var top: Array  # cellules à deux blocs
+var high: Array  # cellules à trois blocs
 var refill_pending := false
 var shadow: MeshInstance3D  # ombre au sol qui annonce la dalle
 var veins := Vector3.ZERO  # décalage du bruit des franges (ArtShaders), tiré à chaque dalle
@@ -28,6 +29,7 @@ func _init(world: MineFloor, n: int, spec_floor: int) -> void:
 	field = BlockField.new(n)
 	views.resize(n * n)
 	top = Economy.top_cells(spec)
+	high = Economy.high_cells(spec)
 	fall = BlockFall.new(self)  # un nœud de l'étage : pas de cycle de références avec la grille
 	w.level.add_child(fall)
 	var plane := PlaneMesh.new()
@@ -61,7 +63,7 @@ func wake(i: int) -> void:
 
 ## Nombre de blocs empilés sur la cellule i à chaque largage.
 func layers(i: int) -> int:
-	return 2 if i in top else 1
+	return 1 + int(i in top) + int(i in top and i in high)
 
 
 ## L'extracteur du plafond crache la pile de blocs de chacune des cellules données.
@@ -94,7 +96,7 @@ func _block_body(i: int, s: int) -> StaticBody3D:
 	var shade := ArtStyle.rock_shade(m)
 	var loot := []  # [matériau, position locale]
 	var tilts := []
-	var faces := [0, 1, 4, 5] if s == 0 and layers(i) > 1 else [0, 1, 3, 4, 5]
+	var faces := [0, 1, 4, 5] if s < layers(i) - 1 else [0, 1, 3, 4, 5]
 	for t in w.rng.randi_range(5, 9):
 		var face: int = faces.pick_random()
 		var axis := floori(face / 2.0)
@@ -179,12 +181,14 @@ func _break(i: int, s: int, body: Node3D, loot: Array) -> void:
 	wake(i)
 	GameState.happened.emit("break")
 	w.player.shake(0.2)
-	if field.settle(i):
-		var above: Node3D = views[i][1]
-		views[i][0] = above
-		views[i][1] = null
-		above.set_meta("sub", 0)
-		fall.settle(i, above)
+	if field.settle(i, s):
+		for k in range(s, views[i].size() - 1):
+			var above: Node3D = views[i][k + 1]
+			views[i][k] = above
+			if above:
+				above.set_meta("sub", k)
+				fall.settle(i, above)
+		views[i][views[i].size() - 1] = null
 	blend()
 	if field.is_cell_empty(i):
 		_on_cell_emptied(i)
@@ -246,7 +250,10 @@ func _on_cell_emptied(i: int) -> void:
 		return
 	if Economy.data.refill_mode == "cell":
 		w._after(Economy.data.cell_delay, _refill_cell.bind(i))
-	elif field.empty_cells().size() == field.cells.size() and not refill_pending:
+		return
+	if GameState.level("extractor") > 0:  # extracteur amélioré : il recharge aussi chaque case vidée, à son rythme
+		w._after(GameState.value("extractor"), _refill_cell.bind(i))
+	if field.empty_cells().size() == field.cells.size() and not refill_pending:
 		refill_pending = true
 		var delay: float = Economy.data.slab_delay
 		shadow.create_tween().tween_property(shadow.material_override, "albedo_color:a", 0.7, delay)
@@ -254,7 +261,7 @@ func _on_cell_emptied(i: int) -> void:
 
 
 func _refill_cell(i: int) -> void:
-	if field.is_cell_empty(i) and not w.events.intercept():
+	if field.is_cell_empty(i) and not refill_pending and not w.events.intercept():
 		drop([i])
 
 

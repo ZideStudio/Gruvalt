@@ -21,6 +21,8 @@ var money := 0.0:
 	set(v):
 		money = v
 		money_changed.emit()
+var phase := 1  # phase de la partie (Economy.set_phase) : chacune remonte sa propre mine jusqu'au 0
+var comeback := false  # arrivée de la phase 2 au fond : le grand écran dit « Déjà de retour ? » (Comeback)
 var floor_num := -13
 var max_floor := -13  # plus haut étage atteint : l'ascenseur y retourne gratuitement
 var objective_seen := false  # prix de l'étage suivant affiché : la porte s'est refermée derrière soi depuis le dernier nouvel étage
@@ -80,6 +82,9 @@ func _notification(what: int) -> void:
 
 func reset() -> void:
 	money = 0.0
+	phase = 1
+	comeback = false
+	Economy.set_phase(phase)
 	floor_num = int(Economy.data.floor_min)
 	max_floor = floor_num
 	objective_seen = false
@@ -130,7 +135,7 @@ func _load_index() -> void:
 ## Résumé d'un emplacement pour le menu (nom, argent, étages) ; {} s'il est vide.
 func save_info(i: int) -> Dictionary:
 	if i == current:
-		return {"name": save_name, "money": money, "max_floor": max_floor, "floor": floor_num}
+		return {"name": save_name, "money": money, "max_floor": max_floor, "floor": floor_num, "phase": phase}
 	var d = _read_save(save_path(i))
 	return d if d is Dictionary else {}
 
@@ -177,9 +182,31 @@ func value(id: String) -> float:
 	return Economy.upgrade_value(id, level(id))
 
 
-## Onglet du terminal (aspirateur, sac à dos, machine à sous, collecteur) débloqué par l'étage atteint.
+## Onglet du terminal (aspirateur, sac à dos, machine à sous, collecteur, extracteur) débloqué par l'étage atteint,
+## ou par une phase passée.
 func available(id: String) -> bool:
-	return max_floor >= int(Economy.data.unlocks.get(id, Economy.data.floor_min))
+	var at := Economy.unlock_at(id)
+	return phase > at[0] or (phase == at[0] and max_floor >= at[1])
+
+
+## Niveau maximal d'une amélioration pour l'instant (Economy.upgrade_cap).
+func cap(id: String) -> int:
+	return Economy.upgrade_cap(id, phase, max_floor)
+
+
+## Fin d'une phase, l'ascenseur tombé au fond de la suivante : nouvelle mine, nouveaux boss ; l'argent, les
+## améliorations et les pépites restent.
+func start_phase(p: int) -> void:
+	phase = p
+	Economy.set_phase(p)
+	floor_num = int(Economy.data.floor_min)
+	max_floor = floor_num
+	objective_seen = false
+	bosses = []
+	boss_fails = {}
+	kicked = 0
+	comeback = true
+	save_game()
 
 
 func vacuum_unlocked() -> bool:
@@ -306,7 +333,7 @@ func _remove(d: Dictionary, m: String) -> float:
 
 
 func save_game() -> void:
-	_write_save(save_path(current), {"name": save_name, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot})
+	_write_save(save_path(current), {"name": save_name, "phase": phase, "comeback": comeback, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot})
 
 
 ## Charge l'emplacement en cours ; vide ou illisible, une nouvelle partie y commence.
@@ -330,6 +357,10 @@ func load_game() -> void:
 	intro = d.get("intro", false)
 	tutorial = int(d.get("tutorial", 1000))  # ancienne sauvegarde : tutoriel fini
 	money = d.get("money", 0.0)
+	phase = int(d.get("phase", 1))
+	Economy.set_phase(phase)
+	phase = Economy.phase  # phase inconnue de cette version : la 1
+	comeback = d.get("comeback", false)
 	floor_num = clampi(int(d.get("floor", -13)), int(Economy.data.floor_min), int(Economy.data.last_floor))
 	pickaxe = int(d.get("pickaxe", 0))
 	max_floor = clampi(int(d.get("max_floor", floor_num)), floor_num, int(Economy.data.last_floor))

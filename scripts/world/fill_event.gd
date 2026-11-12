@@ -75,6 +75,13 @@ func stop() -> void:
 	w.elevator.glow = 0.0
 
 
+## Console : la porte vitrée, fermée pour avaler les pépites, se rouvre.
+func skip() -> void:
+	if phase == Phase.PLAY and (stage == Stage.SHUT or stage == Stage.PURGE):
+		_glass(true)
+	super()
+
+
 func _go(s: Stage) -> void:
 	stage = s
 	_t = 0.0

@@ -20,9 +20,9 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
 ## Structure
 | Dossier | Rôle |
 |---|---|
-| `scripts/autoload/` | `Economy` (formules + `data/balance.json`), `GameState` (partie, 9 emplacements de sauvegarde `user://save_N.sav`, JSON chiffré + vignette `save_N.png`, touches par défaut), `Settings` (paramètres `user://settings.json`, langue ; mode de la fenêtre aussi dans `user://window.cfg`, lu avant sa création), `DiscordPresence` (Rich Presence, paramètre `discord` désactivé par défaut : IPC local de Discord, tube nommé sous Windows, relais `nc -U` sous macOS/Linux ; rien en headless) |
+| `scripts/autoload/` | `Economy` (formules + `data/balance.json`, vue de la phase en cours : `set_phase`), `GameState` (partie, phase, 9 emplacements de sauvegarde `user://save_N.sav`, JSON chiffré + vignette `save_N.png`, touches par défaut), `Settings` (paramètres `user://settings.json`, langue ; mode de la fenêtre aussi dans `user://window.cfg`, lu avant sa création), `DiscordPresence` (Rich Presence, paramètre `discord` désactivé par défaut : IPC local de Discord, tube nommé sous Windows, relais `nc -U` sous macOS/Linux ; rien en headless) |
 | `scripts/core/` | Données pures sans nœuds (`Stash` : contenus de pépites, inventaire, stockage, seau ; `BlockField` : piles de blocs, `SlotOdds` : tirage et gains de la machine à sous, `Rivals` : joueurs des salles voisines) |
-| `scripts/world/` | `MineFloor` (racine du jeu, étages empilés), `RoomBuilder` (géométrie statique, mobilier), `Shapes` (maillages arrondis et courbes), `Look` (niveau de détails, caches de matériaux), `ArtStyle` (DA : shader béton, lumière, post-traitement, niveaux de graphismes) + `ArtShaders` (sources des shaders), `CelShading` (DA : contours, toon ; contour de survol), `Blocks` (grille de blocs d'un étage, une ou deux couches) + `BlockFall` (largage, gravité, pépites écrasées projetées vers les murs, joueur repoussé) + `BlockDamage` (casse progressive), `Extractor` (caisson du plafond qui largue les blocs ; géant au-dessus d'un boss), `Delivery` (compartiment d'acheminement), `Shaft` (hauteur des étages dans la gaine), `BossEvent` (boss en temps limité : alerte, décompte, faces, événements, victoire ou renvoi) + `BossBlock` (bloc géant : chute, hologramme, explosion) + `BossNubs` (pépites noires et rouges du bloc), `Events` (événements de salle : tirage avant un largage) + `RoomEvent` (déroulé commun : alerte, résultat, gain ou perte) + `MovesEvent`, `ColorsEvent`, `FillEvent`, `RoomLights` (éclairage de la salle noté dans `w.rig` : coloré par le boss, éteint par un événement), `Tutorial` (nouvelle partie : montée depuis le -14, bienvenue, puis objectifs pas à pas avec leur vidéo sur le grand écran), `FloorLights` (balisage lumineux au sol), `Neighbors` (salles voisines, en décor, derrière des vitres dépolies : `WindowGlass`), `FuseBox` (tableau électrique de la cabine), `CabinPurge` (aspiration des pépites de la cabine), `SaveShot` (vignette de sauvegarde), `Elevator` (logique) + `ElevatorCabin` (construction, ×`Elevator.SCALE`) + `ElevatorSound` (musique d'attente, carillon en avance, portes), `Collector` (vente), `StorageCollector` (stockage personnel), `Terminal` + `TerminalTabs` (contenu des onglets, achats) + `TerminalRow` (ligne d'achat : jauge, effet actuel → suivant, prix ; description au survol) + `TerminalPower` (marche/arrêt), `Board` (grand écran) + `BoardFrame` (coque incurvée, LED) + `BoardStatus` (accueil) + `BoardAlert` (alerte plein écran) + `BoardFeed` (vue en jeu : vidéos et objectifs du tutoriel), `Microwave`, `WaterTap`, `Toilet`, `SlotMachine` (logique) + `SlotCabinet` (construction) + `SlotLever`, `Fragment` (pépite), `Sfx` (bruitages : lecteurs réutilisés, 3D ou d'interface, débit plafonné ; chocs des pépites), `Music` (musique de salle au hasard, morceaux de boss, fondus ; étouffée dans la cabine) |
+| `scripts/world/` | `MineFloor` (racine du jeu, étages empilés), `RoomBuilder` (géométrie statique, mobilier), `Shapes` (maillages arrondis et courbes), `Look` (niveau de détails, caches de matériaux), `ArtStyle` (DA : shader béton, lumière, post-traitement, niveaux de graphismes) + `ArtShaders` (sources des shaders) + `SurfaceShaders` (ceux du 0 et de la chute), `CelShading` (DA : contours, toon ; contour de survol), `Blocks` (grille de blocs d'un étage, une ou deux couches) + `BlockFall` (largage, gravité, pépites écrasées projetées vers les murs, joueur repoussé) + `BlockDamage` (casse progressive), `Extractor` (caisson du plafond qui largue les blocs ; géant au-dessus d'un boss), `Delivery` (compartiment d'acheminement), `Shaft` (hauteur des étages dans la gaine), `BossEvent` (boss en temps limité : alerte, décompte, faces, événements, victoire ou renvoi) + `BossBlock` (bloc géant : chute, hologramme, explosion) + `BossNubs` (pépites noires et rouges du bloc), `Events` (événements de salle : tirage avant un largage) + `RoomEvent` (déroulé commun : alerte, résultat, gain ou perte) + `MovesEvent`, `ColorsEvent`, `FillEvent`, `RoomLights` (éclairage de la salle noté dans `w.rig` : coloré par le boss, éteint par un événement), `Tutorial` (nouvelle partie : montée depuis le -14, bienvenue, puis objectifs pas à pas avec leur vidéo sur le grand écran), `FloorLights` (balisage lumineux au sol), `Neighbors` (salles voisines, en décor, derrière des vitres dépolies : `WindowGlass`), `FuseBox` (tableau électrique de la cabine), `CabinPurge` (aspiration des pépites de la cabine), `SaveShot` (vignette de sauvegarde), `Elevator` (logique) + `ElevatorCabin` (construction, ×`Elevator.SCALE`) + `ElevatorSound` (musique d'attente, carillon en avance, portes) + `ElevatorCrash` (chute du 0 au fond de la phase suivante), `Surface` (le 0 : abri, vitres qui mentent, porte qui force) + `SurfaceNature` (paysage du cratère, vert ou mort), `Comeback` (« Déjà de retour ? »), `Collector` (vente), `StorageCollector` (stockage personnel), `Terminal` + `TerminalTabs` (contenu des onglets, achats) + `TerminalRow` (ligne d'achat : jauge, effet actuel → suivant, prix ; description au survol) + `TerminalPower` (marche/arrêt), `Board` (grand écran) + `BoardFrame` (coque incurvée, LED) + `BoardStatus` (accueil) + `BoardAlert` (alerte plein écran) + `BoardFeed` (vue en jeu : vidéos et objectifs du tutoriel), `Microwave`, `WaterTap`, `Toilet`, `SlotMachine` (logique) + `SlotCabinet` (construction) + `SlotLever`, `Fragment` (pépite), `Sfx` (bruitages : lecteurs réutilisés, 3D ou d'interface, débit plafonné ; chocs des pépites), `Music` (musique de salle au hasard, morceaux de boss, fondus ; étouffée dans la cabine) |
 | `scripts/player/` | `Player` (outils, touche d'action) + `Gloves` (pépites tenues à la main), `Pickaxe` (pioche en main : modèle, coup), `Bucket` (seau en main : ramassage, vidage, contenu visible), `VacuumGun` (aspirateur en main, « aspistoler » à l'écran : modèle, aspiration, expulsion), `PlayerHints` (aide contextuelle), `PlayerMovement` (marche, accroupi, glissade, élan en l'air ; ombre du joueur, un Decal) |
 | `scripts/ui/` | `Hud`, `PauseMenu` (menu d'Échap : fond flouté, textes cliquables ; partie en pause derrière au lancement) + `MenuSaves` (page Sauvegardes, 3 par page) + `MenuSettings` (page Paramètres), `AdminConsole` (debug), `ScreenUI` (écran 3D cliquable via SubViewport), `UiKit` (briques d'interface et palette des écrans), `Icon` (icônes dessinées), `SlotSymbol` (symboles des rouleaux, cernés), `TickBox` (case d'objectif cochée en animation), `LoadingScreen` (écran de chargement du démarrage : logo, barre de blocs, monde en pause derrière) |
 | `data/` | `balance.json` (toutes les valeurs d'équilibrage), `lang/<code>.json` (une langue par fichier : `en`, `fr`) |
@@ -37,7 +37,8 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
 - **Formes arrondies, sauf blocs et pépites.** Tout pavé visible passe par `Shapes.rounded_box(size)`
   (arêtes légèrement arrondies, maillage mis en cache) ou par `MineFloor.box()`, qui l'utilise (`sharp` pour les
   pans de mur qui se prolongent : un arrondi y creuse un joint que les contours encrent). Seuls les blocs,
-  les pépites, la file du compartiment et la poussière restent des cubes francs (`MineFloor.cube()`, `BoxMesh`).
+  les pépites, la file du compartiment et la poussière restent des cubes francs (`MineFloor.cube()`, `BoxMesh`) ; le
+  paysage du 0 (`SurfaceNature`) est fait de maillages à facettes en MultiMesh, colorés par instance.
   Les collisions restent des `BoxShape3D`.
 - **Mobilier volontairement imparfait** : légères rotations (de 0,02 à 0,1 rad) et décalages, rien n'est
   parfaitement aligné ni collé au mur. À regrouper sous un `Node3D` parent pour tourner l'ensemble.
@@ -74,8 +75,13 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
     `on_hit` (Callable qui reçoit le point touché : ce que la pioche frappe hors de la grille).
 - **Équilibrage dans `data/balance.json`** : jamais de chiffre de jeu en dur dans le code. Une pépite vaut la valeur de
   son matériau à tous les étages : les plus profonds paient par leurs minerais rares. Par étage (`floors`) : grille,
-  cellules à deux blocs (`top`), boss, minerais ; boss (`bosses`) : temps, pépites rouges par face, malus d'un
-  événement raté, difficulté des événements, `rounds` (tours des quatre faces), `size` (côté du bloc), `events` (ceux qu'il peut lancer) ; `boss_retry` : prix de la remontée vers un boss raté, à chaque échec.
+  cellules à deux blocs (`top`) et à trois (`high`, parmi les `top` ; `"all"` : toutes), boss, minerais ; boss (`bosses`) : temps, pépites rouges par face, malus d'un
+  événement raté, difficulté des événements, `rounds` (tours des quatre faces), `size` (côté du bloc), `events` (ceux qu'il peut lancer),
+  `gold` (pépites dorées par face), `loot` (pépites lâchées à l'explosion) ; `boss_retry` : prix de la remontée vers un boss raté, à chaque échec.
+  **Phases** : la phase 1 à la racine, chaque suivante dans `phases.<n>` (ses propres `floor_min`, `last_floor`,
+  `elevator_prices`, `bosses`, `floors`, `single_red`, `gold_time`) ; `Economy.data` est la vue de la phase en cours. Amélioration : `tiers`
+  (un palier par phase suivante : `max`, son propre prix de départ, croissance, pépites), `caps` (étage atteint → niveau
+  maximal, dans sa phase de déblocage) ; `unlocks` : un étage de la phase 1, ou `[phase, étage]`.
 - **Polices** : Jersey 15 (`fonts/Jersey15-Regular.ttf`) pour tous les textes, police par défaut du projet
   (`gui/theme/custom_font`, thèmes des écrans via `UiKit.TEXT_FONT`, `font = UiKit.TEXT_FONT` sur chaque `Label3D`) ;
   Rubik Pixels (`fonts/RubikPixels-Regular.ttf`) pour les titres seulement, via `UiKit.title()` : alerte du boss, argent
@@ -97,7 +103,9 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
 - **Salles voisines** : construites par les mêmes constructeurs, `w.rival` rempli. Tout poste qui tourne (process,
   écran, lumières) s'y fige de lui-même (voir `Board`, `Terminal`, `Collector`, `SlotMachine`, `FloorLights`).
 - Debug uniquement dans `AdminConsole` (touche ² ou F1) et le raccourci F9. La console reste dans les versions
-  exportées (mode dev).
+  exportées (mode dev) ; ses commandes sont affichées en haut, une commande validée la referme (et le menu), flèche du
+  haut : la dernière commande. `floor <étage> [phase]` (phases comptées depuis 0) monte en ascenseur depuis l'étage du
+  dessous (`floor 0 0` : la montée au 0 de la phase 1) ; `skipboss`, `skipevent` : combat ou épreuve en cours gagnés.
 - Export : préréglages `Windows` et `macOS` (`export_presets.cfg`), sortie dans `build/` (ignoré par git).
   Version X.Y.Z dans `application/config/version` seulement : les préréglages la reprennent (champs de version vides).
   Windows : `application/modify_resources=true`, sinon l'exe garde l'icône de Godot et n'a pas de version ; icône de
@@ -134,8 +142,8 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
 - **Terminal** : l'écran des améliorations ; allumé à l'arrivée dans une salle, son bouton l'éteint ou le rallume
   (`TerminalPower`) ; hors tension sur un étage de boss.
 - **Grand écran** (`Board`) : nom, argent, stockage et inventaire ; alerte plein écran pendant un boss.
-- **Boss** (`BossEvent`, -10, -5, -1 ; réglages dans `bosses`) : se lance à la sortie de l'ascenseur (hors tension jusqu'à
-  la fin), en temps limité. Un bloc géant (`BossBlock`) tombe de l'extracteur ; ses pépites rouges (`BossNubs`, un coup de
+- **Boss** (`BossEvent`, -10, -5, -1 en phase 1 ; réglages dans `bosses`) : se lance à la sortie de l'ascenseur (hors tension
+  jusqu'à la fin, stockage personnel hors service, bouton du terminal qui s'enfonce sans rien allumer), en temps limité. Un bloc géant (`BossBlock`) tombe de l'extracteur ; ses pépites rouges (`BossNubs`, un coup de
   pioche, zone de frappe ×1,5) à casser face par face : devant (face à l'ascenseur), un côté au choix (le premier touché ;
   l'autre repasse au noir), derrière, l'autre côté ; autant de tours que `rounds` (-5 : 2, -1 : 3 ; pépites revenues, côté
   à rechoisir), bloc de côté `size` (plus grand à chaque boss). Entre deux faces : le bloc remonte dans l'extracteur, événement de
@@ -145,6 +153,8 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
   l'étage du dessus est débloqué gratuitement (`GameState.unlock_price`). Temps écoulé : le bloc
   remonte, « je ne veux plus vous voir ici » ; l'étage se reverrouille une fois quitté (`GameState.kick`, `kicked`),
   remontée moins chère à chaque échec (`boss_retry`). Battu, le grand écran affiche « BOSS VAINCU ».
+  Phase 2 (`single_red`) : une seule pépite rouge allumée à la fois (les deux côtés au choix : une sur chacun) ; pépites
+  dorées (`BossNubs`, fluide animé `ArtShaders.GOLD_NUB`, ternes, aux endroits malcommodes) : `gold_time` s de plus au décompte.
 - **Événements** (`Events`, dès le -9 : `"event"` d'un étage dans `balance.json`, difficulté de 1 à 3 ; réglages dans
   `events`) : juste avant un largage, une chance selon le temps passé sans événement (`chances`), jamais deux fois le même
   d'affilée ; le largage attend leur fin (`Blocks.resume`). Salle éteinte (`RoomLights`), gyrophares de l'extracteur qui
@@ -153,11 +163,27 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant.
   LED à la couleur de son fond (`RoomEvent.screen`). Gagné : `reward_share` du prix du prochain étage à débloquer, en
   compte rond (`Economy.round_down`) ; perdu : il reste `lose_keep` de l'argent ; animés sur l'accueil. Jingle de fin, puis 5 s de silence avant la musique
   habituelle (`Music.hush`).
-  Épreuves : répéter des suites de mouvements (`MovesEvent`, `Player.moved` ; 3, 5 ou 10 suites), se placer sur sa couleur au sol (`ColorsEvent`, carrés de
+  Épreuves : répéter des suites de mouvements (`MovesEvent`, `Player.moved` ; 3, 5 ou 10 suites ; icônes `Icon` "jump", "crouch"), se placer sur sa couleur au sol (`ColorsEvent`, carrés de
   2 × 2 dalles), remplir l'ascenseur (`FillEvent` : pépites du joueur vidées, gagné dès 90 % déposés ; plafond orange à moitié, porte vitrée seule, `CabinPurge`).
   Console : `event [type] [niveau]`.
-- **Étages** : du -13 au -1 (`last_floor`) ; thorium dès le -4. Équilibrage visé : ~40 min par étage. Le boss du -1 débloque
-  le 0, pas encore accessible (TODO dans `Elevator.press` : ce ne sera pas un étage classique).
+- **Étages** : phase 1 du -13 au -1 (`last_floor`) ; thorium dès le -2. Équilibrage visé : ~40 min par étage. Le boss du -1
+  débloque le 0.
+- **Phases** (`GameState.phase`, trois prévues, la 3 pas encore faite) : chacune remonte sa propre mine jusqu'au 0 ;
+  l'argent, les améliorations et les pépites restent, boss et étages repartent de zéro (`GameState.start_phase`).
+  Phase 2 : du -23 au -1, grille 5 × 5 puis volume croissant (`top`, `high`), boss au -20, -15, -10, -5 et -1 ; or
+  dès le -19, adamantite dès le -9, mithril lâché par le boss du -1 (`loot`) ; paliers d'améliorations (`tiers`) et
+  extracteur (onglet du terminal, `caps` : au maximum dès le -4) ; à l'arrivée, « Déjà de retour ? » (`Comeback`).
+  TODO phase 3 (`Elevator.press`) : le boss du -1 de la phase 2 donnera le kit de réparation de l'ascenseur.
+- **Le 0** (`Surface`, `Economy.is_surface`) : pas un étage de mine, rien n'y est sauvegardé. La cabine sort dans un abri au
+  fond d'un cratère ; ses vitres montrent un cratère vert (monde à part dans un SubViewport, même cadrage que le joueur,
+  `SurfaceShaders.PORTAL`), alors que le vrai paysage, vu par l'entrebâillement, est mort (terre grise, pierres, arbres
+  brûlés, cendres, brume au sol et sur les crêtes : `SurfaceShaders.MIST` ; calque `Surface.OUTSIDE`, seul éclairé par le
+  soleil). Cratère rectangulaire aux coins arrondis, trop large pour qu'on en voie les côtés ; trois arbres près de
+  l'abri, les autres épars (on sortira dehors en phase 2). La porte force (14 %, trois à cinq fois), alarme et lumière
+  rouge, puis chute très rapide au fond de la phase suivante (`ElevatorCrash` : le joueur flotte jusque sous le
+  plafond, jamais au travers, plaqué au sol au choc, puis sonné ; par la vitre, les étages traversés en simple décor,
+  portes palières et murs noirs des compartiments). Le terrain est troué à l'aplomb de la gaine.
+- **Extracteur** (amélioration, phase 2) : recharge seul chaque case vidée (délai `extractor`), sans attendre la grille entière.
 - **Objectif** : prix de l'étage suivant, sur l'écran de la cabine ; sur un nouvel étage, caché tant que la porte ne s'est
   pas refermée derrière le joueur (`GameState.objective_seen`), et sur un boss tant qu'il n'est pas battu.
 - **Nouvelle partie** (`Tutorial`, `GameState.intro`) : cabine fermée dans une coque du -13 un étage plus bas, montée,

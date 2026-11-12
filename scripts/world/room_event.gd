@@ -74,6 +74,13 @@ func stop() -> void:
 	pass
 
 
+## Console : gagnée sur-le-champ, même pendant l'alerte (sans avoir commencé) ; puis le déroulé habituel.
+func skip() -> void:
+	if phase == Phase.INTRO:
+		_next(Phase.PLAY)
+	end(true)
+
+
 ## Fin de l'épreuve.
 func end(win: bool) -> void:
 	if phase != Phase.PLAY:

@@ -198,3 +198,40 @@ void fragment() {
 	COLOR = vec4(c, 1.0);
 }
 """
+
+## Pépite dorée du boss (BossNubs) : un fluide doré qui tourne lentement à l'intérieur (bruit déformé par lui-même,
+## dans le repère de la pépite), terne : ombrage toon, sans éclat ni reflet.
+const GOLD_NUB := """
+shader_type spatial;
+render_mode diffuse_toon, specular_disabled;
+
+uniform vec3 deep : source_color = vec3(0.3, 0.18, 0.03);
+uniform vec3 shine : source_color = vec3(0.78, 0.56, 0.14);
+varying vec3 p;
+
+void vertex() {
+	p = VERTEX;
+}
+
+float hash(vec3 q) {
+	return fract(sin(dot(q, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+}
+
+float noise(vec3 q) {
+	vec3 i = floor(q);
+	vec3 f = fract(q);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+		mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+
+void fragment() {
+	float t = TIME * 0.5;
+	vec3 q = p * 14.0;
+	float a = noise(q + vec3(0.0, t, t * 0.7));
+	float b = noise(q * 1.7 + vec3(t * 1.3, -t, 0.4) + a * 3.0);  // déformé par a : des volutes qui coulent
+	float vein = smoothstep(0.42, 0.5, b) * (1.0 - smoothstep(0.5, 0.62, b));
+	ALBEDO = mix(deep, shine, clamp(a * 0.6 + vein * 0.8, 0.0, 1.0));
+	ROUGHNESS = 0.85;
+}
+"""

@@ -53,6 +53,12 @@ func opened() -> void:
 		_fade(-60.0, OUT_TIME, false, true)
 
 
+## Chute (ElevatorCrash) : la musique d'attente se coupe net.
+func cut() -> void:
+	if _music.playing:
+		_fade(-60.0, 0.3, false, true)
+
+
 ## Portes coincées à l'arrivée : la musique reprend, jusqu'à ce qu'elles s'ouvrent.
 func stuck() -> void:
 	if _music.playing:

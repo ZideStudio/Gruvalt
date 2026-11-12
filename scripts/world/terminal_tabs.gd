@@ -10,12 +10,13 @@ extends RefCounted
 const PICTOS := {"grab": "glove", "grab_assist": "target", "pick": "pickaxe", "forge": "pickaxe", "swing": "speed",
 	"bucket": "bucket", "bucket_size": "bucket", "vacuum": "vacuum", "suction": "suction", "range": "range", "send": "throw", "backpack": "bag",
 	"backpack_size": "bag", "collector_size": "collector", "collector_power": "suction", "slot": "slot",
-	"slot_speed": "speed", "slot_bet": "bill", "slot_heat": "flame"}
+	"slot_speed": "speed", "slot_bet": "bill", "slot_heat": "flame", "extractor": "extractor"}
 ## Effet chiffré d'une amélioration : format de la valeur (ou cas à part, voir _fx) et unité (clé de langue, ou icône).
 const FX := {"grab": ["%d", "UNIT_NUGGETS"], "grab_assist": ["cm", "UNIT_CM"], "swing": ["rate", "UNIT_HITS_S"],
 	"suction": ["%.1f", "UNIT_M_S"], "range": ["%.1f", "UNIT_M"], "send": ["%d", "UNIT_PER_S"],
 	"backpack_size": ["%d", "UNIT_NUGGETS"], "bucket_size": ["%d", "UNIT_NUGGETS"], "collector_size": ["×%.1f", ""], "collector_power": ["reach", ""],
-	"slot_speed": ["×%.2f", ""], "slot_bet": ["money", "{bill}"], "slot_heat": ["%d", "UNIT_SPINS"]}
+	"slot_speed": ["×%.2f", ""], "slot_bet": ["money", "{bill}"], "slot_heat": ["%d", "UNIT_SPINS"],
+	"extractor": ["refill", "UNIT_S"]}
 
 
 static func build(t: Terminal, id: String) -> void:
@@ -49,6 +50,13 @@ static func build(t: Terminal, id: String) -> void:
 			t.title(t.tr("COLLECTOR"))
 			upgrade(t, "collector_size")
 			upgrade(t, "collector_power")
+		"extractor":
+			t.title(t.tr("EXTRACTOR").to_upper())
+			t.state(t.tr("EXTRACTOR_SLAB") % Economy.data.slab_delay)
+			var next := Economy.next_cap("extractor", GameState.max_floor)
+			if next != 0:
+				t.state(t.tr("EXTRACTOR_CAP") % next)
+			upgrade(t, "extractor")
 		_:
 			_slot(t)
 
@@ -63,7 +71,7 @@ static func _pickaxe(t: Terminal) -> void:
 		upgrade(t, "pick")
 		return
 	if not GameState.available("bucket"):
-		t.state(t.tr("BUCKET_UNLOCKS_FROM") % int(Economy.data.unlocks.bucket))
+		t.state(t.tr("BUCKET_UNLOCKS_FROM") % Economy.unlock_at("bucket")[1])
 	_forge_row(t)
 	upgrade(t, "swing")
 
@@ -115,7 +123,7 @@ static func effect(t: Terminal, id: String, lvl: int) -> String:
 	if not FX.has(id):
 		return ""
 	var out := _fx(t, id, Economy.upgrade_value(id, lvl))
-	if lvl < int(Economy.upgrade(id).max):
+	if lvl < GameState.cap(id):
 		out += " → " + _fx(t, id, Economy.upgrade_value(id, lvl + 1))
 	var unit: String = FX[id][1]
 	return out if unit.is_empty() else out + " " + (unit if unit.begins_with("{") else t.tr(unit))
@@ -128,6 +136,8 @@ static func _fx(t: Terminal, id: String, v: float) -> String:
 			return t.tr("AIM_EXACT") if v <= 0.0 else str(roundi(v * 100))
 		"rate":  # cadence : coups par seconde
 			return "%.1f" % (v / Economy.data.swing_cooldown)
+		"refill":  # recharge des cases vidées : rien au niveau 0, sinon son délai
+			return t.tr("REFILL_OFF") if v >= float(Economy.upgrade("extractor").base) else "%.1f" % v
 		"reach":  # aspiration du collecteur : part de la salle
 			return t.tr("REACH_MOUTH") if v <= 0.0 else t.tr("REACH_ROOM") if v >= 1.0 else "%d %%" % roundi(v * 100)
 		"money":
@@ -181,14 +191,14 @@ static func _forge(t: Terminal) -> void:
 static func upgrade(t: Terminal, id: String, fx := "") -> void:
 	var u := Economy.upgrade(id)
 	var lvl := GameState.level(id)
-	var top := int(u.max)
+	var top := Economy.upgrade_max(id, GameState.phase)  # la jauge entière de la phase
 	var unlocking := lvl == 0 and u.has("unlock")
 	var title := t.tr(u.unlock if unlocking else u.name).to_upper()
 	if fx.is_empty():
 		fx = effect(t, id, lvl)
 	var desc := t.tr("DESC_" + id.to_upper())
-	if lvl >= top:
-		TerminalRow.add(t, id, title, lvl, top, fx, desc)
+	if lvl >= GameState.cap(id):  # au maximum, ou retenue par l'étage atteint (caps : cadenas plutôt que « MAX »)
+		TerminalRow.add(t, id, title, lvl, top, fx, desc, [], Callable(), Callable(), lvl < top)
 		return
 	var price := Economy.upgrade_cost(id, lvl)
 	var frags := Economy.upgrade_fragments(id, lvl)

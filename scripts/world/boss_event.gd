@@ -12,6 +12,8 @@ extends Node
 ## malus affiché, et le bloc retombe une seconde après. La dernière pépite cassée, le bloc explose : « FÉLICITATIONS »
 ## en vert et blanc, puis « BOSS VAINCU » ; l'étage du dessus est débloqué (pas d'argent). Décompte écoulé : le bloc remonte, « je ne veux plus vous voir ici », et l'étage se reverrouille
 ## (GameState.kick) : on y remonte en payant, moins cher à chaque échec (balance.json : boss_retry).
+## Pendant le combat, le stockage personnel est hors service. Phase 2 : une pépite rouge à la fois (single), des
+## pépites dorées qui rendent du temps (gold, gold_time), et au -1 le bloc lâche des pépites en explosant (loot).
 
 const RED := Color(1.0, 0.12, 0.08)
 const ORANGE := Color(1.0, 0.48, 0.06)
@@ -28,6 +30,8 @@ const DRAIN := 0.6  # le malus s'écoule du décompte affiché (s)
 const CHEER := 3.6  # durée de « FÉLICITATIONS » (s)
 const KICK := 4.0  # « je ne veux plus vous voir ici » qui clignote, avant que l'ascenseur ne revienne (s)
 const FLASH := 5  # dernières secondes du décompte : elles clignotent et bipent
+const BONUS := 1.6  # « +N s » d'une pépite dorée, sous le décompte (s)
+const LOOT_SPEED := Vector2(3.0, 7.0)  # pépites lâchées à l'explosion
 
 enum Phase { WAIT, TITLE, FIGHT, EVENT, RETURN, CHEER, FAIL, DONE }
 
@@ -45,6 +49,8 @@ var lights: RoomLights  # bandeaux du plafond et balisage au sol
 var _tick := -1  # dernier pas de chenillard appliqué
 var _shown := ""  # dernier état de l'écran appliqué (texte et couleurs)
 var _second := -1
+var _bonus := 0.0  # « +N s » encore affiché (s)
+var _skipping := false  # console : battu dès la fin de l'événement en cours
 
 
 func _init(world: MineFloor) -> void:
@@ -108,6 +114,7 @@ func _process(delta: float) -> void:
 ## début, réapparaît BACK s après le retour d'un événement. Écoulé, le boss chasse le joueur.
 func _count(delta: float, odd: bool) -> void:
 	left = maxf(left - delta, 0.0)
+	_bonus -= delta
 	var drain := penalty * maxf(1.0 - t / DRAIN, 0.0) if phase == Phase.RETURN else 0.0
 	var shown := ceili(left + drain)
 	_screen(str(shown), SCREEN_RED, WHITE, odd and shown <= FLASH, _caption())
@@ -128,6 +135,8 @@ func _count(delta: float, odd: bool) -> void:
 func _caption() -> String:
 	if phase == Phase.RETURN:
 		return tr("BOSS_PENALTY") % int(penalty) if penalty > 0.0 else ""
+	if _bonus > 0.0:
+		return tr("BOSS_BONUS") % int(spec.gold_time)
 	if block == null or block.nubs.live.is_empty():
 		return ""
 	if block.nubs.live.size() > 1:
@@ -138,7 +147,10 @@ func _caption() -> String:
 func _drop() -> void:
 	block = BossBlock.new()
 	w.level.add_child(block)
+	block.nubs.single = bool(spec.single)
+	block.nubs.gold = int(spec.gold)
 	block.setup(w, int(spec.nubs), float(spec.size))
+	block.nubs.golden.connect(_on_golden)
 	block.landed.connect(func(): block.nubs.stage(stage))
 	block.nubs.cleared.connect(_on_cleared)
 	block.drop()
@@ -150,9 +162,7 @@ func _on_cleared() -> void:
 	if phase != Phase.FIGHT:
 		return
 	if stage >= 4 * int(spec.rounds) - 1:
-		block.explode()
-		_next(Phase.CHEER)
-		w.sfx.ui("boss_won")
+		_win()
 		return
 	w.sfx.ui("step", -12.0)
 	block.retreat()
@@ -167,8 +177,53 @@ func _on_cleared() -> void:
 	ev.ended.connect(_on_event)
 
 
+## Dernière pépite cassée (ou console) : le bloc explose, félicitations.
+func _win() -> void:
+	if is_instance_valid(block):
+		block.explode()
+		_loot()
+	_next(Phase.CHEER)
+	w.sfx.ui("boss_won")
+
+
+## Console : battu sur-le-champ ; pendant un événement, celui-ci est d'abord gagné (la fin de son déroulé) ; false
+## s'il n'y a pas de combat en cours.
+func skip() -> bool:
+	match phase:
+		Phase.TITLE, Phase.FIGHT, Phase.RETURN:
+			_win()
+		Phase.EVENT:
+			_skipping = true
+			w.events.skip()
+		_:
+			return false
+	return true
+
+
+## Pépite dorée cassée : du temps en plus, affiché un instant sous le décompte.
+func _on_golden() -> void:
+	if phase != Phase.FIGHT and phase != Phase.RETURN:
+		return
+	left += float(spec.gold_time)
+	_bonus = BONUS
+	w.sfx.ui("upgrade", -10.0)
+
+
+## Le bloc qui explose lâche ses pépites (loot), du minerai de l'étage, dans toute la salle.
+func _loot() -> void:
+	var center := block.global_position + Vector3.UP * float(spec.size) / 2.0
+	for k in int(spec.loot):
+		var m := Economy.roll_material(floor_num, w.rng)
+		var dir := Vector3(randf_range(-1, 1), randf_range(0.2, 1.0), randf_range(-1, 1)).normalized()
+		w.spawn_fragment(m, Economy.fragment_value(m, floor_num), center + dir * float(spec.size) * 0.3,
+			dir * randf_range(LOOT_SPEED.x, LOOT_SPEED.y))
+
+
 ## Fin de l'événement : raté, il coûte des secondes ; le décompte revient, et le bloc avec lui BACK s après.
 func _on_event(won: bool) -> void:
+	if _skipping:
+		_win()
+		return
 	penalty = 0.0 if won else float(spec.penalty)
 	left = maxf(left - penalty, 0.0)
 	_shown = ""  # l'événement a repeint l'écran
@@ -204,6 +259,7 @@ func _start() -> void:
 	phase = Phase.TITLE
 	t = 0.0
 	w.elevator.set_powered(false)
+	w.storage.set_powered(false)
 	w.music.boss = true  # un morceau de boss, au hasard, pendant le combat
 	lights = RoomLights.new(w)
 
@@ -230,6 +286,7 @@ func _end() -> void:
 	lights.paint(null)
 	w.board.leds(false)
 	w.elevator.set_powered(true)
+	w.storage.set_powered(true)
 	queue_free()
 
 

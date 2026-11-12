@@ -60,14 +60,15 @@ func _landed(cells: Array) -> void:
 func settle(i: int, body: Node3D) -> void:
 	var t := body.create_tween()
 	t.tween_property(body, "position:y", body.position.y - MineFloor.CELL, SETTLE).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.tween_callback(_settled.bind(i))
+	t.tween_callback(_settled.bind(i, int(body.get_meta("sub"))))
 
 
-func _settled(i: int) -> void:
+## Posé à la hauteur s de sa pile (0 : au sol) : les pépites de sa nouvelle place sont écrasées.
+func _settled(i: int, s: int) -> void:
 	var w := b.w
-	var c := b.cell_center(i)
+	var c := b.cell_center(i) + Vector3.UP * s * MineFloor.CELL
 	w.dust(w.level.to_global(c + Vector3.UP * 0.1), MineFloor.GREY)
-	crush(c + Vector3.UP * 0.5 * MineFloor.CELL, Vector3.ONE * 0.5 * MineFloor.CELL, [b.views[i][0]])
+	crush(c + Vector3.UP * 0.5 * MineFloor.CELL, Vector3.ONE * 0.5 * MineFloor.CELL, b.views[i].filter(func(v): return v != null))
 	_eject(c, MineFloor.CELL)
 	if w.player.global_position.distance_to(w.level.to_global(c)) < 4.0:
 		w.player.shake(0.2)

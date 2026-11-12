@@ -35,6 +35,8 @@ var _flicker := 0.0
 var collector: Collector
 var extractor: Extractor
 var board: Board  # grand écran de la salle (pas des voisines)
+var storage: StorageCollector  # collecteur de stockage de la salle, hors service pendant un boss
+var outdoors: Surface  # le 0, quand c'est l'étage construit
 var call_button: StaticBody3D  # bouton d'appel de la porte palière, éteint quand l'ascenseur est hors tension
 ## Lumières de la salle (bandeaux du plafond, balisage au sol) : RoomLights les colore (boss) ou les éteint (événement).
 var rig := {}
@@ -86,6 +88,7 @@ func _unhandled_input(e: InputEvent) -> void:
 ## Reconstruit le monde d'après la partie chargée (sauvegarde changée, effacée ou remise à zéro).
 func restart() -> void:
 	player.pick.refresh()
+	elevator.build_shaft()  # la phase a pu changer, et la hauteur de la gaine avec
 	build_level(GameState.floor_num)
 
 
@@ -179,6 +182,15 @@ func build_level(f: int, keep := false) -> void:
 			fr.deactivate()
 	level_floor = f
 	rig = {}
+	outdoors = null
+	if Economy.is_surface(f):  # le 0 : pas un étage de mine, on n'y arrive qu'en montant (keep)
+		level = Node3D.new()
+		level.position = Vector3(0, Shaft.floor_y(f), 0)
+		add_child(level)
+		outdoors = Surface.new(self)
+		level.add_child(outdoors)
+		outer_doors = []
+		return
 	var n := Economy.grid_size(f)
 	var r := room_half(n)
 	var boss := Economy.is_boss(f)
@@ -205,7 +217,7 @@ func build_level(f: int, keep := false) -> void:
 		# Arrivée par l'ascenseur (position non sauvegardée), dos au fond : l'étage au-dessus de la porte est en vue.
 		player.global_position = Vector3(0, level.position.y + 0.1, Elevator.CABIN_Z - Elevator.HALF.z + 0.58)
 		player.rotation = Vector3(0, PI, 0)
-		if GameState.intro and f == int(Economy.data.floor_min):
+		if GameState.intro and f == int(Economy.data.floor_min) and GameState.phase == 1:
 			level.add_child(Tutorial.new(self))  # nouvelle partie : montée depuis le -14, puis objectifs
 		else:
 			elevator.intro()
@@ -213,6 +225,8 @@ func build_level(f: int, keep := false) -> void:
 				level.add_child(Tutorial.new(self))  # tutoriel repris à son étape
 		player.cam.rotation = Vector3.ZERO
 		player.velocity = Vector3.ZERO
+	if GameState.comeback and not boss:
+		level.add_child(Comeback.new(self))  # tombé au fond de la phase suivante : « Déjà de retour ? »
 	if not boss:
 		blocks.drop(blocks.field.empty_cells())
 	if not keep:
@@ -252,6 +266,9 @@ func finish_ride() -> void:
 	for f in pool:
 		if f.active:
 			f.deactivate()
+	elevator.outer = outer_doors
+	if outdoors:  # le 0 : rien n'y est sauvegardé (Surface)
+		return
 	_after(4.0, func(): SaveShot.take(self))
 	GameState.floor_num = level_floor
 	GameState.leave_kicked()
@@ -259,7 +276,6 @@ func finish_ride() -> void:
 		GameState.max_floor = level_floor
 		GameState.objective_seen = false
 	GameState.save_game()
-	elevator.outer = outer_doors
 
 
 ## Appelle fn après sec secondes, sauf si l'étage a été reconstruit ou figé entre-temps.

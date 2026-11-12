@@ -41,6 +41,14 @@ func chance() -> float:
 	return p
 
 
+## Console : l'événement en cours est gagné sur-le-champ ; false s'il n'y en a pas.
+func skip() -> bool:
+	if not is_instance_valid(current) or current.phase > RoomEvent.Phase.PLAY:
+		return false
+	current.skip()
+	return true
+
+
 ## Lance l'événement kind (au hasard si vide, jamais le dernier joué) à la difficulté level ; renvoie ce qui l'en
 ## empêche (pour la console), ou "".
 func start(kind := "", level := 1) -> String:

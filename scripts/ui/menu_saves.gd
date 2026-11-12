@@ -111,7 +111,9 @@ static func _card(m: PauseMenu, row: HBoxContainer, i: int) -> void:
 	UiKit.label(money, UiKit.money(info.get("money", 0.0)), TEXT)
 	var top := int(info.get("max_floor", -13))
 	var at := int(info.get("floor", top))
-	UiKit.label(box, m.tr("FLOOR_N") % top + ("  (%d)" % at if at != top else ""), TEXT - 1, UiKit.DIM)
+	var phase := int(info.get("phase", 1))
+	var where: String = (m.tr("SAVE_PHASE") % phase if phase > 1 else "") + m.tr("FLOOR_N") % top
+	UiKit.label(box, where + ("  (%d)" % at if at != top else ""), TEXT - 1, UiKit.DIM)
 	_push(box)
 	PauseMenu.item(box, m.tr("CURRENT_GAME") if on else m.tr("PLAY"), _play.bind(m, i), TEXT + 1).disabled = on
 	var tools := HBoxContainer.new()

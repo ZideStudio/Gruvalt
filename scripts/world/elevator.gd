@@ -9,7 +9,8 @@ extends Node3D
 ## tension (set_powered) : noire, sourde aux boutons, porte palière éteinte.
 ## Objectif (prix de l'étage suivant, écrans : ElevatorCabin) : caché sur un nouvel étage tant que la porte ne s'est
 ## pas refermée derrière le joueur, et sur un étage de boss tant que celui-ci n'est pas battu. Nouvelle partie : la
-## cabine monte fermée depuis l'étage du dessous (lift, Tutorial).
+## cabine monte fermée depuis l'étage du dessous (lift, Tutorial). Au-dessus du dernier étage, le 0 (Surface) : la
+## porte y force, puis la cabine tombe au fond de la phase suivante (ElevatorCrash).
 
 const SPACING := 16.0  # distance verticale entre deux étages (au-dessus de MineFloor.ROOF)
 const SPEED := 1.0  # vitesse moyenne (m/s)
@@ -29,6 +30,7 @@ const BUTTON_OPEN_CHANCE := 0.99
 const HINTS := {"call": "CALL_ELEVATOR", "open": "OPEN_DOORS", "close": "CLOSE_DOORS", "alarm": "EMERGENCY_CALL"}
 
 var world: MineFloor
+var shaft: Node3D  # murs de la gaine, refaits quand la phase change (sa hauteur avec)
 var cabin := Node3D.new()
 var lamp := OmniLight3D.new()
 var purge: CabinPurge  # avale les pépites de la cabine avant chaque trajet
@@ -54,6 +56,7 @@ var _message := ""
 var _message_time := 0.0
 var _close_timer := 0.0
 var _orange := 0.0  # clignotement orange restant (s), lors d'une panne de porte
+var _red := 0.0  # clignotement rouge restant (s) : alarme du 0, chute
 var _from_y := 0.0
 var _target_y := 0.0
 var _ride_t := 0.0
@@ -65,18 +68,33 @@ var _shown_floor := 0
 
 func setup(w: MineFloor) -> void:
 	world = w
-	var top := Shaft.floor_y(int(Economy.data.last_floor)) + SPACING
-	var concrete := w.surface("wall", Color(0.28, 0.27, 0.26))
-	var back := CABIN_Z - HALF.z - 0.05  # face intérieure du fond de la gaine
-	var low := Shaft.gap(int(Economy.data.floor_min)) + 1.0  # un étage sous le premier : la montée d'une nouvelle partie
-	for s in [-1, 1]:
-		w.box(self, Vector3(0.25, top + low, -0.5 - back), Vector3(s * (SHAFT_X + 0.125), (top - low) / 2, (back - 0.5) / 2), concrete)
-	w.box(self, Vector3(SHAFT_X * 2 + 0.5, top + low, 0.25), Vector3(0, (top - low) / 2, back - 0.125), concrete)
+	build_shaft()
 	add_child(cabin)
 	ElevatorCabin.build(self, w)
 	purge = CabinPurge.new(self, w)
 	sound = ElevatorSound.new(self)
 	cabin.add_child(sound)
+
+
+## Murs de la gaine, d'un étage sous le premier (la montée d'une nouvelle partie) jusqu'au sol du 0.
+func build_shaft() -> void:
+	if shaft:
+		shaft.free()
+	shaft = Node3D.new()
+	add_child(shaft)
+	var w := world
+	var top := Shaft.floor_y(int(Economy.data.last_floor) + 1)
+	var concrete := w.surface("wall", Color(0.28, 0.27, 0.26))
+	var back := CABIN_Z - HALF.z - 0.05  # face intérieure du fond de la gaine
+	var low := Shaft.gap(int(Economy.data.floor_min)) + 1.0
+	for s in [-1, 1]:
+		w.box(shaft, Vector3(0.25, top + low, -0.5 - back), Vector3(s * (SHAFT_X + 0.125), (top - low) / 2, (back - 0.5) / 2), concrete)
+	w.box(shaft, Vector3(SHAFT_X * 2 + 0.5, top + low, 0.25), Vector3(0, (top - low) / 2, back - 0.125), concrete)
+
+
+## Alarme : la lumière clignote en rouge pendant sec secondes (0 : l'arrête).
+func alarm(sec: float) -> void:
+	_red = sec
 
 
 ## Place la cabine, portes fermées, à l'étage de hauteur y.
@@ -231,15 +249,20 @@ func press(k: String) -> void:
 		elif GameState.money < price:
 			_say(tr("INSUFFICIENT_FUNDS"))
 			world.sfx.ui("error", -6.0)
-		elif Economy.is_last_floor(top):  # l'objectif du dernier étage s'affiche, mais la démo s'arrête là
-			# TODO étage 0 : débloqué par le boss du -1, mais pas encore accessible ; ce ne sera pas un étage classique
-			# (à construire à part, hors de floors dans balance.json).
+		elif Economy.is_last_floor(top) and not Economy.has_phase(GameState.phase + 1):
+			# TODO phase 3 : le boss du -1 de la phase 2 donnera le kit de réparation de l'ascenseur ; le 0 mènera
+			# alors à la phase 3 au lieu de s'arrêter là.
 			_say(tr("DEMO_END"), 6.0)
 		else:
 			_ride(target, price)
 	else:
 		_say(tr("ACCESS_DENIED"))
 		world.sfx.ui("error", -6.0)
+
+
+## Console : trajet jusqu'à target, sans payer (même un étage pas encore atteint).
+func go(target: int) -> void:
+	_ride(target, 0.0)
 
 
 func _ride(target: int, price: float) -> void:
@@ -264,7 +287,8 @@ func _ride(target: int, price: float) -> void:
 	sound.ride()
 
 
-func _arrive() -> void:
+## sure : la porte s'ouvre à coup sûr (après la chute).
+func _arrive(sure := false) -> void:
 	moving = false
 	for shell in _shells.values():
 		shell.free()
@@ -273,7 +297,10 @@ func _arrive() -> void:
 		world.finish_ride()
 	_message_time = 0.0
 	riding = false
-	var chance := 1.0 if _rising else ARRIVAL_OPEN_CHANCE
+	if world.outdoors:  # le 0 : la porte force, puis la chute
+		world.outdoors.arrived()
+		return
+	var chance := 1.0 if _rising or sure else ARRIVAL_OPEN_CHANCE
 	_rising = false
 	get_tree().create_timer(BELL - ElevatorSound.EARLY, false).timeout.connect(_open_after_bell.bind(chance))
 
@@ -334,7 +361,11 @@ func _process(delta: float) -> void:
 		_orange -= delta
 		lamp.light_color = Color(1, 0.5, 0.1)
 		energy = 0.9 * float(int(_orange * 14) % 2)
-	lamp.light_energy = energy if powered and (light_on or _orange > 0.0) else glow
+	if _red > 0.0:
+		_red -= delta
+		lamp.light_color = Color(1, 0.08, 0.05)
+		energy = 1.1 * float(int(_red * 5) % 2)
+	lamp.light_energy = energy if powered and (light_on or _orange > 0.0 or _red > 0.0) else glow
 	fixture_mat.albedo_color = lamp.light_color.darkened(0.5)
 	fixture_mat.emission = lamp.light_color
 	fixture_mat.emission_energy_multiplier = lamp.light_energy * 2.5

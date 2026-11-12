@@ -152,6 +152,8 @@ static func apply(w: MineFloor) -> void:
 	env.adjustment_contrast = 1.15
 	env.adjustment_saturation = 1.1
 	env.adjustment_color_correction = _grade()
+	if is_instance_valid(w.outdoors):
+		w.outdoors.weather()  # au 0 : le ciel gris du dehors
 
 
 ## Vue cadrée sur un écran : sans les franges colorées (aberration) du post-traitement, gênantes pour lire.

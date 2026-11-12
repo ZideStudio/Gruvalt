@@ -2,7 +2,7 @@ class_name BoardAlert
 extends RefCounted
 ## Page d'alerte du grand écran (Board), pendant un boss ou un événement : un texte énorme en Rubik Pixels, centré sur
 ## tout l'écran, fond et texte aux couleurs de b.alert (BossEvent les alterne). Sous-titre facultatif, en Jersey, en
-## dessous. À la place du texte, des mots de couleurs différentes (événement « répète les mouvements »).
+## dessous. À la place du texte, des mots de couleurs différentes, ou des icônes (événement « répète les mouvements »).
 
 const SUB := 42  # taille du sous-titre
 
@@ -59,9 +59,11 @@ static func paint(b: Board) -> void:
 	UiKit.backed(b.alert_label, b.alert_label.get_theme_font_size("font_size"), b.alert.fg.darkened(0.45), b.alert.fg.darkened(0.85))
 
 
-## Mots colorés un à un ([texte, couleur]), sur une ligne (jusqu'à 5) ou deux ; reconstruits seulement s'ils changent.
+## Mots colorés un à un ([texte, couleur], ou [icône, couleur, true] : une Icon de ce nom), sur une ligne (jusqu'à 5)
+## ou deux ; reconstruits seulement s'ils changent.
 static func _words(b: Board, words: Array, room: Vector2) -> void:
 	var plain := PackedStringArray(words.map(func(wd): return wd[0]))
+	var icons: bool = not words.is_empty() and words[0].size() > 2
 	var rows := 1 if plain.size() <= 5 else 2
 	var per := ceili(plain.size() / float(rows))
 	var key := " ".join(plain)
@@ -73,6 +75,8 @@ static func _words(b: Board, words: Array, room: Vector2) -> void:
 		for r in rows:
 			lines.append(" ".join(plain.slice(r * per, (r + 1) * per)))
 		var px := fit("\n".join(lines), room)
+		if icons:  # des carrés : autant qu'il en tient par ligne, espaces compris
+			px = mini(floori(room.x / (per * 1.3)), floori(room.y / (rows * 1.05)))
 		b.alert_words.set_meta("size", px)
 		for r in rows:
 			var row := HBoxContainer.new()
@@ -80,6 +84,11 @@ static func _words(b: Board, words: Array, room: Vector2) -> void:
 			row.add_theme_constant_override("separation", roundi(px * 0.3))
 			b.alert_words.add_child(row)
 			for k in range(r * per, mini((r + 1) * per, plain.size())):
+				if icons:
+					var ic := Icon.new(plain[k])
+					ic.custom_minimum_size = Vector2.ONE * px
+					row.add_child(ic)
+					continue
 				var l := Label.new()
 				l.text = plain[k]
 				l.add_theme_font_override("font", UiKit.TITLE_FONT)
@@ -90,9 +99,14 @@ static func _words(b: Board, words: Array, room: Vector2) -> void:
 	for row in b.alert_words.get_children():
 		for l in row.get_children():
 			var c: Color = words[at][1]
+			at += 1
+			if l is Icon:
+				if l.color != c:
+					l.color = c
+					l.queue_redraw()
+				continue
 			l.add_theme_color_override("font_color", c)
 			UiKit.backed(l, size, c.darkened(0.45), c.darkened(0.85))
-			at += 1
 
 
 ## Plus grande taille de police (Rubik Pixels) où le texte tient dans la boîte room.

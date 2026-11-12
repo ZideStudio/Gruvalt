@@ -26,10 +26,10 @@ static func roof(f: int) -> float:
 	return MineFloor.ROOF + (BOSS_EXTRA if Economy.is_boss(f) else 0.0)
 
 
-## Étage dont le sol est le plus proche de la hauteur y.
+## Étage dont le sol est le plus proche de la hauteur y (le 0, la surface, compris).
 static func floor_at(y: float) -> int:
 	var best := int(Economy.data.floor_min)
-	for f in range(best, int(Economy.data.last_floor) + 1):
+	for f in range(best, int(Economy.data.last_floor) + 2):
 		if absf(floor_y(f) - y) < absf(floor_y(best) - y):
 			best = f
 	return best

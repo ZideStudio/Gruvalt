@@ -39,12 +39,15 @@ static func _blocks(w: MineFloor, n: int) -> void:
 	mm.mesh = w.cube(MineFloor.CELL)
 	var at: Array[Transform3D] = []
 	var top := Economy.top_cells(w.level_floor)
+	var high := Economy.high_cells(w.level_floor)
 	for i in n * n:
 		if w.rng.randf() < 0.75:
 			var cell := Vector3(i % n - (n - 1) / 2.0, 0.5, floorf(float(i) / n) - (n - 1) / 2.0) * MineFloor.CELL
 			at.append(Transform3D(Basis(), cell))
 			if i in top and w.rng.randf() < 0.75:
 				at.append(Transform3D(Basis(), cell + Vector3.UP * MineFloor.CELL))
+				if i in high and w.rng.randf() < 0.75:
+					at.append(Transform3D(Basis(), cell + Vector3.UP * MineFloor.CELL * 2.0))
 	mm.instance_count = at.size()
 	for i in at.size():
 		mm.set_instance_transform(i, at[i])

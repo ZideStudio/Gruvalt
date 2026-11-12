@@ -252,4 +252,6 @@ static func stations(w: MineFloor, r: float) -> Collector:
 	bin.rotation.y = -PI / 2 + 0.07
 	w.level.add_child(bin)
 	bin.setup(w)
+	if w.rival.is_empty():
+		w.storage = bin
 	return collector

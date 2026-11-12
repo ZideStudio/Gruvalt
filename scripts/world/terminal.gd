@@ -2,18 +2,20 @@ class_name Terminal
 extends StaticBody3D
 ## Terminal d'améliorations : écran cathodique bleu incliné vers l'arrière (ScreenUI), visé au réticule
 ## (clic ou E). Onglets (contenu : TerminalTabs) : gants, pioche, seau, aspirateur, inventaire (le sac à dos), machine
-## à sous, collecteur ; les cinq derniers se débloquent dans cet ordre en montant (balance.json, "unlocks"). On voit
+## à sous, collecteur, extracteur (phase 2) ; les six derniers se débloquent dans cet ordre en montant (balance.json,
+## "unlocks"). On voit
 ## les onglets ouverts et le prochain, grisé. Sous les onglets : le bloc d'état, puis une ligne par achat
 ## (TerminalRow) ; en bas, la description de ce que vise le réticule (ligne ou onglet). L'écran suit l'argent et les
 ## pépites en temps réel : un achat devient cliquable dès qu'on peut se l'offrir. Marche/arrêt : TerminalPower.
 
 const RES := Vector2i(320, 240)
 const SCREEN := Vector2(0.9, 0.675)
-const TAB_W := 40  # les sept onglets tiennent sur la largeur de l'écran, sans flèches
-const TABS := ["glove", "pickaxe", "bucket", "vacuum", "backpack", "slot", "collector"]
-const ICONS := {"glove": "glove", "pickaxe": "pickaxe", "bucket": "bucket", "vacuum": "vacuum", "backpack": "bag", "slot": "slot", "collector": "collector"}
+const TAB_W := 36  # les huit onglets tiennent sur la largeur de l'écran, sans flèches
+const TABS := ["glove", "pickaxe", "bucket", "vacuum", "backpack", "slot", "collector", "extractor"]
+const ICONS := {"glove": "glove", "pickaxe": "pickaxe", "bucket": "bucket", "vacuum": "vacuum", "backpack": "bag", "slot": "slot",
+	"collector": "collector", "extractor": "extractor"}
 const TAB_NAMES := {"glove": "GLOVES", "pickaxe": "PICKAXE", "bucket": "BUCKET", "vacuum": "VACUUM", "backpack": "BACKPACK",
-	"slot": "SLOT_MACHINE", "collector": "COLLECTOR"}
+	"slot": "SLOT_MACHINE", "collector": "COLLECTOR", "extractor": "EXTRACTOR"}
 ## Onglets qui affichent des pépites (inventaire, stockage, coûts en pépites) : reconstruits quand elles changent.
 const SHOWS_ITEMS := ["glove", "pickaxe", "bucket", "vacuum", "backpack", "slot"]
 
@@ -177,10 +179,12 @@ func _flush() -> void:
 		_tint(c)
 
 
-## Onglets affichés : ceux qui sont ouverts, plus le prochain à se débloquer (grisé).
+## Onglets affichés : ceux qui sont ouverts, plus le prochain à se débloquer (grisé), s'il est de cette phase.
 func _shown() -> Array[int]:
 	var out: Array[int] = []
 	for i in TABS.size():
+		if Economy.unlock_at(TABS[i])[0] > GameState.phase:
+			break
 		out.append(i)
 		if not GameState.available(TABS[i]):
 			break
@@ -212,7 +216,7 @@ func _refresh() -> void:
 		b.disabled = not open
 		b.modulate = Color(1, 1, 1, 1.0 if tab == i else 0.6) if open else Color(0.45, 0.45, 0.5)
 		row.add_child(b)
-		describe(b, tr(TAB_NAMES[TABS[i]]).to_upper() if open else tr("TAB_LOCKED") % int(Economy.data.unlocks[TABS[i]]))
+		describe(b, tr(TAB_NAMES[TABS[i]]).to_upper() if open else tr("TAB_LOCKED") % Economy.unlock_at(TABS[i])[1])
 	for c in content.get_children():
 		c.free()
 	_state = null

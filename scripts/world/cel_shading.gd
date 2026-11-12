@@ -50,8 +50,9 @@ void fragment() {
 """
 
 
-## Contours : quad plein écran, détail de niveau 1 (toujours affiché).
-static func outlines(w: MineFloor) -> void:
+## Contours : quad plein écran, détail de niveau 1 (toujours affiché) ; parent : un autre monde que celui du jeu
+## (le cratère vert du 0, rendu à part).
+static func outlines(w: MineFloor, parent: Node = null) -> void:
 	var sh := Shader.new()
 	sh.code = OUTLINE_SHADER
 	var mat := ShaderMaterial.new()
@@ -63,7 +64,7 @@ static func outlines(w: MineFloor) -> void:
 	mi.material_override = mat
 	mi.extra_cull_margin = 16384.0  # jamais écarté : sa position à l'écran ne dépend pas du nœud
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	w.add_child(mi)
+	(parent if parent else w).add_child(mi)
 	w.look.detail(mi, 1)
 
 

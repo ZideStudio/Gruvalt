@@ -1,35 +1,74 @@
 extends Node
 ## Autoload : valeurs d'équilibrage (data/balance.json) et formules pures. i = étage - floor_min.
+## La partie se joue en phases (trois prévues) : chacune remonte sa propre mine jusqu'au 0, la surface. La phase 1 est
+## à la racine du fichier ; une phase suivante (phases.<n>) en remplace les clés (étages, prix, boss) : data est la
+## vue de la phase en cours (set_phase), base le fichier entier.
 
+var base: Dictionary
 var data: Dictionary
+var phase := 1
 var _bosses: Array[int] = []  # étages de boss, du plus profond au plus haut (lus une fois : la gaine les demande souvent)
 
 
 func _init() -> void:
-	data = JSON.parse_string(FileAccess.get_file_as_string("res://data/balance.json"))
+	base = JSON.parse_string(FileAccess.get_file_as_string("res://data/balance.json"))
+	set_phase(1)
+
+
+## Passe aux réglages de la phase p (GameState.phase).
+func set_phase(p: int) -> void:
+	phase = p if has_phase(p) else 1
+	data = base.duplicate()
+	if phase > 1:
+		data.merge(base.phases[str(phase)], true)
+	_bosses.clear()
 	for k in data.floors:
 		if data.floors[k].get("boss", false):
 			_bosses.append(int(k))
 	_bosses.sort()
 
 
+func has_phase(p: int) -> bool:
+	return p == 1 or base.get("phases", {}).has(str(p))
+
+
+## Le 0 : la surface, au-dessus du dernier étage ; pas un étage de mine (Surface).
+func is_surface(f: int) -> bool:
+	return f > int(data.last_floor)
+
+
 func idx(f: int) -> int:
 	return f - int(data.floor_min)
 
 
-## Réglages de l'étage f (grille, couche du dessus, boss, minerais) ; au-delà du dernier, ceux du dernier.
+## Réglages de l'étage f (grille, couche du dessus, boss, minerais) ; au-delà du dernier (la surface), ceux du
+## dernier, sans boss.
 func floor_spec(f: int) -> Dictionary:
-	return data.floors.get(str(f), data.floors[str(int(data.last_floor))])
+	if data.floors.has(str(f)):
+		return data.floors[str(f)]
+	return data.floors[str(int(data.last_floor))].merged({"boss": false}, true)
 
 
 func grid_size(f: int) -> int:
 	return int(floor_spec(f).grid)
 
 
-## Cellules qui portent un second bloc par-dessus le premier. En entiers : le JSON donne des flottants, et `in`
-## ne confond pas 4 et 4.0.
+## Cellules qui portent un second bloc par-dessus le premier ("all" : toutes). En entiers : le JSON donne des
+## flottants, et `in` ne confond pas 4 et 4.0.
 func top_cells(f: int) -> Array:
-	return floor_spec(f).get("top", []).map(func(c): return int(c))
+	return _cells(f, "top")
+
+
+## Cellules qui portent un troisième bloc (parmi celles à deux).
+func high_cells(f: int) -> Array:
+	return _cells(f, "high")
+
+
+func _cells(f: int, key: String) -> Array:
+	var v = floor_spec(f).get(key, [])
+	if v is String:  # "all"
+		return range(grid_size(f) * grid_size(f))
+	return v.map(func(c): return int(c))
 
 
 func is_boss(f: int) -> bool:
@@ -43,9 +82,12 @@ func boss_floors() -> Array[int]:
 
 ## Boss de l'étage f : temps limite (s), pépites rouges par face, tours des quatre faces, côté du bloc (m), secondes
 ## perdues par événement raté, difficulté des événements ; events (facultatif) : ceux qu'il peut lancer.
+## gold : pépites dorées par face (du temps en plus, gold_time s chacune) ; loot : pépites lâchées à l'explosion, du
+## minerai de l'étage ; single (single_red de la phase) : une seule pépite rouge allumée à la fois.
 func boss(f: int) -> Dictionary:
 	var spec: Dictionary = data.bosses.get(str(f), data.bosses[str(boss_floors()[0])])  # à défaut, le premier boss
-	return spec.merged({"rounds": 1})
+	return spec.merged({"rounds": 1, "gold": 0, "loot": 0, "gold_time": data.get("gold_time", 0),
+		"single": data.get("single_red", false)})
 
 
 ## Difficulté des événements de l'étage f, de 1 à 3 (0 : pas d'événement).
@@ -67,15 +109,23 @@ func round_down(v: float) -> float:
 	return floorf(v / step) * step
 
 
-## Matériaux qu'on peut croiser jusqu'à l'étage f, dans l'ordre de balance.json (du plus commun au plus rare).
+## Matériaux qu'on peut croiser jusqu'à l'étage f de la phase en cours (ceux des phases passées compris), dans l'ordre
+## de balance.json (du plus commun au plus rare).
 func materials_until(f: int) -> Array:
 	var out := []
 	for m in data.materials:
-		for k in data.floors:
-			if int(k) <= f and floor_spec(int(k)).ores.has(m):
-				out.append(m)
-				break
+		if _met_before(m) or data.floors.keys().any(func(k): return int(k) <= f and data.floors[k].ores.has(m)):
+			out.append(m)
 	return out
+
+
+## Matériau présent dans une phase passée.
+func _met_before(m: String) -> bool:
+	for p in range(1, phase):
+		var floors: Dictionary = base.floors if p == 1 else base.phases[str(p)].floors
+		if floors.values().any(func(spec): return spec.ores.has(m)):
+			return true
+	return false
 
 
 func mat(m: String) -> Dictionary:
@@ -122,6 +172,61 @@ func upgrade(id: String) -> Dictionary:
 	return data.upgrades[id]
 
 
+## Phase et étage qui débloquent un onglet (unlocks : un étage de la phase 1, ou [phase, étage]) ; [1, floor_min] s'il
+## n'y en a pas.
+func unlock_at(id: String) -> Array:
+	var u = data.unlocks.get(id, int(base.floor_min))
+	return [int(u[0]), int(u[1])] if u is Array else [1, int(u)]
+
+
+## Niveau maximal d'une amélioration en phase p : celui de la phase 1, puis chaque palier (tiers) en ajoute un à
+## partir de la phase suivante.
+func upgrade_max(id: String, p: int) -> int:
+	var u := upgrade(id)
+	var top := int(u.max)
+	var tiers: Array = u.get("tiers", [])
+	for k in mini(tiers.size(), p - 1):
+		top = int(tiers[k].max)
+	return top
+
+
+## Niveau maximal d'une amélioration en phase p, étage top atteint : celui de la phase ; dans la phase où elle se
+## débloque, ses caps (étage atteint -> niveau maximal) le retiennent jusqu'au dernier.
+func upgrade_cap(id: String, p: int, top: int) -> int:
+	var most := upgrade_max(id, p)
+	var u := upgrade(id)
+	if not u.has("caps") or p > unlock_at(id)[0]:
+		return most
+	var reached := 0
+	for f in u.caps:
+		if top >= int(f):
+			reached = maxi(reached, int(u.caps[f]))
+	return mini(most, reached)
+
+
+## Prochain étage, au-dessus de top, qui relève le plafond d'une amélioration (caps) ; 0 s'il n'y en a plus.
+func next_cap(id: String, top: int) -> int:
+	var best := 0
+	for f in upgrade(id).get("caps", {}):
+		if int(f) > top and (best == 0 or int(f) < best):
+			best = int(f)
+	return best
+
+
+## Palier du niveau lvl : [ses réglages (prix, croissance, pépites), son premier niveau]. Chaque palier repart de son
+## propre prix : celui de la phase 2 suit l'argent de la phase 2, pas la croissance de la phase 1.
+func _tier(id: String, lvl: int) -> Array:
+	var u := upgrade(id)
+	var out := [u, 0]
+	var top := int(u.max)
+	for t in u.get("tiers", []):
+		if lvl < top:
+			break
+		out = [t, top]
+		top = int(t.max)
+	return out
+
+
 ## Valeur d'une stat améliorable au niveau donné : base + per × niveau.
 func upgrade_value(id: String, lvl: int) -> float:
 	return upgrade(id).base + upgrade(id).per * lvl
@@ -130,16 +235,18 @@ func upgrade_value(id: String, lvl: int) -> float:
 ## Prix entier, arrondi vers le bas comme l'affichage (UiKit.money tronque) : le prix affiché est celui
 ## payé (8 × 1,45² = 16,82 affiché 16 demandait 17). La marge absorbe l'erreur des flottants (28 899,999… → 28 900).
 func upgrade_cost(id: String, lvl: int) -> float:
-	return floorf(upgrade(id).cost * pow(upgrade(id).growth, lvl) + 0.001)
+	var t := _tier(id, lvl)
+	return floorf(t[0].cost * pow(t[0].growth, lvl - t[1]) + 0.001)
 
 
 ## Pépites du stockage personnel demandées par une amélioration au niveau donné ({matériau: nombre}) : multipliées
 ## par fragment_growth à chaque niveau.
 func upgrade_fragments(id: String, lvl: int) -> Dictionary:
-	var u := upgrade(id)
+	var t := _tier(id, lvl)
+	var u: Dictionary = t[0]
 	var out := {}
 	for m in u.get("fragments", {}):
-		out[m] = roundi(u.fragments[m] * pow(float(u.get("fragment_growth", 1.0)), lvl))
+		out[m] = roundi(u.fragments[m] * pow(float(u.get("fragment_growth", 1.0)), lvl - t[1]))
 	return out
 
 
