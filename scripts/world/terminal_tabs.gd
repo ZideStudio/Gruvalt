@@ -1,31 +1,47 @@
 class_name TerminalTabs
 extends RefCounted
-## Contenu des onglets du terminal (Terminal) : une ligne par information, un bouton par achat. Les pioches se
-## forgent, et tout s'achète ou se débloque, avec de l'argent et souvent des pépites prises dans le stockage personnel
-## (pas dans l'inventaire). Les gants et la pioche se débloquent d'abord : les gants seuls permettent déjà d'en
-## prendre deux à la fois ; la pioche débloquée ouvre ses améliorations.
+## Contenu des onglets du terminal (Terminal) : le titre, le bloc d'état (ce qu'aucun achat de l'onglet ne change),
+## puis une ligne par achat (TerminalRow) avec son effet chiffré, de la valeur actuelle à la suivante : la stat se lit
+## là où on l'améliore, jamais deux fois. Les pioches se forgent, et tout s'achète ou se débloque, avec de l'argent et
+## souvent des pépites prises dans le stockage personnel (pas dans l'inventaire). Les gants et la pioche se débloquent
+## d'abord : les gants seuls permettent déjà d'en prendre deux à la fois ; la pioche débloquée ouvre ses améliorations.
+
+## Picto de chaque achat (Icon).
+const PICTOS := {"grab": "glove", "grab_assist": "target", "pick": "pickaxe", "forge": "pickaxe", "swing": "speed",
+	"vacuum": "vacuum", "suction": "suction", "range": "range", "send": "throw", "backpack": "bag",
+	"backpack_size": "bag", "collector_size": "collector", "collector_power": "suction", "slot": "slot",
+	"slot_speed": "speed", "slot_bet": "bill", "slot_heat": "flame"}
+## Effet chiffré d'une amélioration : format de la valeur (ou cas à part, voir _fx) et unité (clé de langue, ou icône).
+const FX := {"grab": ["%d", "UNIT_NUGGETS"], "grab_assist": ["cm", "UNIT_CM"], "swing": ["rate", "UNIT_HITS_S"],
+	"suction": ["%.1f", "UNIT_M_S"], "range": ["%.1f", "UNIT_M"], "send": ["%d", "UNIT_PER_S"],
+	"backpack_size": ["%d", "UNIT_NUGGETS"], "collector_size": ["×%.1f", ""], "collector_power": ["reach", ""],
+	"slot_speed": ["×%.2f", ""], "slot_bet": ["money", "{bill}"], "slot_heat": ["%d", "UNIT_SPINS"]}
 
 
 static func build(t: Terminal, id: String) -> void:
 	match id:
 		"glove":
 			t.title(t.tr("GLOVES"))
-			t.line(t.tr("CARRY_IN_HAND") % int(GameState.value("grab")))
-			if GameState.level("grab") == 0:  # sans gants : une pépite à la fois
-				upgrade(t, "grab")
-				return
-			var assist := GameState.value("grab_assist")
-			t.line(t.tr("DETECTION_AIM") if assist <= 0.0 else t.tr("DETECTION_RADIUS") % roundi(assist * 100))
 			upgrade(t, "grab")
-			upgrade(t, "grab_assist")
+			if GameState.level("grab") > 0:  # sans gants : une pépite à la fois, rien d'autre
+				upgrade(t, "grab_assist")
 		"pickaxe":
 			_pickaxe(t)
 		"vacuum":
-			_vacuum(t)
+			t.title(t.tr("VACUUM").to_upper())
+			if not GameState.vacuum_unlocked():
+				upgrade(t, "vacuum")
+				return
+			t.state(t.tr("VACUUM_TANK") % int(Economy.data.vacuum_bag))
+			upgrade(t, "suction")
+			upgrade(t, "range")
+			upgrade(t, "send")
 		"backpack":
 			_backpack(t)
 		"collector":
-			_collector(t)
+			t.title(t.tr("COLLECTOR"))
+			upgrade(t, "collector_size")
+			upgrade(t, "collector_power")
 		_:
 			_slot(t)
 
@@ -35,81 +51,93 @@ static func _pickaxe(t: Terminal) -> void:
 	var hits := PackedStringArray()
 	for m in Economy.materials_until(GameState.max_floor):  # les minerais déjà croisés
 		hits.append("{ore:%s} %d" % [m, Economy.hits_needed(m, GameState.pickaxe)])
-	t.line(t.tr("HITS") + " " + "  ".join(hits))
-	t.line(t.tr("SWING_RATE") % (1.0 / t.world.player.swing_cooldown()))
+	t.state(t.tr("HITS") + " " + "  ".join(hits))
 	if GameState.level("pick") == 0:
 		upgrade(t, "pick")
 		return
-	var next := Economy.pickaxe(GameState.pickaxe + 1)
-	if next.is_empty():
-		t.line(t.tr("FORGE_BEST"))
-	else:
-		var frags: Dictionary = next.cost_fragments
-		t.button(t.tr("FORGE") % [t.tr(next.name).to_upper(), cost_text(next.cost_money, frags)], _forge.bind(t),
-			affordable.bind(next.cost_money, frags))
-		t.line(t.tr("ORES_FROM_STORAGE"))
-	upgrade(t, "swing")
 	if not GameState.available("vacuum"):
-		t.line(t.tr("VACUUM_UNLOCKS_FROM") % int(Economy.data.unlocks.vacuum))
+		t.state(t.tr("VACUUM_UNLOCKS_FROM") % int(Economy.data.unlocks.vacuum))
+	_forge_row(t)
+	upgrade(t, "swing")
 
 
-static func _vacuum(t: Terminal) -> void:
-	t.title(t.tr("VACUUM").to_upper())
-	if not GameState.vacuum_unlocked():
-		upgrade(t, "vacuum")
+## Forger la pioche suivante : l'effet se lit sur le dernier minerai croisé, le plus dur (coups par bloc).
+static func _forge_row(t: Terminal) -> void:
+	var tier := GameState.pickaxe
+	var tiers: int = Economy.data.pickaxes.size() - 1
+	var m: String = Economy.materials_until(GameState.max_floor).back()
+	var fx := "{ore:%s} %d" % [m, Economy.hits_needed(m, tier)]
+	var next := Economy.pickaxe(tier + 1)
+	if next.is_empty():
+		TerminalRow.add(t, "forge", t.tr(Economy.pickaxe(tier).name).to_upper(), tier, tiers,
+			fx + " " + t.tr("UNIT_HITS"), t.tr("FORGE_BEST"))
 		return
-	var rates := t.world.player.send_rates()
-	t.line(t.tr("SUCTION_RANGE") % [GameState.value("suction"), GameState.value("range")])
-	t.line(t.tr("THROW_RATE") % [rates.x, rates.y])
-	t.line(t.tr("VACUUM_TANK") % int(Economy.data.vacuum_bag))
-	upgrade(t, "suction")
-	upgrade(t, "range")
-	upgrade(t, "send")
+	fx += " → %d %s" % [Economy.hits_needed(m, tier + 1), t.tr("UNIT_HITS")]
+	var frags: Dictionary = next.cost_fragments
+	TerminalRow.add(t, "forge", t.tr("FORGE") % t.tr(next.name).to_upper(), tier, tiers, fx, t.tr("DESC_FORGE"),
+		cost(next.cost_money, frags), _forge.bind(t), affordable.bind(next.cost_money, frags))
 
 
 ## Le sac à dos, affiché « inventaire » : il s'ajoute à la réserve de l'aspirateur, qu'il faut avoir d'abord.
 static func _backpack(t: Terminal) -> void:
 	t.title(t.tr("BACKPACK").to_upper())
 	if not GameState.vacuum_unlocked():
-		t.line(t.tr("UNLOCK_VACUUM_FIRST"))
+		t.state(t.tr("UNLOCK_VACUUM_FIRST"))
 		return
 	if not GameState.backpack_unlocked():
-		t.line(t.tr("INVENTORY_BONUS") % int(GameState.value("backpack_size")))
-		upgrade(t, "backpack")
+		upgrade(t, "backpack", "+%d %s" % [int(GameState.value("backpack_size")), t.tr("UNIT_NUGGETS")])
 		return
-	t.line(t.tr("INVENTORY_COUNT") % [GameState.bag_count(), GameState.bag_capacity()])
+	t.state(t.tr("INVENTORY_COUNT") % [GameState.bag_count(), GameState.bag_capacity()])
 	upgrade(t, "backpack_size")
-
-
-static func _collector(t: Terminal) -> void:
-	t.title(t.tr("COLLECTOR"))
-	var power := GameState.value("collector_power")
-	var reach := t.tr("FRONT_OF_MOUTH") if power <= 0.0 else t.tr("WHOLE_ROOM") if power >= 1.0 \
-		else t.tr("PERCENT_OF_ROOM") % roundi(power * 100)
-	t.line(t.tr("MOUTH_SUCTION") % [GameState.value("collector_size"), reach])
-	upgrade(t, "collector_size")
-	upgrade(t, "collector_power")
 
 
 static func _slot(t: Terminal) -> void:
 	t.title(t.tr("SLOT_MACHINE"))
 	if GameState.level("slot") == 0:
-		t.line(t.tr("OUT_OF_ORDER"))
+		t.state(t.tr("OUT_OF_ORDER"))
 		upgrade(t, "slot")
 		return
-	t.line(t.tr("SLOT_SUMMARY") % [int(GameState.value("slot_bet")), int(GameState.value("slot_heat")),
-		roundi(Economy.data.slot.period / 60.0)])
+	t.state(t.tr("SLOT_PERIOD") % roundi(Economy.data.slot.period / 60.0))
 	upgrade(t, "slot_speed")
 	upgrade(t, "slot_bet")
 	upgrade(t, "slot_heat")
 
 
-## Coût d'un achat : argent, puis pépites du stockage personnel (déjà là / demandées).
-static func cost_text(money: float, frags: Dictionary) -> String:
-	var parts := PackedStringArray([UiKit.money(money) + " {bill}"])
+## Effet d'une amélioration au niveau lvl : sa valeur, puis « → » la suivante tant qu'il en reste ; l'unité à la fin.
+static func effect(t: Terminal, id: String, lvl: int) -> String:
+	if not FX.has(id):
+		return ""
+	var out := _fx(t, id, Economy.upgrade_value(id, lvl))
+	if lvl < int(Economy.upgrade(id).max):
+		out += " → " + _fx(t, id, Economy.upgrade_value(id, lvl + 1))
+	var unit: String = FX[id][1]
+	return out if unit.is_empty() else out + " " + (unit if unit.begins_with("{") else t.tr(unit))
+
+
+static func _fx(t: Terminal, id: String, v: float) -> String:
+	var f: String = FX[id][0]
+	match f:
+		"cm":  # détection : rayon autour du réticule
+			return t.tr("AIM_EXACT") if v <= 0.0 else str(roundi(v * 100))
+		"rate":  # cadence : coups par seconde
+			return "%.1f" % (v / Economy.data.swing_cooldown)
+		"reach":  # aspiration du collecteur : part de la salle
+			return t.tr("REACH_MOUTH") if v <= 0.0 else t.tr("REACH_ROOM") if v >= 1.0 else "%d %%" % roundi(v * 100)
+		"money":
+			return UiKit.money(v)
+		"%d":
+			return str(roundi(v))
+	return f % v
+
+
+## Coût d'un achat, part par part (Terminal.button) : argent, puis pépites du stockage personnel (déjà là /
+## demandées), chacune avec sa condition, pour ne rougir que ce qui manque.
+static func cost(money: float, frags: Dictionary) -> Array:
+	var parts := [[UiKit.money(money) + " {bill}", func() -> bool: return GameState.money >= money]]
 	for m in frags:
-		parts.append("%d/%d {ore:%s}" % [GameState.stored(m), int(frags[m]), m])
-	return " + ".join(parts)
+		var n := int(frags[m])
+		parts.append(["%d/%d {ore:%s}" % [GameState.stored(m), n, m], func() -> bool: return GameState.stored(m) >= n])
+	return parts
 
 
 static func affordable(money: float, frags: Dictionary) -> bool:
@@ -137,35 +165,39 @@ static func _forge(t: Terminal) -> void:
 	GameState.save_game()
 	t.world.sfx.ui("upgrade", -6.0)
 	t.world.player.refresh_pickaxe()
+	t.flash = "forge"
 	t._queue(2)
 
 
-## Achat d'une amélioration (ou d'un déblocage : max 1, ou le niveau 0 d'une amélioration qui a un nom "unlock").
-static func upgrade(t: Terminal, id: String) -> void:
+## Ligne d'une amélioration (ou d'un déblocage : max 1, ou le niveau 0 d'une amélioration qui a un nom "unlock") ;
+## fx remplace l'effet calculé.
+static func upgrade(t: Terminal, id: String, fx := "") -> void:
 	var u := Economy.upgrade(id)
 	var lvl := GameState.level(id)
-	var title := t.tr(u.name)
-	if lvl >= int(u.max):
-		t.line(t.tr("UPGRADE_MAX") % title.to_upper())
+	var top := int(u.max)
+	var unlocking := lvl == 0 and u.has("unlock")
+	var title := t.tr(u.unlock if unlocking else u.name).to_upper()
+	if fx.is_empty():
+		fx = effect(t, id, lvl)
+	var desc := t.tr("DESC_" + id.to_upper())
+	if lvl >= top:
+		TerminalRow.add(t, id, title, lvl, top, fx, desc)
 		return
-	var cost := Economy.upgrade_cost(id, lvl)
+	var price := Economy.upgrade_cost(id, lvl)
 	var frags := Economy.upgrade_fragments(id, lvl)
-	if lvl == 0 and u.has("unlock"):
-		title = t.tr(u.unlock)
-	elif int(u.max) > 1:
-		var from := int(u.get("from", 0))  # niveau affiché au départ (la taille du collecteur part de 1)
-		title = "%s %d/%d" % [title, lvl + from, int(u.max) + from]
-	t.button(t.tr("UPGRADE_COST") % [title.to_upper(), cost_text(cost, frags)], _buy.bind(t, id), affordable.bind(cost, frags))
+	TerminalRow.add(t, id, title, lvl, 0 if unlocking else top, fx, desc, cost(price, frags), _buy.bind(t, id),
+		affordable.bind(price, frags))
 
 
 static func _buy(t: Terminal, id: String) -> void:
 	var lvl := GameState.level(id)
-	var cost := Economy.upgrade_cost(id, lvl)
+	var price := Economy.upgrade_cost(id, lvl)
 	var frags := Economy.upgrade_fragments(id, lvl)
-	if not affordable(cost, frags):
+	if not affordable(price, frags):
 		return
 	GameState.upgrades[id] = lvl + 1
-	_pay(cost, frags)  # après le niveau : l'écran se reconstruit avec le nouveau
+	_pay(price, frags)  # après le niveau : l'écran se reconstruit avec le nouveau
 	GameState.save_game()
 	t.world.sfx.ui("upgrade", -6.0)
+	t.flash = id
 	t._queue(2)

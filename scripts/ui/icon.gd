@@ -1,7 +1,11 @@
 class_name Icon
 extends Control
 ## Icône dessinée en code, sans image : "glove", "bag", "pickaxe", "vacuum", "collector", "slot", "bill", "gear",
-## "power" (quitter), "crate" (stockage), "left" / "right" (flèches, de la couleur color) ou "cube" (de la couleur color). Dessinée pour une boîte de 34 px, mise à l'échelle de la taille du contrôle.
+## "power" (quitter), "crate" (stockage), "left" / "right" (flèches, de la couleur color) ou "cube" (de la couleur color) ;
+## pictos des achats du terminal : "target", "speed", "suction", "range", "throw", "flame". Dessinée pour une boîte de
+## 34 px, mise à l'échelle de la taille du contrôle.
+
+const AIR := Color(0.6, 0.85, 1)  # souffle des pictos de l'aspirateur
 
 var kind := "pickaxe"
 var color := Color.WHITE
@@ -111,7 +115,41 @@ func _draw() -> void:
 			_line([Vector2(-11, -9), Vector2(11, 11)], wood.darkened(0.25), 2.5)
 			for c in [Vector2(-13, -11), Vector2(10, -11), Vector2(-13, 10), Vector2(10, 10)]:
 				_rect(c.x, c.y, 3, 3, Color(0.25, 0.25, 0.27))
+		"target":  # détection : réticule
+			draw_arc(_o, 10 * _k, 0, TAU, 32, color, 2.5 * _k, true)
+			for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+				_line([d * 6, d * 15], color, 2.5)
+			draw_circle(_o, 2.2 * _k, Color(0.95, 0.68, 0.3))
+		"speed":  # cadence : double chevron
+			for x in [-8.0, 3.0]:
+				_line([Vector2(x - 4, -10), Vector2(x + 6, 0), Vector2(x - 4, 10)], color, 3.5)
+		"suction":  # pépites tirées vers la buse, à droite
+			_nozzle(1)
+			_rect(-16, -7, 5, 5, Color(0.76, 0.42, 0.22))
+			_rect(-14, 3, 4, 4, Color(0.66, 0.69, 0.72))
+			_line([Vector2(-7, -5), Vector2(-2, 0), Vector2(-7, 5)], AIR, 2.5)
+		"throw":  # pépites chassées hors de la buse, à gauche
+			_nozzle(-1)
+			_line([Vector2(-1, -5), Vector2(4, 0), Vector2(-1, 5)], AIR, 2.5)
+			_rect(9, -7, 5, 5, Color(0.76, 0.42, 0.22))
+			_rect(11, 3, 4, 4, Color(0.66, 0.69, 0.72))
+		"range":  # buse à gauche, ondes de plus en plus loin
+			_nozzle(-1)
+			for k in 3:
+				draw_arc(_o + Vector2(-6, 0) * _k, (8 + k * 6) * _k, -0.75, 0.75, 12, Color(AIR, 1.0 - k * 0.25), 2.2 * _k, true)
+		"flame":  # surchauffe
+			_poly([Vector2(0, -15), Vector2(6, -5), Vector2(10, 4), Vector2(6, 12), Vector2(-6, 12), Vector2(-10, 4), Vector2(-5, -3)], Color(0.95, 0.4, 0.1))
+			_poly([Vector2(0, -3), Vector2(4, 4), Vector2(3, 11), Vector2(-3, 11), Vector2(-4, 4)], Color(1, 0.85, 0.3))
 		"left":
 			_poly([Vector2(5, -9), Vector2(5, 9), Vector2(-6, 0)], color)
 		"right":
 			_poly([Vector2(-5, -9), Vector2(-5, 9), Vector2(6, 0)], color)
+
+
+## Buse évasée de l'aspirateur, ouverte vers le centre ; side : 1 à droite, -1 à gauche.
+func _nozzle(side: int) -> void:
+	var metal := Color(0.72, 0.75, 0.78)
+	var pts := []
+	for v in [Vector2(5, -9), Vector2(10, -3), Vector2(16, -3), Vector2(16, 3), Vector2(10, 3), Vector2(5, 9)]:
+		pts.append(Vector2(v.x * side, v.y))
+	_poly(pts, metal)

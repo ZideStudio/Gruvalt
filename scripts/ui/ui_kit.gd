@@ -111,3 +111,41 @@ static func rule(parent: Control) -> void:
 	r.color = Color(1, 1, 1, 0.08)
 	r.custom_minimum_size.y = 1
 	parent.add_child(r)
+
+
+## Texte et icônes en une rangée : « {bill} » devient le billet, « {ore:m} » une pépite du matériau m (cube à sa
+## couleur), de px pixels. Rien n'y capte la souris : le bouton qui la porte reste cliquable.
+static func rich(parent: Control, text: String, px: int) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 3)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(row)
+	var rest := text
+	while true:
+		var i := rest.find("{")
+		var j := rest.find("}", maxi(i, 0))
+		if i < 0 or j < 0:
+			break
+		_rich_text(row, rest.left(i))
+		var token := rest.substr(i + 1, j - i - 1)
+		if token == "bill":
+			_rich_icon(row, "bill", px)
+		elif token.begins_with("ore:"):
+			_rich_icon(row, "cube", px, Economy.color(token.substr(4)))
+		rest = rest.substr(j + 1)
+	_rich_text(row, rest)
+	return row
+
+
+static func _rich_text(row: HBoxContainer, text: String) -> void:
+	if not text.is_empty():
+		var l := Label.new()
+		l.text = text
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(l)
+
+
+static func _rich_icon(row: HBoxContainer, kind: String, px: int, c := Color.WHITE) -> void:
+	var i := icon(row, kind, px, c)
+	i.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	i.size_flags_vertical = Control.SIZE_SHRINK_CENTER

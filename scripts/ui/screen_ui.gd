@@ -175,6 +175,11 @@ func hovering_clickable() -> bool:
 	return _button() != null
 
 
+## Point visé sur l'écran, en pixels du SubViewport ; (-1, -1) hors de l'écran.
+func cursor() -> Vector2:
+	return _uv * Vector2(vp.size) if _inside() else Vector2(-1, -1)
+
+
 func _button() -> BaseButton:
 	if not _inside():
 		return null
