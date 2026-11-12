@@ -23,6 +23,7 @@ var money := 0.0:
 	set(v):
 		money = v
 		money_changed.emit()
+var online := false  # partie en réseau (à venir) : le menu n'y met pas la partie en pause
 var phase := 1  # phase de la partie (Economy.set_phase) : chacune remonte sa propre mine jusqu'au 0
 var comeback := false  # arrivée de la phase 2 au fond : le grand écran dit « Déjà de retour ? » (Comeback)
 var floor_num := -13

@@ -107,6 +107,12 @@ func _process(delta: float) -> void:
 			_queue()
 
 
+## Partie en pause : on garde les morceaux en cours (fondus compris), sans rien enchaîner.
+func hold(on: bool) -> void:
+	for c in get_children():
+		c.process_mode = Node.PROCESS_MODE_ALWAYS if on else Node.PROCESS_MODE_INHERIT
+
+
 ## Silence pendant sec secondes (jingle de fin d'un événement).
 func hush(sec: float) -> void:
 	_quiet = sec

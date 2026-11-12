@@ -16,6 +16,7 @@ var _last := ""  # dernière commande validée
 
 func _ready() -> void:
 	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS  # utilisable depuis le menu, partie en pause
 	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	panel.visible = false
 	add_child(panel)

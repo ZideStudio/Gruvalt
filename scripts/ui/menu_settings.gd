@@ -101,6 +101,7 @@ static func build(m: PauseMenu, parent: Control) -> void:
 			_row(rows, m.tr("MASTER_VOLUME"), _slider(m, "volume", VOLUME, "%d%%", 100.0))
 			_row(rows, m.tr("MUSIC_VOLUME"), _slider(m, "music", VOLUME, "%d%%", 100.0))
 			_row(rows, m.tr("BACKGROUND_AUDIO"), _toggle(m, "background_audio"))
+			_row(rows, m.tr("PAUSE_MUSIC"), _toggle(m, "pause_music"))
 		"CONTROLS":
 			var uses := {}  # code -> nombre d'actions qui l'utilisent
 			for action in ACTIONS:

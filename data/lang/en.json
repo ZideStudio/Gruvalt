@@ -219,6 +219,7 @@
 	"CHROMATIC_ABERRATION": "Chromatic aberration",
 	"MUSIC_VOLUME": "Music",
 	"BACKGROUND_AUDIO": "Play sound in background",
+	"PAUSE_MUSIC": "Keep music playing when paused",
 	"DISCORD": "Discord integration",
 	"TAB_LOCKED": "UNLOCKS FROM FLOOR %d",
 	"MAXED": "MAX",

@@ -1,6 +1,7 @@
 class_name PauseMenu
 extends CanvasLayer
-## Menu d'Échap, par-dessus le jeu qui continue de tourner : fond flouté et assombri qui apparaît en fondu, textes
+## Menu d'Échap, par-dessus le jeu, mis en pause en solo (pas en réseau : `GameState.online`) ; la musique en cours
+## continue selon le paramètre `pause_music` : fond flouté et assombri qui apparaît en fondu, textes
 ## cliquables (survol : couleur, léger grossissement, son), cernés de noir pour rester lisibles si le fond est clair ;
 ## une option bloquée est assombrie. Pages : menu (Jouer, sauvegardes, multijoueur à venir, paramètres,
 ## quitter), Sauvegardes (MenuSaves), Paramètres (MenuSettings). Au lancement, la partie reste en pause derrière le
@@ -50,6 +51,7 @@ var _mat := ShaderMaterial.new()
 var _root := Control.new()
 var _fade: Tween
 var _amount := 0.0  # flou et opacité du menu, de 0 à 1
+var _paused := false  # partie mise en pause par le menu
 
 
 func _ready() -> void:
@@ -68,18 +70,20 @@ func _ready() -> void:
 	add_child(_root)
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	Settings.changed.connect(func():
+		if _paused:
+			_hold_music()
 		if is_open and not sliding:
 			_go(page))
 
 
-## hold : la partie se met en pause jusqu'à la fermeture (lancement du jeu).
+## hold : pause même en réseau, jusqu'à la fermeture (lancement du jeu).
 func open(hold := false) -> void:
 	if is_open:
 		return
 	is_open = true
 	holding = hold
-	if hold:
-		get_tree().paused = true
+	if hold or not GameState.online:  # en réseau, la partie continue derrière le menu
+		_pause(true)
 	world.player.menu_open = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	listening = ""
@@ -97,14 +101,27 @@ func close() -> void:
 	listening = ""
 	renaming = 0
 	confirm = 0
-	if holding:
-		holding = false
-		get_tree().paused = false
+	holding = false
+	if _paused:
+		_pause(false)
 	world.player.menu_open = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_fade_to(0.0).tween_callback(func():
 		if not is_open:
 			visible = false)
+
+
+func _pause(on: bool) -> void:
+	_paused = on
+	get_tree().paused = on
+	_hold_music()
+
+
+## Musique en cours (salle, boss, événement, ascenseur) gardée pendant la pause, selon le paramètre.
+func _hold_music() -> void:
+	var keep: bool = _paused and Settings.get_value("pause_music")
+	world.music.hold(keep)
+	world.elevator.sound.hold(keep)
 
 
 func _fade_to(v: float) -> Tween:

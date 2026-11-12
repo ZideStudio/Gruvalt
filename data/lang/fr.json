@@ -219,6 +219,7 @@
 	"CHROMATIC_ABERRATION": "Aberration chromatique",
 	"MUSIC_VOLUME": "Musique",
 	"BACKGROUND_AUDIO": "Jouer le son en arrière-plan",
+	"PAUSE_MUSIC": "Garder la musique en pause",
 	"DISCORD": "Intégration Discord",
 	"TAB_LOCKED": "DÉBLOCABLE À PARTIR DU %d",
 	"MAXED": "MAX",

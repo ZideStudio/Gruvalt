@@ -29,6 +29,11 @@ func _ready() -> void:
 	add_child(_music)
 
 
+## Partie en pause : la musique d'attente continue (rien ici ne tourne en process).
+func hold(on: bool) -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS if on else Node.PROCESS_MODE_INHERIT
+
+
 func _db() -> float:
 	return linear_to_db(maxf(float(Settings.get_value("music")), 0.001)) - 8.0
 

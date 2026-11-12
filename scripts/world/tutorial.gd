@@ -223,7 +223,7 @@ func _on_happened(what: String) -> void:
 		w.board.show_alert(tr("TUTO_NOT_HERE"), BossEvent.SCREEN_RED, Color.WHITE)  # comme l'alerte du boss
 		w.sfx.ui("error")
 		BoardAlert.pulse(w.board)
-		get_tree().create_timer(WARN).timeout.connect(_back_to_feed)
+		get_tree().create_timer(WARN, false).timeout.connect(_back_to_feed)
 
 
 ## Après l'avertissement : retour à la vidéo de l'étape (sauf si le tutoriel a avancé jusqu'à la fin entre-temps).
