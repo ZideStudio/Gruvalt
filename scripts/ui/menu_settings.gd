@@ -78,6 +78,7 @@ static func build(m: PauseMenu, parent: Control) -> void:
 			_row(rows, m.tr("SCROLL_TOOLS"), _toggle(m, "scroll_tools"))
 			_row(rows, m.tr("FIELD_OF_VIEW"), _stepper("fov", 5, 60, 100, "%d°"))
 			_row(rows, m.tr("AUTOSAVE"), _slider(m, "autosave", AUTOSAVE, m.tr("MINUTES")))
+			_row(rows, m.tr("DISCORD"), _toggle(m, "discord"))
 		"INTERFACE":
 			_row(rows, m.tr("CROSSHAIR"), _toggle(m, "crosshair"))
 			_row(rows, m.tr("HINTS"), _toggle(m, "hints"))

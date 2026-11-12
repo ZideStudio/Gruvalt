@@ -3,7 +3,8 @@ extends Node
 ## Godot n'ouvre ni les sockets Unix ni les tubes nommés (FileAccess refuse ce qui n'est pas un fichier
 ## régulier) : un relais passe nos octets par ses stdin/stdout. Windows : PowerShell (NamedPipeClientStream).
 ## macOS/Linux : `nc -U`, puis `exec cat` avale nos écritures s'il meurt (pas de SIGPIPE).
-## Tout l'échange tourne dans un fil : les lectures bloquent.
+## Tout l'échange tourne dans un fil : les lectures bloquent. Seulement si le paramètre `discord` est activé
+## (désactivé par défaut) : il est relu à chaque relevé, le fil se lance ou s'arrête aussitôt.
 
 const APP_ID := "1567501452665167892"
 const POLL := 2.0  ## s entre deux relevés ; Discord limite à 5 mises à jour par 20 s
@@ -37,8 +38,6 @@ func _ready() -> void:
 		set_process(false)
 		return
 	_start = int(Time.get_unix_time_from_system())
-	_thread = Thread.new()
-	_thread.start(_run)
 
 
 func _process(delta: float) -> void:
@@ -46,6 +45,11 @@ func _process(delta: float) -> void:
 	if _timer > 0.0:
 		return
 	_timer = POLL
+	var on: bool = Settings.get_value("discord")
+	if on != (_thread != null):
+		_enable(on)
+	if not on:
+		return
 	var details := tr("PRESENCE_FLOOR") % [GameState.floor_num, 0, 0]
 	var state := tr("PRESENCE_VERSION") % str(ProjectSettings.get_setting("application/config/version"))
 	if details + state == _last:
@@ -60,12 +64,23 @@ func _process(delta: float) -> void:
 
 
 func _exit_tree() -> void:
-	if _thread == null:
+	if _thread != null:
+		_enable(false)
+
+
+## Couper ferme la connexion : Discord efface la présence de lui-même.
+func _enable(on: bool) -> void:
+	if on:
+		_quit = false
+		_last = ""  # renvoie l'activité à la reprise
+		_thread = Thread.new()
+		_thread.start(_run)
 		return
 	_quit = true
 	_sem.post()
 	_kill_relay()  # débloque une lecture en cours
 	_thread.wait_to_finish()
+	_thread = null
 
 
 func _run() -> void:

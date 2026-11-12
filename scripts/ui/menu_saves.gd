@@ -4,7 +4,7 @@ extends RefCounted
 ## pleine (ou que la suivante sert déjà), chevron gauche hors de la première. Chaque emplacement montre la vignette
 ## de son étage (SaveShot), son nom (la date de création, renommable au clavier), son argent et son étage le plus
 ## haut (entre parenthèses, celui où l'on s'est arrêté s'il diffère). Jouer charge l'emplacement et rend la main au
-## jeu ; Supprimer demande confirmation.
+## jeu ; Supprimer demande confirmation. « Retour » en bas à gauche.
 
 const NAME_MAX := 24
 const PER_PAGE := 3
@@ -18,11 +18,7 @@ static func build(m: PauseMenu, parent: Control) -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
 	parent.add_child(column)
-	var top := HBoxContainer.new()
-	column.add_child(top)
-	UiKit.title(top, m.tr("SAVES"), 26)
-	UiKit.spacer(top)
-	PauseMenu.item(top, m.tr("BACK"), m._go.bind("menu"))
+	UiKit.title(column, m.tr("SAVES"), 26)
 	var push := Control.new()
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(push)
@@ -48,6 +44,7 @@ static func build(m: PauseMenu, parent: Control) -> void:
 	var push2 := Control.new()
 	push2.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(push2)
+	PauseMenu.item(column, m.tr("BACK"), m._go.bind("menu"), MenuSettings.TAB)  # en bas à gauche, comme partout
 
 
 ## Triangle qui tourne la page ; absent, sa place reste réservée (les cartes ne bougent pas).

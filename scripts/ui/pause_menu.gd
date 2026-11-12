@@ -2,13 +2,18 @@ class_name PauseMenu
 extends CanvasLayer
 ## Menu d'Échap, par-dessus le jeu qui continue de tourner : fond flouté et assombri qui apparaît en fondu, textes
 ## cliquables (survol : couleur, léger grossissement, son), cernés de noir pour rester lisibles si le fond est clair ;
-## une option bloquée est assombrie. Pages : menu (Jouer, multijoueur et difficulté à venir, sauvegardes, paramètres,
+## une option bloquée est assombrie. Pages : menu (Jouer, sauvegardes, multijoueur à venir, paramètres,
 ## quitter), Sauvegardes (MenuSaves), Paramètres (MenuSettings). Au lancement, la partie reste en pause derrière le
 ## menu tant qu'on ne l'a pas quitté (la montée de l'ascenseur ne se joue pas sans le joueur).
 
 const FADE := 0.25
 const HOVER_SCALE := 1.06
 const OFF := Color(0.36, 0.37, 0.39)  # option bloquée
+const PLAY := Color(1.0, 0.84, 0.42)  # doré
+const PLAY_HOVER := Color(1.0, 0.93, 0.66)
+const PLAY_SHADOW := Color(0.72, 0.46, 0.08, 0.9)
+const QUIT := Color(0.95, 0.6, 0.56)  # légèrement rouge
+const QUIT_HOVER := Color(1.0, 0.4, 0.34)
 const BLUR_SHADER := """
 shader_type canvas_item;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
@@ -195,19 +200,18 @@ func _show(p: String) -> void:
 
 func _main(parent: Control) -> void:
 	var column := VBoxContainer.new()
-	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 0)
 	parent.add_child(column)
+	column.add_child(_push())
 	UiKit.title(column, "GRUVALT", 52)
 	UiKit.label(column, tr("CLOSED_ALPHA_DEMO") + "  ·  Zide Studio", 13, UiKit.DIM)
 	column.add_child(_gap(18))
-	item(column, tr("PLAY"), close, 22)
-	for soon in ["DIFFICULTY", "MULTIPLAYER"]:
-		item(column, tr(soon) + "  ·  " + tr("COMING_SOON"), Callable(), 22).disabled = true
+	_shadow(_tint(item(column, tr("PLAY"), close, 22), PLAY, PLAY_HOVER), PLAY_SHADOW, 22)
 	item(column, tr("SAVES"), _go_saves, 22)
+	item(column, tr("MULTIPLAYER") + "  ·  " + tr("COMING_SOON"), Callable(), 22).disabled = true
 	item(column, tr("SETTINGS"), _go.bind("settings"), 22)
-	column.add_child(_gap(10))
-	item(column, tr("QUIT"), _quit, 22)
+	column.add_child(_push())
+	_tint(item(column, tr("QUIT"), _quit, 22), QUIT, QUIT_HOVER)  # tout en bas, à l'écart
 
 
 func _quit() -> void:
@@ -220,6 +224,33 @@ static func _gap(h: float) -> Control:
 	c.custom_minimum_size.y = h
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return c
+
+
+## Vide qui prend toute la hauteur libre.
+static func _push() -> Control:
+	var c := _gap(0)
+	c.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	return c
+
+
+## Couleur propre à un texte cliquable, au repos et au survol.
+static func _tint(b: Button, c: Color, hover: Color) -> Button:
+	b.add_theme_color_override("font_color", c)
+	for s in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(s, hover)
+	return b
+
+
+## Ombre portée colorée : le même texte, décalé, derrière le bouton (enfant : elle grossit avec lui au survol).
+static func _shadow(b: Button, c: Color, font: int) -> void:
+	var s := Label.new()
+	s.text = b.text
+	s.show_behind_parent = true
+	s.position = Vector2(2, 3)
+	s.add_theme_font_size_override("font_size", UiKit.size(font))
+	s.add_theme_color_override("font_color", c)
+	s.add_theme_color_override("font_outline_color", c)
+	b.add_child(s)
 
 
 ## Texte cliquable (sans fond ni cadre) ; parent nul : à placer soi-même. La zone cliquable s'arrête au texte.
