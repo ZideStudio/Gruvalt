@@ -75,8 +75,9 @@ func _allowed(id: String) -> bool:
 	return true
 
 
-## Son placé dans le monde ; db : volume, pitch : écart de hauteur tiré au hasard (± fraction).
-func at(id: String, pos: Vector3, db := 0.0, pitch := 0.0) -> void:
+## Son placé dans le monde ; db : volume, pitch : écart de hauteur tiré au hasard (± fraction), start : départ dans
+## le fichier (s).
+func at(id: String, pos: Vector3, db := 0.0, pitch := 0.0, start := 0.0) -> void:
 	if _mute or not _allowed(id):
 		return
 	var p := _players[_next]  # tous occupés : le plus ancien cède sa place
@@ -89,7 +90,7 @@ func at(id: String, pos: Vector3, db := 0.0, pitch := 0.0) -> void:
 	p.global_position = pos
 	p.volume_db = db
 	p.pitch_scale = 1.0 + randf_range(-pitch, pitch)
-	p.play()
+	p.play(start)
 
 
 ## Son d'interface, sans position.

@@ -7,6 +7,16 @@ extends Control
 const TILT := -0.7  # inclinaison du manche (rad) : bas à droite, haut à gauche
 const SIZE := 1.3  # échelle du dessin
 const TIP := Vector2(-12.5, 7)  # pointe du bec, dans le dessin manche droit
+## Pièces du dessin, manche droit, centre du fer en (0, 0), y vers le bas ; reprises en 3D par Pickaxe.
+const HANDLE := Rect2(-1.5, 0, 3, 23)  # manche
+const HILT := Rect2(-1.8, 16, 3.6, 7)  # poignée
+const EYE := Rect2(-2.5, -3.5, 5, 7)  # œil (collier), autour du haut du manche
+## Fer : du talon par le dessus jusqu'à la pointe (TIP), puis le dessous en revenant. Dessus et dessous ont autant de
+## points : Pickaxe les prend deux à deux pour trancher le fer.
+const HEAD := [Vector2(4, -2.5), Vector2(-5, -2.5), Vector2(-8.5, -1), Vector2(-11, 2), TIP, Vector2(-10, 3.5),
+	Vector2(-7, 1.8), Vector2(-4, 2), Vector2(4, 2)]
+const HILT_SHADE := 0.35  # poignée plus sombre que le manche
+const EYE_SHADE := 0.3  # œil plus sombre que le fer
 const GRIP := Vector2(0, 21)  # la main, pivot du geste
 const CENTER := Vector2(-0.89, 8.08)  # milieu du dessin une fois penché (icône)
 const RAISE := 0.5  # tête levée avant la frappe (rad)
@@ -93,11 +103,10 @@ func _draw() -> void:
 ## plat et perpendiculaire au manche, bec recourbé à gauche, simple talon à droite ; pièces cernées de noir.
 static func draw_pickaxe(ci: CanvasItem, xf: Transform2D, head: Color) -> void:
 	ci.draw_set_transform_matrix(xf)
-	_box(ci, -1.5, 0, 3, 23, WOOD)
-	_box(ci, -1.8, 16, 3.6, 7, WOOD.darkened(0.35))  # poignée
-	_part(ci, [Vector2(4, -2.5), Vector2(-5, -2.5), Vector2(-8.5, -1), Vector2(-11, 2), TIP, Vector2(-10, 3.5),
-		Vector2(-7, 1.8), Vector2(-4, 2), Vector2(4, 2)], head)
-	_box(ci, -2.5, -3.5, 5, 7, head.darkened(0.3))  # collier
+	_box(ci, HANDLE, WOOD)
+	_box(ci, HILT, WOOD.darkened(HILT_SHADE))
+	_part(ci, HEAD, head)
+	_box(ci, EYE, head.darkened(EYE_SHADE))
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -108,5 +117,5 @@ static func _part(ci: CanvasItem, points: Array, c: Color) -> void:
 	ci.draw_polyline(p, Color.BLACK, 1.0, true)
 
 
-static func _box(ci: CanvasItem, x: float, y: float, w: float, h: float, c: Color) -> void:
-	_part(ci, [Vector2(x, y), Vector2(x + w, y), Vector2(x + w, y + h), Vector2(x, y + h)], c)
+static func _box(ci: CanvasItem, r: Rect2, c: Color) -> void:
+	_part(ci, [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)], c)

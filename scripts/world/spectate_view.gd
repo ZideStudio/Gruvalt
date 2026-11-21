@@ -217,13 +217,14 @@ func _build(floor_num: int) -> void:
 	w.outer_doors = doors
 
 
-## Outils tenus, aux places et inclinaisons de la vue joueur (Pickaxe, Bucket, VacuumGun), en formes simples.
+## Outils tenus, aux places et inclinaisons de la vue joueur (Pickaxe, Bucket, VacuumGun) : la pioche comme la nôtre,
+## tête d'acier (sa forge n'est pas transmise), les autres en formes simples.
 func _view_tools() -> void:
-	var steel := w.material(Color(0.55, 0.56, 0.6))
+	var grey := Color(0.55, 0.56, 0.6)
+	var steel := w.material(grey)
 	var pick := Node3D.new()
 	pick.position = Pickaxe.AT
-	_box(pick, Vector3(0.04, 0.5, 0.04), Vector3(0, 0.15, 0), w.material(Color(0.35, 0.24, 0.13)))  # manche
-	_box(pick, Vector3(0.05, 0.06, 0.4), Vector3(0, 0.38, -0.08), steel)  # fer
+	pick.add_child(Pickaxe.model(w, grey))
 	var bucket := Node3D.new()
 	bucket.scale = Vector3.ONE * Bucket.SIZE
 	var cyl := CylinderMesh.new()
@@ -238,14 +239,6 @@ func _view_tools() -> void:
 	for t in [[Player.Tool.PICKAXE, pick], [Player.Tool.BUCKET, bucket], [Player.Tool.VACUUM, vac]]:
 		_cam.add_child(t[1])
 		_tools[t[0]] = t[1]
-
-
-static func _box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> void:
-	var m := MeshInstance3D.new()
-	m.mesh = Shapes.rounded_box(size)
-	m.material_override = mat
-	m.position = pos
-	parent.add_child(m)
 
 
 ## Grand écran de sa salle reconstruite : son argent, son sac et son stockage (le décor partait de 0).

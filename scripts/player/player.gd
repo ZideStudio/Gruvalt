@@ -213,17 +213,9 @@ func _use(from_press := false) -> void:
 		if from_press:
 			_press(hit.collider)
 		return
-	# Pas d'animation dans le vide : on ne frappe que si un bloc est visé, ou ce qui se frappe (on_hit : Callable qui
-	# reçoit le point touché).
-	if tool != Tool.PICKAXE or cooldown > 0.0 or hit.is_empty() or not (hit.collider.has_meta("cell") or hit.collider.has_meta("on_hit")):
-		return
-	cooldown = swing_cooldown()
-	pick.swing()
-	if hit.collider.has_meta("on_hit"):
-		hit.collider.get_meta("on_hit").call(hit.position)
-	else:
-		world.blocks.hit(hit.collider, hit.position)
-	shake(0.25)
+	# Pioche : le bloc visé (ou ce qui se frappe), sinon un coup dans le vent (Pickaxe.attack).
+	if tool == Tool.PICKAXE and cooldown <= 0.0 and pick.attack(hit, swing_cooldown()):
+		cooldown = swing_cooldown()
 
 
 ## Ce que vise le réticule. Avec la détection des gants, une pépite proche du rayon (jusqu'au premier obstacle)

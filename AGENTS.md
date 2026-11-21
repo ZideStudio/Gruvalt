@@ -177,7 +177,10 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant. Réseau touché (`scr
   capacité `bucket_size`), sans jauge : on voit les pépites dedans. Action principale ou E maintenus : ramasse la pépite
   visée et ses voisines (portée des gants, un coup toutes les `bucket_scoop` s) ; action secondaire, ou E sans pépite
   visée : il se renverse et les pépites en tombent une à une (`bucket_pour` par seconde, moins que l'aspirateur).
-- **Pioche** : toujours en main ; la débloquer au terminal (`pick`) ouvre ses améliorations (vitesse, forge).
+- **Pioche** : toujours en main ; la débloquer au terminal (`pick`) ouvre ses améliorations (vitesse, forge). Modèle 3D
+  tiré du dessin de son icône (`MenuCursor` : `HANDLE`, `HILT`, `EYE`, contour `HEAD` tranché par `Pickaxe`). Coup
+  (`Pickaxe.attack`) : recul puis abattage, il porte quand le fer arrive, geste jamais plus long que le cooldown (cadence
+  inchangée) ; rien à frapper ni à utiliser au réticule : coup dans le vent, qui siffle (`whoosh`).
 - **Terminal** : l'écran des améliorations ; allumé à l'arrivée dans une salle, son bouton l'éteint ou le rallume
   (`TerminalPower`) ; hors tension sur un étage de boss.
 - **Grand écran** (`Board`) : nom, argent, stockage et inventaire ; alerte plein écran pendant un boss. En groupe
