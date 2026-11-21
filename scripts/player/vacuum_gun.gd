@@ -1,8 +1,8 @@
 class_name VacuumGun
 extends Node3D
-## Aspirateur en main (l'« aspistoler » à l'écran) : corps ardoise à bande orange, réservoir vitré où l'on voit
-## l'inventaire se remplir (une pépite pour chaque dixième de la capacité, à ses couleurs), jauge de LED sur le flanc
-## (remplissage de l'aspirateur et du sac à dos), buse cerclée de laiton qui s'évase, voyant vert qui s'allume en
+## Aspirateur en main (l'« aspistolet » à l'écran) : corps ardoise à bande orange, réservoir vitré où l'on voit
+## l'inventaire se remplir (une pépite pour chaque dixième de la capacité, à ses couleurs), jauge de LED sur la bande
+## orange du flanc (remplissage de l'aspirateur et du sac à dos), buse cerclée de laiton qui s'évase, voyant vert qui s'allume en
 ## aspirant. Action secondaire maintenue : aspire les pépites du cône, autant qu'il reste de place (les plus proches ;
 ## les autres frémissent à peine) ; action principale : en expulse une tirée au hasard, de la buse vers le réticule,
 ## avec un petit recul, d'autant moins tombante que la portée d'envoi est grande. Seul moyen de le vider. Sons : moteur qui démarre, tourne en boucle, puis s'éteint (au
@@ -13,7 +13,7 @@ signal expelled(f: Fragment)  ## pépite qui sort de la buse (TargetsEvent la su
 const CONE := 0.8  # cosinus du demi-angle d'aspiration (~37°)
 const SLOTS := 10  # pépites visibles dans le réservoir, sac plein
 const REST := Vector3(0.3, -0.3, -0.45)
-const GAUGE := 6  # LED de la jauge, sur le flanc tourné vers le joueur
+const GAUGE := 6  # LED de la jauge, sur la bande orange du flanc tourné vers le joueur
 const TIP := Vector3(0, 0, -0.33)  # bout du pavillon, dans le repère de la buse
 const POPS := 11  # sons d'expulsion (sounds/vacuum_pop)
 const LOOP_FROM := 3.0  # vacuum_on.wav : démarrage du moteur, puis boucle jusqu'au bout (s)
@@ -81,7 +81,7 @@ func build(player: Player) -> void:
 	for i in GAUGE:  # de l'arrière vers la buse
 		var g := MeshInstance3D.new()
 		g.mesh = Shapes.rounded_box(Vector3(0.006, 0.014, 0.022))
-		g.position = Vector3(-0.067, -0.025, 0.11 - i * 0.034)
+		g.position = Vector3(-0.069, 0.03, 0.1 - i * 0.032)  # bande orange : y 0,015 à 0,045, z −0,08 à 0,12
 		add_child(g)
 		gauge.append(g)
 	_sounds()
@@ -227,13 +227,20 @@ func _fill_tank() -> void:
 			colors.append(Economy.color(m))
 	var fill := float(colors.size()) / maxi(GameState.bag_capacity(), 1)
 	var shown := mini(SLOTS, ceili(SLOTS * fill))
-	var lit := ceili(fill * GAUGE)  # une LED dès la première pépite ; plein : toutes rouges
-	for i in GAUGE:
-		var c := Color(0.3, 1.0, 0.4) if i < GAUGE * 0.5 else Color(1.0, 0.7, 0.15) if i < GAUGE - 1 else Color(1.0, 0.15, 0.1)
-		if fill >= 1.0:
-			c = Color(1.0, 0.15, 0.1)
-		gauge[i].material_override = p.world.material(c, true) if i < lit else p.world.material(Color(0.07, 0.08, 0.09))
+	light(gauge, fill, p.world)
 	for i in SLOTS:
 		tank[i].visible = i < shown
 		if i < shown:
 			tank[i].material_override = p.world.material(colors[floori(float(i) / shown * colors.size())])
+
+
+## Jauge de LED (aspirateur, seau) : une allumée dès la première pépite, vertes, orange, la dernière rouge ; plein :
+## toutes rouges.
+static func light(leds: Array[MeshInstance3D], fill: float, w: MineFloor) -> void:
+	var n := leds.size()
+	var lit := ceili(fill * n)
+	for i in n:
+		var c := Color(0.3, 1.0, 0.4) if i < floori(n * 0.5) else Color(1.0, 0.7, 0.15) if i < n - 1 else Color(1.0, 0.15, 0.1)
+		if fill >= 1.0:
+			c = Color(1.0, 0.15, 0.1)
+		leds[i].material_override = w.material(c, true) if i < lit else w.material(Color(0.07, 0.08, 0.09))

@@ -5,7 +5,8 @@ extends Node3D
 ## gants ; action secondaire (ou E sans pépite visée) : il se renverse vers l'avant et les pépites en tombent une à
 ## une, plus lentement que l'aspirateur n'expulse (balance.json, "bucket_pour") : on le vide au-dessus du collecteur
 ## ou du stockage. Penché vers l'avant, on ne voit presque pas dedans : les pépites qui dépassent du bord, à leurs
-## couleurs, disent qu'il est presque plein.
+## couleurs, disent qu'il est presque plein ; trois petites LED sur la poignée de l'anse aussi, comme la jauge de
+## l'aspirateur.
 
 const SIZE := 1.7  # grossi comme s'il était tout près (les pépites dedans avec)
 const REST := Vector3(0.45, -0.4, -0.6)
@@ -16,14 +17,16 @@ const TIP := 0.3  # temps pour le renverser ou le redresser (s)
 const H := 0.17
 const TOP := 0.085  # rayon au bord
 const BOTTOM := 0.066  # rayon au fond
-## Tas qui affleure puis dépasse du bord, couche par couche : [pépites, hauteur par rapport au bord, rayon].
-const PILE := [[6, -0.014, 0.034], [6, 0.007, 0.028], [4, 0.025, 0.016], [2, 0.041, 0.007]]
+## Tas qui affleure puis dépasse du bord, couche par couche : [pépites, hauteur par rapport au bord, rayon]. Étalé
+## jusqu'à la paroi et presque plat : un dôme bas, pas une pyramide.
+const PILE := [[9, -0.012, 0.055], [5, -0.007, 0.03], [1, -0.003, 0.0], [8, 0.006, 0.046], [4, 0.013, 0.02]]
 const FROM := 0.6  # remplissage où la première couche affleure ; plein, tout le tas dépasse
 const RADIUS := 0.6  # voisines ramassées avec la pépite visée (comme les gants)
 const SPEED := 2.5  # élan des pépites qui en tombent, vers où l'on regarde (m/s)
 
 var p: Player
 var _nugs: Array[MeshInstance3D] = []
+var _leds: Array[MeshInstance3D] = []  # jauge, sur la poignée
 var _tween: Tween
 var _pouring := false
 var _next := 0.0  # avant la prochaine pépite versée (s)
@@ -64,13 +67,16 @@ func build(player: Player) -> void:
 		bail.add_child(seg)
 	var grip := _part(_tube(0.008, 0.045), Vector3(0, r, 0), w.material(Color(0.16, 0.17, 0.19)), bail)
 	grip.rotation.z = PI / 2
+	for k in 3:  # côté tourné vers le joueur, le seau penché
+		_leds.append(_part(Shapes.rounded_box(Vector3(0.006, 0.004, 0.003)), Vector3((k - 1) * 0.011, r, 0.0085), null, bail))
 	for s in [-1, 1]:  # oreilles
 		_part(Shapes.rounded_box(Vector3(0.008, 0.022, 0.018)), Vector3(s * (TOP - 0.001), H / 2 - 0.014, 0), steel, self)
 	for layer in PILE.size():
 		var n: int = PILE[layer][0]
 		for k in n:
 			var a := k * TAU / n + layer * 0.8 + randf_range(-0.25, 0.25)
-			var at := Vector3(cos(a), 0, sin(a)) * float(PILE[layer][2]) + Vector3(0, H / 2 + PILE[layer][1], 0)
+			var rad: float = PILE[layer][2] * randf_range(0.9, 1.05)
+			var at := Vector3(cos(a), 0, sin(a)) * rad + Vector3(0, H / 2 + PILE[layer][1], 0)
 			var nug := _part(w.cube(0.028), at + Vector3(randf_range(-0.004, 0.004), randf_range(-0.003, 0.003), 0), null, self)
 			nug.rotation = Vector3(randf(), randf(), randf()) * TAU
 			_nugs.append(nug)
@@ -224,6 +230,7 @@ func _fill() -> void:
 		for k in int(GameState.bucket[m].n):
 			colors.append(Economy.color(m))
 	var fill := float(colors.size()) / maxi(GameState.bucket_capacity(), 1)
+	VacuumGun.light(_leds, fill, p.world)
 	var shown := ceili(_nugs.size() * clampf((fill - FROM) / (1.0 - FROM), 0.0, 1.0))
 	for i in _nugs.size():
 		_nugs[i].visible = i < shown

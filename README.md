@@ -13,12 +13,12 @@ Ouvrir le projet dans Godot, puis F5
 
 - ZQSD (AZERTY) / WASD (QWERTY) : se déplacer · Espace : sauter · C : s'accroupir · Souris : regarder
 - Glissade : C en courant ; sauter pendant la glissade donne un grand élan, orientable en l'air
-- 1 : équiper / ranger la pioche · 2 : le seau · 3 : l'aspistoler (l'aspirateur, « Vacugun » en anglais) · molette : passer de l'un à l'autre (désactivable dans Paramètres → Général)
+- 1 : équiper / ranger la pioche · 2 : le seau · 3 : l'aspistolet (l'aspirateur, « Vacugun » en anglais) · molette : passer de l'un à l'autre (désactivable dans Paramètres → Général)
 - Pioche : clic (ou clic maintenu, même cadence) pour frapper
 - Seau (dès le -12) : clic ou E maintenus pour ramasser la pépite visée et ses voisines (15 pépites, plus avec ses améliorations) ; clic droit (ou E sans pépite visée) pour le renverser : les pépites en tombent une à une, devant le Collecteur ou le stockage
 - Pistorateur : clic droit maintenu pour aspirer dans l'inventaire (réserve fixe, plus le sac à dos une fois débloqué), clic gauche maintenu pour expulser des pépites au hasard : vers le Collecteur pour les vendre, vers le collecteur de stockage (la poubelle à côté du terminal) pour les stocker. Seul moyen de vider l'inventaire
 - Stockage personnel : affiché sur le grand écran à gauche de l'inventaire ; les pioches se forgent avec ses pépites
-- E : prendre en main la pépite visée avec les gants (E maintenu : on continue, jusqu'à la prise des gants, de 1 à 10 ; la détection, au terminal, accepte une pépite proche du réticule) ; clic pour les lancer, E dans le vide pour les lâcher ; sur le Terminal, viser un bouton de l'écran avec le réticule puis clic ou E : gants, pioche, puis seau (dès le -12), aspistoler (dès le -11), inventaire (sac à dos, dès le -9), machine à sous (dès le -6), collecteur (dès le -3) ; flèches quand les onglets débordent
+- E : prendre en main la pépite visée avec les gants (E maintenu : on continue, jusqu'à la prise des gants, de 1 à 10 ; la détection, au terminal, accepte une pépite proche du réticule) ; clic pour les lancer, E dans le vide pour les lâcher ; sur le Terminal, viser un bouton de l'écran avec le réticule puis clic ou E : gants, pioche, puis seau (dès le -12), aspistolet (dès le -11), inventaire (sac à dos, dès le -9), machine à sous (dès le -6), collecteur (dès le -3) ; flèches quand les onglets débordent
 - Micro-ondes (à gauche de l'ascenseur) : E pour ouvrir / fermer la porte ; bouton orange « commander » (sans effet pour l'instant)
 - Arrivée d'eau (à côté du micro-ondes) : E pour boire (sans effet pour l'instant)
 - Machine à sous (à droite de l'ascenseur, à activer au terminal) : clic maintenu sur le levier en baissant la vue, seule façon de la lancer ; 5 coups toutes les 3 minutes, puis surchauffe (tout s'éteint)

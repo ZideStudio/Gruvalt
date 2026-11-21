@@ -3,7 +3,7 @@ extends RoomEvent
 ## « Touchez les cibles » : comme pour « remplissez l'ascenseur », les pépites partent en poussière (wipe) et une dalle
 ## complète retombe de l'extracteur. Des cibles (WallTarget) s'allument sur les murs, tous sauf celui du grand écran,
 ## rétroéclairées en rouge (events.targets : count, réparties à tour de rôle sur les trois murs). Il faut miner,
-## aspirer, puis toucher chacune d'une pépite expulsée par l'aspistoler (VacuumGun.expelled) : touchée, elle passe au
+## aspirer, puis toucher chacune d'une pépite expulsée par l'aspistolet (VacuumGun.expelled) : touchée, elle passe au
 ## vert. Toutes avant la fin du décompte (time) : gagné. Les pépites expulsées ne sont suivies que le temps de leur vol.
 
 const LOW := 3.0  # bas des cibles : au-dessus des fenêtres et du mobilier (m)
