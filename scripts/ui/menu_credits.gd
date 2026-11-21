@@ -19,4 +19,4 @@ static func build(m: PauseMenu, parent: Control) -> void:
 		var l := UiKit.title(column, part[0], part[1]) if part[0] == "GRUVALT" else UiKit.label(column, part[0], part[1], part[2])
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(PauseMenu._push())
-	PauseMenu.item(column, m.tr("BACK"), m._go.bind("menu"), MenuSettings.TAB)  # en bas à gauche, comme partout
+	PauseMenu.item(column, m.tr("BACK"), m._go.bind("menu"), MenuSettings.TAB, true)  # en bas à gauche, comme partout

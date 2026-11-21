@@ -16,6 +16,8 @@ var _o := Vector2.ZERO
 
 func _init(k := "pickaxe", c := Color.WHITE) -> void:
 	kind = k
+	if k == "pickaxe":
+		add_to_group("pickaxe_icons")  # redessinée quand la pioche change (Pickaxe.refresh)
 	color = c
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -65,8 +67,9 @@ func _draw() -> void:
 			_rect(-10, -6, 20, 6, leather.darkened(0.3))
 			_line([Vector2(-5, -6), Vector2(-5, -12), Vector2(5, -12), Vector2(5, -6)], leather, 2)
 		"pickaxe":
-			_line([Vector2(-7, 13), Vector2(6, -9)], Color(0.8, 0.6, 0.35), 3)
-			_line([Vector2(-7, -11), Vector2(4, -13), Vector2(14, -5)], Color(0.9, 0.95, 1), 3)
+			# Même dessin que le curseur du menu, centré et agrandi.
+			MenuCursor.draw_pickaxe(self, Transform2D(MenuCursor.TILT, Vector2.ONE * _k * 1.33, 0.0, _o)
+				* Transform2D(0.0, -MenuCursor.CENTER), Color.html(Economy.pickaxe(GameState.pickaxe).color))  # tête de la pioche forgée
 		"bucket":
 			# Comme en main : seau blanc évasé, bord roulé, nervure, anse d'acier, pépites qui dépassent.
 			var white := Color(0.93, 0.93, 0.9)

@@ -38,7 +38,7 @@ static func build(m: PauseMenu, parent: Control) -> void:
 	var push := Control.new()
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side.add_child(push)
-	PauseMenu.item(side, m.tr("BACK"), m._go.bind("menu"), TAB)
+	PauseMenu.item(side, m.tr("BACK"), m._go.bind("menu"), TAB, true)
 	var line := ColorRect.new()
 	line.color = Color(1, 1, 1, 0.1)
 	line.custom_minimum_size.x = 1

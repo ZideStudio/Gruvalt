@@ -44,7 +44,7 @@ static func build(m: PauseMenu, parent: Control) -> void:
 	var push2 := Control.new()
 	push2.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(push2)
-	PauseMenu.item(column, m.tr("BACK"), m._go.bind("menu"), MenuSettings.TAB)  # en bas à gauche, comme partout
+	PauseMenu.item(column, m.tr("BACK"), m._go.bind("menu"), MenuSettings.TAB, true)  # en bas à gauche, comme partout
 
 
 ## Triangle qui tourne la page ; absent, sa place reste réservée (les cartes ne bougent pas).

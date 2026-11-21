@@ -28,6 +28,8 @@ func build(world: MineFloor) -> void:
 ## Tête à la couleur de la pioche forgée (achat au terminal, console).
 func refresh() -> void:
 	_head.material_override = w.material(Color.html(Economy.pickaxe(GameState.pickaxe).color))
+	if is_inside_tree():  # icônes de la pioche : même tête
+		get_tree().call_group("pickaxe_icons", "queue_redraw")
 
 
 func swing() -> void:

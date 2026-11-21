@@ -51,6 +51,7 @@ var confirm := 0  # emplacement dont on a demandé l'effacement, à confirmer
 var _bg := ColorRect.new()
 var _mat := ShaderMaterial.new()
 var _root := Control.new()
+var cursor := MenuCursor.new()  # pioche qui remplace la souris
 var _fade: Tween
 var _amount := 0.0  # flou et opacité du menu, de 0 à 1
 var _paused := false  # partie mise en pause par le menu
@@ -71,6 +72,7 @@ func _ready() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(cursor)
 	Settings.changed.connect(func():
 		if _paused:
 			_hold_music()
@@ -88,7 +90,9 @@ func open(hold := false) -> void:
 	if hold or not GameState.online:  # en réseau, la partie continue derrière le menu
 		_pause(true)
 	world.player.menu_open = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	cursor.world = world
+	cursor.show_cursor(true)
 	listening = ""
 	renaming = 0
 	confirm = 0
@@ -109,6 +113,7 @@ func close() -> void:
 		_pause(false)
 	world.player.menu_open = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	cursor.show_cursor(false)
 	_fade_to(0.0).tween_callback(func():
 		if not is_open:
 			visible = false)
@@ -232,16 +237,16 @@ func _main(parent: Control) -> void:
 	column.add_child(_gap(18))
 	# Trois groupes espacés : jouer et sauvegardes ; multijoueur ; paramètres et crédits. Puis, tout en bas, à l'écart :
 	# sauvegarder et quitter.
-	_shadow(_tint(item(column, tr("PLAY"), close, 22), PLAY, PLAY_HOVER), PLAY_SHADOW, 22)
-	item(column, tr("SAVES"), _go_saves, 22)
+	_shadow(_tint(item(column, tr("PLAY"), close, 22, true), PLAY, PLAY_HOVER), PLAY_SHADOW, 22)
+	item(column, tr("SAVES"), _go_saves, 22, true)
 	column.add_child(_gap(GROUP_GAP))
 	var players := Net.members().size() if Net.social() else 0  # seul dans sa partie hébergée : rien à dire
-	item(column, tr("MULTIPLAYER") + ("  ·  " + tr("NET_PLAYERS_SHORT") % players if players > 0 else ""), _go.bind("group"), 22)
+	item(column, tr("MULTIPLAYER") + ("  ·  " + tr("NET_PLAYERS_SHORT") % players if players > 0 else ""), _go.bind("group"), 22, true)
 	column.add_child(_gap(GROUP_GAP))
-	item(column, tr("SETTINGS"), _go.bind("settings"), 22)
-	item(column, tr("CREDITS"), _go.bind("credits"), 22)
+	item(column, tr("SETTINGS"), _go.bind("settings"), 22, true)
+	item(column, tr("CREDITS"), _go.bind("credits"), 22, true)
 	column.add_child(_push())
-	_tint(item(column, tr("SAVE_AND_QUIT"), _quit, 22), QUIT, QUIT_HOVER)
+	_tint(item(column, tr("SAVE_AND_QUIT"), _quit, 22, true), QUIT, QUIT_HOVER)
 
 
 func _quit() -> void:
@@ -284,7 +289,7 @@ static func _shadow(b: Button, c: Color, font: int) -> void:
 
 
 ## Texte cliquable (sans fond ni cadre) ; parent nul : à placer soi-même. La zone cliquable s'arrête au texte.
-static func item(parent: Control, text: String, fn: Callable, font := 18) -> Button:
+static func item(parent: Control, text: String, fn: Callable, font := 18, breakable := false) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -292,7 +297,9 @@ static func item(parent: Control, text: String, fn: Callable, font := 18) -> But
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	b.add_theme_font_size_override("font_size", UiKit.size(font))
-	if fn.is_valid():
+	if breakable:  # l'action part au second clic (BreakItem, branché par _wire)
+		b.set_meta("break_fn", fn)
+	elif fn.is_valid():
 		b.pressed.connect(fn)
 	if parent:
 		parent.add_child(b)
@@ -310,7 +317,10 @@ func _wire(b: BaseButton) -> void:
 		b.pivot_offset = Vector2(0.0 if b is Button and b.alignment == HORIZONTAL_ALIGNMENT_LEFT else b.size.x / 2, b.size.y / 2)
 		b.create_tween().tween_property(b, "scale", Vector2.ONE * HOVER_SCALE, 0.08))
 	b.mouse_exited.connect(func(): b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.1))
-	b.pressed.connect(func(): world.sfx.ui("click", -6.0))
+	if b.has_meta("break_fn"):
+		BreakItem.attach(b, b.get_meta("break_fn"), self)
+	else:
+		b.pressed.connect(func(): world.sfx.ui("click", -6.0))
 
 
 ## Textes sans fond, cernés de noir ; survol orangé, option bloquée assombrie. Curseurs et barres discrets.

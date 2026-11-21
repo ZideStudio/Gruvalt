@@ -67,7 +67,7 @@ static func build(m: PauseMenu, parent: Control) -> void:
 	if not Net.error.is_empty():
 		_text(column, m.tr(Net.error), MenuSettings.CONFLICT)
 	column.add_child(PauseMenu._push())
-	PauseMenu.item(column, m.tr("BACK"), m._go.bind("menu"), MenuSettings.TAB)  # en bas à gauche, comme partout
+	PauseMenu.item(column, m.tr("BACK"), m._go.bind("menu"), MenuSettings.TAB, true)  # en bas à gauche, comme partout
 
 
 ## Invitations reçues (la plus récente d'abord), puis parties ouvertes de nos amis.
