@@ -5,13 +5,13 @@ extends RefCounted
 ## qui défile à la molette quand ils débordent. Tout est texte cliquable : le choix en cours en orange. Touches : une
 ## action par ligne, en rouge si deux actions partagent la même touche.
 
-const TABS := ["GENERAL", "INTERFACE", "VIDEO", "SOUND", "CONTROLS", "ABOUT"]
+const TABS := ["GENERAL", "INTERFACE", "VIDEO", "SOUND", "CONTROLS"]  # « À propos » : page Crédits du menu
 const AUTOSAVE := [2, 3, 5, 10, 15, 20]  # minutes entre deux sauvegardes automatiques
 const VOLUME := [0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0]
 const ACTIONS := {
 	"forward": "FORWARD", "back": "BACKWARD", "left": "LEFT", "right": "RIGHT",
 	"jump": "JUMP", "crouch": "CROUCH", "hit": "MAIN_ACTION", "alt": "SECONDARY_ACTION", "grab": "USE_PICK_UP",
-	"tool_1": "SLOT_1", "tool_2": "SLOT_2", "tool_3": "SLOT_3", "inventory": "INVENTORY", "toggle_hud": "TOGGLE_HUD", "fullscreen": "FULLSCREEN",
+	"tool_1": "SLOT_1", "tool_2": "SLOT_2", "tool_3": "SLOT_3", "inventory": "INVENTORY", "chat": "CHAT", "toggle_hud": "TOGGLE_HUD", "fullscreen": "FULLSCREEN",
 }
 const CONFLICT := Color(1.0, 0.35, 0.3)
 const WINDOW := ["WINDOWED", "BORDERLESS_FULLSCREEN", "EXCLUSIVE_FULLSCREEN"]  # Settings.WINDOW_MODES
@@ -79,6 +79,7 @@ static func build(m: PauseMenu, parent: Control) -> void:
 			_row(rows, m.tr("FIELD_OF_VIEW"), _stepper("fov", 5, 60, 100, "%d°"))
 			_row(rows, m.tr("AUTOSAVE"), _slider(m, "autosave", AUTOSAVE, m.tr("MINUTES")))
 			_row(rows, m.tr("DISCORD"), _toggle(m, "discord"))
+			_row(rows, m.tr("AUTO_MULTIPLAYER"), _toggle(m, "auto_multiplayer"))
 		"INTERFACE":
 			_row(rows, m.tr("CROSSHAIR"), _toggle(m, "crosshair"))
 			_row(rows, m.tr("HINTS"), _toggle(m, "hints"))
@@ -116,12 +117,6 @@ static func build(m: PauseMenu, parent: Control) -> void:
 				_row(rows, m.tr(ACTIONS[action]), key)
 			var reset := PauseMenu.item(rows, m.tr("RESET_CONTROLS"), Settings.set_value.bind("keys", {}), SMALL)
 			reset.size_flags_horizontal = Control.SIZE_SHRINK_END
-		_:
-			for part in [["GRUVALT", 36, UiKit.ACCENT], [m.tr("CLOSED_ALPHA_DEMO"), FONT, UiKit.ACCENT], [m.tr("GAME_BY") % "Zide Studio", FONT, UiKit.TEXT],
-					[m.tr("VERSION") % ProjectSettings.get_setting("application/config/version", "0.1"), SMALL, UiKit.DIM],
-					[m.tr("MADE_WITH_GODOT") % Engine.get_version_info().string, SMALL, UiKit.DIM], [m.tr("ESC_BACK_TO_GAME"), SMALL, UiKit.DIM]]:
-				var l := UiKit.title(rows, part[0], part[1]) if part[0] == "GRUVALT" else UiKit.label(rows, part[0], part[1], part[2])
-				l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
 ## Ligne de réglage : intitulé à gauche (coupé d'une ellipse s'il manque de place), commande alignée à droite.

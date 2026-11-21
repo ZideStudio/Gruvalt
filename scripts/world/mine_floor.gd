@@ -44,6 +44,7 @@ var look := Look.new(self)  # rendu : matériaux, détails, environnement
 var sfx := Sfx.new(self)  # bruitages
 var music := Music.new(self)
 var events := Events.new(self)  # événements de salle (à partir du -9)
+var feed := NetFeed.new()  # ce que notre salle envoie aux autres joueurs (multijoueur)
 ## Pendant la construction d'une salle voisine (Neighbors) : son joueur (nom, argent, sac, côté du mur commun).
 ## Les postes s'y construisent en simple décor : rien ne tourne, peu de lumières.
 var rival := {}
@@ -73,6 +74,8 @@ func _ready() -> void:
 	build_level(GameState.floor_num)
 	add_child(music)  # après l'étage : elle lit la salle et le joueur
 	add_child(events)
+	add_child(feed)
+	feed.setup(self)
 	look.apply()
 	menu.world = self
 	add_child(menu)

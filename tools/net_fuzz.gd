@@ -1,0 +1,157 @@
+extends SceneTree
+## Fuzz du protocole réseau (Wire) et du texte venu d'ailleurs (SafeText, Seating) : messages valides (aller-retour
+## exact), puis tronqués, allongés, mutés ou tirés au hasard, passés à tous les lecteurs. Rien ne doit planter ni
+## écrire d'erreur. N'affiche que les échecs : aucune sortie = OK. À relancer après tout changement de Wire.
+## --quit-after : si le script ne compile pas, Godot s'arrête quand même (sinon il attend sans fin).
+## $G --headless --path . --script tools/net_fuzz.gd --quit-after 5 2>&1 | grep -iE "error|failed|échec"
+
+const ROUNDS := 100000
+const TEXT_ROUNDS := 20000
+
+var _fails := 0
+
+
+func _initialize() -> void:
+	quit()  # demandé d'emblée : une erreur plus bas interrompt la fonction, pas la sortie
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var samples := _samples()
+	for s in samples:
+		if not Wire.valid(s):
+			_fail("message valide refusé", s)
+	_roundtrips()
+	_fixed()
+	var pose := Pose.new()
+	for _i in ROUNDS:
+		var data := _mutate(samples[rng.randi() % samples.size()], rng)
+		var ok := Wire.valid(data)
+		Wire.read_token(data)
+		Wire.read_pose(data, pose)
+		Wire.read_status(data)
+		Wire.read_grid(data)
+		Wire.read_cell(data)
+		WireView.read_frags(data)
+		WireView.read_view(data)
+		WireView.read_lift(data)
+		if ok and (Wire.kind(data) == 0 or data.size() > Wire.MAX_SIZE):
+			_fail("message hors protocole accepté", data)
+	for _i in TEXT_ROUNDS:
+		var s := _random_text(rng)
+		var c := SafeText.clean(s, 24)
+		if c.length() > 24 * (1 + SafeText.MARKS) + 1:  # marques combinantes en plus des lettres, « … »
+			_fail("texte trop long après nettoyage", s.to_utf8_buffer())
+		for i in c.length():
+			var u := c.unicode_at(i)
+			if u < 0x20 or (u >= 0x7F and u <= 0x9F) or SafeText._invisible(u):
+				_fail("caractère de contrôle ou invisible gardé", s.to_utf8_buffer())
+				break
+		for id in Seating.decode(s):
+			if id <= 0:
+				_fail("identifiant invalide accepté", s.to_utf8_buffer())
+		Seating.id_of(s)
+	quit(1 if _fails > 0 else 0)
+
+
+func _samples() -> Array[PackedByteArray]:
+	var p := Pose.new()
+	p.seq = 513
+	p.pos = Vector3(1.5, 0.2, -3.25)
+	p.yaw = 2.0
+	p.pitch = -0.4
+	p.crouch = 0.5
+	p.on_floor = false
+	p.sliding = true
+	p.tool = 2
+	p.gesture = 0.75
+	var stacks := []
+	for i in 25:
+		stacks.append([[i % 8, 40], [3, 0]] if i % 3 == 0 else [])
+	return [Wire.token(Wire.PING, 123456), Wire.token(Wire.PONG, 0xFFFFFFFF), Wire.pose(p),
+		Wire.status(1234.5, {"iron": 3}, {"stone": 70, "gold": 2}), Wire.grid(-7, 2, 5, stacks),
+		Wire.cell(12, [[1, 200], [2, 3], [7, 255]]),
+		WireView.frags(65535, [[0, Vector3(1, 2, 3), 1], [499, Vector3(-300, 0, 300), Wire.GONE]]),
+		Wire.bare(Wire.WATCH), Wire.bare(Wire.UNWATCH), WireView.view(Wire.View.ELEVATOR, -1, 0, 128),
+		WireView.view(Wire.View.EVENT, -7, 4, 0), WireView.lift(0.5, 1.0, -123.4, -7, "-12"), WireView.lift(0.0, 0.0, 0.0, 0, "")]
+
+
+func _roundtrips() -> void:
+	var p := Pose.new()
+	p.seq = 7
+	p.pos = Vector3(1.23, -0.5, 20.0)
+	p.yaw = 1.0
+	p.pitch = 0.3
+	p.tool = 3
+	p.on_floor = false
+	p.in_cabin = true
+	var q := Pose.new()
+	if (not Wire.read_pose(Wire.pose(p), q) or q.seq != 7 or not q.pos.is_equal_approx(p.pos)
+			or absf(q.yaw - 1.0) > 0.001 or absf(q.pitch - 0.3) > 0.02 or q.tool != 3 or not q.in_cabin or q.on_floor):
+		_fail("aller-retour POSE", Wire.pose(p))
+	var st := Wire.read_status(Wire.status(1234.5, {"iron": 3}, {"stone": 70}))
+	if st.is_empty() or st.money != 1234.5 or st.bag != {"iron": 3} or st.storage != {"stone": 70}:
+		_fail("aller-retour STATUS", PackedByteArray())
+	var g := Wire.read_grid(Wire.grid(-3, 1, 2, [[[1, 9]], [], [[2, 0], [3, 255]], []]))
+	if g.is_empty() or g.floor != -3 or g.n != 2 or g.cells != [[[1, 9]], [], [[2, 0], [3, 255]], []]:
+		_fail("aller-retour GRID", PackedByteArray())
+	var fr := WireView.read_frags(WireView.frags(9, [[42, Vector3(0.5, 1, -2), 3]]))
+	if fr.is_empty() or fr.seq != 9 or fr.items[0][0] != 42 or not fr.items[0][1].is_equal_approx(Vector3(0.5, 1, -2)):
+		_fail("aller-retour FRAGS", PackedByteArray())
+	var v := WireView.read_view(WireView.view(Wire.View.BOSS, -10, -9, 255))
+	if v.is_empty() or v.state != Wire.View.BOSS or v.floor != -10 or v.target != -9 or v.scramble != 255:
+		_fail("aller-retour VIEW", PackedByteArray())
+	var li := WireView.read_lift(WireView.lift(0.25, 1.0, -123.45, -7, "-1a2"))
+	if li.is_empty() or li.entry != "-12" or li.shown != -7 or absf(li.cabin_y + 123.5) > 0.06 or absf(li.doors - 0.25) > 0.01:
+		_fail("aller-retour LIFT", PackedByteArray())
+	if not Wire.newer(0, 65535) or Wire.newer(65535, 0) or Wire.newer(5, 5):
+		_fail("séquences", PackedByteArray())
+
+
+## Cas connus : places, identifiants, texte rendu inerte.
+func _fixed() -> void:
+	var seats := Seating.ring([3, 1] as Array[int], [1, 2, 3] as Array[int])
+	if seats != [3, 1, 2] or Seating.sides(seats, 1) != [3, 2] or Seating.sides(seats, 3) != [2, 1]:
+		_fail("anneau", PackedByteArray())
+	if Seating.sides([5, 6] as Array[int], 5) != [0, 6] or Seating.sides([5, 6] as Array[int], 6) != [5, 0]:
+		_fail("places à deux", PackedByteArray())
+	if Seating.decode("12,abc,-4,12,+5, 7,0012,99999999999999999999") != [12]:
+		_fail("liste d'identifiants", PackedByteArray())
+	if SafeText.clean("a\u202Eb\n c\u200B\u0007d", 24) != "ab c d" or SafeText.clean("x".repeat(50), 24).length() != 25:
+		_fail("nettoyage du texte", PackedByteArray())
+
+
+func _mutate(base: PackedByteArray, rng: RandomNumberGenerator) -> PackedByteArray:
+	var b := base.duplicate()
+	match rng.randi() % 6:
+		0:  # tronqué
+			b.resize(rng.randi() % (b.size() + 1))
+		1:  # allongé
+			for _k in rng.randi_range(1, 8):
+				b.append(rng.randi() & 0xFF)
+		2:  # octets changés
+			for _k in rng.randi_range(1, 4):
+				if not b.is_empty():
+					b[rng.randi() % b.size()] = rng.randi() & 0xFF
+		3:  # n'importe quoi
+			b = PackedByteArray()
+			for _k in rng.randi() % 1300:
+				b.append(rng.randi() & 0xFF)
+		4:  # type changé
+			if not b.is_empty():
+				b[0] = rng.randi() & 0xFF
+	return b
+
+
+func _random_text(rng: RandomNumberGenerator) -> String:
+	const POOLS := [[0x1, 0x1F], [0x20, 0x7E], [0x7F, 0x9F], [0x300, 0x36F], [0x200B, 0x200F], [0x202A, 0x202E],
+		[0x2066, 0x2069], [0xE000, 0xFFFD], [0x10000, 0x10FFFF], [0x30, 0x39], [0x2C, 0x2C]]
+	var s := ""
+	for _k in rng.randi() % 200:
+		var pool: Array = POOLS[rng.randi() % POOLS.size()]
+		s += String.chr(rng.randi_range(pool[0], pool[1]))
+	return s
+
+
+func _fail(what: String, data: PackedByteArray) -> void:
+	_fails += 1
+	if _fails <= 20:
+		print("ÉCHEC net_fuzz : %s %s" % [what, data.hex_encode().left(80)])

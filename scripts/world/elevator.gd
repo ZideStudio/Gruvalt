@@ -45,6 +45,7 @@ var screen_price := ScreenUI.new()  # objectif : petit écran 2D plutôt qu'un L
 var price_label := Label.new()
 var is_open := false
 var riding := false  # de la saisie validée jusqu'à l'arrivée
+var ride_target := 0  # étage visé par le dernier trajet (vue d'un joueur : brouillée vers le 0)
 var moving := false
 var _rising := false  # montée d'une nouvelle partie (lift)
 var light_on := true
@@ -267,6 +268,7 @@ func go(target: int) -> void:
 
 func _ride(target: int, price: float) -> void:
 	riding = true
+	ride_target = target
 	_say(tr("GOING_UP") if target > GameState.floor_num else tr("GOING_DOWN"), 999.0)
 	await _set_doors(0.0).finished
 	if not _player_inside():

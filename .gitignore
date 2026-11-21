@@ -4,3 +4,10 @@
 
 # Exports (itch.io, Steam)
 /build/
+
+# Builds de test multijoueur, déposés à la racine
+/Gruvalt.app/
+/Gruvalt.exe
+/libgodotsteam.*.dll
+/steam_api64.dll
+/steam_appid.txt

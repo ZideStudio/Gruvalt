@@ -3,7 +3,9 @@ extends StaticBody3D
 ## Écran géant qui couvre presque tout le mur face à l'ascenseur, légèrement incurvé (coque : BoardFrame). Accueil
 ## (BoardStatus) : nom du joueur, argent (billet), stockage et inventaire, lisibles de loin. Pendant un boss,
 ## tout l'écran sert à l'alerte (BoardAlert) et les LED de derrière s'allument ; pendant la cinématique d'une nouvelle
-## partie (Tutorial), à la vue en jeu (BoardFeed) ; pendant la course du dino (DinoEvent), au jeu (BoardDino).
+## partie (Tutorial), à la vue en jeu (BoardFeed) ; pendant la course du dino (DinoEvent), au jeu (BoardDino). En groupe
+## (multijoueur), l'accueil devient BoardGroup : liste des joueurs, et caméra de celui qu'on choisit (SpectateView).
+## Le nôtre se vise et se clique au réticule de plus loin que la main (REACH, groupe far_screens).
 
 const BOTTOM := 1.5  # hauteur du bas de l'écran
 const MARGIN := 3.0  # espace laissé à chaque coin du mur (lit, toilettes)
@@ -12,6 +14,7 @@ const BEZEL := 0.3  # largeur du cadre
 const DEPTH := 0.3  # épaisseur de la coque
 const GAP := 0.25  # écart au mur au centre, où passent les LED de derrière
 const CURVE_HALF := 0.12  # demi-angle de la courbure (rad, ~7°) : très légère, quelle que soit la largeur
+const REACH := 9.0  # portée du réticule sur le grand écran : de loin, pas de partout
 const LED_OFF := Color(0.1, 0.1, 0.11, 0.0)  # alpha : éclat de la LED (0 éteinte, 1 allumée)
 ## LED : couleur par instance du MultiMesh ; allumées (alpha 1), elles dépassent 1 et accrochent le bloom.
 const LED_SHADER := """
@@ -45,6 +48,7 @@ var alert_rect: ColorRect
 var money_label: Label
 var stocks: HBoxContainer  # blocs stockage et inventaire de l'accueil
 var counting := false  # l'argent affiché est animé (récompense de boss) : on ne le remplace pas
+var spectate: SpectateView  # caméra du joueur que l'on regarde (en groupe)
 
 
 ## Taille de l'écran pour un mur de demi-largeur r : toute la hauteur utile, presque toute la largeur (4:1 au
@@ -75,6 +79,13 @@ func setup(w: MineFloor, size_m: Vector2) -> void:
 		return
 	GameState.money_changed.connect(_on_money)
 	GameState.items_changed.connect(_on_items)
+	add_to_group("far_screens")
+	for sig in [Net.members_changed, Net.group_changed, w.feed.watchers_changed]:
+		sig.connect(_net_refresh)
+	Net.member_info_changed.connect(_on_member_info)
+	Net.watching_changed.connect(_on_watching)
+	if Net.watching:  # étage changé en regardant quelqu'un : sa vue suit sur le nouvel écran
+		_on_watching()
 	# Page lue au moment de reconstruire : elle a pu changer entre-temps (fin de la cinématique).
 	Settings.changed.connect(func(): (func(): _show(page)).call_deferred())
 
@@ -107,7 +118,7 @@ func led_pattern(a: Color, b: Color, flip: bool) -> void:
 
 func _process(_delta: float) -> void:
 	var cam := world.player.cam
-	screen.aim(cam.global_position, -cam.global_basis.z, Player.REACH)
+	screen.aim(cam.global_position, -cam.global_basis.z, REACH)
 
 
 func _on_money() -> void:
@@ -118,8 +129,48 @@ func _on_money() -> void:
 
 
 func _on_items() -> void:
-	if page == "status":
+	if page == "status" and _watching():
+		_go("status")
+	elif page == "status":
 		BoardStatus.refresh(self)
+
+
+## Accueil en groupe (BoardGroup) : notre écran, à plusieurs (seul dans sa partie hébergée, rien ne change).
+func _group() -> bool:
+	return rival.is_empty() and Net.social()
+
+
+## Disposition minimale et partagée (BoardGroup) : seulement quand on regarde la caméra d'un autre joueur.
+func _watching() -> bool:
+	return _group() and is_instance_valid(spectate)
+
+
+## Vrai si la caméra du joueur regarde le grand écran (dot : cosinus de l'écart toléré).
+func facing(min_dot: float) -> bool:
+	var cam := world.player.cam
+	return -cam.global_basis.z.dot((global_position - cam.global_position).normalized()) > min_dot
+
+
+func _net_refresh() -> void:
+	if page == "status":
+		_go("status")
+
+
+func _on_member_info(_id: int) -> void:
+	_net_refresh()
+
+
+## Joueur regardé changé : sa vue se bâtit (ou part), la page se refait.
+func _on_watching() -> void:
+	if is_instance_valid(spectate):
+		spectate.queue_free()
+	spectate = null
+	if Net.watching:
+		spectate = SpectateView.new()
+		add_child(spectate)
+		spectate.setup(world, self, Net.watching)
+		spectate.changed.connect(_net_refresh)
+	_net_refresh()
 
 
 func click() -> void:
@@ -184,7 +235,12 @@ func _show(p: String) -> void:
 		margin.add_theme_constant_override("margin_" + side, 22)
 	screen.root.add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	BoardStatus.build(self, margin)
+	if _watching():
+		BoardGroup.build(self, margin)
+	else:
+		BoardStatus.build(self, margin)
+		if _group():
+			BoardGroup.overlay(self)  # accueil habituel, plus la liste des joueurs en bas à droite
 
 
 ## Fond : presque noir, un soupçon de bleu acier au centre qui se perd vers les bords (l'écran n'est pas embrumé).

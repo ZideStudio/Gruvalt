@@ -28,6 +28,18 @@ func set_phase(p: int) -> void:
 	_bosses.sort()
 
 
+## Construit pour la phase p (salle d'un voisin, vue d'un joueur) : les réglages basculent le temps de fn (synchrone,
+## sans await), puis reviennent à la phase en cours.
+func within(p: int, fn: Callable) -> void:
+	var keep := phase
+	if p == keep or not has_phase(p):
+		fn.call()
+		return
+	set_phase(p)
+	fn.call()
+	set_phase(keep)
+
+
 func has_phase(p: int) -> bool:
 	return p == 1 or base.get("phases", {}).has(str(p))
 

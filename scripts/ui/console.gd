@@ -1,10 +1,10 @@
 class_name AdminConsole
 extends CanvasLayer
 ## Console admin (mode dev), gardée dans les versions exportées. S'ouvre avec la touche sous Échap (² / `) ou F1 ; les
-## commandes sont toujours rappelées en haut. Une commande validée referme la console, et le menu s'il est ouvert ;
-## flèche du haut : la dernière commande revient (seulement celle-là).
+## commandes sont toujours rappelées en haut. Une commande validée referme la console, et le menu s'il est ouvert
+## (sauf `net` seule : l'état du réseau reste affiché pour se lire) ; flèche du haut : la dernière commande revient.
 
-const COMMANDS := "money [n] · floor <étage> [phase : 0, 1…] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino] [niveau] · skipevent · reset · resetall"
+const COMMANDS := "money [n] · floor <étage> [phase : 0, 1…] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino] [niveau] · skipevent · reset · resetall · net [host|open|close|invite [nom]|join|leave|ping|say <texte>]"
 
 var world: MineFloor
 var panel := PanelContainer.new()
@@ -76,6 +76,8 @@ func _run(text: String) -> void:
 		return
 	_last = text.strip_edges()
 	_command(args)
+	if args[0] == "net" and args.size() == 1:
+		return  # l'état du réseau reste affiché, pour se lire
 	if world.menu.is_open:
 		world.menu.close()
 	_show(false)
@@ -127,8 +129,104 @@ func _command(args: PackedStringArray) -> void:
 			_print("Boss battu" if not boss.is_empty() and boss[0].skip() else "Pas de boss en cours")
 		"skipevent":
 			_print("Événement gagné" if world.events.skip() else "Pas d'événement en cours")
+		"net":
+			_net(args)
 		_:
 			_print("Commande inconnue : " + args[0])
+
+
+## net [host|open|close|invite [nom]|join|leave|ping|say <texte>] : le groupe (multijoueur) sans son menu.
+func _net(args: PackedStringArray) -> void:
+	var sub := args[1] if args.size() > 1 else ""
+	var rest := " ".join(args.slice(2))
+	match sub:
+		"":
+			_print(_net_status())
+		"host":
+			Net.create_group()
+			_print("Groupe demandé" if Net.online() else _net_status())
+		"open", "close":
+			Net.set_open(sub == "open")
+			_print("Ouvert aux amis" if Net.is_open() else "Sur invitation (hôte seulement)")
+		"invite":
+			if rest.is_empty():
+				Net.invite_dialog()
+				_print("Fenêtre d'invitation de Steam")
+				return
+			var friends := Net.friends()
+			if friends.is_empty():
+				_print("Aucun ami Steam sur ce compte : ajoute l'autre compte en ami dans Steam")
+				return
+			for f in friends:  # n'importe où dans le pseudo affiché, sans tenir compte de la casse
+				if str(f[1]).findn(rest) >= 0:
+					var sent := Net.invite(f[0])
+					_print(("Invité : %s%s" if sent else "Invitation impossible (pas de groupe ? net host) : %s%s")
+						% [f[1], "" if f[2] else " (hors ligne)"])
+					return
+			var names := PackedStringArray()
+			for f in friends.slice(0, 12):
+				names.append(str(f[1]) + ("" if f[2] else " (hors ligne)"))
+			_print("Aucun ami nommé %s. Tes amis Steam : %s" % [rest, ", ".join(names)])
+		"join":
+			if Net.invites.is_empty():
+				_print("Aucune invitation reçue")
+			else:
+				Net.join_group(Net.invites.keys()[-1])
+				_print("Groupe demandé")
+		"leave":
+			Net.leave_group()
+			_print("Groupe quitté")
+		"ping":
+			Net.ping_all()
+			_print("Ping envoyé : `net` pour les temps")
+		"say":
+			if not Net.say(rest):
+				_print("Message refusé (vide, trop rapide ou hors groupe)")
+		_:
+			_print("net [host|open|close|invite [nom]|join|leave|ping|say <texte>]")
+
+
+func _net_status() -> String:
+	if not Net.online():
+		var why := (" : " + tr(Net.error) if not Net.error.is_empty() else "")
+		return "Hors ligne" + why + ("\n" + Net.detail if not Net.detail.is_empty() else "")
+	var lines := PackedStringArray(["%s · moi : %s (code ami %d)" % [Net.link.mode(), Net.my_name(), _code(Net.me())]])
+	if not Net.error.is_empty():
+		lines.append(tr(Net.error))
+	if not Net.in_group():
+		var from := PackedStringArray()
+		for lobby in Net.invites:
+			from.append(Net.name_of(Net.invites[lobby]))
+		lines.append("Pas de groupe · invitations reçues : %s" % (", ".join(from) if not from.is_empty() else "aucune"))
+		var friends := Net.friends()
+		var names := PackedStringArray()
+		for f in friends.slice(0, 12):
+			names.append("%s [%d]%s" % [f[1], _code(f[0]), "" if f[2] else " (hors ligne)"])
+		lines.append("Amis Steam : " + (", ".join(names) if not names.is_empty() else "aucun"))
+		return "\n".join(lines)
+	lines.append("Groupe %d · %s · hôte : %s" % [Net.link.lobby, "ouvert aux amis" if Net.is_open() else "sur invitation",
+		Net.name_of(Net.link.owner())])
+	var seats := PackedStringArray()
+	for id in Net.seats:
+		var i := Net.info(id)
+		seats.append("%s (%s, P%s)" % [Net.name_of(id), i.get("f", "?"), i.get("p", "?")])
+	lines.append("Places : " + " → ".join(seats))
+	lines.append("Gauche : %s · droite : %s" % [_who(Net.left), _who(Net.right)])
+	for id in Net.members():
+		if id != Net.me():
+			var s := Net.guard.stats(id)
+			lines.append("%s : %s · ping %s ms · reçu %d o · envoyé %d o · refusés %d" % [Net.name_of(id),
+				Net.link.route(id), str(Net.rtt.get(id, "-")), s.rx, s.tx, s.dropped])
+	return "\n".join(lines)
+
+
+## Code ami Steam (identifiant de compte, unique, contrairement au pseudo) : ce qu'on tape dans « Ajouter un ami ».
+static func _code(id: int) -> int:
+	return id - 76561197960265728 if id > 76561197960265728 else id
+
+
+func _who(id: int) -> String:
+	return Net.name_of(id) if id else "personne"
 
 
 ## On monte à l'étage f de la phase p en ascenseur, depuis celui du dessous (le 0 compris : sa porte qui force, puis

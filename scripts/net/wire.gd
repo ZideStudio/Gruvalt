@@ -1,0 +1,254 @@
+class_name Wire
+extends RefCounted
+## Protocole des messages directs entre joueurs (multijoueur) : liste blanche de types, tailles fixes ou calculées,
+## valeurs bornées. Un message mal formé est refusé en entier (faux, -1 ou vide), jamais lu à moitié, et sa taille est
+## toujours vérifiée avant toute lecture (un decode_* hors bornes écrirait une erreur). Rien n'est décodé de façon
+## générique (ni bytes_to_var, ni str_to_var, ni JSON) : un pair ne choisit ni le type ni la taille de ce qu'on alloue.
+
+const PING := 1  ## jeton u32 (diagnostic : console `net ping`)
+const PONG := 2  ## le même jeton, renvoyé
+const POSE := 3  ## Pose : silhouette d'un voisin, caméra d'un joueur regardé
+const STATUS := 4  ## grand écran d'un voisin : argent, sac, stockage
+const GRID := 5  ## grille entière : étage, phase, côté, pile de chaque case
+const GRID_CELL := 6  ## une case changée
+const FRAGS := 7  ## pépites d'un joueur regardé
+const WATCH := 8  ## « je te regarde »
+const UNWATCH := 9
+const LIFT := 11  ## ascenseur d'un joueur regardé : portes, hauteur de la cabine, étage affiché, saisie au pavé
+const VIEW := 10  ## état d'un joueur regardé : salle, ascenseur (cible : étage visé), boss, épreuve (cible : son rang dans
+## Events.KINDS), brouillé
+const LAST := LIFT
+const ENTRY_MAX := 4  ## saisie au pavé de la cabine : « - » et chiffres seulement
+
+const MAX_SIZE := 1200  ## plus gros message accepté (octets)
+const MAX_GRID := 8  ## côté de grille le plus grand accepté
+const MAX_STACK := 3  ## blocs empilés sur une case
+const MAX_FRAGS := 100  ## pépites par message
+const GONE := 255  ## matériau d'une pépite retirée (FRAGS)
+const FLOORS := Vector2i(-99, 0)  ## étages acceptés (0 : la surface)
+const PHASES := Vector2i(1, 9)
+enum View { ROOM, ELEVATOR, BOSS, EVENT, SCRAMBLED }
+
+const _POSE_SIZE := 16
+const FRAG_SIZE := 9  ## octets d'une pépite (FRAGS)
+
+static var _materials := PackedStringArray()
+static var _frag_cap := 0
+
+
+## Type d'un message reçu, 0 s'il est vide, trop gros ou inconnu.
+static func kind(data: PackedByteArray) -> int:
+	if data.is_empty() or data.size() > MAX_SIZE:
+		return 0
+	var t := data[0]
+	return t if t >= PING and t <= LAST else 0
+
+
+## Vrai si data est un message complet et bien formé de son type.
+static func valid(data: PackedByteArray) -> bool:
+	match kind(data):
+		PING, PONG:
+			return read_token(data) >= 0
+		POSE:
+			return read_pose(data, Pose.new())
+		STATUS:
+			return not read_status(data).is_empty()
+		GRID:
+			return not read_grid(data).is_empty()
+		GRID_CELL:
+			return not read_cell(data).is_empty()
+		FRAGS:
+			return not WireView.read_frags(data).is_empty()
+		WATCH, UNWATCH:
+			return data.size() == 1
+		VIEW:
+			return not WireView.read_view(data).is_empty()
+		LIFT:
+			return not WireView.read_lift(data).is_empty()
+	return false
+
+
+## Matériaux dans un ordre fixe (triés) : leur indice passe sur le réseau. Même version du jeu chez tous (groupe).
+static func materials() -> PackedStringArray:
+	if _materials.is_empty():
+		_load()
+	return _materials
+
+
+## Plafond des pépites (fragment_cap) : un identifiant de pépite reçu reste en dessous.
+static func frag_cap() -> int:
+	if _materials.is_empty():
+		_load()
+	return _frag_cap
+
+
+## Lus dans notre propre balance.json, sans l'autoload Economy : le fuzz (tools/net_fuzz.gd, --script) n'en a pas.
+static func _load() -> void:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/balance.json"))
+	var keys := PackedStringArray(d.materials.keys())
+	keys.sort()
+	_materials = keys
+	_frag_cap = int(d.fragment_cap)
+
+
+static func bare(t: int) -> PackedByteArray:
+	return PackedByteArray([t])
+
+
+static func token(t: int, value: int) -> PackedByteArray:
+	var b := PackedByteArray([t, 0, 0, 0, 0])
+	b.encode_u32(1, value & 0xFFFFFFFF)
+	return b
+
+
+## Jeton d'un PING ou d'un PONG, -1 si le message est mal formé.
+static func read_token(data: PackedByteArray) -> int:
+	if data.size() != 5 or (data[0] != PING and data[0] != PONG):
+		return -1
+	return data.decode_u32(1)
+
+
+static func pose(p: Pose) -> PackedByteArray:
+	var b := PackedByteArray()
+	b.resize(_POSE_SIZE)
+	b.encode_u8(0, POSE)
+	b.encode_u16(1, p.seq & 0xFFFF)
+	for k in 3:
+		b.encode_s16(3 + k * 2, clampi(roundi(p.pos[k] * 100.0), -32767, 32767))
+	b.encode_u16(9, int(fposmod(p.yaw, TAU) / TAU * 65536.0) & 0xFFFF)
+	b.encode_s8(11, clampi(roundi(p.pitch / (PI / 2) * 127.0), -127, 127))
+	b.encode_u8(12, clampi(roundi(p.crouch * 255.0), 0, 255))
+	b.encode_u8(13, int(p.on_floor) | int(p.sliding) << 1 | int(p.in_cabin) << 2)
+	b.encode_u8(14, clampi(p.tool, 0, 3))
+	b.encode_u8(15, clampi(roundi(p.gesture * 255.0), 0, 255))
+	return b
+
+
+## Lit une POSE dans into ; faux, into intact, si le message est mal formé.
+static func read_pose(data: PackedByteArray, into: Pose) -> bool:
+	if data.size() != _POSE_SIZE or data[0] != POSE or data[13] > 7 or data[14] > 3:
+		return false
+	into.seq = data.decode_u16(1)
+	into.pos = Vector3(data.decode_s16(3), data.decode_s16(5), data.decode_s16(7)) / 100.0
+	into.yaw = data.decode_u16(9) / 65536.0 * TAU
+	into.pitch = clampf(data.decode_s8(11), -127.0, 127.0) / 127.0 * (PI / 2)
+	into.crouch = data[12] / 255.0
+	into.on_floor = data[13] & 1 != 0
+	into.sliding = data[13] & 2 != 0
+	into.in_cabin = data[13] & 4 != 0
+	into.tool = data[14]
+	into.gesture = data[15] / 255.0
+	return true
+
+
+## Grand écran d'un voisin : argent, puis le sac et le stockage (matériau -> nombre), dans l'ordre de materials().
+static func status(money: float, bag: Dictionary, storage: Dictionary) -> PackedByteArray:
+	var mats := materials()
+	var b := PackedByteArray()
+	b.resize(10 + mats.size() * 8)
+	b.encode_u8(0, STATUS)
+	b.encode_double(1, clampf(money, 0.0, 1e15) if is_finite(money) else 0.0)
+	b.encode_u8(9, mats.size())
+	for i in mats.size():
+		b.encode_u32(10 + i * 4, clampi(int(bag.get(mats[i], 0)), 0, 0x7FFFFFFF))
+		b.encode_u32(10 + (mats.size() + i) * 4, clampi(int(storage.get(mats[i], 0)), 0, 0x7FFFFFFF))
+	return b
+
+
+## {"money", "bag", "storage"}, vide si le message est mal formé.
+static func read_status(data: PackedByteArray) -> Dictionary:
+	var mats := materials()
+	if data.size() != 10 + mats.size() * 8 or data[0] != STATUS or data[9] != mats.size():
+		return {}
+	var money := data.decode_double(1)
+	if not is_finite(money) or money < 0.0 or money > 1e15:
+		return {}
+	var bag := {}
+	var storage := {}
+	for i in mats.size():
+		var a := data.decode_u32(10 + i * 4)
+		var s := data.decode_u32(10 + (mats.size() + i) * 4)
+		if a > 0x7FFFFFFF or s > 0x7FFFFFFF:
+			return {}
+		if a > 0:
+			bag[mats[i]] = a
+		if s > 0:
+			storage[mats[i]] = s
+	return {"money": money, "bag": bag, "storage": storage}
+
+
+## Grille d'un étage : stacks, n × n piles de bas en haut, chaque bloc [indice de matériau, usure 0-255].
+static func grid(floor_num: int, phase: int, n: int, stacks: Array) -> PackedByteArray:
+	var b := PackedByteArray([GRID, 0, clampi(phase, PHASES.x, PHASES.y), clampi(n, 1, MAX_GRID)])
+	b.encode_s8(1, clampi(floor_num, FLOORS.x, FLOORS.y))
+	for i in b[3] * b[3]:
+		b.append_array(_stack(stacks[i] if i < stacks.size() else []))  # toujours n × n piles
+	return b
+
+
+## {"floor", "phase", "n", "cells"}, vide si le message est mal formé.
+static func read_grid(data: PackedByteArray) -> Dictionary:
+	if data.size() < 4 or data[0] != GRID:
+		return {}
+	var f := data.decode_s8(1)
+	var n := data[3]
+	if f < FLOORS.x or f > FLOORS.y or data[2] < PHASES.x or data[2] > PHASES.y or n < 1 or n > MAX_GRID:
+		return {}
+	var cells := []
+	var at := 4
+	for i in n * n:
+		at = _read_stack(data, at, cells)
+		if at < 0:
+			return {}
+	if at != data.size():
+		return {}
+	return {"floor": f, "phase": data[2], "n": n, "cells": cells}
+
+
+static func cell(index: int, stack: Array) -> PackedByteArray:
+	var b := PackedByteArray([GRID_CELL, clampi(index, 0, MAX_GRID * MAX_GRID - 1)])
+	b.append_array(_stack(stack))
+	return b
+
+
+## {"index", "stack"}, vide si mal formé. L'appelant vérifie l'indice contre la grille qu'il connaît.
+static func read_cell(data: PackedByteArray) -> Dictionary:
+	if data.size() < 3 or data[0] != GRID_CELL or data[1] >= MAX_GRID * MAX_GRID:
+		return {}
+	var out := []
+	if _read_stack(data, 2, out) != data.size():
+		return {}
+	return {"index": data[1], "stack": out[0]}
+
+
+## Vrai si la séquence s est plus récente que last (compteur sur 16 bits qui reboucle).
+static func newer(s: int, last: int) -> bool:
+	var d := (s - last) & 0xFFFF
+	return d > 0 and d < 0x8000
+
+
+static func _stack(stack: Array) -> PackedByteArray:
+	var h := mini(stack.size(), MAX_STACK)
+	var b := PackedByteArray([h])
+	for k in h:
+		b.append(clampi(stack[k][0], 0, GONE - 1))
+		b.append(clampi(stack[k][1], 0, 255))
+	return b
+
+
+## Lit la pile qui commence à at et l'ajoute à out ; renvoie la position suivante, -1 si elle est mal formée.
+static func _read_stack(data: PackedByteArray, at: int, out: Array) -> int:
+	if at >= data.size():
+		return -1
+	var h := data[at]
+	if h > MAX_STACK or at + 1 + h * 2 > data.size():
+		return -1
+	var mats := materials().size()
+	var stack := []
+	for k in h:
+		var m := data[at + 1 + k * 2]
+		if m >= mats:
+			return -1
+		stack.append([m, data[at + 2 + k * 2]])
+	out.append(stack)
+	return at + 1 + h * 2

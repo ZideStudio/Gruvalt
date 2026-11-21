@@ -1,0 +1,335 @@
+extends Node
+## Autoload : le multijoueur. Un groupe (lobby) de Seating.MAX joueurs au plus, chacun dans sa salle et sa propre
+## partie : le réseau ne fait que montrer les autres, rien de ce qu'il apporte ne touche la partie locale (argent,
+## sauvegarde, objets). Transport : Steam (SteamLink, relais seulement) ou, dans l'éditeur, des instances locales
+## (LocalLink, argument --net=local). Tout ce qui arrive passe ici : expéditeur membre, ni exclu ni en sourdine,
+## débit (NetGuard), type attendu et forme exacte (Wire), texte rendu inerte (SafeText). Rien en headless.
+
+signal group_changed  ## groupe rejoint ou quitté
+signal members_changed  ## arrivée, départ, places
+signal member_info_changed(id: int)  ## étage, phase, état, n° de prisonnier
+signal chat(id: int, text: String)  ## message de chat, nettoyé et filtré (le nôtre compris)
+signal arrived(id: int)
+signal departed(id: int)
+signal invited(inviter: int)  ## invitation reçue : on ne la rejoint qu'à la demande du joueur
+signal received(id: int, kind: int, bytes: PackedByteArray)  ## message vérifié, d'un expéditeur qui doit l'envoyer
+signal watch_asked(id: int, on: bool)  ## un membre veut (ou ne veut plus) voir notre caméra
+signal watching_changed  ## le joueur que montre notre grand écran a changé
+signal host_changed(id: int)  ## nouvel hôte : l'ancien est parti (Steam en désigne un) ou lui a cédé la place
+
+const PROTOCOL := "3"  ## à changer avec Wire : deux versions différentes ne se rejoignent pas
+const PER_FRAME := 64  ## messages lus au plus par image
+const PUBLISH := 0.5  ## s entre deux relevés de nos données de membre
+const CHAT_MAX := 120  ## caractères d'un message de chat
+const EXCLUDED_MAX := 20
+const INVITES_MAX := 5
+
+var link: NetLink  ## null : hors ligne
+var guard := NetGuard.new()
+var seats: Array[int] = []  ## anneau des places
+var left := 0  ## voisin de gauche (côté −x), 0 : personne
+var right := 0
+var watching := 0  ## joueur dont notre grand écran montre la caméra, 0 : aucun
+var state := 0  ## notre état publié (Wire.View)
+var invites := {}  ## groupe -> qui nous y invite
+var error := ""  ## dernier échec : clé de traduction
+var pending := false  ## création ou entrée dans un groupe en cours
+var _owner := 0  ## hôte connu au dernier relevé
+var _want_open := false  ## le groupe qu'on crée est ouvert aux amis (multijoueur automatique)
+var detail := ""  ## raison précise d'un démarrage raté, en clair (console `net`)
+var rtt := {}  ## id -> dernier aller-retour d'un ping (ms)
+var auto := NetAuto.new()  ## multijoueur automatique au lancement
+var _members: Array[int] = []
+var _excluded: Array[int] = []
+var _pings := {}  ## jeton -> [destinataire, instant d'envoi]
+var _published := {}
+var _publish_t := 0.0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS  # invitations et groupe vivent aussi menu ouvert, partie en pause
+	if DisplayServer.get_name() == "headless":
+		return
+	var local := OS.has_feature("editor") and "--net=local" in OS.get_cmdline_user_args()
+	link = LocalLink.new() if local else SteamLink.new()
+	error = link.start()
+	if not error.is_empty():
+		detail = link.detail
+		link = null
+		return
+	link.entered.connect(_on_entered)
+	link.lost.connect(_on_lost)
+	link.members_changed.connect(_refresh)
+	link.data_changed.connect(_on_data)
+	link.chat.connect(_on_chat)
+	link.session_asked.connect(_on_session)
+	link.invited.connect(_on_invited)
+	link.join_asked.connect(join_group)
+	link.name_changed.connect(func(id: int) -> void: member_info_changed.emit(id))
+	auto.n = self
+	link.presence_changed.connect(auto.poke)
+	Settings.changed.connect(auto.setting_changed)
+	var lobby := _launch_lobby()
+	if lobby:
+		join_group(lobby)
+	else:
+		auto.start()
+
+
+func _process(delta: float) -> void:
+	if link == null:
+		return
+	link.poll()
+	auto.tick(delta)
+	if not in_group():
+		return
+	for m in link.receive(PER_FRAME):
+		_receive(m[0], m[1])
+	_publish_t -= delta
+	if _publish_t <= 0.0:
+		_publish_t = PUBLISH
+		_publish()
+
+
+func _exit_tree() -> void:
+	if link:
+		link.shutdown()  # avant la destruction de l'extension (plantage à la fermeture sinon)
+		link = null
+
+
+func online() -> bool:
+	return link != null
+
+
+func in_group() -> bool:
+	return link != null and link.lobby != 0
+
+
+func me() -> int:
+	return link.me if link else 0
+
+
+func host() -> bool:
+	return in_group() and link.owner() == link.me
+
+
+func members() -> Array[int]:
+	return _members.duplicate()
+
+
+## Groupe ouvert aux amis des membres (sinon sur invitation seulement).
+func is_open() -> bool:
+	return in_group() and link.data("t") == "1"
+
+
+## Notre pseudo Steam, vide hors ligne.
+func my_name() -> String:
+	return link.name_of(link.me) if link else ""
+
+
+## Pseudo d'un membre (« ? » tant que Steam ne l'a pas donné).
+func name_of(id: int) -> String:
+	var n := link.name_of(id) if link else ""
+	return n if not n.is_empty() else "?"
+
+
+## Étage, phase, état, n° de prisonnier et argent d'un membre (NetPeople).
+func info(id: int) -> Dictionary:
+	return NetPeople.info(id)
+
+
+## À plusieurs dans un groupe : l'interface multijoueur (liste, chat) ne s'affiche qu'alors.
+func social() -> bool:
+	return in_group() and _members.size() >= 2
+
+
+## Actions du joueur (menu, Steam) : le mode automatique s'arrête pour la session.
+func create_group(open := false) -> void:
+	auto.stop()
+	_create(open)
+
+
+func join_group(lobby: int) -> void:
+	auto.stop()
+	_join(lobby)
+
+
+func leave_group() -> void:
+	auto.stop()
+	_leave()
+
+
+func _create(open: bool) -> void:
+	if link and not in_group() and not pending:
+		_want_open = open
+		error = ""
+		pending = true
+		group_changed.emit()
+		link.create(open)
+
+
+## Grand écran : regarder la caméra de id, ou plus personne (0).
+func watch(id: int) -> void:
+	if id == watching or (id != 0 and (id == me() or id not in _members)):
+		return
+	if watching:
+		send(watching, Wire.bare(Wire.UNWATCH), true)
+	watching = id
+	if id:
+		send(id, Wire.bare(Wire.WATCH), true)
+	watching_changed.emit()
+
+
+## Voisin présent : à gauche ou à droite, au même numéro d'étage que nous (quelle que soit sa phase).
+func present(id: int) -> bool:
+	return id != 0 and (id == left or id == right) and info(id).get("f", 1) == GameState.floor_num
+
+
+## Une partie à la fois : pour en rejoindre une autre, il faut d'abord quitter (ou fermer) la sienne.
+func _join(lobby: int) -> void:
+	if link == null or lobby <= 0 or lobby == link.lobby or pending:
+		return
+	if in_group():
+		error = "NET_LEAVE_FIRST"
+		group_changed.emit()
+		return
+	error = ""
+	pending = true
+	group_changed.emit()
+	link.join(lobby)
+
+
+func _leave() -> void:
+	if not in_group():
+		return
+	link.leave()
+	_reset()
+
+
+## Hôte : ferme la partie pour tous (les clients honnêtes partent en lisant `c`) ; un membre la quitte seulement.
+func close_group() -> void:
+	if host():
+		link.set_data("c", "1")
+		link.set_open(false)
+	leave_group()
+	error = ""
+
+
+## Hôte : groupe ouvert aux amis des membres, ou sur invitation seulement.
+func set_open(open: bool) -> void:
+	if host():
+		link.set_open(open)
+		link.set_data("t", "1" if open else "0")
+
+
+func invite(id: int) -> bool:
+	return in_group() and link.invite(id)
+
+
+func invite_dialog() -> void:
+	if in_group():
+		link.invite_dialog()
+
+
+## Parties ouvertes de nos amis (même version du jeu) : [[ami, groupe], …].
+func open_games() -> Array:
+	return link.open_games(version()) if link and not in_group() else []
+
+
+func friends() -> Array:
+	return link.friends() if link else []
+
+
+## Hôte : cède sa place à id (Steam la lui donne ; l'hôte qui quitte la partie la cède de lui-même).
+func give_host(id: int) -> void:
+	if host() and id in _members and id != link.me:
+		link.set_owner(id)
+
+
+## Hôte : exclut id ; sourdine locale (NetRoster).
+func exclude(id: int) -> void:
+	NetRoster.exclude(self, id)
+
+
+func mute(id: int, on: bool) -> void:
+	NetRoster.mute(self, id, on)
+
+
+func say(text: String) -> bool:
+	if not in_group() or not guard.allow_chat(link.me):
+		return false
+	var clean := SafeText.clean(text, CHAT_MAX)
+	return not clean.is_empty() and link.say(clean)
+
+
+## Message direct vers un membre (seulement un membre, jamais soi).
+func send(to: int, bytes: PackedByteArray, reliable: bool) -> void:
+	if in_group() and to in _members and to != link.me and link.send(to, bytes, reliable):
+		guard.sent(to, bytes.size())
+
+
+## Console `net ping` (NetInbox).
+func ping_all() -> void:
+	NetInbox.ping_all(self)
+
+
+## Version du protocole et du jeu : un groupe n'accueille que la même.
+func version() -> String:
+	return PROTOCOL + "/" + str(ProjectSettings.get_setting("application/config/version", "0"))
+
+
+## +connect_lobby <id> : Steam lance le jeu pour rejoindre un groupe (invitation acceptée, jeu fermé).
+func _launch_lobby() -> int:
+	var args := OS.get_cmdline_args()
+	var i := args.find("+connect_lobby")
+	return Seating.id_of(args[i + 1]) if i >= 0 and i + 1 < args.size() else 0
+
+
+func _receive(id: int, bytes: PackedByteArray) -> void:
+	NetInbox.message(self, id, bytes)
+
+
+func _on_entered(ok: bool, reason: String) -> void:
+	NetRoster.entered(self, ok, reason)
+	auto.entered(in_group())  # entré puis renvoyé (version, partie fermée) : un échec aussi
+
+
+func _on_lost() -> void:
+	pending = false
+	error = "NET_LOST"
+	_reset()
+
+
+func _on_data(id: int) -> void:
+	if id == 0:
+		_refresh()
+	elif id in _members:
+		member_info_changed.emit(id)
+
+
+func _on_chat(id: int, text: String) -> void:
+	NetInbox.chat(self, id, text)
+
+
+func _on_session(id: int) -> void:
+	NetInbox.session(self, id)
+
+
+func _on_invited(inviter: int, lobby: int) -> void:
+	invites.erase(lobby)  # la plus récente en dernier
+	invites[lobby] = inviter
+	while invites.size() > INVITES_MAX:
+		invites.erase(invites.keys()[0])
+	invited.emit(inviter)
+
+
+func _refresh() -> void:
+	NetRoster.refresh(self)
+
+
+func _publish() -> void:
+	NetRoster.publish(self)
+
+
+func _reset() -> void:
+	NetRoster.reset(self)

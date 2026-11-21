@@ -3,11 +3,13 @@ extends CanvasLayer
 ## Menu d'Échap, par-dessus le jeu, mis en pause en solo (pas en réseau : `GameState.online`) ; la musique en cours
 ## continue selon le paramètre `pause_music` : fond flouté et assombri qui apparaît en fondu, textes
 ## cliquables (survol : couleur, léger grossissement, son), cernés de noir pour rester lisibles si le fond est clair ;
-## une option bloquée est assombrie. Pages : menu (Jouer, sauvegardes, multijoueur à venir, paramètres,
-## quitter), Sauvegardes (MenuSaves), Paramètres (MenuSettings). Au lancement, la partie reste en pause derrière le
+## une option bloquée est assombrie. Pages : menu (Jouer et sauvegardes ; multijoueur ; paramètres et crédits ;
+## sauvegarder et quitter), Sauvegardes (MenuSaves), Multijoueur (MenuGroup), Paramètres (MenuSettings), Crédits
+## (MenuCredits). Au lancement, la partie reste en pause derrière le
 ## menu tant qu'on ne l'a pas quitté (la montée de l'ascenseur ne se joue pas sans le joueur).
 
 const FADE := 0.25
+const GROUP_GAP := 14.0  ## écart entre deux groupes d'entrées du menu
 const HOVER_SCALE := 1.06
 const OFF := Color(0.36, 0.37, 0.39)  # option bloquée
 const PLAY := Color(1.0, 0.84, 0.42)  # doré
@@ -74,6 +76,7 @@ func _ready() -> void:
 			_hold_music()
 		if is_open and not sliding:
 			_go(page))
+	MenuGroup.watch(self)
 
 
 ## hold : pause même en réseau, jusqu'à la fermeture (lancement du jeu).
@@ -209,6 +212,10 @@ func _show(p: String) -> void:
 			_main(margin)
 		"saves":
 			MenuSaves.build(self, margin)
+		"group":
+			MenuGroup.build(self, margin)
+		"credits":
+			MenuCredits.build(self, margin)
 		_:
 			MenuSettings.build(self, margin)
 	for b in _root.find_children("*", "BaseButton", true, false):
@@ -223,12 +230,18 @@ func _main(parent: Control) -> void:
 	UiKit.title(column, "GRUVALT", 52)
 	UiKit.label(column, tr("CLOSED_ALPHA_DEMO") + "  ·  Zide Studio", 13, UiKit.DIM)
 	column.add_child(_gap(18))
+	# Trois groupes espacés : jouer et sauvegardes ; multijoueur ; paramètres et crédits. Puis, tout en bas, à l'écart :
+	# sauvegarder et quitter.
 	_shadow(_tint(item(column, tr("PLAY"), close, 22), PLAY, PLAY_HOVER), PLAY_SHADOW, 22)
 	item(column, tr("SAVES"), _go_saves, 22)
-	item(column, tr("MULTIPLAYER") + "  ·  " + tr("COMING_SOON"), Callable(), 22).disabled = true
+	column.add_child(_gap(GROUP_GAP))
+	var players := Net.members().size() if Net.social() else 0  # seul dans sa partie hébergée : rien à dire
+	item(column, tr("MULTIPLAYER") + ("  ·  " + tr("NET_PLAYERS_SHORT") % players if players > 0 else ""), _go.bind("group"), 22)
+	column.add_child(_gap(GROUP_GAP))
 	item(column, tr("SETTINGS"), _go.bind("settings"), 22)
+	item(column, tr("CREDITS"), _go.bind("credits"), 22)
 	column.add_child(_push())
-	_tint(item(column, tr("QUIT"), _quit, 22), QUIT, QUIT_HOVER)  # tout en bas, à l'écart
+	_tint(item(column, tr("SAVE_AND_QUIT"), _quit, 22), QUIT, QUIT_HOVER)
 
 
 func _quit() -> void:
@@ -292,6 +305,8 @@ func _wire(b: BaseButton) -> void:
 		if b.disabled:
 			return
 		world.sfx.ui("hover", Sfx.HOVER_DB)
+		if b.has_meta("no_zoom"):  # élément d'une carte (MenuGroup) : seuls les titres cliquables grossissent
+			return
 		b.pivot_offset = Vector2(0.0 if b is Button and b.alignment == HORIZONTAL_ALIGNMENT_LEFT else b.size.x / 2, b.size.y / 2)
 		b.create_tween().tween_property(b, "scale", Vector2.ONE * HOVER_SCALE, 0.08))
 	b.mouse_exited.connect(func(): b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.1))

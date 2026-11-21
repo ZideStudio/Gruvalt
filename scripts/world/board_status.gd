@@ -1,7 +1,8 @@
 class_name BoardStatus
 extends RefCounted
 ## Accueil du grand écran (Board) : nom en haut à gauche, argent en très grand au centre, puis en bas deux blocs
-## distincts : le stockage personnel à gauche, l'inventaire à droite. Après un boss ou un événement, le gain (ou la
+## distincts : le stockage personnel à gauche, l'inventaire à droite ; dans chacun, l'intitulé (et le remplissage de
+## l'inventaire) en haut, puis les pépites et leurs nombres en ligne, ou « Vide ». Après un boss ou un événement, le gain (ou la
 ## perte) s'affiche à côté de l'argent, qui va jusqu'au nouveau total, puis la mention s'efface.
 
 const REWARD := Color(0.45, 0.95, 0.5)
@@ -11,7 +12,9 @@ const LOSS := Color(1.0, 0.36, 0.3)
 static func build(b: Board, parent: Control) -> void:
 	var column := VBoxContainer.new()
 	parent.add_child(column)
-	UiKit.label(column, b.rival.get("name", GameState.player_name()), 48, UiKit.DIM)
+	var who := UiKit.label(column, b.rival.get("name", GameState.player_name()), 48, UiKit.DIM)
+	who.clip_text = true  # long pseudo Steam : coupé avec points de suspension, l'écran ne s'élargit pas
+	who.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_vspace(column)
 	var center := HBoxContainer.new()
 	center.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -40,10 +43,8 @@ static func refresh(b: Board) -> void:
 		c.free()
 	var mine := b.rival.is_empty()
 	_panel(b, "crate", b.tr("STORAGE"), _counts(GameState.storage) if mine else b.rival.get("storage", {}))
-	var title := b.tr("INVENTORY")
-	if mine:
-		title += "  %d/%d" % [GameState.bag_count(), GameState.bag_capacity()]
-	_panel(b, "vacuum", title, _counts(GameState.inventory) if mine else b.rival.get("bag", {}))
+	var fill := "%d/%d" % [GameState.bag_count(), GameState.bag_capacity()] if mine else ""
+	_panel(b, "vacuum", b.tr("INVENTORY"), _counts(GameState.inventory) if mine else b.rival.get("bag", {}), fill)
 
 
 static func _counts(d: Dictionary) -> Dictionary:
@@ -53,8 +54,8 @@ static func _counts(d: Dictionary) -> Dictionary:
 	return out
 
 
-## Un bloc : icône, intitulé, puis une pastille par matériau (du plus rare au plus commun).
-static func _panel(b: Board, icon: String, title: String, items: Dictionary) -> void:
+## Un bloc : icône et intitulé (et remplissage), puis dessous une pastille par matériau (du plus rare au plus commun).
+static func _panel(b: Board, icon: String, title: String, items: Dictionary, fill := "") -> void:
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(1, 1, 1, 0.04)
 	style.border_color = Color(1, 1, 1, 0.12)
@@ -66,11 +67,19 @@ static func _panel(b: Board, icon: String, title: String, items: Dictionary) -> 
 	var box := PanelContainer.new()
 	box.add_theme_stylebox_override("panel", style)
 	b.stocks.add_child(box)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	box.add_child(column)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	column.add_child(head)
+	UiKit.icon(head, icon, 40)
+	UiKit.label(head, title, 24, UiKit.DIM)
+	if not fill.is_empty():
+		UiKit.label(head, fill, 24, UiKit.TEXT)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	box.add_child(row)
-	UiKit.icon(row, icon, 40)
-	UiKit.label(row, title, 24, UiKit.DIM)
+	column.add_child(row)
 	if items.is_empty():
 		UiKit.label(row, b.tr("EMPTY"), 26, UiKit.DIM.darkened(0.3))
 	for m in Stash.order(items):

@@ -4,6 +4,7 @@ extends Node3D
 ## pendant le coup.
 
 const REST := -0.2
+const AT := Vector3(0.35, -0.35, -0.5)  # place dans la vue, devant la caméra
 
 var w: MineFloor
 var _head := MeshInstance3D.new()
@@ -11,7 +12,7 @@ var _head := MeshInstance3D.new()
 
 func build(world: MineFloor) -> void:
 	w = world
-	position = Vector3(0.35, -0.35, -0.5)
+	position = AT
 	rotation.x = REST
 	var handle := MeshInstance3D.new()
 	handle.mesh = Shapes.rounded_box(Vector3(0.04, 0.5, 0.04))

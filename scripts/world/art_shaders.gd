@@ -258,3 +258,18 @@ void fragment() {
 	ALBEDO = tint * strength * fade * wave * (0.2 + edge * edge);
 }
 """
+
+
+## Neige d'un écran sans signal (vue d'un joueur brouillée près du 0) : grain qui saute, lignes qui défilent ; amount
+## règle son opacité (brouillage croissant pendant la montée).
+const STATIC := """
+shader_type canvas_item;
+uniform float amount = 1.0;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void fragment() {
+	vec2 cell = floor(UV * vec2(260.0, 96.0));
+	float n = hash(cell + floor(TIME * 24.0));
+	float line = 0.8 + 0.2 * sin(UV.y * 640.0 + TIME * 40.0);
+	COLOR = vec4(vec3(n * line), amount);
+}
+"""

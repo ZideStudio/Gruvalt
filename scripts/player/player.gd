@@ -196,6 +196,11 @@ func _use(from_press := false) -> void:
 			Gloves.throw(self)
 		return
 	var hit := _ray(1 | TARGETS)
+	if hit.is_empty() and from_press:  # rien à portée de main : un écran visé de plus loin (grand écran) se clique
+		for screen in get_tree().get_nodes_in_group("far_screens"):
+			if screen.hovering():
+				screen.click()
+				return
 	if from_press and not hit.is_empty() and hit.collider.has_method("grab"):
 		grabbed = hit.collider
 		grabbed.grab()

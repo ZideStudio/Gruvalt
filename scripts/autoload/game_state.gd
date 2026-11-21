@@ -14,7 +14,7 @@ const TOOLS := ["pickaxe", "bucket", "vacuum"]
 const KEYS := {
 	"forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "jump": KEY_SPACE,
 	"grab": KEY_E, "tool_1": KEY_1, "tool_2": KEY_2, "tool_3": KEY_3, "crouch": KEY_C, "toggle_hud": KEY_H, "fullscreen": KEY_F11,
-	"inventory": KEY_TAB,
+	"inventory": KEY_TAB, "chat": KEY_ENTER,
 	"hit": -MOUSE_BUTTON_LEFT, "alt": -MOUSE_BUTTON_RIGHT,  # actions principale et secondaire
 	"debug_reset": KEY_F9, "console": KEY_QUOTELEFT,
 }
@@ -176,9 +176,10 @@ func rename_save(i: int, title: String) -> void:
 		_write_save(save_path(i), d)
 
 
-## Nom affiché sur le grand écran ; « X » sera le pseudo Steam une fois GodotSteam branché.
+## Nom affiché sur le grand écran : « Prisonnier <pseudo Steam> (n°…) », « X » sans Steam.
 func player_name() -> String:
-	return tr("PRISONER_NAME") % ["X", prisoner]
+	var steam := Net.my_name()
+	return tr("PRISONER_NAME") % [steam if not steam.is_empty() else "X", prisoner]
 
 
 func level(id: String) -> int:

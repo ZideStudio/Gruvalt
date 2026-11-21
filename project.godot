@@ -28,6 +28,7 @@ Economy="*res://scripts/autoload/economy.gd"
 GameState="*res://scripts/autoload/game_state.gd"
 Settings="*res://scripts/autoload/settings.gd"
 DiscordPresence="*res://scripts/autoload/discord_presence.gd"
+Net="*res://scripts/autoload/net.gd"
 
 [display]
 
@@ -49,8 +50,12 @@ theme/custom_font="res://fonts/Jersey15-Regular.ttf"
 
 [rendering]
 
-lights_and_shadows/positional_shadow/atlas_size=2048
-lights_and_shadows/positional_shadow/atlas_16_bits=false
 textures/canvas_textures/default_texture_filter=0
 rendering_device/driver.windows="d3d12"
 textures/vram_compression/import_etc2_astc=true
+lights_and_shadows/positional_shadow/atlas_16_bits=false
+lights_and_shadows/positional_shadow/atlas_size=2048
+
+[steam]
+
+initialization/app_data/app_id=480

@@ -146,7 +146,7 @@ static func strips(w: MineFloor, reach: float, r: float) -> void:
 		_strip_mat.emission = Color(0.85, 0.95, 1.0)
 		_strip_mat.emission_energy_multiplier = 4.0
 	var length := r * 2 - 3.0
-	var lights := STRIP_LIGHTS if w.rival.is_empty() else 1
+	var lights := STRIP_LIGHTS if w.rival.is_empty() or w.rival.get("lit", false) else 1  # lit : éclairée comme la nôtre
 	var strip := Shapes.rounded_box(Vector3(0.3, 0.06, length))
 	var mat := _strip_mat
 	var own := w.rival.is_empty()

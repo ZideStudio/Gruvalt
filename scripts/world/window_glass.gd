@@ -1,7 +1,7 @@
 class_name WindowGlass
 extends RefCounted
 ## Verres des fenêtres. Vitre des salles voisines : embuée, elle noie ce qu'il y a derrière dans un voile flou ;
-## on devine l'écran voisin, guère le reste (ni le détail d'un joueur). Buée texturée. Verre sans tain : sombre et brillant, pour les fenêtres sur mur plein.
+## on devine l'écran voisin, guère le reste ; un joueur devant sa salle éclairée s'y découpe en ombre chinoise. Buée texturée. Verre sans tain : sombre et brillant, pour les fenêtres sur mur plein.
 
 const SHADER := """
 shader_type spatial;
@@ -10,6 +10,8 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_always;  // ca
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform sampler2D mist : source_color, filter_linear_mipmap, repeat_enable;
 uniform float blur = 2.4;  // flou minimal, en niveaux de mipmap d'une image de 360 lignes
+uniform float shade_gain = 3.0;  // force de l'ombre chinoise
+uniform float shade_sharp = 1.2;  // l'ombre est moins floue que le reste (niveaux de mipmap en moins) : posture, outil
 
 varying vec3 wpos;
 
@@ -27,7 +29,12 @@ void fragment() {
 	float lum = dot(behind, vec3(0.3, 0.59, 0.11));
 	float pierce = smoothstep(0.35, 0.95, lum);
 	vec3 veil = g.rgb * (0.18 + 0.45 * dot(glow, vec3(0.3, 0.59, 0.11)));
-	ALBEDO = mix(veil, behind, mix(0.08, 0.6, pierce) * (1.4 - g.a));
+	vec3 base = mix(veil, behind, mix(0.08, 0.6, pierce) * (1.4 - g.a));
+	// Ombre chinoise : ce qui est plus sombre que la lumière diffuse alentour (un joueur devant sa salle éclairée)
+	// assombrit la buée. Une salle éteinte n'a pas de lumière alentour : rien ne s'y découpe.
+	float near = dot(textureLod(screen_tex, SCREEN_UV, max(lod - shade_sharp, 0.0)).rgb, vec3(0.3, 0.59, 0.11));
+	float shadow = clamp((dot(glow, vec3(0.3, 0.59, 0.11)) - near) * shade_gain, 0.0, 0.85);
+	ALBEDO = base * (1.0 - shadow);
 }
 """
 
