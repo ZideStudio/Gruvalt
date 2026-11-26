@@ -12,6 +12,7 @@ const RISE := 1.4  # remontée dans l'extracteur (s)
 const SHARDS := 90  # éclats de l'explosion
 const SHARD_LIFE := Vector2(2.5, 4.5)  # avant de partir en poussière (s)
 const SHARD_SPEED := Vector2(6.0, 14.0)  # vitesse des éclats, depuis le centre (m/s)
+const LOOT_SPEED := Vector2(3.0, 7.0)  # pépites lâchées à l'explosion (m/s)
 
 var w: MineFloor
 var size := 0.0  # côté (m), propre à chaque boss (balance.json : bosses) ; il passe entre les trappes de l'extracteur géant
@@ -118,6 +119,16 @@ func explode() -> void:
 		w.dust(center + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * size * 0.4, BossNubs.BLACK)
 	for k in SHARDS:
 		_shard(center)
+
+
+## En explosant, il lâche count pépites (balance.json : loot), du minerai de l'étage f, dans toute la salle.
+func loot(count: int, f: int) -> void:
+	var center := global_position + Vector3.UP * size / 2.0
+	for k in count:
+		var m := Economy.roll_material(f, w.rng)
+		var dir := Vector3(randf_range(-1, 1), randf_range(0.2, 1.0), randf_range(-1, 1)).normalized()
+		w.spawn_fragment(m, Economy.fragment_value(m, f), center + dir * size * 0.3,
+			dir * randf_range(LOOT_SPEED.x, LOOT_SPEED.y))
 
 
 func _shard(center: Vector3) -> void:

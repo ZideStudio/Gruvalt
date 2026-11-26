@@ -7,12 +7,13 @@ extends Node3D
 ## (calque Player.TARGETS, que rien ne heurte). Les deux côtés en jeu : le premier touché est choisi, l'autre repasse
 ## au noir. Un nouveau tour (BossEvent, rounds) fait revenir toutes les pépites rouges cassées.
 ## Phase 2 (single) : une seule pépite rouge allumée par face en jeu ; cassée, une autre de la face s'allume (les deux
-## côtés en jeu : une sur chacun, jusqu'au choix). Pépites dorées (gold par face) : ternes, à moitié enfoncées, aux
-## endroits malcommodes (tout en bas ou tout en haut, près des arêtes), frappables à tout moment ; cassées, elles
-## rendent du temps au décompte (golden), et ne reviennent pas.
+## côtés en jeu : une sur chacun, jusqu'au choix). Pépites dorées (gold par face) : BossGolds.
+## Chaque emplacement rouge est une pépite noire avant d'être allumée : on la voit rougir (WARM). La face à attaquer
+## porte un visage de pépites noires (BossFace), les deux côtés quand le joueur choisit ; ses autres faces, des
+## pépites au hasard.
 
 signal cleared  ## plus aucune pépite rouge sur la face en jeu
-signal golden  ## une pépite dorée cassée
+signal golden  ## une pépite dorée cassée (BossGolds)
 
 const SIZE := 0.24  # côté d'une pépite (m)
 const HIT := 1.5  # zone de frappe, en côtés de pépite
@@ -23,13 +24,11 @@ const SPECKS := 48  # pépites noires par face de côté d'un bloc de SPECK_SIDE
 const SPECK_SIDE := 4.5  # plus grand, il en a d'autant plus : la densité reste la même
 const ROOM := 0.4  # rayon laissé libre autour d'un emplacement rouge (m)
 const BLINK := 0.7  # période du clignotement (s)
+const WARM := 0.6  # passage du noir au rouge d'une pépite qui s'allume (s)
+const CLEAR := 1.5  # écart des pépites au hasard aux traits d'un visage, en côtés de pépite
 const RED := Color(0.8, 0.04, 0.03)
 const GLOW := Color(1.0, 0.5, 0.45)  # rouge clair, lumineux
 const BLACK := Color(0.035, 0.035, 0.04)
-const GOLD := Color(0.62, 0.45, 0.1)  # éclats d'une pépite dorée
-const GOLD_LOW := Vector2(0.12, 0.3)  # hauteurs des pépites dorées : tout en bas (s'accroupir)…
-const GOLD_HIGH := 0.55  # … ou à cette distance du haut du bloc (sauter), au moins à GOLD_TOP du sol
-const GOLD_TOP := 2.7
 ## Faces de côté : devant (face à l'ascenseur), les deux côtés, derrière (face au grand écran).
 const NORMALS := [Vector3.FORWARD, Vector3.RIGHT, Vector3.LEFT, Vector3.BACK]
 const FRONT := 0
@@ -42,9 +41,12 @@ var live: Array[int] = []  # faces en jeu
 var chosen := 1  # côté choisi (1 ou 2) : le premier touché quand les deux sont en jeu
 var single := false  # une seule pépite rouge allumée à la fois par face (phase 2)
 var gold := 0  # pépites dorées par face
-var gold_mat: ShaderMaterial
+var rounds := 1  # tours des quatre faces (balance.json : bosses), pour l'humeur du visage
+var used := []  # emplacements rouges et dorés, que les autres pépites évitent
+var plain := []  # par face (le dessus en dernier) : transformations de ses pépites au hasard
+var sides: Array[MultiMeshInstance3D] = []  # pépites au hasard de chaque face
+var faces: Array = [null, null, null, null]  # visage de chaque face de côté, s'il en porte un
 var red_mat := StandardMaterial3D.new()  # partagé par les pépites rouges, qui clignotent ensemble
-var specks := MultiMeshInstance3D.new()
 var _t := 0.0
 
 
@@ -53,7 +55,6 @@ func setup(world: MineFloor, size: float, count: int) -> void:
 	half = size / 2.0
 	red_mat.emission_enabled = true
 	CelShading.toon(red_mat)
-	var used := []  # emplacements rouges, que les noires évitent
 	var width := (half - EDGE) * 2.0
 	for f in NORMALS.size():
 		for k in count:
@@ -63,8 +64,9 @@ func setup(world: MineFloor, size: float, count: int) -> void:
 			var p: Vector3 = _on_face(f, along, h, -SIZE * 0.2)
 			used.append(p)
 			slots[f].append(_slot(p, f))
-	_golds(used)
-	_specks(used)
+	if gold > 0:
+		BossGolds.new().place(self)
+	_specks()
 	set_process(false)
 
 
@@ -104,10 +106,10 @@ func _spawn(s: Dictionary) -> void:
 
 
 ## Pépites noires, placées et tournées au hasard sur les côtés et le dessus, loin des emplacements rouges.
-func _specks(used: Array) -> void:
-	var xf := []
+func _specks() -> void:
 	var per := roundi(SPECKS * pow(half * 2.0 / SPECK_SIDE, 2.0))
 	for f in NORMALS.size() + 1:
+		var xf := []
 		var n := per / 2 if f == NORMALS.size() else per
 		var tries := 0
 		while n > 0 and tries < per * 10:
@@ -117,78 +119,93 @@ func _specks(used: Array) -> void:
 				if f < NORMALS.size() else Vector3(randf_range(-half, half) * 0.95, half * 2.0 + depth, randf_range(-half, half) * 0.95)
 			if used.any(func(u): return u.distance_to(p) < ROOM):
 				continue
-			xf.append(Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU), p))
+			xf.append(_turned(p))
 			n -= 1
+		plain.append(xf)
+		sides.append(_multi(xf))
+
+
+func _turned(p: Vector3) -> Transform3D:
+	return Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU), p)
+
+
+## Pépites noires d'un seul MultiMesh.
+func _multi(xf: Array) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = w.cube(SIZE)
 	mm.instance_count = xf.size()
 	for k in xf.size():
 		mm.set_instance_transform(k, xf[k])
-	specks.multimesh = mm
-	specks.material_override = w.material(BLACK)
-	add_child(specks)
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = w.material(BLACK)
+	add_child(mi)
+	return mi
 
 
-## Pépites dorées : gold par face, près des arêtes, tout en bas ou tout en haut, enfoncées aux deux tiers ; zone de
-## frappe de leur taille seulement.
-func _golds(used: Array) -> void:
-	if gold <= 0:
-		return
-	var sh := Shader.new()
-	sh.code = ArtShaders.GOLD_NUB
-	gold_mat = ShaderMaterial.new()
-	gold_mat.shader = sh
-	var width := (half - EDGE * 0.5) * 2.0
+## Visage d'humeur kind sur la face f : ses traits évitent les emplacements rouges et dorés (une pépite rouge éteinte
+## y tient lieu de trait), ses pépites au hasard s'écartent des traits. Relief : couche 1 posée sur la couche 0.
+func _face(f: int, kind: int, grow: float) -> void:
+	_unface(f)
+	var xf := []
+	var marks := []
+	for d in BossFace.new(half).draw(kind, grow):
+		var depth := -SIZE * randf_range(0.1, 0.3) + d.z * SIZE * randf_range(0.5, 0.6)
+		var p := _on_face(f, d.x, d.y, depth)
+		var flat := _on_face(f, d.x, d.y, -SIZE * 0.2)  # à fleur, comme les emplacements : un relief part avec sa base
+		if used.any(func(u): return u.distance_to(flat) < SIZE * 0.9):
+			continue
+		marks.append(p)
+		xf.append(_turned(p))
+	for t in plain[f]:
+		if not marks.any(func(m): return m.distance_to(t.origin) < SIZE * CLEAR):
+			xf.append(t)
+	faces[f] = _multi(xf)
+	sides[f].visible = false
+
+
+## La face f retrouve ses pépites au hasard.
+func _unface(f: int) -> void:
+	if faces[f] != null:
+		faces[f].queue_free()
+		faces[f] = null
+	sides[f].visible = true
+
+
+## Avant le largage de l'étape k (BossEvent) : pépites rouges revenues à chaque tour, visage sur la face à attaquer
+## (les deux côtés au choix).
+func show_face(k: int) -> void:
+	_refill(k)
+	var total := 4 * rounds
+	var kind := BossFace.mood(k, total)
+	var grow := float(k) / maxf(total - 1, 1.0)
+	var on: Array = _faces_at(k)
 	for f in NORMALS.size():
-		for k in gold:
-			var side := 1.0 if (k + f) % 2 == 0 else -1.0  # près d'une arête, puis de l'autre
-			var along := side * randf_range(0.75, 0.95) * width / 2.0
-			var h := randf_range(GOLD_LOW.x, GOLD_LOW.y) if randf() < 0.5 else maxf(half * 2.0 - GOLD_HIGH, GOLD_TOP)
-			var p: Vector3 = _on_face(f, along, minf(h, half * 2.0 - 0.15), -SIZE * 0.6)
-			if used.any(func(u): return u.distance_to(p) < ROOM):
-				p = _on_face(f, -along, minf(h, half * 2.0 - 0.15), -SIZE * 0.6)
-			used.append(p)
-			var mi := MeshInstance3D.new()
-			mi.mesh = w.cube(SIZE * 0.9)
-			mi.material_override = gold_mat
-			mi.transform = Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU), p)
-			add_child(mi)
-			var col := CollisionShape3D.new()
-			col.shape = w.shape(SIZE)
-			var hit := StaticBody3D.new()
-			hit.collision_layer = Player.TARGETS
-			hit.collision_mask = 0
-			hit.position = p
-			hit.add_child(col)
-			add_child(hit)
-			hit.set_meta("on_hit", _strike_gold.bind(mi, hit))
+		if f in on:
+			_face(f, kind, grow)
+		else:
+			_unface(f)
 
 
-## Pépite dorée cassée : du temps pour le décompte (BossEvent).
-func _strike_gold(_point: Vector3, mi: MeshInstance3D, hit: StaticBody3D) -> void:
-	if not is_instance_valid(mi):
-		return
-	var pos := mi.global_position
-	mi.queue_free()
-	hit.queue_free()
-	w.dust(pos, GOLD)
-	w.dust(pos, GOLD.lightened(0.4))
-	w.sfx.at("clink", pos, 6.0, 0.1)
-	w.sfx.at("break", pos, 0.0, 0.1)
-	w.player.shake(0.1)
-	golden.emit()
+## Faces en jeu à l'étape k : devant, les deux côtés au choix, derrière, puis l'autre côté.
+func _faces_at(k: int) -> Array:
+	return [[FRONT], [1, 2], [BACK], [3 - chosen]][k % 4]
 
 
-## Faces mises en jeu à l'étape k (BossEvent) : devant, les deux côtés au choix, derrière, puis l'autre côté ; et
-## ainsi de suite à chaque tour, toutes les pépites revenues.
-func stage(k: int) -> void:
+## Nouveau tour (toutes les quatre étapes) : les pépites rouges cassées reviennent, noires.
+func _refill(k: int) -> void:
 	if k > 0 and k % 4 == 0:
 		for face in slots:
 			for s in face:
 				if not s.alive:
 					_spawn(s)
-	live.assign([[FRONT], [1, 2], [BACK], [3 - chosen]][k % 4])
+
+
+## Faces mises en jeu à l'étape k (BossEvent), une fois le bloc posé ; et ainsi de suite à chaque tour.
+func stage(k: int) -> void:
+	_refill(k)
+	live.assign(_faces_at(k))
 	for f in live:
 		if single:
 			_light_next(f)
@@ -223,11 +240,32 @@ func left() -> int:
 	return n
 
 
-## Pépite encore là : rouge et frappable, ou noire et inerte.
+## Pépite encore là : rouge et frappable (la noire rougit en WARM s), ou noire et inerte.
 func _light(s: Dictionary, on: bool) -> void:
-	if s.alive:
-		s.mesh.material_override = red_mat if on else w.material(BLACK)
-		s.hit.collision_layer = Player.TARGETS if on else 0
+	if not s.alive:
+		return
+	s.hit.collision_layer = Player.TARGETS if on else 0
+	if not on:
+		s.mesh.material_override = w.material(BLACK)
+		return
+	var m: StandardMaterial3D = red_mat.duplicate()
+	s.mesh.material_override = m
+	var t: Tween = s.mesh.create_tween()
+	t.tween_method(_warm.bind(m), 0.0, 1.0, WARM).set_trans(Tween.TRANS_SINE)
+	t.tween_callback(_warmed.bind(s.mesh, m))
+
+
+## Rougie : elle rejoint le clignotement commun, si elle n'a pas été éteinte entre-temps.
+func _warmed(mi: MeshInstance3D, m: StandardMaterial3D) -> void:
+	if mi.material_override == m:
+		mi.material_override = red_mat
+
+
+## Pépite qui rougit : du noir jusqu'à la couleur du clignotement en cours.
+func _warm(k: float, m: StandardMaterial3D) -> void:
+	m.albedo_color = BLACK.lerp(red_mat.albedo_color, k)
+	m.emission = m.albedo_color
+	m.emission_energy_multiplier = red_mat.emission_energy_multiplier * k
 
 
 ## Coup de pioche sur une pépite rouge : elle éclate. La première touchée sur un côté, quand les deux sont en jeu :
@@ -249,6 +287,7 @@ func _strike(_point: Vector3, s: Dictionary) -> void:
 		chosen = s.face
 		for f in live:
 			if f != chosen:
+				_unface(f)
 				for o in slots[f]:
 					_light(o, false)
 		live.assign([chosen])

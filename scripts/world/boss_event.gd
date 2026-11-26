@@ -1,7 +1,8 @@
 class_name BossEvent
 extends Node
-## Boss d'un étage (-10, puis -5 et -1), tant qu'il n'est pas battu, en temps limité (balance.json : bosses). Il se
-## déclenche quand le joueur sort de l'ascenseur, qui reste hors tension jusqu'à la fin. Alerte : le grand écran
+## Boss d'un étage (-10, puis -5 et -1), tant qu'il n'est pas battu, en temps limité (balance.json : bosses). La salle
+## attend éteinte (sauf EXIT) ; quand le joueur sort de l'ascenseur, elle se rallume par à-coups comme en nouvelle
+## partie (RoomLights.ignite), en rouge, puis le boss se déclenche ; l'ascenseur reste hors tension jusqu'à la fin. Alerte : le grand écran
 ## clignote rouge et blanc (« BOSS », puis « TEMPS LIMITÉ »), les LED de derrière font un chenillard rouge et orange,
 ## les bandeaux du plafond et le balisage alternent rouge et orange puis restent orange. Le décompte part ; une seconde
 ## après, un bloc géant tombe de l'extracteur (BossBlock). Quatre faces à débarrasser de leurs pépites rouges
@@ -31,10 +32,9 @@ const CHEER := 3.6  # durée de « FÉLICITATIONS » (s)
 const KICK := 4.0  # « je ne veux plus vous voir ici » qui clignote, avant que l'ascenseur ne revienne (s)
 const FLASH := 5  # dernières secondes du décompte : elles clignotent et bipent
 const BONUS := 1.6  # « +N s » d'une pépite dorée, sous le décompte (s)
-const LOOT_SPEED := Vector2(3.0, 7.0)  # pépites lâchées à l'explosion
 const SPOTS := 0.5  # projecteurs de la grille (GridSpots) en rouge faible pendant le combat, hors événements
 
-enum Phase { WAIT, TITLE, FIGHT, EVENT, RETURN, CHEER, FAIL, DONE }
+enum Phase { WAIT, LIGHT, TITLE, FIGHT, EVENT, RETURN, CHEER, FAIL, DONE }
 
 var w: MineFloor
 var floor_num := 0
@@ -60,6 +60,16 @@ func _init(world: MineFloor) -> void:
 	spec = Economy.boss(floor_num)
 
 
+## Salle éteinte, grand écran et collecteur coupés, jusqu'à l'entrée du joueur.
+func _ready() -> void:
+	lights = RoomLights.new(w)
+	lights.power(false)
+	w.board.screen.visible = false
+	w.collector.set_powered(false)
+	if is_instance_valid(w.storage):
+		w.storage.set_powered(false)
+
+
 ## Grand écran d'un étage de boss sans combat : battu, « BOSS VAINCU » en vert ; renvoyé (GameState.kicked), la
 ## prière de partir, en rouge.
 static func idle(world: MineFloor) -> void:
@@ -74,9 +84,11 @@ static func idle(world: MineFloor) -> void:
 func _process(delta: float) -> void:
 	if phase == Phase.WAIT:
 		if _player_out():
-			_start()
+			_next(Phase.LIGHT)
+			w.elevator.set_powered(false)
+			lights.ignite(self, _start, RED)
 		return
-	if phase == Phase.DONE or phase == Phase.EVENT:
+	if phase == Phase.DONE or phase == Phase.EVENT or phase == Phase.LIGHT:
 		return
 	t += delta
 	var step := floori(t / CHASE)
@@ -151,7 +163,9 @@ func _drop() -> void:
 	w.level.add_child(block)
 	block.nubs.single = bool(spec.single)
 	block.nubs.gold = int(spec.gold)
+	block.nubs.rounds = int(spec.rounds)
 	block.setup(w, int(spec.nubs), float(spec.size))
+	block.nubs.show_face(stage)
 	block.nubs.golden.connect(_on_golden)
 	block.landed.connect(func(): block.nubs.stage(stage))
 	block.nubs.cleared.connect(_on_cleared)
@@ -183,7 +197,7 @@ func _on_cleared() -> void:
 func _win() -> void:
 	if is_instance_valid(block):
 		block.explode()
-		_loot()
+		block.loot(int(spec.loot), floor_num)
 	_next(Phase.CHEER)
 	lights.grid(null)
 	w.sfx.ui("boss_won")
@@ -212,16 +226,6 @@ func _on_golden() -> void:
 	w.sfx.ui("upgrade", -10.0)
 
 
-## Le bloc qui explose lâche ses pépites (loot), du minerai de l'étage, dans toute la salle.
-func _loot() -> void:
-	var center := block.global_position + Vector3.UP * float(spec.size) / 2.0
-	for k in int(spec.loot):
-		var m := Economy.roll_material(floor_num, w.rng)
-		var dir := Vector3(randf_range(-1, 1), randf_range(0.2, 1.0), randf_range(-1, 1)).normalized()
-		w.spawn_fragment(m, Economy.fragment_value(m, floor_num), center + dir * float(spec.size) * 0.3,
-			dir * randf_range(LOOT_SPEED.x, LOOT_SPEED.y))
-
-
 ## Fin de l'événement : raté, il coûte des secondes ; le décompte revient, et le bloc avec lui BACK s après.
 func _on_event(won: bool) -> void:
 	if _skipping:
@@ -239,6 +243,7 @@ func _on_event(won: bool) -> void:
 ## Le bloc retombe (le joueur qui se trouve dessous en est chassé) ; posé, sa face suivante passe en jeu.
 func _resume() -> void:
 	stage += 1
+	block.nubs.show_face(stage)
 	block.drop()
 	_next(Phase.FIGHT)
 
@@ -263,9 +268,9 @@ func _start() -> void:
 	phase = Phase.TITLE
 	t = 0.0
 	w.elevator.set_powered(false)
-	w.storage.set_powered(false)
+	w.board.screen.visible = true
+	w.collector.set_powered(true)
 	w.music.boss = true  # un morceau de boss, au hasard, pendant le combat
-	lights = RoomLights.new(w)
 
 
 func _next(p: Phase) -> void:

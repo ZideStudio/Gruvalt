@@ -3,7 +3,7 @@ extends RefCounted
 ## Éclairage de notre salle, noté dans w.rig : bandeaux du plafond et leurs lampes (lampe d'ensemble comprise),
 ## croix du balisage au sol, projecteurs de la grille (GridSpots). L'alerte du boss le colore (paint, sauf la
 ## grille : grid), un événement l'éteint (power) ou n'en laisse que le plafond, atténué (ceiling) ; une nouvelle partie
-## la relance par à-coups (ignite). Les couleurs d'origine
+## la relance par à-coups (ignite ; un boss, à ses couleurs). Les couleurs d'origine
 ## sont celles du moment de sa création : un événement pendant un boss rallume aux couleurs du boss.
 
 const OFF := Color(0.1, 0.1, 0.11)  # bandeau ou marque au sol éteints
@@ -107,10 +107,11 @@ func ceiling(c: Color, k: float) -> void:
 ## Allumage d'une salle éteinte (power(false)), comme un vieux circuit qu'on relance : deux ou trois bandeaux au hasard
 ## grésillent, puis s'éteignent ; un temps noir ; tous s'allument en cascade, chacun après un dernier raté ; balisage,
 ## projecteurs et éclairage d'ensemble à la fin. Chaque bandeau a sa copie de matériau le temps de l'allumage. host :
-## nœud qui porte l'animation (elle meurt avec lui) ; done : appelé une fois tout allumé.
-func ignite(host: Node, done: Callable) -> void:
+## nœud qui porte l'animation (elle meurt avec lui) ; done : appelé une fois tout allumé ; tint : couleur des bandeaux
+## et du balisage (null : celles d'origine).
+func ignite(host: Node, done: Callable, tint: Variant = null) -> void:
 	if not w.rig.has("strip"):
-		power(true)
+		_lit(tint)
 		done.call()
 		return
 	var rng := w.rng
@@ -140,27 +141,36 @@ func ignite(host: Node, done: Callable) -> void:
 		g.keys.append_array([[at, 1.0], [at + rng.randf_range(0.04, 0.08), 0.0], [at + rng.randf_range(0.11, 0.17), 1.0]])
 	var total := FLICKER + DARK + RIPPLE + 0.25
 	var tw := host.create_tween()
-	tw.tween_method(_ignite.bind(groups), 0.0, total, total)
-	tw.tween_callback(_ignited.bind(groups, done))
+	tw.tween_method(_ignite.bind(groups, _base.strip if tint == null else tint), 0.0, total, total)
+	tw.tween_callback(_ignited.bind(groups, done, tint))
 
 
 ## État des bandeaux à l'instant t de l'allumage : le dernier état daté passé (0 : éteint, 1 : à pleine puissance).
-func _ignite(t: float, groups: Array) -> void:
+func _ignite(t: float, groups: Array, c: Color) -> void:
 	for g in groups:
 		var k := 0.0
 		for key in g.keys:
 			if key[0] <= t:
 				k = key[1]
 		g.mat.emission_energy_multiplier = _base.strip_energy * k
-		g.mat.albedo_color = OFF.lerp(_base.strip, k)
+		g.mat.albedo_color = OFF.lerp(c, k)
+		g.mat.emission = c
+		for l in g.lamps:
+			l.light_color = c
 		for i in g.lamps.size():
 			g.lamps[i].visible = k > 0.0
 			g.lamps[i].light_energy = g.energies[i] * k
 
 
-func _ignited(groups: Array, done: Callable) -> void:
+func _ignited(groups: Array, done: Callable, tint: Variant) -> void:
 	for g in groups:
 		if is_instance_valid(g.mesh):
 			g.mesh.material_override = w.rig.strip
-	power(true)
+	_lit(tint)
 	done.call()
+
+
+func _lit(tint: Variant) -> void:
+	power(true)
+	if tint != null:
+		paint(tint)
