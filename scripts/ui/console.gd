@@ -3,11 +3,16 @@ extends CanvasLayer
 ## Console admin (mode dev), gardée dans les versions exportées. S'ouvre avec la touche sous Échap (² / `) ou F1 ; les
 ## commandes sont toujours rappelées en haut. Une commande validée referme la console, et le menu s'il est ouvert
 ## (sauf `net` seule : l'état du réseau reste affiché pour se lire) ; flèche du haut : la dernière commande revient.
+## Fermée par un mot de passe, demandé une fois par session : les joueurs des versions exportées n'y ont pas accès.
 
-const COMMANDS := "money [n] · floor <étage> [phase : 0, 1…] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino] [niveau] · skipevent · reset · resetall · tips · net [host|open|close|invite [nom]|join|leave|ping|say <texte>]"
+const COMMANDS := "money [n] · floor [auto] <étage> [phase : 0, 1…] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino] [niveau] · skipevent · reset · resetall · tips · net [host|open|close|invite [nom]|join|leave|ping|say <texte>]"
+## SHA-256 du mot de passe : seule son empreinte est dans le jeu exporté.
+const PASSWORD := "ddf3fa065a1b225eda41221d35385d687ba4b8985e8ca6349c57fae2db9d050d"
 
+static var unlocked := false  # mot de passe donné (aussi pour le raccourci F9 de MineFloor)
 var world: MineFloor
 var panel := PanelContainer.new()
+var help := Label.new()
 var output := Label.new()
 var input := LineEdit.new()
 var _lines := PackedStringArray()
@@ -22,8 +27,8 @@ func _ready() -> void:
 	add_child(panel)
 	var box := VBoxContainer.new()
 	panel.add_child(box)
-	var help := Label.new()
-	help.text = COMMANDS
+	help.text = COMMANDS if unlocked else "Mot de passe"
+	input.secret = not unlocked
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help.modulate = Color(1, 1, 1, 0.6)
 	for c in [help, output, input]:
@@ -71,6 +76,9 @@ func _print(text: String) -> void:
 
 func _run(text: String) -> void:
 	input.clear()
+	if not unlocked:
+		_unlock(text)
+		return
 	var args := text.strip_edges().split(" ", false)
 	if args.is_empty():
 		return
@@ -81,6 +89,16 @@ func _run(text: String) -> void:
 	if world.menu.is_open:
 		world.menu.close()
 	_show(false)
+
+
+func _unlock(text: String) -> void:
+	if text.strip_edges().sha256_text() != PASSWORD:
+		_print("Mot de passe incorrect")
+		return
+	unlocked = true
+	input.secret = false
+	help.text = COMMANDS
+	_print("Console déverrouillée")
 
 
 func _command(args: PackedStringArray) -> void:
@@ -122,8 +140,10 @@ func _command(args: PackedStringArray) -> void:
 			Settings.reset()
 			world.restart()
 			_print("Sauvegarde et paramètres réinitialisés")
-		"floor":  # floor <étage> [phase, la première étant 0]
-			_floor(int(n), int(args[2]) + 1 if args.size() > 2 else GameState.phase)
+		"floor":  # floor [auto] <étage> [phase, la première étant 0]
+			var auto := args.size() > 2 and args[1] == "auto"
+			var at := args.slice(2 if auto else 1)
+			_floor(int(at[0]) if at.size() > 0 else 0, int(at[1]) + 1 if at.size() > 1 else GameState.phase, auto)
 		"skipboss":
 			var boss := world.level.get_children().filter(func(c): return c is BossEvent)
 			_print("Boss battu" if not boss.is_empty() and boss[0].skip() else "Pas de boss en cours")
@@ -233,9 +253,9 @@ func _who(id: int) -> String:
 	return Net.name_of(id) if id else "personne"
 
 
-## On monte à l'étage f de la phase p en ascenseur, depuis celui du dessous (le 0 compris : sa porte qui force, puis
-## la chute) ; au premier étage d'une phase, directement.
-func _floor(f: int, p: int) -> void:
+## Étage f de la phase p, construit directement, joueur dans la cabine portes ouvertes ; le 0 seul se rejoint en
+## montant du -1 (sa porte qui force, puis la chute). auto : avec la partie du joueur moyen à cet étage (DevStates).
+func _floor(f: int, p: int, auto := false) -> void:
 	if not Economy.has_phase(p):
 		_print("Pas de phase %d" % (p - 1))
 		return
@@ -251,10 +271,24 @@ func _floor(f: int, p: int) -> void:
 	if f < low or f > top:
 		_print("Phase %d : étages %d à %d" % [p - 1, low, top])
 		return
-	var from := maxi(f - 1, low)
-	GameState.floor_num = from
-	GameState.max_floor = maxi(GameState.max_floor, from)
-	world.build_level(from)
-	if f > from:
+	if auto:
+		var err := DevStates.apply(f)
+		if not err.is_empty():
+			_print(err)
+			return
+		world.player.pick.refresh()
+		if not world.player.tool in world.player.unlocked_tools():
+			world.player.tool = Player.Tool.PICKAXE
+			world.player.show_tools(true)
+	var surface := Economy.is_surface(f)
+	var at := f - 1 if surface else f
+	if at > GameState.max_floor:  # nouvel étage : son objectif attend que la porte s'y referme, comme en montant
+		GameState.max_floor = at
+		GameState.objective_seen = false
+	GameState.floor_num = at
+	world.build_level(at)  # portes ouvertes par Elevator.intro
+	if surface:
 		world.elevator.go(f)
-	_print("Phase %d : montée du %d au %d" % [p - 1, from, f] if f > from else "Phase %d, étage %d" % [p - 1, f])
+	GameState.save_game()
+	_print(("Phase %d : montée du %d au 0" % [p - 1, at] if surface else "Phase %d, étage %d" % [p - 1, f])
+		+ (" (partie simulée)" if auto else ""))

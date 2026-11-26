@@ -87,7 +87,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e.is_action_pressed("debug_reset"):
+	if e.is_action_pressed("debug_reset") and AdminConsole.unlocked:  # raccourci de debug : derrière le mot de passe
 		GameState.reset()
 		restart()
 

@@ -12,6 +12,7 @@ Modèle volontairement simple : les chiffres du joueur (PLAYER) sont à recaler 
     python3 tools/balance_sim.py --solve           # prix d'ascenseur qui tiennent les durées visées (TARGETS)
     python3 tools/balance_sim.py --solve --write   # et les écrit dans balance.json
     python3 tools/balance_sim.py --buys            # détail des achats, étage par étage
+    python3 tools/balance_sim.py --states          # écrit data/dev_states.json (console : floor auto)
 """
 import argparse
 import copy
@@ -21,6 +22,7 @@ import re
 from pathlib import Path
 
 BALANCE = Path(__file__).resolve().parent.parent / "data" / "balance.json"
+STATES = BALANCE.parent / "dev_states.json"
 
 # Durée visée par étage de mine (minutes), par phase ; les boss durent leur combat.
 TARGETS = {1: {-13: 5, -12: 7, -11: 10}, 2: {}}
@@ -341,7 +343,13 @@ def nice(x):  # deux chiffres significatifs, arrondi vers le bas : le prix trouv
 	return int(math.floor(x / step) * step)
 
 
-def run(base, solve=False, buys=False):
+def snapshot(st):
+	"""Partie du joueur moyen à son arrivée sur un étage, pour la console (floor auto)."""
+	return {"money": max(0, int(st.money)), "pickaxe": st.tier, "upgrades": {k: v for k, v in sorted(st.lv.items()) if v > 0},
+		"storage": {m: int(n) for m, n in sorted(st.store.items()) if int(n) > 0}}
+
+
+def run(base, solve=False, buys=False, states=None):
 	eco, st = Eco(base), State()
 	prices, total = {}, 0.0
 	print("étage  prix ascenseur  temps (visé)   revenu/min  argent  achats")
@@ -354,6 +362,8 @@ def run(base, solve=False, buys=False):
 			eco.set_phase(phase)
 		prices[phase] = {}
 		for f in range(eco.d["floor_min"], eco.d["last_floor"] + 1):
+			if states is not None:
+				states.setdefault(str(phase), {})[str(f)] = snapshot(st)
 			boss = eco.spec(f).get("boss")
 			intro = PLAYER["intro"] if f == eco.d["floor_min"] and phase == 1 else 0.0
 			price = 0 if boss else (solve_price(eco, st, f, intro) if solve else eco.price(f))
@@ -370,6 +380,8 @@ def run(base, solve=False, buys=False):
 				t / 60, goal, "{:,}".format(int(inc)).replace(",", " "), st.money, ", ".join(log) if buys else len(log)))
 			if blocked and buys:
 				print("         bloqués faute de minerai : " + ", ".join(sorted("%s (%s)" % b for b in blocked)))
+		if states is not None:
+			states[str(phase)]["0"] = snapshot(st)
 		print("Phase %d : %.0f min au total" % (phase, total / 60))
 	print("Niveaux finaux : " + ", ".join("%s %d" % (k, v) for k, v in sorted(st.lv.items())) + ", pioche %d" % st.tier)
 	return prices
@@ -391,8 +403,15 @@ if __name__ == "__main__":
 	ap.add_argument("--solve", action="store_true", help="cherche les prix d'ascenseur des durées visées")
 	ap.add_argument("--write", action="store_true", help="avec --solve : écrit les prix dans balance.json")
 	ap.add_argument("--buys", action="store_true", help="détail des achats par étage")
+	ap.add_argument("--states", action="store_true", help="écrit la partie du joueur moyen à chaque étage (floor auto)")
 	a = ap.parse_args()
-	found = run(json.loads(BALANCE.read_text()), a.solve, a.buys)
+	states = {} if a.states else None
+	found = run(json.loads(BALANCE.read_text()), a.solve, a.buys, states)
 	if a.solve and a.write:
 		write(found)
 		print("Prix écrits dans " + str(BALANCE))
+	if states is not None:
+		body = ",\n".join('\t"%s": {\n%s\n\t}' % (p, ",\n".join('\t\t"%s": %s' % (f, json.dumps(s)) for f, s in fl.items()))
+			for p, fl in states.items())
+		STATES.write_text("{\n" + body + "\n}\n")
+		print("Parties écrites dans " + str(STATES))
