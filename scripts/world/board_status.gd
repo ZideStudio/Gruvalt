@@ -96,6 +96,7 @@ static func reward(b: Board, amount: float, before: float, caption := "BOSS_REWA
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", -6)
 	money.get_parent().add_child(box)
+	b.reward_box = box
 	var c := REWARD if amount > 0.0 else LOSS
 	UiKit.label(box, ("+" if amount > 0.0 else "") + UiKit.money(amount), 68, c)
 	UiKit.label(box, b.tr(caption), 26, c.darkened(0.2))
@@ -114,3 +115,4 @@ static func reward(b: Board, amount: float, before: float, caption := "BOSS_REWA
 	t.tween_interval(1.8)
 	t.tween_property(box, "modulate:a", 0.0, 0.8)
 	t.tween_callback(box.queue_free)
+	t.tween_callback(b.reward_done)

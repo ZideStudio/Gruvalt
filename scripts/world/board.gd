@@ -47,6 +47,8 @@ var alert_rect: ColorRect
 var money_label: Label
 var stocks: HBoxContainer  # blocs stockage et inventaire de l'accueil
 var counting := false  # l'argent affiché est animé (récompense de boss) : on ne le remplace pas
+var reward_box: Control  # gain ou perte affiché à côté de l'argent (BoardStatus.reward), le temps de son animation
+var _stale := false  # accueil à refaire (groupe) quand le gain affiché aura disparu
 var spectate: SpectateView  # caméra du joueur que l'on regarde (en groupe)
 
 
@@ -127,7 +129,7 @@ func _on_money() -> void:
 
 func _on_items() -> void:
 	if page == "status" and _watching():
-		_go("status")
+		_restatus()
 	elif page == "status":
 		BoardStatus.refresh(self)
 
@@ -150,7 +152,24 @@ func facing(min_dot: float) -> bool:
 
 func _net_refresh() -> void:
 	if page == "status":
+		_restatus()
+
+
+## Accueil refait (groupe : membres, leurs données), mais pas sous un gain qui s'anime : la mise à jour de notre propre
+## argent, publiée aussitôt, l'effaçait. Il attend sa fin (reward_done).
+func _restatus() -> void:
+	if is_instance_valid(reward_box):
+		_stale = true
+	else:
 		_go("status")
+
+
+## Le gain affiché a disparu : l'accueil retardé se refait.
+func reward_done() -> void:
+	reward_box = null
+	if _stale and page == "status":
+		_go("status")
+	_stale = false
 
 
 func _on_member_info(_id: int) -> void:
@@ -210,6 +229,7 @@ func show_status(reward := 0.0, before := 0.0, caption := "BOSS_REWARD") -> void
 func _show(p: String) -> void:
 	page = p
 	counting = false
+	_stale = false
 	for c in screen.root.get_children():
 		c.free()
 	if p == "alert":
