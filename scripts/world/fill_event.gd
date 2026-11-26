@@ -1,7 +1,7 @@
 class_name FillEvent
 extends RoomEvent
 ## « Remplissez l'ascenseur » : les pépites au sol et celles du joueur (mains, seau, inventaire) partent en poussière,
-## et une dalle complète retombe de l'extracteur ; portes de l'ascenseur ouvertes (hors tension), plafond rallumé à
+## et une dalle retombe de l'extracteur, d'au plus events.fill : blocks blocs ; portes de l'ascenseur ouvertes (hors tension), plafond rallumé à
 ## moitié en orange, il faut en déposer une part (events.fill : share) dans la cabine avant la fin du décompte (time).
 ## Part atteinte : la porte vitrée se ferme aussitôt en chassant le joueur, la cabine avale les pépites (CabinPurge),
 ## la porte se rouvre et c'est gagné.
@@ -26,7 +26,7 @@ func _init(world: MineFloor, lvl: int) -> void:
 
 func begin() -> void:
 	wipe()  # rien d'avance : toutes les pépites viennent de la dalle
-	total = w.blocks.reload()
+	total = w.blocks.reload(int(value("blocks")))
 	need = ceili(total * value("share"))
 	left = value("time")
 	w.elevator.hold(true)

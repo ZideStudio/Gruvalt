@@ -9,7 +9,7 @@ extends Node
 ## (BossNubs) : devant (face à l'ascenseur), un côté au choix, derrière (face au grand écran), puis l'autre côté, autant
 ## de tours que le boss en demande (rounds : les pépites reviennent à chaque tour, le côté se choisit de nouveau). Entre
 ## deux, le bloc remonte dans l'extracteur et un événement de salle se joue (Events.for_boss : chacun une fois avant
-## qu'un autre ne revienne), décompte en pause et caché ; raté, il coûte des secondes (penalty). Le décompte revient,
+## qu'un autre ne revienne, les nouveaux de ce boss toujours : Economy.boss_debuts), décompte en pause et caché ; raté, il coûte des secondes (penalty). Le décompte revient,
 ## malus affiché, et le bloc retombe une seconde après. La dernière pépite cassée, le bloc explose : « FÉLICITATIONS »
 ## en vert et blanc, puis « BOSS VAINCU » ; l'étage du dessus est débloqué (pas d'argent). Décompte écoulé : le bloc remonte, « je ne veux plus vous voir ici », et l'étage se reverrouille
 ## (GameState.kick) : on y remonte en payant, moins cher à chaque échec (balance.json : boss_retry).
@@ -45,7 +45,8 @@ var left := 0.0  # décompte (s), en pause pendant les événements
 var stage := 0  # faces débarrassées (BossNubs.stage)
 var penalty := 0.0  # malus du dernier événement, affiché au retour du décompte (s)
 var block: BossBlock
-var played := []  # événements déjà joués pendant ce boss
+var played := []  # événements déjà joués pendant ce boss (le cycle en cours)
+var debuts := []  # nouveaux à ce boss, pas encore joués
 var lights: RoomLights  # bandeaux du plafond et balisage au sol
 var _tick := -1  # dernier pas de chenillard appliqué
 var _shown := ""  # dernier état de l'écran appliqué (texte et couleurs)
@@ -58,6 +59,7 @@ func _init(world: MineFloor) -> void:
 	w = world
 	floor_num = world.level_floor
 	spec = Economy.boss(floor_num)
+	debuts = Economy.boss_debuts(floor_num)
 
 
 ## Salle éteinte, grand écran et collecteur coupés, jusqu'à l'entrée du joueur.
@@ -183,13 +185,16 @@ func _on_cleared() -> void:
 	w.sfx.ui("step", -12.0)
 	block.retreat()
 	_next(Phase.EVENT)
-	var kinds: Array = spec.get("events", Economy.data.event_kinds)
+	var kinds := Economy.boss_events(floor_num)
 	var fresh := kinds.filter(func(k): return not k in played)
 	if fresh.is_empty() and not played.is_empty():  # tous joués : un nouveau cycle, sans rejouer le dernier d'affilée
 		played = [played.back()]
 		fresh = kinds.filter(func(k): return not k in played)
+	if debuts.size() >= 4 * int(spec.rounds) - 1 - stage:  # plus de place que pour les nouveaux : eux seuls
+		fresh = debuts.duplicate()
 	var ev := w.events.for_boss(int(spec.event), fresh if not fresh.is_empty() else kinds)
 	played.append(ev.kind)
+	debuts.erase(ev.kind)
 	ev.ended.connect(_on_event)
 
 

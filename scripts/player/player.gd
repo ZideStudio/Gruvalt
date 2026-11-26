@@ -14,6 +14,8 @@ const SENS := 0.0025
 const THROW := 9.0
 const SHAKE_FADE := 1.5  # amortissement par défaut du tremblement (par seconde)
 const SHAKE_MAX := 2.0  # tremblement le plus fort accepté (1 : chute de l'ascenseur)
+const MOVES := ["forward", "back", "left", "right"]  # touches de déplacement, dans l'ordre de STEPS
+const STEPS := [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]  # leur direction (x : droite, y : arrière)
 const TARGETS := 8  # calque des cibles de la pioche que rien ne heurte (pépites rouges du boss : on_hit)
 
 enum Tool { NONE, PICKAXE, BUCKET, VACUUM }
@@ -33,7 +35,7 @@ var bucket := Bucket.new()
 var locked := false
 var menu_open := false  # menu d'Échap ouvert (PauseMenu) : le joueur ne bouge plus, le jeu continue
 var motion := PlayerMovement.new()  # posture, glissade, élan en l'air
-var inverted := false  # contrôles inversés (PressureEvent) : avant et arrière, gauche et droite ; pas la caméra
+var inverted := []  # contrôles mélangés (PressureEvent) : direction de chaque touche de MOVES ; vide : normaux. Pas la caméra
 var cooldown := 0.0
 var _send_hold := 0.0  # durée de l'action principale maintenue : l'envoi accélère
 var _grab_hold := 0.0  # durée de E maintenu : les gants continuent de ramasser
@@ -262,8 +264,11 @@ func _physics_process(delta: float) -> void:
 	var jump := false
 	if not locked and not menu_open:
 		var v := Input.get_vector("left", "right", "forward", "back")
-		if inverted:
-			v = -v
+		if not inverted.is_empty():
+			v = Vector2.ZERO
+			for k in MOVES.size():
+				v += inverted[k] * Input.get_action_strength(MOVES[k])
+			v = v.limit_length(1.0)
 		dir = global_basis * Vector3(v.x, 0, v.y)
 		want_crouch = Input.is_action_pressed("crouch")
 		jump = Input.is_action_just_pressed("jump") and on_floor

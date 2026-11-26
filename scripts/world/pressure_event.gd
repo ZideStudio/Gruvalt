@@ -1,7 +1,7 @@
 class_name PressureEvent
 extends RoomEvent
-## « Plaque de pression » : salle noire, contrôles inversés (avant et arrière, gauche et droite ; pas la caméra :
-## Player.inverted). Une plaque dorée s'allume au sol, loin du joueur (events.pressure : entre away et far mètres si
+## « Plaque de pression » : salle noire, contrôles mélangés (chaque touche de déplacement donne une autre direction,
+## tirée au hasard ; pas la caméra : Player.inverted). Une plaque dorée s'allume au sol, loin du joueur (events.pressure : entre away et far mètres si
 ## possible), sous un faisceau qui la montre de partout ; y poser les pieds avant la fin du décompte. Le temps se
 ## mesure à la distance : react secondes pour se repérer, puis pace m/s, moins vite qu'à pied (on s'égare d'abord).
 
@@ -38,7 +38,15 @@ func begin() -> void:
 	spot = _pick(me)
 	left = value("react") + Vector2(spot.x - me.x, spot.z - me.z).length() / value("pace")
 	_build()
-	w.player.inverted = true
+	w.player.inverted = scramble()
+
+
+## Directions des touches de Player.MOVES, mélangées : aucune ne garde la sienne.
+static func scramble() -> Array:
+	var dirs := Player.STEPS.duplicate()
+	while range(dirs.size()).any(func(k): return dirs[k] == Player.STEPS[k]):
+		dirs.shuffle()
+	return dirs
 
 
 ## Emplacement libre (rien de solide au-dessus : mobilier, blocs, cabine), hors de la grille et de la porte palière,
@@ -151,7 +159,7 @@ func _on_plate() -> bool:
 
 ## Contrôles rendus ; la plaque reste allumée si on l'a enfoncée, sinon elle s'éteint.
 func stop() -> void:
-	w.player.inverted = false
+	w.player.inverted = []
 	if _gold == null:  # gagné à la console avant d'avoir commencé
 		return
 	_beam.visible = false

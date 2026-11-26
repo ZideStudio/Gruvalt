@@ -1,8 +1,10 @@
 class_name InfoTips
 extends RefCounted
 ## Cartes d'information hors tutoriel, chacune montrée une seule fois par joueur (InfoPanel.tip) : le premier groupe,
-## le premier boss vaincu, le premier boss perdu, l'arrivée dans la phase 2.
+## le premier boss vaincu, le premier boss perdu, l'arrivée dans la phase 2, s'accroupir (2 min de jeu après le tutoriel).
 
+const CROUCH_AFTER := 120.0  # temps de jeu après le tutoriel avant l'astuce de l'accroupi (s)
+const CROUCH := 15.0
 const GROUP := 10.0  # durées (s)
 const WON := 10.0
 const LOST := 15.0
@@ -24,6 +26,23 @@ static func boss_lost(w: MineFloor) -> void:
 static func phase(w: MineFloor) -> void:
 	if GameState.phase == 2:
 		w.hud.info.tip("phase_2", func(): return InfoPanel.card(w.tr("TIP_PHASE_2"), w.tr("TIP_PHASE_2_TEXT"), InfoShot.green(w), PHASE, true))
+
+
+## Tutoriel fini : l'astuce de l'accroupi attend CROUCH_AFTER s de jeu (minuteur de la racine : il survit aux
+## changements d'étage, s'arrête avec la partie en pause).
+static func crouch_later(w: MineFloor) -> void:
+	if "crouch" in Settings.get_value("tips") or w.has_node("CrouchTip"):
+		return
+	var t := Timer.new()
+	t.name = "CrouchTip"
+	t.one_shot = true
+	t.autostart = true
+	t.wait_time = CROUCH_AFTER
+	t.timeout.connect(func():
+		t.queue_free()
+		w.hud.info.tip("crouch", func(): return InfoPanel.card(w.tr("TIP_CROUCH"),
+			w.tr("TIP_CROUCH_TEXT") % Settings.key_label("crouch"), InfoArt.icon("crouch"), CROUCH, true)))
+	w.add_child(t)
 
 
 ## Le grand écran, vu de face, d'assez loin pour qu'il tienne dans l'image avec un peu de salle autour.

@@ -59,7 +59,7 @@ func _landed(cells: Array) -> void:
 		fresh.append_array(b.views[i].filter(func(v): return is_instance_valid(v)))
 	for i in cells:
 		var c := b.cell_center(i)
-		var h := b.layers(i) * MineFloor.CELL
+		var h: float = b.views[i].size() * MineFloor.CELL
 		w.dust(w.level.to_global(c + Vector3.UP * 0.1), Color(0.5, 0.5, 0.5))
 		crush(c + Vector3.UP * h / 2, Vector3(0.5, h / 2, 0.5) * MineFloor.CELL, fresh)
 		_eject(c, h)

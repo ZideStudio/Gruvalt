@@ -66,8 +66,9 @@ func layers(i: int) -> int:
 	return 1 + int(i in top) + int(i in top and i in high)
 
 
-## L'extracteur du plafond crache la pile de blocs de chacune des cellules données.
-func drop(cells: Array) -> void:
+## L'extracteur du plafond crache la pile de blocs de chacune des cellules données (heights : hauteur imposée de
+## certaines piles, sinon layers).
+func drop(cells: Array, heights := {}) -> void:
 	if cells.is_empty():
 		return
 	if cells.size() == field.cells.size():
@@ -76,8 +77,9 @@ func drop(cells: Array) -> void:
 	for i in cells:
 		field.cells[i] = []
 		views[i] = []
-		for s in layers(i):
-			var body := _block_body(i, s)
+		var n: int = heights.get(i, layers(i))
+		for s in n:
+			var body := _block_body(i, s, n)
 			var loot: Array = body.get_meta("loot")
 			field.cells[i].append({"mat": loot[0][0], "loot": loot, "hits": 0})
 			views[i].append(body)
@@ -89,7 +91,7 @@ func drop(cells: Array) -> void:
 ## Bloc de roche grise, toujours entier, d'un seul matériau : de petits carrés de ce matériau dépassent de ses
 ## faces (pas dessous, ni dessus quand un bloc l'y recouvre), placés et tournés au hasard. Ce sont exactement les
 ## pépites qui tomberont, 5 à 9.
-func _block_body(i: int, s: int) -> StaticBody3D:
+func _block_body(i: int, s: int, n: int) -> StaticBody3D:
 	var size := MineFloor.CELL
 	var nub := MineFloor.NUB
 	var m := Economy.roll_material(spec, w.rng)
@@ -99,7 +101,7 @@ func _block_body(i: int, s: int) -> StaticBody3D:
 	var shade := ArtStyle.rock_shade(m)
 	var loot := []  # [matériau, position locale]
 	var tilts := []
-	var faces := [0, 1, 4, 5] if s < layers(i) - 1 else [0, 1, 3, 4, 5]
+	var faces := [0, 1, 4, 5] if s < n - 1 else [0, 1, 3, 4, 5]
 	for t in w.rng.randi_range(5, 9):
 		var face: int = faces.pick_random()
 		var axis := floori(face / 2.0)
@@ -276,11 +278,12 @@ func _drop_slab() -> void:
 	drop(field.empty_cells())
 
 
-## Fin d'un événement : le largage qu'il a retenu part (une dalle seulement si la grille est vide).
+## Fin d'un événement : le largage qu'il a retenu part (une dalle seulement si la grille est vide, sauf extracteur :
+## chaque case vide, dont celles qu'une dalle limitée a laissées).
 func resume() -> void:
 	refill_pending = false
 	var empty := field.empty_cells()
-	if Economy.data.refill_mode == "cell" or empty.size() == field.cells.size():
+	if Economy.data.refill_mode == "cell" or GameState.level("extractor") > 0 or empty.size() == field.cells.size():
 		drop(empty)
 
 
@@ -299,18 +302,39 @@ func clear() -> void:
 	sm.albedo_color.a = 0.0
 
 
-## Grille vidée sur-le-champ et dalle complète larguée (événement « remplis l'ascenseur ») ; renvoie le nombre de
-## pépites qu'elle porte.
-func reload() -> int:
+## Grille vidée sur-le-champ et dalle larguée (événements « remplis l'ascenseur », cibles) ; renvoie le nombre de
+## pépites qu'elle porte. Au plus cap blocs (0 : toute la dalle) : des cases au hasard, la couche du bas d'abord.
+func reload(cap := 0) -> int:
 	for i in views.size():
 		if views[i] is Array:
 			for body in views[i]:
 				if is_instance_valid(body):
 					body.free()
+		views[i] = []
+		field.cells[i] = []
 	refill_pending = false
-	drop(range(field.cells.size()))
+	var heights := _heights(cap)
+	drop(heights.keys() if not heights.is_empty() else range(field.cells.size()), heights)
 	var count := 0
 	for stack in views:
 		for body in stack:
 			count += (body.get_meta("loot") as Array).size()
 	return count
+
+
+## Hauteur des piles d'une dalle d'au plus cap blocs, couche par couche, cases au hasard ; vide si elle tient entière.
+func _heights(cap: int) -> Dictionary:
+	var cells := range(field.cells.size())
+	var total := 0
+	for i in cells:
+		total += layers(i)
+	if cap <= 0 or total <= cap:
+		return {}
+	cells.shuffle()
+	var heights := {}
+	for s in 3:
+		for i in cells:
+			if layers(i) > s and cap > 0:
+				heights[i] = s + 1
+				cap -= 1
+	return heights

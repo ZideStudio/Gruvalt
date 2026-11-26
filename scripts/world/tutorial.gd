@@ -112,6 +112,7 @@ func _begin() -> void:
 		w.hud.info.push(TutorialSteps.card(self, step()))
 		GameState.tutorial = STEPS.size()
 		GameState.save_game()
+		InfoTips.crouch_later(w)
 		queue_free()
 		return
 	card = TutorialSteps.card(self, step())

@@ -102,7 +102,28 @@ func boss(f: int) -> Dictionary:
 		"single": data.get("single_red", false)})
 
 
-## Difficulté des événements de l'étage f, de 1 à 3 (0 : pas d'événement).
+## Événements que le boss de l'étage f peut lancer : sa liste (events, sinon event_kinds), plus ceux que tirent les
+## étages qu'il ouvre, jusqu'au boss suivant : chacun s'y voit avant de revenir en salle.
+func boss_events(f: int) -> Array:
+	var kinds: Array = boss(f).get("events", data.event_kinds).duplicate()
+	var g := f + 1
+	while g <= int(data.last_floor) and not is_boss(g):
+		if event_level(g) > 0:
+			kinds.append_array(event_kinds(g).filter(func(k): return not k in kinds))
+		g += 1
+	return kinds
+
+
+## Événements nouveaux au boss de l'étage f (absents du boss d'en dessous ; tous au premier de la phase) : il les joue
+## tous (BossEvent).
+func boss_debuts(f: int) -> Array:
+	var below := boss_floors().filter(func(b): return b < f)
+	var old := boss_events(below.max()) if not below.is_empty() else []
+	return boss_events(f).filter(func(k): return not k in old)
+
+
+## Difficulté des événements de l'étage f, de 1 à 3 (0 : pas d'événement). Elle ne monte qu'aux boss : un étage garde
+## celle du boss d'en dessous (balance.json).
 func event_level(f: int) -> int:
 	return int(floor_spec(f).get("event", 0))
 

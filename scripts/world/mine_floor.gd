@@ -235,6 +235,8 @@ func build_level(f: int, keep := false) -> void:
 			elevator.intro()
 			if GameState.tutorial < Tutorial.STEPS.size():
 				level.add_child(Tutorial.new(self))  # tutoriel repris à son étape
+			else:
+				InfoTips.crouch_later(self)  # partie rechargée avant l'astuce de l'accroupi
 		player.cam.rotation = Vector3.ZERO
 		player.velocity = Vector3.ZERO
 	if GameState.comeback and not boss:
