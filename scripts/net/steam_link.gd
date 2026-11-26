@@ -36,17 +36,16 @@ func start() -> String:
 		detail = "extension GodotSteam non chargée (bibliothèques absentes à côté du jeu ?)"
 		return "NET_NO_STEAM"
 	var steam := Engine.get_singleton("Steam")
-	if not bool(steam.isSteamRunning()):
-		detail = "Steam ne tourne pas (isSteamRunning)"
-		return "NET_NO_STEAM"  # pas d'essai : l'API écrirait son échec dans la sortie
-	# Réglage de GodotSteam ; sous Windows, l'API Steam ne voit pas l'App ID qu'il pose dans l'environnement après
-	# coup : hors de Steam, steam_appid.txt à côté de l'exe (builds de test) le lui donne.
-	_app_id = int(ProjectSettings.get_setting("steam/initialization/app_data/app_id", 480))
-	var res = steam.steamInitEx(_app_id, false)
-	if not res is Dictionary or int(res.get("status", -1)) != INIT_OK:
-		var d: Dictionary = res if res is Dictionary else {}
-		detail = "init refusée par Steam (statut %s) : %s" % [d.get("status", "?"), d.get("verbal", "?")]
-		return "NET_NO_STEAM"
+	var home := OS.get_environment("HOME")
+	var snap := LinuxSteam.snap_home(steam)
+	if not snap.is_empty():
+		OS.set_environment("HOME", snap)  # Steam Snap : son ~/.steam, le temps de l'initialisation
+	var error := _open(steam)
+	if not snap.is_empty():
+		OS.set_environment("HOME", home)
+		detail = "Steam Snap (%s) : %s" % [snap, "ok" if error.is_empty() else detail]
+	if not error.is_empty():
+		return error
 	_steam = steam
 	_steam.setGlobalConfigValueInt32(ICE_ENABLE, ICE_DISABLE)  # avant toute connexion
 	_steam.initRelayNetworkAccess()
@@ -59,6 +58,22 @@ func start() -> String:
 			["friend_rich_presence_update", _on_presence]]:
 		_steam.connect(link[0], link[1])
 		_links.append(link)
+	return ""
+
+
+## Steam présent et initialisé ; sinon la clé d'erreur, et la raison dans detail.
+func _open(steam: Object) -> String:
+	if not bool(steam.isSteamRunning()):
+		detail = "Steam ne tourne pas (isSteamRunning)"
+		return "NET_NO_STEAM"  # pas d'essai : l'API écrirait son échec dans la sortie
+	# Réglage de GodotSteam ; sous Windows, l'API Steam ne voit pas l'App ID qu'il pose dans l'environnement après
+	# coup : hors de Steam, steam_appid.txt à côté de l'exe (builds de test) le lui donne.
+	_app_id = int(ProjectSettings.get_setting("steam/initialization/app_data/app_id", 480))
+	var res = steam.steamInitEx(_app_id, false)
+	if not res is Dictionary or int(res.get("status", -1)) != INIT_OK:
+		var d: Dictionary = res if res is Dictionary else {}
+		detail = "init refusée par Steam (statut %s) : %s" % [d.get("status", "?"), d.get("verbal", "?")]
+		return "NET_NO_STEAM"
 	return ""
 
 

@@ -44,12 +44,20 @@ var _excluded: Array[int] = []
 var _pings := {}  ## jeton -> [destinataire, instant d'envoi]
 var _published := {}
 var _publish_t := 0.0
+var _flatpak: LinuxSteam  ## relance en cours dans le bac à sable de Steam Flatpak (Linux)
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # invitations et groupe vivent aussi menu ouvert, partie en pause
 	if DisplayServer.get_name() == "headless":
 		return
+	LinuxSteam.confirm()
+	_flatpak = LinuxSteam.relaunch()
+	if _flatpak == null:
+		_start()
+
+
+func _start() -> void:
 	var local := OS.has_feature("editor") and "--net=local" in OS.get_cmdline_user_args()
 	link = LocalLink.new() if local else SteamLink.new()
 	error = link.start()
@@ -77,6 +85,12 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _flatpak:
+		if _flatpak.tick(delta):
+			return
+		_start()
+		detail = _flatpak.note + ("" if detail.is_empty() else " ; " + detail)
+		_flatpak = null
 	if link == null:
 		return
 	link.poll()
