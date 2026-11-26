@@ -91,6 +91,15 @@ func glide(g: float, time: float) -> void:
 	get_tree().create_timer(time, false, true).timeout.connect(_end_flight.bind(_flight))
 
 
+## Coincée contre le collecteur qui la tire : elle le traverse (body) le temps d'entrer dans sa gueule.
+func slip(body: Node, time: float) -> void:
+	if body in _through:
+		return
+	add_collision_exception_with(body)
+	_through.append(body)
+	get_tree().create_timer(time, false, true).timeout.connect(_solid.bind(_flight))
+
+
 func _solid(id: int) -> void:
 	if id == _flight:
 		_forgive()

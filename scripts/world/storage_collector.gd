@@ -20,6 +20,7 @@ var head := Node3D.new()  # tête, qui tressaute à chaque pépite avalée
 var mouth: Area3D
 var powered := true
 var _glow := 0.0
+var _stuck := {}  # pépite → frames passées freinée contre lui (au-delà de Collector.SLIP : elle le traverse)
 
 
 func setup(w: MineFloor) -> void:
@@ -141,6 +142,7 @@ func _physics_process(_delta: float) -> void:
 	var near := suck.get_overlapping_bodies()
 	var power := GameState.value("collector_power") if GameState.pull_storage else 0.0
 	if near.is_empty() and power <= 0.0:
+		_stuck.clear()
 		return
 	var target := to_global(Vector3(0, MOUTH_Y, HEAD.z / 2))
 	var speed: float = Economy.data.storage_speed * (1.0 + power * Economy.data.collector_speed_bonus)
@@ -151,6 +153,7 @@ func _physics_process(_delta: float) -> void:
 		bodies = world.pool.filter(func(f: Fragment) -> bool:
 			var d := f.global_position.distance_to(target)
 			return power >= 1.0 or d < power * span or near.has(f))
+	var stuck := {}
 	for body in bodies:
 		var f := body as Fragment
 		if f == null or not f.active or f in world.player.held or frame - f.claimed < 3:
@@ -159,11 +162,35 @@ func _physics_process(_delta: float) -> void:
 		if absf(to.y) > MineFloor.HEIGHT:
 			continue
 		var d := to.length()
-		if d > 2.0:  # de loin, viser plus haut : par-dessus les blocs
+		var n: int = _stuck.get(f, 0)
+		if n >= Collector.SLIP or (d < 1.5 and f.linear_velocity.length() < speed * 0.3):
+			n += 1
+			if n == Collector.SLIP:  # coincée malgré tout : elle traverse la poubelle jusqu'à la bouche
+				f.slip(self, Collector.SLIP * 3.0 / Engine.physics_ticks_per_second)
+			if n < Collector.SLIP * 4:
+				stuck[f] = n
+		var e := _entry(to_local(f.global_position)) if n < Collector.SLIP and d < 2.0 else Vector3.INF
+		if e != Vector3.INF:
+			to = to_global(e) - f.global_position
+		elif d > 2.0:  # de loin, viser plus haut : par-dessus les blocs
 			to.y += minf(d * Collector.LIFT, 3.0)
 		f.linear_velocity = to.normalized() * speed
 		f.pulled = frame  # le collecteur de vente la laisse
 		f.towed = frame
+	_stuck = stuck
+
+
+## Pépite proche mais pas en face de la bouche (sur la tête, à côté, au pied de la cuve) : elle vise d'abord le
+## devant de la bouche, à sa hauteur, et glisse le long de la poubelle au lieu de s'y coincer. Vector3.INF : tout
+## droit. p et le point rendu : position locale.
+func _entry(p: Vector3) -> Vector3:
+	var front := HEAD.z / 2
+	if p.z > front + 1.0 or absf(p.x) > HEAD.x / 2 + 0.8:
+		return Vector3.INF
+	var e := Vector3(clampf(p.x, -MOUTH.x / 2, MOUTH.x / 2), clampf(p.y, MOUTH_Y - MOUTH.y / 2, MOUTH_Y + MOUTH.y / 2), front + 0.2)
+	if absf(e.x - p.x) < 0.01 and absf(e.y - p.y) < 0.01:
+		return Vector3.INF
+	return e
 
 
 func _process(delta: float) -> void:

@@ -12,6 +12,7 @@ const D := 1.3  # profondeur
 const MOUTH := Vector2(1.0, 0.7)  # ouverture, de y = 0,45 à 1,15
 const RECESS := 0.55  # profondeur de la gueule
 const LIFT := 0.3  # de loin, les pépites visent d'autant plus haut (par mètre, 3 m au plus) : elles passent au-dessus des blocs
+const SLIP := 20  # frames physiques freinée contre le collecteur avant de le traverser
 
 static var _brick: StandardMaterial3D
 static var _brick_tex: ImageTexture
@@ -23,6 +24,7 @@ var span := 0.0  # distance de la gueule au coin le plus lointain : la puissance
 var _k := 0.0  # échelle construite (taille du collecteur)
 var powered := true
 var _draft: CPUParticles3D  # poussière qui s'engouffre : elle s'arrête quand il est coupé
+var _stuck := {}  # pépite → frames passées freinée contre lui (au-delà de SLIP : elle le traverse)
 
 
 func setup(w: MineFloor) -> void:
@@ -139,6 +141,7 @@ func _physics_process(_delta: float) -> void:
 	for h in world.player.held:
 		held[h] = true
 	var frame := Engine.get_physics_frames()
+	var stuck := {}
 	for f in world.pool:
 		if not f.active or held.has(f) or frame - f.claimed < 3 or frame - f.pulled < 3:
 			continue
@@ -146,10 +149,35 @@ func _physics_process(_delta: float) -> void:
 		var d := to.length()
 		if absf(to.y) > MineFloor.HEIGHT or not (power >= 1.0 or d < power * span or near.has(f)):
 			continue
-		if d > 2.0:
+		var n: int = _stuck.get(f, 0)
+		if n >= SLIP or (d < 2.0 * _k and f.linear_velocity.length() < speed * 0.3):
+			n += 1
+			if n == SLIP:  # coincée malgré tout : elle traverse les briques jusqu'à la gueule
+				f.slip(self, SLIP * 3.0 / Engine.physics_ticks_per_second)
+			if n < SLIP * 4:
+				stuck[f] = n
+		var e := _entry(to_local(f.global_position) / _k) if n < SLIP and d < 3.0 * _k else Vector3.INF
+		if e != Vector3.INF:
+			to = to_global(e * _k) - f.global_position
+		elif d > 2.0:
 			to.y += minf(d * LIFT, 3.0)
 		f.linear_velocity = to.normalized() * speed
 		f.towed = frame
+	_stuck = stuck
+
+
+## Pépite proche mais pas en face de l'ouverture (au-dessus, à côté, sur le collecteur, au sol) : elle vise d'abord
+## le devant de la gueule, à sa hauteur, et glisse le long de la façade au lieu de s'y écraser. Vector3.INF : tout
+## droit au fond. p et le point rendu : position locale avant mise à l'échelle.
+func _entry(p: Vector3) -> Vector3:
+	var inside := p.z < D and absf(p.x) < MOUTH.x / 2 and p.y > 0.45 and p.y < 0.45 + MOUTH.y
+	if inside or p.z > D + 1.2 or absf(p.x) > W / 2 + 1.0:
+		return Vector3.INF
+	var m := Fragment.SIZE / _k
+	var e := Vector3(clampf(p.x, m - MOUTH.x / 2, MOUTH.x / 2 - m), clampf(p.y, 0.45 + m, 0.45 + MOUTH.y - m), D + 0.3)
+	if absf(e.x - p.x) < 0.01 and absf(e.y - p.y) < 0.01:
+		return Vector3.INF
+	return e
 
 
 ## Fait remonter n pépites dans le conduit : chacune gonfle le tuyau en passant (6 au plus à la fois).
