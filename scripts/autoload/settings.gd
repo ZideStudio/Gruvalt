@@ -122,9 +122,11 @@ func apply() -> void:
 	var volume: float = get_value("volume")
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.001)))
 	_mute()
+	var clash := conflicts()
 	for action in REBINDABLE:
 		InputMap.action_erase_events(action)
-		InputMap.action_add_event(action, GameState.input_event(code(action)))
+		if not clash.has(action):
+			InputMap.action_add_event(action, GameState.input_event(code(action)))
 	changed.emit()
 
 
@@ -149,6 +151,19 @@ func code(action: String) -> int:
 	return int(get_value("keys").get(action, GameState.KEYS[action]))
 
 
+## Actions dont la touche est prise ailleurs (autre action, console, F9) : en rouge dans les paramètres et sans effet
+## en jeu tant que dure le conflit, plutôt que deux actions à la fois.
+func conflicts() -> Dictionary:
+	var uses := {GameState.KEYS.console: 1, KEY_F1: 1, GameState.KEYS.debug_reset: 1}
+	for action in REBINDABLE:
+		uses[code(action)] = uses.get(code(action), 0) + 1
+	var out := {}
+	for action in REBINDABLE:
+		if uses[code(action)] > 1:
+			out[action] = true
+	return out
+
+
 ## Lie une touche physique ou un bouton de souris (code négatif) à l'action.
 func bind(action: String, value: int) -> void:
 	var keys: Dictionary = get_value("keys").duplicate()
@@ -158,20 +173,20 @@ func bind(action: String, value: int) -> void:
 
 ## Nom de la touche liée à l'action, selon la disposition du clavier (Z sur un AZERTY).
 func key_label(action: String) -> String:
-	for ev in InputMap.action_get_events(action):
-		if ev is InputEventKey:
-			var key: Key = ev.physical_keycode
-			# Les chiffres restent des chiffres : sur un AZERTY ils sont imprimés sur la touche (sinon « & », « é »).
-			if DisplayServer.get_name() != "headless" and (key < KEY_0 or key > KEY_9):
-				key = DisplayServer.keyboard_get_keycode_from_physical(key)
-			return OS.get_keycode_string(key)
-		if ev is InputEventMouseButton:
-			match ev.button_index:
-				MOUSE_BUTTON_LEFT:
-					return tr("LEFT_CLICK")
-				MOUSE_BUTTON_RIGHT:
-					return tr("RIGHT_CLICK")
-				MOUSE_BUTTON_MIDDLE:
-					return tr("MIDDLE_CLICK")
-			return tr("MOUSE_BUTTON") % ev.button_index
+	var ev := GameState.input_event(code(action))
+	if ev is InputEventKey:
+		var key: Key = ev.physical_keycode
+		# Les chiffres restent des chiffres : sur un AZERTY ils sont imprimés sur la touche (sinon « & », « é »).
+		if DisplayServer.get_name() != "headless" and (key < KEY_0 or key > KEY_9):
+			key = DisplayServer.keyboard_get_keycode_from_physical(key)
+		return OS.get_keycode_string(key)
+	if ev is InputEventMouseButton:
+		match ev.button_index:
+			MOUSE_BUTTON_LEFT:
+				return tr("LEFT_CLICK")
+			MOUSE_BUTTON_RIGHT:
+				return tr("RIGHT_CLICK")
+			MOUSE_BUTTON_MIDDLE:
+				return tr("MIDDLE_CLICK")
+		return tr("MOUSE_BUTTON") % ev.button_index
 	return "?"

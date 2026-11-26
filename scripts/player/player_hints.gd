@@ -1,7 +1,8 @@
 class_name PlayerHints
 extends RefCounted
 ## Aide contextuelle du HUD, selon ce que vise le réticule et l'outil en main ; les touches affichées suivent les
-## paramètres (action principale, secondaire, E).
+## paramètres (action principale, secondaire, E). Un objet qui se sert aux deux (PlayerUse) n'affiche que sa touche
+## première : le clic pour les écrans, E pour le reste.
 
 ## Aide contextuelle « [touche]  action » pour ce que vise le réticule.
 static func for_target(p: Player, c: Object) -> String:
@@ -9,7 +10,7 @@ static func for_target(p: Player, c: Object) -> String:
 		return ""
 	var use := "[%s]  " % Settings.key_label("grab")
 	var click := "[%s]  " % Settings.key_label("hit")
-	if not p.held.is_empty() and not (c is Fragment and p.held.size() < int(GameState.value("grab"))):
+	if not p.held.is_empty() and not PlayerUse.usable(c) and not (c is Fragment and p.held.size() < int(GameState.value("grab"))):
 		return click + p.tr("THROW") + "   " + use + p.tr("DROP")
 	if c is Fragment and p.tool == Player.Tool.BUCKET:
 		return p.tr("BUCKET_FULL") if p.bucket.full() else _hold(p, "hit") + p.tr("SCOOP_UP")
@@ -24,14 +25,14 @@ static func for_target(p: Player, c: Object) -> String:
 		if p.tool == Player.Tool.BUCKET and GameState.bucket_count() > 0:
 			return "[%s]  " % Settings.key_label("alt") + p.tr("POUR_BUCKET")
 		return p.tr("BRING_TO_SELL" if sell else "BRING_TO_STORE")
-	# Objet qui donne sa propre aide : au clic s'il se clique ou se saisit, sans touche s'il est inutilisable.
+	# Objet qui donne sa propre aide : au clic s'il se clique, sans touche s'il est inutilisable.
 	if c.has_method("hint"):
-		var key := click if c.has_method("click") or c.has_method("grab") else use
+		var key := click if c.has_method("click") else use
 		return (key if not c.has_method("usable") or c.usable() else "") + c.hint()
-	if c.has_meta("press"):  # boutons : action principale ; ceux de l'ascenseur sont muets hors tension
+	if c.has_meta("press"):  # boutons : E ; ceux de l'ascenseur sont muets hors tension
 		if not c.has_meta("on_press") and not p.world.elevator.powered:
 			return ""
-		return click + p.tr(c.get_meta("hint", Elevator.HINTS.get(c.get_meta("press"), "PRESS")))
+		return use + p.tr(c.get_meta("hint", Elevator.HINTS.get(c.get_meta("press"), "PRESS")))
 	if c.has_meta("hint"):
 		return use + p.tr(c.get_meta("hint"))
 	if c.has_meta("cell"):

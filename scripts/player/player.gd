@@ -26,7 +26,8 @@ var hud: Hud
 var tool := Tool.NONE
 var held: Array[Fragment] = []  # pépites portées à la main (autant que la prise des gants)
 var target: Object  # ce que vise le réticule, mis à jour à chaque frame physique
-var grabbed: Object  # levier tenu par le clic gauche (grab), jusqu'au relâchement (release)
+var grabbed: Object  # levier tenu (grab) jusqu'au relâchement (release) de la touche qui l'a saisi
+var grab_key := ""  # cette touche : action principale ou E (PlayerUse)
 var vac := VacuumGun.new()
 var bucket := Bucket.new()
 var locked := false
@@ -143,7 +144,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			d.y = -d.y
 		rotate_y(-d.x)
 		cam.rotation.x = clampf(cam.rotation.x - d.y, -1.5, 1.5)
-	elif e.is_action_released("hit") and is_instance_valid(grabbed):
+	elif is_instance_valid(grabbed) and e.is_action_released(grab_key):
 		grabbed.release()
 		grabbed = null
 	elif locked:
@@ -192,27 +193,17 @@ func _use(from_press := false) -> void:
 	if from_press and nub and tool != Tool.VACUUM and (tool == Tool.NONE or not held.is_empty() \
 			or _ray(1 | Fragment.LAYER | Roombot.LAYER).get("collider") == nub) and Gloves.collect(self, nub):
 		return
+	var hit := _ray(1 | TARGETS | Roombot.LAYER)
+	var c: Object = hit.get("collider")
+	if PlayerUse.usable(c):  # bouton, poste, écran, levier : au clic seulement, comme E
+		if from_press:
+			PlayerUse.activate(self, c, "hit")
+		return
 	if not held.is_empty():
 		if from_press:
 			Gloves.throw(self)
 		return
-	var hit := _ray(1 | TARGETS | Roombot.LAYER)
-	if hit.is_empty() and from_press:  # rien à portée de main : un écran visé de plus loin (grand écran) se clique
-		for screen in get_tree().get_nodes_in_group("far_screens"):
-			if screen.hovering():
-				screen.click()
-				return
-	if from_press and not hit.is_empty() and hit.collider.has_method("grab"):
-		grabbed = hit.collider
-		grabbed.grab()
-		return
-	if not hit.is_empty() and hit.collider.has_method("click"):
-		if from_press:
-			hit.collider.click()
-		return
-	if not hit.is_empty() and hit.collider.has_meta("press"):  # boutons (ascenseur, micro-ondes) : au clic seulement
-		if from_press:
-			_press(hit.collider)
+	if c == null and from_press and PlayerUse.activate(self, PlayerUse.far_screen(self), "hit"):  # grand écran, de loin
 		return
 	# Pioche : le bloc visé (ou ce qui se frappe), sinon un coup dans le vent (Pickaxe.attack).
 	if tool == Tool.PICKAXE and cooldown <= 0.0 and pick.attack(hit, swing_cooldown()):
@@ -240,50 +231,20 @@ func _aim() -> Object:
 	return best if best else c
 
 
-## E : utilise ce qui est visé (terminal, bouton…) ou ramasse la pépite visée avec les gants ; seau en main, il la
-## ramasse, ou se vide s'il n'y en a pas.
+## E : utilise ce qui est visé (bouton, poste, écran, levier : PlayerUse) ou ramasse la pépite visée avec les gants ;
+## seau en main, il la ramasse, ou se vide s'il n'y en a pas.
 func _grab() -> void:
 	_grab_hold = 0.0
 	var c := _aim()
-	if c and c.has_method("click"):
-		c.click()
-	elif c and c.has_method("interact"):
-		c.interact()
-	elif c and c.has_meta("on_press"):
-		_press(c)
-	elif c and c.has_meta("press"):
-		pass  # bouton d'ascenseur : action principale
-	elif tool == Tool.BUCKET:
+	if PlayerUse.activate(self, c if c else PlayerUse.far_screen(self), "grab"):  # comme l'action principale
+		return
+	if tool == Tool.BUCKET:
 		if c is Fragment:
 			bucket.scoop(c, true)
 		else:
 			bucket.pour()
 	elif not Gloves.collect(self, c):  # rien de visé, ou pas une pépite : les mains se vident
 		held.clear()
-
-
-## Enfonce un bouton : le sien (on_press) ou celui de l'ascenseur.
-func _press(c: Node3D) -> void:
-	_push(c)
-	if c.has_meta("on_press"):
-		c.get_meta("on_press").call()
-	else:
-		world.elevator.press(c.get_meta("press"))
-
-
-## Effet poussoir : le bouton s'enfonce le long de sa normale "out" puis revient.
-func _push(body: Node3D) -> void:
-	if not body.has_meta("rest"):
-		body.set_meta("rest", body.position)
-	var rest: Vector3 = body.get_meta("rest")
-	body.position = rest - body.get_meta("out", Vector3.ZERO) * 0.02
-	body.create_tween().tween_property(body, "position", rest, 0.15)
-
-
-## Le réticule vise un bouton : l'action principale l'enfonce au lieu d'aspirer.
-## Vise un bouton, un écran ou un levier : l'action principale y sert, l'aspirateur n'expulse pas.
-func _on_button() -> bool:
-	return is_instance_valid(target) and (target.has_meta("press") or target.has_method("click") or target.has_method("grab"))
 
 
 func _physics_process(delta: float) -> void:
@@ -325,7 +286,7 @@ func _physics_process(delta: float) -> void:
 	if not locked and not is_instance_valid(grabbed) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		if tool == Tool.VACUUM and Input.is_action_pressed("alt"):
 			vac.suck()
-		elif tool == Tool.VACUUM and Input.is_action_pressed("hit") and held.is_empty() and not _on_button():
+		elif tool == Tool.VACUUM and Input.is_action_pressed("hit") and held.is_empty() and not PlayerUse.usable(target):
 			_send_hold += delta
 			if cooldown <= 0.0:
 				var rates := send_rates()

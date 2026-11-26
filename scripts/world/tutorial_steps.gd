@@ -53,7 +53,7 @@ static func card(t: Tutorial, step: String) -> Dictionary:
 		"EARN":
 			return InfoPanel.card(t.tr("TUTO_EARN") % UiKit.money(cost()), t.tr("TUTO_EARN_TEXT"), InfoTips.board(w))
 		"POWER":
-			return InfoPanel.card(t.tr("TUTO_POWER"), t.tr("TUTO_POWER_TEXT") % key("hit"), _terminal_shot(t))
+			return InfoPanel.card(t.tr("TUTO_POWER"), t.tr("TUTO_POWER_TEXT") % key("grab"), _terminal_shot(t))
 		"PRICE":
 			return InfoPanel.card(t.tr("TUTO_PRICE"), t.tr("TUTO_PRICE_TEXT") % [UiKit.money(cost()), frags_text()],
 				InfoArt.icon("glove"), PRICE, true)
@@ -66,7 +66,7 @@ static func card(t: Tutorial, step: String) -> Dictionary:
 		"ELEVATOR":
 			var door := w.level.to_global(Vector3(0, 1.25, -MineFloor.room_half(w.blocks.field.size)))
 			var look := door.lerp(w.call_button.global_position, 0.35)
-			return InfoPanel.card(t.tr("TUTO_ELEVATOR"), t.tr("TUTO_ELEVATOR_TEXT") % key("hit"),
+			return InfoPanel.card(t.tr("TUTO_ELEVATOR"), t.tr("TUTO_ELEVATOR_TEXT") % key("grab"),
 				InfoShot.at(w, door + Vector3(0.7, 0.45, 4.2), look))
 		"OBJECTIVE":
 			var sp := w.elevator.screen_price

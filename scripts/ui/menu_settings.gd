@@ -3,7 +3,7 @@ extends RefCounted
 ## Page Paramètres du menu (PauseMenu) : onglets en colonne à gauche (général, interface, vidéo, son, touches, à
 ## propos) et « Retour » en bas ; à droite, le titre de l'onglet puis ses réglages, une ligne chacun, dans une zone
 ## qui défile à la molette quand ils débordent. Tout est texte cliquable : le choix en cours en orange. Touches : une
-## action par ligne, en rouge si deux actions partagent la même touche.
+## action par ligne, en rouge si sa touche est prise ailleurs (sans effet en jeu : Settings.conflicts).
 
 const TABS := ["GENERAL", "INTERFACE", "VIDEO", "SOUND", "CONTROLS"]  # « À propos » : page Crédits du menu
 const AUTOSAVE := [2, 3, 5, 10, 15, 20]  # minutes entre deux sauvegardes automatiques
@@ -103,15 +103,15 @@ static func build(m: PauseMenu, parent: Control) -> void:
 			_row(rows, m.tr("BACKGROUND_AUDIO"), _toggle(m, "background_audio"))
 			_row(rows, m.tr("PAUSE_MUSIC"), _toggle(m, "pause_music"))
 		"CONTROLS":
-			var uses := {}  # code -> nombre d'actions qui l'utilisent
-			for action in ACTIONS:
-				uses[Settings.code(action)] = uses.get(Settings.code(action), 0) + 1
+			var clash := Settings.conflicts()
+			if not clash.is_empty():
+				_note(rows, m.tr("KEYS_CONFLICT_NOTE"), CONFLICT)
 			for action in ACTIONS:
 				var text := m.tr("PRESS_A_KEY") if m.listening == action else Settings.key_label(action)
 				var key := PauseMenu.item(null, text, m._listen.bind(action), SMALL)
 				if m.listening == action:
 					key.add_theme_color_override("font_color", UiKit.ACCENT)
-				elif uses[Settings.code(action)] > 1:
+				elif clash.has(action):
 					key.add_theme_color_override("font_color", CONFLICT)
 				_row(rows, m.tr(ACTIONS[action]), key)
 			var reset := PauseMenu.item(rows, m.tr("RESET_CONTROLS"), Settings.set_value.bind("keys", {}), SMALL)
@@ -127,6 +127,12 @@ static func _row(rows: VBoxContainer, title: String, control: Control) -> void:
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(control)
+
+
+## Remarque sur toute la largeur, renvoyée à la ligne.
+static func _note(rows: VBoxContainer, text: String, color: Color) -> void:
+	var l := UiKit.label(rows, text, SMALL, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
 static func _choices() -> HBoxContainer:

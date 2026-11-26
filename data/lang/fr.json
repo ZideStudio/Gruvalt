@@ -71,6 +71,7 @@
 	"JUMP": "Sauter",
 	"CROUCH": "S'accroupir",
 	"USE_PICK_UP": "Utiliser / ramasser",
+	"KEYS_CONFLICT_NOTE": "Réglez vos conflits de touches. Si vous ne les rectifiez pas, les touches en rouge resteront sans effet en jeu.",
 	"PICKAXE": "Pioche",
 	"VACUUM": "Aspistolet",
 	"BUCKET": "Seau",
