@@ -2,7 +2,7 @@ class_name Terminal
 extends StaticBody3D
 ## Terminal d'améliorations : écran cathodique bleu incliné vers l'arrière (ScreenUI), visé au réticule
 ## (clic ou E). Onglets (contenu : TerminalTabs) : gants, pioche, seau, aspirateur, inventaire (le sac à dos), machine
-## à sous, collecteur, extracteur (phase 2) ; les six derniers se débloquent dans cet ordre en montant (balance.json,
+## à sous, Roombot, collecteur, extracteur (phase 2) ; les sept derniers se débloquent dans cet ordre en montant (balance.json,
 ## "unlocks"). On voit
 ## les onglets ouverts et le prochain, grisé. Sous les onglets : le bloc d'état, puis une ligne par achat
 ## (TerminalRow) ; en bas, la description de ce que vise le réticule (ligne ou onglet). L'écran suit l'argent et les
@@ -10,14 +10,14 @@ extends StaticBody3D
 
 const RES := Vector2i(400, 240)  # assez large pour le nom, la jauge, l'effet et un prix en pépites sur une ligne
 const SCREEN := Vector2(1.125, 0.675)  # même densité de pixels qu'en hauteur
-const TAB_W := 40  # les huit onglets tiennent sur la largeur de l'écran, sans flèches
-const TABS := ["glove", "pickaxe", "bucket", "vacuum", "backpack", "slot", "collector", "extractor"]
+const TAB_W := 38  # les neuf onglets tiennent sur la largeur de l'écran, sans flèches
+const TABS := ["glove", "pickaxe", "bucket", "vacuum", "backpack", "slot", "roombot", "collector", "extractor"]
 const ICONS := {"glove": "glove", "pickaxe": "pickaxe", "bucket": "bucket", "vacuum": "vacuum", "backpack": "bag", "slot": "slot",
-	"collector": "collector", "extractor": "extractor"}
+	"roombot": "roombot", "collector": "collector", "extractor": "extractor"}
 const TAB_NAMES := {"glove": "GLOVES", "pickaxe": "PICKAXE", "bucket": "BUCKET", "vacuum": "VACUUM", "backpack": "BACKPACK",
-	"slot": "SLOT_MACHINE", "collector": "COLLECTOR", "extractor": "EXTRACTOR"}
+	"slot": "SLOT_MACHINE", "roombot": "ROOMBOT", "collector": "COLLECTOR", "extractor": "EXTRACTOR"}
 ## Onglets qui affichent des pépites (inventaire, stockage, coûts en pépites) : reconstruits quand elles changent.
-const SHOWS_ITEMS := ["glove", "pickaxe", "bucket", "vacuum", "backpack", "slot"]
+const SHOWS_ITEMS := ["glove", "pickaxe", "bucket", "vacuum", "backpack", "slot", "roombot"]
 
 const ICON := 16  # taille des icônes dans le texte (billet, pépites)
 var world: MineFloor

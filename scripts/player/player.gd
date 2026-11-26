@@ -45,7 +45,8 @@ var pick := Pickaxe.new()
 
 func _ready() -> void:
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | Roombot.LAYER
+	platform_floor_layers = 0xFFFFFFFF & ~Roombot.LAYER  # un Roombot le porte lui-même (RoombotRide) : pas d'élan en plus
 	add_child(motion.col)
 	cam.position.y = 1.6
 	cam.near = 0.05
@@ -189,13 +190,13 @@ func _use(from_press := false) -> void:
 			bucket.scoop(nub, true)
 		return
 	if from_press and nub and tool != Tool.VACUUM and (tool == Tool.NONE or not held.is_empty() \
-			or _ray(1 | Fragment.LAYER).get("collider") == nub) and Gloves.collect(self, nub):
+			or _ray(1 | Fragment.LAYER | Roombot.LAYER).get("collider") == nub) and Gloves.collect(self, nub):
 		return
 	if not held.is_empty():
 		if from_press:
 			Gloves.throw(self)
 		return
-	var hit := _ray(1 | TARGETS)
+	var hit := _ray(1 | TARGETS | Roombot.LAYER)
 	if hit.is_empty() and from_press:  # rien à portée de main : un écran visé de plus loin (grand écran) se clique
 		for screen in get_tree().get_nodes_in_group("far_screens"):
 			if screen.hovering():
@@ -221,7 +222,7 @@ func _use(from_press := false) -> void:
 ## Ce que vise le réticule. Avec la détection des gants, une pépite proche du rayon (jusqu'au premier obstacle)
 ## compte comme visée ; sans elle, il faut viser la pépite elle-même.
 func _aim() -> Object:
-	var hit := _ray(1 | Fragment.LAYER)
+	var hit := _ray(1 | Fragment.LAYER | Roombot.LAYER)
 	var c: Object = hit.get("collider")
 	var assist := GameState.value("grab_assist")
 	if c is Fragment or assist <= 0.0 or held.size() >= int(GameState.value("grab")):

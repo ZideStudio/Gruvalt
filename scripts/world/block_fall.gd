@@ -85,7 +85,7 @@ func _settled(i: int, s: int) -> void:
 
 ## Pépites dans la boîte (centre en coordonnées de l'étage, demi-tailles) : écrasées, elles traversent tout un
 ## instant les blocs fresh (ceux qui viennent de tomber) et filent vers les murs, à l'opposé du centre de la grille
-## (celui de la salle).
+## (celui de la salle). Les Roombots dessous sont éjectés de même.
 func crush(center: Vector3, half: Vector3, fresh: Array) -> void:
 	var w := b.w
 	var g := w.level.to_global(center)
@@ -101,6 +101,8 @@ func crush(center: Vector3, half: Vector3, fresh: Array) -> void:
 				out = Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
 			out = out.normalized().rotated(Vector3.UP, randf_range(-SPREAD, SPREAD))
 			f.fling(out * randf_range(FLING.x, FLING.y) + Vector3.UP * randf_range(FLING_UP.x, FLING_UP.y), fresh)
+	if is_instance_valid(w.roombots):  # un Roombot dessous est éjecté
+		w.roombots.crush(g, half)
 
 
 ## Filet de sécurité : un joueur encore sous un bloc posé (colonne de hauteur h) est sorti par le bord le plus proche.

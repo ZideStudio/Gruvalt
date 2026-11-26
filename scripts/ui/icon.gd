@@ -102,6 +102,16 @@ func _draw() -> void:
 			_rect(-3, -16, 6, 9, brick)
 			_rect(-13, -8, 26, 22, brick)
 			_rect(-8, 0, 16, 9, Color(0.02, 0.02, 0.025))
+		"roombot":  # robot rond : coque, verre et ses pépites, couvercle orange, antenne au voyant vert
+			var shell := Color(0.72, 0.72, 0.75)
+			_rect(-14, 2, 28, 9, shell)
+			_rect(-15, 6, 30, 3, Color(0.15, 0.15, 0.17))
+			_rect(-9, -5, 18, 7, Color(0.6, 0.85, 1.0, 0.6))
+			for k in 4:
+				_rect(-6 + k * 3.2, -1 - (k % 2) * 1.5, 2, 2, [Color(0.9, 0.7, 0.2), Color(0.3, 0.5, 0.9), Color(0.8, 0.4, 0.2), Color(0.5, 0.85, 0.4)][k])
+			_rect(-10, -7.5, 20, 3, Color(0.95, 0.45, 0.1))
+			_line([Vector2(5, -7.5), Vector2(8, -14)], shell, 1.5)
+			draw_circle(_o + Vector2(8, -15) * _k, 2.4 * _k, Color(0.3, 1, 0.4))
 		"jump":  # mains en l'air, traits sous les pieds
 			_figure([[Vector2(0, -5), Vector2(0, 4)], [Vector2(-6, -13), Vector2(0, -3), Vector2(6, -13)],
 				[Vector2(-4, 10), Vector2(0, 4), Vector2(4, 10)], [Vector2(-6, 12), Vector2(-6, 16)], [Vector2(0, 13), Vector2(0, 17)],

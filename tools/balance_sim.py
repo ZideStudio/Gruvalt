@@ -51,10 +51,15 @@ ROOM_SCALE, MOUTH = 3.0, 1.3  # MineFloor.ROOM_SCALE, profondeur du collecteur (
 TABS = {"bucket": "bucket", "bucket_size": "bucket", "vacuum": "vacuum", "suction": "vacuum", "range": "vacuum",
 	"send": "vacuum", "throw_range": "vacuum", "backpack": "backpack", "backpack_size": "backpack",
 	"collector_size": "collector", "collector_power": "collector", "slot": "slot", "slot_speed": "slot",
-	"slot_bet": "slot", "slot_heat": "slot", "extractor": "extractor"}
+	"slot_bet": "slot", "slot_heat": "slot", "extractor": "extractor", "roombot": "roombot", "roombot_count": "roombot",
+	"roombot_size": "roombot", "roombot_speed": "roombot", "roombot_brain": "roombot"}
 NEEDS = {"grab_assist": "grab", "swing": "pick", "bucket_size": "bucket", "suction": "vacuum", "range": "vacuum",
 	"send": "vacuum", "throw_range": "vacuum", "backpack": "vacuum", "backpack_size": "backpack",
-	"slot_speed": "slot", "slot_bet": "slot", "slot_heat": "slot"}
+	"slot_speed": "slot", "slot_bet": "slot", "slot_heat": "slot", "roombot_count": "roombot", "roombot_size": "roombot",
+	"roombot_speed": "roombot", "roombot_brain": "roombot"}
+# Roombots : part des pépites qui retombent hors des croix (le reste est au joueur), écart moyen entre deux pépites
+# ramassées selon l'intelligence (m), arrêt au collecteur (s).
+BOT_SHARE, BOT_GAP, BOT_DUMP = 0.6, [3.0, 2.2, 1.9, 1.6], 1.5
 
 
 def roundi(x):  # roundi de GDScript : la moitié s'éloigne de zéro
@@ -190,7 +195,13 @@ def rates(eco, st, f):
 		shot = v("throw_range") * 1.3 * mouth
 		best = min(best, (walk(far - shot) + c / suck + expel + 0.8) / c)
 	slab = 0.0 if st.l("extractor") > 0 else d["slab_delay"] + P["drop"]
-	t = blocks * (mine + NUGGETS * best * (1.0 - auto)) + slab
+	bots = 0.0  # part des pépites que ramassent les Roombots, au plus BOT_SHARE
+	if st.l("roombot") > 0:
+		c, speed = v("roombot_size"), v("roombot_speed")
+		trip = c * BOT_GAP[int(v("roombot_brain"))] / speed + 2.0 * far / speed + BOT_DUMP
+		made = NUGGETS / mine  # pépites tirées par seconde de minage
+		bots = min(BOT_SHARE, v("roombot_count") * c / trip / made)
+	t = blocks * (mine + NUGGETS * best * (1.0 - auto) * (1.0 - bots)) + slab
 	per_s = blocks * NUGGETS / t * P["efficiency"]
 	return per_s * worth, {m: per_s * q for m, q in ores.items()}
 

@@ -36,6 +36,7 @@ var collector: Collector
 var extractor: Extractor
 var board: Board  # grand écran de la salle (pas des voisines)
 var storage: StorageCollector  # collecteur de stockage de la salle, hors service pendant un boss
+var roombots: Roombots  # robots ramasseurs de la salle (pas au 0 ; éteints pendant un boss)
 var outdoors: Surface  # le 0, quand c'est l'étage construit
 var call_button: StaticBody3D  # bouton d'appel de la porte palière, éteint quand l'ascenseur est hors tension
 ## Lumières de la salle (bandeaux du plafond, balisage au sol) : RoomLights les colore (boss) ou les éteint (événement).
@@ -189,6 +190,7 @@ func build_level(f: int, keep := false) -> void:
 	level_floor = f
 	rig = {}
 	outdoors = null
+	roombots = null
 	if Economy.is_surface(f):  # le 0 : pas un étage de mine, on n'y arrive qu'en montant (keep)
 		level = Node3D.new()
 		level.position = Vector3(0, Shaft.floor_y(f), 0)
@@ -211,8 +213,10 @@ func build_level(f: int, keep := false) -> void:
 	extractor.setup(self, Extractor.reach(f, n, r), boss)
 	GridSpots.build(self, Extractor.reach(f, n, r), r, boss)
 	blocks = Blocks.new(self, Economy.grid_size(f - 1), f - 1) if boss else Blocks.new(self, n, f)
-	FloorLights.build(self, roundi(Extractor.reach(f, n, r) * 2) if boss else n)
+	var marks := roundi(Extractor.reach(f, n, r) * 2) if boss else n  # côté du carré des croix au sol
+	FloorLights.build(self, marks)
 	collector = RoomBuilder.stations(self, r)
+	roombots = Roombots.build(self, marks, r)  # éteints sur un boss tant qu'il n'est pas battu
 	Neighbors.build(self, n, r)
 	if not keep:
 		GameState.leave_kicked()  # étage changé sans l'ascenseur (console, sauvegarde)

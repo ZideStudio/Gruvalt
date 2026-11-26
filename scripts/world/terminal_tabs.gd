@@ -10,13 +10,15 @@ extends RefCounted
 const PICTOS := {"grab": "glove", "grab_assist": "target", "pick": "pickaxe", "forge": "pickaxe", "swing": "speed",
 	"bucket": "bucket", "bucket_size": "bucket", "vacuum": "vacuum", "suction": "suction", "range": "range", "send": "throw", "throw_range": "range", "backpack": "bag",
 	"backpack_size": "bag", "collector_size": "collector", "collector_power": "suction", "slot": "slot",
-	"slot_speed": "speed", "slot_bet": "bill", "slot_heat": "flame", "extractor": "extractor"}
+	"slot_speed": "speed", "slot_bet": "bill", "slot_heat": "flame", "extractor": "extractor", "roombot": "roombot",
+	"roombot_count": "roombot", "roombot_size": "crate", "roombot_speed": "speed", "roombot_brain": "gear"}
 ## Effet chiffré d'une amélioration : format de la valeur (ou cas à part, voir _fx) et unité (clé de langue, ou icône).
 const FX := {"grab": ["%d", "UNIT_NUGGETS"], "grab_assist": ["cm", "UNIT_CM"], "swing": ["rate", "UNIT_HITS_S"],
 	"suction": ["%.1f", "UNIT_M_S"], "range": ["%.1f", "UNIT_M"], "send": ["%d", "UNIT_PER_S"], "throw_range": ["%.1f", "UNIT_M"],
 	"backpack_size": ["%d", "UNIT_NUGGETS"], "bucket_size": ["%d", "UNIT_NUGGETS"], "collector_size": ["×%.1f", ""], "collector_power": ["reach", ""],
 	"slot_speed": ["×%.2f", ""], "slot_bet": ["money", "{bill}"], "slot_heat": ["%d", "UNIT_SPINS"],
-	"extractor": ["refill", "UNIT_S"]}
+	"extractor": ["refill", "UNIT_S"], "roombot_count": ["%d", "UNIT_ROBOTS"], "roombot_size": ["%d", "UNIT_NUGGETS"],
+	"roombot_speed": ["%.1f", "UNIT_M_S"], "roombot_brain": ["%d", ""]}
 
 
 static func build(t: Terminal, id: String) -> void:
@@ -47,6 +49,15 @@ static func build(t: Terminal, id: String) -> void:
 			upgrade(t, "throw_range")
 		"backpack":
 			_backpack(t)
+		"roombot":
+			t.title(t.tr("ROOMBOT"))
+			if GameState.level("roombot") == 0:
+				upgrade(t, "roombot", "1 " + t.tr("UNIT_ROBOTS"))
+				return
+			upgrade(t, "roombot_count")
+			upgrade(t, "roombot_size")
+			upgrade(t, "roombot_speed")
+			upgrade(t, "roombot_brain")
 		"collector":
 			t.title(t.tr("COLLECTOR"))
 			upgrade(t, "collector_size")
