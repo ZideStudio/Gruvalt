@@ -2,10 +2,14 @@ class_name RoomLights
 extends RefCounted
 ## Éclairage de notre salle, noté dans w.rig : bandeaux du plafond et leurs lampes (lampe d'ensemble comprise),
 ## croix du balisage au sol, projecteurs de la grille (GridSpots). L'alerte du boss le colore (paint, sauf la
-## grille : grid), un événement l'éteint (power) ou n'en laisse que le plafond, atténué (ceiling). Les couleurs d'origine
+## grille : grid), un événement l'éteint (power) ou n'en laisse que le plafond, atténué (ceiling) ; une nouvelle partie
+## la relance par à-coups (ignite). Les couleurs d'origine
 ## sont celles du moment de sa création : un événement pendant un boss rallume aux couleurs du boss.
 
 const OFF := Color(0.1, 0.1, 0.11)  # bandeau ou marque au sol éteints
+const FLICKER := 1.2  # allumage : quelques bandeaux grésillent (s)
+const DARK := 0.5  # puis tout s'éteint (s)
+const RIPPLE := 0.45  # puis tous s'allument en cascade (s)
 
 var w: MineFloor
 var _base := {}  # couleurs d'origine
@@ -98,3 +102,65 @@ func ceiling(c: Color, k: float) -> void:
 		l.visible = true
 		l.light_color = c
 		l.light_energy = _base.strip_energies[i] * k
+
+
+## Allumage d'une salle éteinte (power(false)), comme un vieux circuit qu'on relance : deux ou trois bandeaux au hasard
+## grésillent, puis s'éteignent ; un temps noir ; tous s'allument en cascade, chacun après un dernier raté ; balisage,
+## projecteurs et éclairage d'ensemble à la fin. Chaque bandeau a sa copie de matériau le temps de l'allumage. host :
+## nœud qui porte l'animation (elle meurt avec lui) ; done : appelé une fois tout allumé.
+func ignite(host: Node, done: Callable) -> void:
+	if not w.rig.has("strip"):
+		power(true)
+		done.call()
+		return
+	var rng := w.rng
+	var groups := []  # bandeau : son maillage, sa copie de matériau, ses lampes et leurs intensités, ses états datés
+	for c in w.level.get_children():
+		if c is MeshInstance3D and c.material_override == w.rig.strip:
+			var g := {"mesh": c, "mat": w.rig.strip.duplicate(), "lamps": [], "energies": [], "keys": []}
+			c.material_override = g.mat
+			groups.append(g)
+	for i in w.rig.strip_lights.size():
+		var l: OmniLight3D = w.rig.strip_lights[i]
+		for g in groups:
+			if absf(l.position.x - g.mesh.position.x) < 0.05:
+				g.lamps.append(l)
+				g.energies.append(_base.strip_energies[i])
+	var order := range(groups.size())
+	order.shuffle()
+	for i in order.slice(0, rng.randi_range(2, 3)):  # les premiers grésillent, faiblement, par à-coups
+		var t := rng.randf_range(0.05, 0.3)
+		while t < FLICKER:
+			groups[i].keys.append([t, rng.randf_range(0.3, 1.0)])
+			t += rng.randf_range(0.03, 0.14)
+			groups[i].keys.append([t, 0.0])
+			t += rng.randf_range(0.05, 0.35)
+	for g in groups:
+		var at := FLICKER + DARK + rng.randf() * RIPPLE
+		g.keys.append_array([[at, 1.0], [at + rng.randf_range(0.04, 0.08), 0.0], [at + rng.randf_range(0.11, 0.17), 1.0]])
+	var total := FLICKER + DARK + RIPPLE + 0.25
+	var tw := host.create_tween()
+	tw.tween_method(_ignite.bind(groups), 0.0, total, total)
+	tw.tween_callback(_ignited.bind(groups, done))
+
+
+## État des bandeaux à l'instant t de l'allumage : le dernier état daté passé (0 : éteint, 1 : à pleine puissance).
+func _ignite(t: float, groups: Array) -> void:
+	for g in groups:
+		var k := 0.0
+		for key in g.keys:
+			if key[0] <= t:
+				k = key[1]
+		g.mat.emission_energy_multiplier = _base.strip_energy * k
+		g.mat.albedo_color = OFF.lerp(_base.strip, k)
+		for i in g.lamps.size():
+			g.lamps[i].visible = k > 0.0
+			g.lamps[i].light_energy = g.energies[i] * k
+
+
+func _ignited(groups: Array, done: Callable) -> void:
+	for g in groups:
+		if is_instance_valid(g.mesh):
+			g.mesh.material_override = w.rig.strip
+	power(true)
+	done.call()

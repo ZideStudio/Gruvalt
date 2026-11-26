@@ -2,8 +2,8 @@ class_name Board
 extends StaticBody3D
 ## Écran géant qui couvre presque tout le mur face à l'ascenseur, légèrement incurvé (coque : BoardFrame). Accueil
 ## (BoardStatus) : nom du joueur, argent (billet), stockage et inventaire, lisibles de loin. Pendant un boss,
-## tout l'écran sert à l'alerte (BoardAlert) et les LED de derrière s'allument ; pendant la cinématique d'une nouvelle
-## partie (Tutorial), à la vue en jeu (BoardFeed) ; pendant la course du dino (DinoEvent), au jeu (BoardDino). En groupe
+## tout l'écran sert à l'alerte (BoardAlert) et les LED de derrière s'allument ; à la bienvenue d'une nouvelle partie
+## (Tutorial), aussi ; pendant la course du dino (DinoEvent), au jeu (BoardDino). En groupe
 ## (multijoueur), l'accueil devient BoardGroup : liste des joueurs, et caméra de celui qu'on choisit (SpectateView).
 ## Le nôtre se vise et se clique au réticule de plus loin que la main (REACH, groupe far_screens).
 
@@ -39,7 +39,6 @@ var wall_lights: Array[OmniLight3D] = []
 var page := "status"
 ## Page d'alerte : texte, couleurs, sous-titre ; words : mots colorés un à un ([texte, couleur]) à la place du texte.
 var alert := {"text": "", "bg": Color.BLACK, "fg": Color.WHITE, "sub": "", "words": []}
-var feed := {"tex": null, "caption": "", "done": 0.0, "money": false, "live": false}  # vue en jeu (BoardFeed)
 var dino: DinoRun  # course du dino en cours (DinoEvent), dessinée par BoardDino
 var alert_label: Label
 var alert_sub: Label
@@ -124,8 +123,6 @@ func _process(_delta: float) -> void:
 func _on_money() -> void:
 	if page == "status" and not counting and is_instance_valid(money_label):
 		money_label.text = UiKit.money(GameState.money)
-	elif page == "feed":
-		BoardFeed.show_money(self)
 
 
 func _on_items() -> void:
@@ -217,9 +214,6 @@ func _show(p: String) -> void:
 		c.free()
 	if p == "alert":
 		BoardAlert.build(self)
-		return
-	if p == "feed":
-		BoardFeed.build(self)
 		return
 	if p == "dino":
 		BoardDino.build(self)

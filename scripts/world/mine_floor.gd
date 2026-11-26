@@ -60,12 +60,12 @@ func _ready() -> void:
 	rng.randomize()
 	ArtStyle.build_environment(self)
 	CelShading.outlines(self)
+	player.world = self
+	player.hud = hud
+	hud.player = player  # avant son entrée : le panneau d'information et le repère s'en servent
 	add_child(hud)
 	add_child(elevator)  # avant le joueur : la cabine bouge avant lui à chaque frame physique
 	elevator.setup(self)
-	player.world = self
-	player.hud = hud
-	hud.player = player
 	add_child(player)
 	var console := AdminConsole.new()  # console de développement (² ou F1), gardée dans les versions exportées
 	console.world = self
@@ -200,6 +200,7 @@ func build_level(f: int, keep := false) -> void:
 	var n := Economy.grid_size(f)
 	var r := room_half(n)
 	var boss := Economy.is_boss(f)
+	var intro := GameState.intro and f == int(Economy.data.floor_min) and GameState.phase == 1 and not keep
 	level = Node3D.new()
 	level.position = Vector3(0, Shaft.floor_y(f), r)
 	add_child(level)
@@ -224,8 +225,8 @@ func build_level(f: int, keep := false) -> void:
 		# Arrivée par l'ascenseur (position non sauvegardée), dos au fond : l'étage au-dessus de la porte est en vue.
 		player.global_position = Vector3(0, level.position.y + 0.1, Elevator.CABIN_Z - Elevator.HALF.z + 0.58)
 		player.rotation = Vector3(0, PI, 0)
-		if GameState.intro and f == int(Economy.data.floor_min) and GameState.phase == 1:
-			level.add_child(Tutorial.new(self))  # nouvelle partie : montée depuis le -14, puis objectifs
+		if intro:
+			level.add_child(Tutorial.new(self))  # nouvelle partie : cabine close, salle éteinte, puis objectifs
 		else:
 			elevator.intro()
 			if GameState.tutorial < Tutorial.STEPS.size():
@@ -234,7 +235,7 @@ func build_level(f: int, keep := false) -> void:
 		player.velocity = Vector3.ZERO
 	if GameState.comeback and not boss:
 		level.add_child(Comeback.new(self))  # tombé au fond de la phase suivante : « Déjà de retour ? »
-	if not boss:
+	if not boss and not intro:  # nouvelle partie : le premier bloc attend que le joueur entre (Tutorial)
 		blocks.drop(blocks.field.empty_cells())
 	if not keep:
 		_after(4.0, func(): SaveShot.take(self))  # vignette de la sauvegarde, une fois les blocs tombés
@@ -282,6 +283,8 @@ func finish_ride() -> void:
 	if level_floor > GameState.max_floor:  # nouvel étage : son objectif attend que la porte s'y referme (Elevator)
 		GameState.max_floor = level_floor
 		GameState.objective_seen = false
+	if GameState.tutorial < Tutorial.STEPS.size():  # monté en plein tutoriel : il suit le joueur
+		level.add_child(Tutorial.new(self))
 	GameState.save_game()
 
 

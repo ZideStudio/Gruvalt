@@ -93,6 +93,9 @@ func _block_body(i: int, s: int) -> StaticBody3D:
 	var size := MineFloor.CELL
 	var nub := MineFloor.NUB
 	var m := Economy.roll_material(spec, w.rng)
+	if GameState.stone_blocks > 0:  # nouvelle partie : les premiers blocs sont de pierre (balance.json : tutorial_stone)
+		GameState.stone_blocks -= 1
+		m = "stone"
 	var shade := ArtStyle.rock_shade(m)
 	var loot := []  # [matériau, position locale]
 	var tilts := []

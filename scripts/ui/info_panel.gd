@@ -1,0 +1,276 @@
+class_name InfoPanel
+extends Control
+## Panneau « information » du HUD, en haut à droite : fond noir translucide aux coins à peine arrondis, une image
+## (facultative), un titre et une description ({bill}, {ore:m} : icônes, lignes vides : respirations). Une carte à la
+## fois (card), les suivantes attendent leur tour (push). Une carte minutée (time) a sa ligne du bas pleine, en vert,
+## qui se vide ; vide, la carte s'efface. Les autres se ferment à leur complétion (complete : objectif du tutoriel) ;
+## linger : le temps qu'elles restent ensuite, passables, la ligne verte se vidant de même. Complétée ou passée (Échap,
+## si elle le permet), la ligne se remplit en vert, puis la carte s'efface.
+## Une carte minutée qui arrive pendant un objectif passe devant lui : il revient ensuite. tip : une carte d'astuce,
+## montrée une seule fois par joueur (paramètre « tips »). Le temps ne s'écoule pas menu ouvert.
+
+const WIDTH := 200.0
+const IMAGE := Vector2(184, 92)
+const MARGIN := 8.0  # au bord de l'écran
+const PAD := 8.0  # marge intérieure
+const RADIUS := 4
+const BG := Color(0, 0, 0, 0.75)
+const IMAGE_BG := Color(0.06, 0.065, 0.075)  # opaque : le cadre sert de masque à l'image (son alpha la rendrait transparente)
+const TITLE := 15  # tailles des textes (UiKit.size)
+const TEXT := 11
+const SMALL := 9
+const TEXT_COLOR := Color(0.8, 0.81, 0.82)
+const GREEN := Color(0.3, 0.95, 0.45)
+const RED := Color(1.0, 0.35, 0.3)
+const LINE := 2.0  # épaisseur de la ligne du bas
+const IN := 0.3  # apparition (s)
+const SWEEP := 0.3  # la ligne verte se remplit (s)
+const HOLD := 0.45  # ligne verte pleine, avant l'effacement (s)
+const OUT := 0.35  # effacement (s)
+const SHIFT := 12.0  # glissement à l'apparition et à l'effacement (px)
+const WARN := 2.5  # durée d'un avertissement (s)
+
+var world: MineFloor
+var current := {}
+var _queue: Array[Dictionary] = []
+var _column := VBoxContainer.new()
+var _box := PanelContainer.new()
+var _body := VBoxContainer.new()
+var _warn: Label
+var _hint: Label
+var _state := ""  # "show", "linger", "close"
+var _left := 0.0  # temps restant de la carte, ou de son maintien (s)
+var _span := 0.0
+var _sweep := 0.0  # ligne verte, de 0 à 1
+var _shift := 0.0
+var _warn_left := 0.0
+var _tween: Tween
+
+
+## Carte : titre, texte, image (Control, libérée avec la carte), durée (0 : jusqu'à complete), passable par Échap,
+## maintien après complétion (s). on_end (facultatif) : appelé quand elle s'en va, quelle qu'en soit la raison.
+static func card(title: String, text := "", image: Control = null, time := 0.0, skip := false, linger := 0.0) -> Dictionary:
+	return {"title": title, "text": text, "image": image, "time": time, "skip": skip, "linger": linger, "done": false}
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_column.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	add_child(_column)
+	var style := UiKit.flat(BG, RADIUS)
+	style.content_margin_left = PAD
+	style.content_margin_right = PAD
+	style.content_margin_top = PAD
+	style.content_margin_bottom = PAD + LINE + 3
+	_box.add_theme_stylebox_override("panel", style)
+	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_box.draw.connect(_draw_line)
+	_column.add_child(_box)
+	_body.add_theme_constant_override("separation", 5)
+	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_box.add_child(_body)
+	_column.visible = false
+	Net.members_changed.connect(_on_members)
+
+
+func push(c: Dictionary) -> Dictionary:
+	if not current.is_empty() and c.time > 0.0 and current.time == 0.0 and _state == "show":  # passe devant un objectif
+		_detach(current)
+		_queue.push_front(current)
+		_open(c)
+	else:
+		_queue.append(c)
+		_next()
+	return c
+
+
+## Objectif atteint : la carte se ferme (ou reste son temps de maintien) ; en attente, elle s'en va sans bruit.
+func complete(c: Dictionary) -> void:
+	if c.done:
+		return
+	c.done = true
+	if is_same(c, current):
+		world.sfx.ui("step", -16.0)
+		if c.linger > 0.0 and _state == "show":
+			_state = "linger"
+			_left = c.linger
+			_span = c.linger
+			_hint.text = tr("INFO_SKIP")
+			_hint.visible = true
+		elif _state != "close":
+			_close(true)
+	elif _queue.has(c):
+		_queue.erase(c)
+		_end(c)
+
+
+## Retire une carte sans animation (son auteur disparaît : étage reconstruit).
+func drop(c: Dictionary) -> void:
+	c.erase("on_end")
+	if is_same(c, current):
+		if _tween:
+			_tween.kill()
+		_end(c)
+		current = {}
+		_column.visible = false
+		_next()
+	elif _queue.has(c):
+		_queue.erase(c)
+		_end(c)
+
+
+## Astuce montrée une seule fois par joueur ; build : Callable qui fabrique la carte (seulement si elle sert).
+func tip(id: String, build: Callable) -> void:
+	var seen: Array = Settings.get_value("tips")
+	if id in seen:
+		return
+	Settings.data.tips = seen + [id]
+	Settings.save()
+	push(build.call())
+
+
+## Avertissement en rouge sous la description de la carte en cours (« Non, pas ici ! »).
+func warn(text: String) -> void:
+	if current.is_empty():
+		return
+	_warn.text = text
+	_warn.visible = true
+	_warn_left = WARN
+
+
+func _on_members() -> void:
+	if Net.social() and world:
+		tip("group", func(): return InfoTips.group(world))
+
+
+func _open(c: Dictionary) -> void:
+	current = c
+	for child in _body.get_children():
+		_body.remove_child(child)
+		if child != c.image:
+			child.queue_free()
+	if c.image:
+		_body.add_child(_frame(c.image))
+	UiKit.flow(_body, c.title, TITLE, Color.WHITE)
+	if not c.text.is_empty():
+		UiKit.flow(_body, c.text, TEXT, TEXT_COLOR)
+	_warn = UiKit.label(_body, "", TEXT, RED)
+	_warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_warn.visible = false
+	_hint = UiKit.label(_body, "", SMALL, UiKit.DIM)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hint.text = tr("INFO_SKIP") if c.skip and c.time > 0.0 else tr("INFO_CLOSE") if c.skip else ""
+	_hint.visible = not _hint.text.is_empty()
+	_state = "show"
+	_left = c.time
+	_span = c.time
+	_sweep = 0.0
+	_warn_left = 0.0
+	_box.modulate.a = 0.0
+	_shift = SHIFT
+	if _tween:
+		_tween.kill()
+	_tween = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_tween.tween_property(_box, "modulate:a", 1.0, IN)
+	_tween.tween_property(self, "_shift", 0.0, IN)
+
+
+## Image dans un cadre aux coins arrondis, qui la rogne (le lent zoom des vues en déborde).
+func _frame(image: Control) -> Control:
+	var holder := Panel.new()
+	holder.custom_minimum_size = IMAGE
+	holder.add_theme_stylebox_override("panel", UiKit.flat(IMAGE_BG, RADIUS - 1))
+	holder.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if image.get_parent():
+		image.get_parent().remove_child(image)
+	holder.add_child(image)
+	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return holder
+
+
+func _detach(c: Dictionary) -> void:
+	if c.image and c.image.get_parent():
+		c.image.get_parent().remove_child(c.image)
+
+
+## sweep : complétée ou passée, la ligne verte se remplit (depuis où elle en est) avant l'effacement ; sinon (temps
+## écoulé) elle est déjà vide et la carte s'efface aussitôt.
+func _close(sweep: bool) -> void:
+	_state = "close"
+	if _tween:
+		_tween.kill()
+	_box.modulate.a = 1.0
+	_shift = 0.0
+	_sweep = clampf(_left / _span, 0.0, 1.0) if sweep and _span > 0.0 else 0.0
+	_tween = create_tween()
+	if sweep:
+		_tween.tween_property(self, "_sweep", 1.0, SWEEP).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_tween.tween_interval(HOLD)
+	_tween.set_parallel()
+	_tween.chain().tween_property(_box, "modulate:a", 0.0, OUT)
+	_tween.tween_property(self, "_shift", SHIFT, OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_tween.chain().tween_callback(_closed)
+
+
+func _closed() -> void:
+	var c := current
+	current = {}
+	_column.visible = false
+	_end(c)
+	_next()
+
+
+func _end(c: Dictionary) -> void:
+	if c.image and is_instance_valid(c.image):
+		c.image.queue_free()
+	if c.has("on_end"):
+		c.on_end.call()
+
+
+func _next() -> void:
+	if current.is_empty() and not _queue.is_empty():
+		_open(_queue.pop_front())
+
+
+func _process(delta: float) -> void:
+	_column.visible = not current.is_empty() and Settings.get_value("hud")
+	_column.offset_left = -WIDTH - MARGIN + _shift
+	_column.offset_right = -MARGIN + _shift
+	_column.offset_top = MARGIN
+	if current.is_empty():
+		return
+	var running: bool = world == null or not world.menu.is_open
+	if running and (_state == "linger" or (_state == "show" and _span > 0.0)):
+		_left -= delta
+		if _left <= 0.0:
+			_close(false)
+	if _warn_left > 0.0 and running:
+		_warn_left -= delta
+		_warn.visible = _warn_left > 0.0
+	_box.queue_redraw()
+
+
+## Ligne du bas, verte, sur son rail : elle se vide avec le temps qui reste, se remplit à la fermeture d'une carte
+## complétée ou passée.
+func _draw_line() -> void:
+	var w := _box.size.x - PAD * 2
+	var y := _box.size.y - PAD * 0.5 - LINE
+	_box.draw_rect(Rect2(PAD, y, w, LINE), Color(1, 1, 1, 0.1))
+	var k := _sweep if _state == "close" else _left / _span if _span > 0.0 else 0.0
+	if k > 0.0:
+		_box.draw_rect(Rect2(PAD, y, w * clampf(k, 0.0, 1.0), LINE), GREEN)
+
+
+## Échap : passe la carte en cours si elle le permet (en jeu seulement : ni menu, ni chat, ni écran en main).
+func _input(e: InputEvent) -> void:
+	if current.is_empty() or _state == "close" or not e.is_action_pressed("ui_cancel"):
+		return
+	if not (current.skip or _state == "linger") or not _column.visible or world == null:
+		return
+	if world.player.locked or world.menu.is_open or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	get_viewport().set_input_as_handled()
+	_close(true)

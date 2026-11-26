@@ -11,6 +11,7 @@ const DEFAULTS := {
 	"language": "en", "sensitivity": 1.0, "invert_x": false, "invert_y": false, "fov": 75, "shake": true, "scroll_tools": true,
 	"fullscreen": true, "exclusive": false, "vsync": true, "max_fps": 60, "brightness": 1.0, "graphics": 2, "volume": 0.3, "music": 0.5, "background_audio": true, "pause_music": true,
 	"crosshair": true, "hints": true, "hud": true, "aberration": true, "autosave": 5, "discord": false, "auto_multiplayer": true, "keys": {},
+	"tips": [],  # astuces déjà montrées (InfoPanel.tip)
 }
 const LANG_DIR := "res://data/lang/"
 const REBINDABLE := ["forward", "back", "left", "right", "jump", "crouch", "hit", "alt", "grab", "tool_1", "tool_2", "tool_3", "inventory", "chat", "toggle_hud", "fullscreen"]

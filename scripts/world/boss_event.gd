@@ -299,6 +299,7 @@ func _finish() -> void:
 	GameState.beat_boss(floor_num)
 	_end()
 	idle(w)
+	InfoTips.boss_won(w)
 
 
 ## Chassé : l'écran le prie de partir (idle) ; l'étage se reverrouille dès qu'il l'aura quitté.
@@ -306,6 +307,7 @@ func _kicked() -> void:
 	GameState.kick(floor_num)
 	_end()
 	idle(w)
+	InfoTips.boss_lost(w)
 
 
 ## Étage reconstruit pendant le boss (console, sauvegarde changée) : l'ascenseur revient sous tension.

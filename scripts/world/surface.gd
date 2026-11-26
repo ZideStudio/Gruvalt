@@ -37,18 +37,18 @@ func _init(world: MineFloor) -> void:
 
 
 func _ready() -> void:
-	_housing(self)
+	housing(w, self)
 	var land := SurfaceNature.build(w, self, false)
-	add_child(_sun(Color(0.75, 0.77, 0.8), 0.55))
+	add_child(sun(w, Color(0.75, 0.77, 0.8), 0.55))
 	_ash()
 	_mist(land)
 	_vp.own_world_3d = true
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_vp)
 	_vp.add_child(_green)
-	_housing(_green)
+	housing(w, _green)
 	SurfaceNature.build(w, _green, true)
-	_green_world()
+	green_world(w, _green)
 	_green.add_child(_cam)
 	_cam.current = true
 	_lamp.omni_range = w.elevator.lamp.omni_range
@@ -63,26 +63,26 @@ func _ready() -> void:
 
 ## L'abri : murs de côté et de fond, toit débordant, encadrement de porte, seuil ; sous le sol, le mur de la gaine
 ## devant la cabine qui monte (hors du calque OUTSIDE : le soleil ne l'éclaire pas).
-func _housing(parent: Node3D) -> void:
-	var concrete := w.surface("wall", Color(0.3, 0.29, 0.28))
+static func housing(world: MineFloor, parent: Node3D) -> void:
+	var concrete := world.surface("wall", Color(0.3, 0.29, 0.28))
 	var x := Elevator.SHAFT_X + 0.125
 	var back := Elevator.CABIN_Z - Elevator.HALF.z - 0.05
 	var h := HOUSING_H
 	var jamb := x + 0.125 - Elevator.LANDING_W / 2
 	var parts: Array[Node3D] = []
 	for s in [-1, 1]:
-		parts.append(w.box(parent, Vector3(0.25, h, 0.25 - back), Vector3(s * x, h / 2, (back - 0.25) / 2), concrete, true))
-		parts.append(w.box(parent, Vector3(jamb, h, 0.5), Vector3(s * (Elevator.LANDING_W / 2 + jamb / 2), h / 2, -0.25), concrete, true))
-	parts.append(w.box(parent, Vector3(x * 2 + 0.25, h, 0.25), Vector3(0, h / 2, back - 0.125), concrete, true))
-	parts.append(w.box(parent, Vector3(x * 2 + 1.0, 0.35, 1.2 - back), Vector3(0.05, h + 0.17, (back + 0.4) / 2), concrete))
+		parts.append(world.box(parent, Vector3(0.25, h, 0.25 - back), Vector3(s * x, h / 2, (back - 0.25) / 2), concrete, true))
+		parts.append(world.box(parent, Vector3(jamb, h, 0.5), Vector3(s * (Elevator.LANDING_W / 2 + jamb / 2), h / 2, -0.25), concrete, true))
+	parts.append(world.box(parent, Vector3(x * 2 + 0.25, h, 0.25), Vector3(0, h / 2, back - 0.125), concrete, true))
+	parts.append(world.box(parent, Vector3(x * 2 + 1.0, 0.35, 1.2 - back), Vector3(0.05, h + 0.17, (back + 0.4) / 2), concrete))
 	var lintel := h - Elevator.DOOR_H - 0.15
-	parts.append(w.box(parent, Vector3(Elevator.LANDING_W, lintel, 0.5), Vector3(0, h - lintel / 2, -0.25), concrete, true))
-	parts.append(w.box(parent, Vector3(Elevator.LANDING_W + 1.4, 0.25, 1.8), Vector3(0, -0.125, 0.9), w.surface("floor", Color(0.4, 0.39, 0.37))))
-	w.box(parent, Vector3(x * 2 + 0.25, UNDER, 0.5), Vector3(0, -UNDER / 2 - 0.01, -0.25), concrete, true)
+	parts.append(world.box(parent, Vector3(Elevator.LANDING_W, lintel, 0.5), Vector3(0, h - lintel / 2, -0.25), concrete, true))
+	parts.append(world.box(parent, Vector3(Elevator.LANDING_W + 1.4, 0.25, 1.8), Vector3(0, -0.125, 0.9), world.surface("floor", Color(0.4, 0.39, 0.37))))
+	world.box(parent, Vector3(x * 2 + 0.25, UNDER, 0.5), Vector3(0, -UNDER / 2 - 0.01, -0.25), concrete, true)
 	# Seuil d'acier, de la cabine au seuil de béton, sans collision : par la vitre, on y voit l'ascenseur, pas le sol.
 	var sill := MeshInstance3D.new()
 	sill.mesh = Shapes.rounded_box(Vector3(Elevator.LANDING_W, 0.06, 0.56))
-	sill.material_override = w.surface("plate", Color(0.4, 0.41, 0.42))
+	sill.material_override = world.surface("plate", Color(0.4, 0.41, 0.42))
 	sill.position = Vector3(0, -0.035, -0.27)
 	sill.layers = OUTSIDE
 	parent.add_child(sill)
@@ -92,21 +92,21 @@ func _housing(parent: Node3D) -> void:
 
 
 ## Soleil d'un monde, haut et dans le dos de la cabine : n'éclaire que le calque OUTSIDE ; ombre en épique.
-func _sun(c: Color, energy: float) -> DirectionalLight3D:
-	var sun := DirectionalLight3D.new()
-	sun.rotation = Vector3(-0.75, 3.6, 0)
-	sun.light_color = c
-	sun.light_energy = energy
-	sun.light_cull_mask = OUTSIDE
-	sun.light_volumetric_fog_energy = 0.0
-	sun.directional_shadow_max_distance = 80.0
-	w.look.shadow(sun)
-	return sun
+static func sun(world: MineFloor, c: Color, energy: float) -> DirectionalLight3D:
+	var light := DirectionalLight3D.new()
+	light.rotation = Vector3(-0.75, 3.6, 0)
+	light.light_color = c
+	light.light_energy = energy
+	light.light_cull_mask = OUTSIDE
+	light.light_volumetric_fog_energy = 0.0
+	light.directional_shadow_max_distance = 80.0
+	world.look.shadow(light)
+	return light
 
 
 ## Le monde des vitres : ciel bleu, soleil chaud, brume légère au loin. Sans étalonnage : celui du jeu passe ensuite
-## sur la vitre, comme sur le reste de l'image.
-func _green_world() -> void:
+## sur la vitre, comme sur le reste de l'image. Repris par l'image de la phase suivante (InfoShot.green).
+static func green_world(world: MineFloor, parent: Node3D) -> void:
 	var sky_mat := ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color = Color(0.22, 0.45, 0.85)
 	sky_mat.sky_horizon_color = Color(0.68, 0.8, 0.93)
@@ -126,8 +126,8 @@ func _green_world() -> void:
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
-	_green.add_child(we)
-	_green.add_child(_sun(Color(1.0, 0.95, 0.85), 1.25))
+	parent.add_child(we)
+	parent.add_child(sun(world, Color(1.0, 0.95, 0.85), 1.25))
 
 
 ## Cendres qui tombent lentement devant l'abri (le vrai paysage).

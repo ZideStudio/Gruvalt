@@ -4,7 +4,7 @@ extends CanvasLayer
 ## commandes sont toujours rappelées en haut. Une commande validée referme la console, et le menu s'il est ouvert
 ## (sauf `net` seule : l'état du réseau reste affiché pour se lire) ; flèche du haut : la dernière commande revient.
 
-const COMMANDS := "money [n] · floor <étage> [phase : 0, 1…] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino] [niveau] · skipevent · reset · resetall · net [host|open|close|invite [nom]|join|leave|ping|say <texte>]"
+const COMMANDS := "money [n] · floor <étage> [phase : 0, 1…] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino] [niveau] · skipevent · reset · resetall · tips · net [host|open|close|invite [nom]|join|leave|ping|say <texte>]"
 
 var world: MineFloor
 var panel := PanelContainer.new()
@@ -131,6 +131,10 @@ func _command(args: PackedStringArray) -> void:
 			_print("Événement gagné" if world.events.skip() else "Pas d'événement en cours")
 		"net":
 			_net(args)
+		"tips":
+			Settings.data.erase("tips")
+			Settings.save()
+			_print("Astuces remises à zéro")
 		_:
 			_print("Commande inconnue : " + args[0])
 

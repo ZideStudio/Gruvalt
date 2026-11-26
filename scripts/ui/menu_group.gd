@@ -66,8 +66,21 @@ static func build(m: PauseMenu, parent: Control) -> void:
 		_invites(m, _card(cards, m.tr("NET_JOIN_TITLE")))
 	if not Net.error.is_empty():
 		_text(column, m.tr(Net.error), MenuSettings.CONFLICT)
+	_auto(m, column)
 	column.add_child(PauseMenu._push())
 	PauseMenu.item(column, m.tr("BACK"), m._go.bind("menu"), MenuSettings.TAB, true)  # en bas à gauche, comme partout
+
+
+## Accès par défaut (NetAuto, au lancement) : rejoindre la partie ouverte d'un ami, sinon ouvrir la sienne aux amis.
+static func _auto(m: PauseMenu, column: VBoxContainer) -> void:
+	var on: bool = Settings.get_value("auto_multiplayer")
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	column.add_child(row)
+	UiKit.label(row, m.tr("AUTO_MULTIPLAYER"), TEXT)
+	var b := _cmd(row, m.tr("NET_YES" if on else "NET_NO"), Settings.set_value.bind("auto_multiplayer", not on), CMD)
+	b.add_theme_color_override("font_color", UiKit.ACCENT if on else UiKit.DIM)
+	_text(column, m.tr("AUTO_MULTIPLAYER_HELP"), UiKit.DIM)
 
 
 ## Invitations reçues (la plus récente d'abord), puis parties ouvertes de nos amis.

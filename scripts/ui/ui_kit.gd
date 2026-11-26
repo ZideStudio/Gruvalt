@@ -137,6 +137,54 @@ static func rich(parent: Control, text: String, px: int) -> HBoxContainer:
 	return row
 
 
+## Texte qui passe à la ligne, icônes comprises : un paragraphe par ligne, chacun en mots (et icônes) qui s'écoulent.
+static func flow(parent: Control, text: String, px: int, color: Color) -> void:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(col)
+	for line in text.split("\n"):
+		if line.strip_edges().is_empty():
+			var gap := Control.new()
+			gap.custom_minimum_size.y = size(px) * 0.4
+			col.add_child(gap)
+			continue
+		var row := HFlowContainer.new()
+		row.add_theme_constant_override("h_separation", roundi(size(px) * 0.28))
+		row.add_theme_constant_override("v_separation", -2)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(row)
+		for word in line.split(" ", false):
+			_word(row, word, px, color)
+
+
+## Un mot : texte et icônes collés ({bill}, {ore:m}), sans espace entre eux.
+static func _word(row: HFlowContainer, word: String, px: int, color: Color) -> void:
+	var box := HBoxContainer.new()
+	box.add_theme_constant_override("separation", 1)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(box)
+	var rest := word
+	while not rest.is_empty():
+		var i := rest.find("{")
+		var j := rest.find("}", maxi(i, 0))
+		if i < 0 or j < 0:
+			label(box, rest, px, color)
+			return
+		if i > 0:
+			label(box, rest.left(i), px, color)
+		var token := rest.substr(i + 1, j - i - 1)
+		var px_icon := roundi(size(px) * 0.85)
+		var mark: Icon = null
+		if token == "bill":
+			mark = icon(box, "bill", px_icon)
+		elif token.begins_with("ore:"):
+			mark = icon(box, "cube", roundi(px_icon * 0.75), Economy.color(token.substr(4)))
+		if mark:
+			mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		rest = rest.substr(j + 1)
+
+
 static func _rich_text(row: HBoxContainer, text: String) -> void:
 	if not text.is_empty():
 		var l := Label.new()

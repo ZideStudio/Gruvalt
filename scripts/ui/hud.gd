@@ -1,8 +1,9 @@
 class_name Hud
 extends CanvasLayer
 ## Interface minimale : réticule, aide contextuelle (touche + action), barre d'outils (ToolBar : les outils débloqués,
-## dans l'ordre de l'inventaire), fondu au noir. L'inventaire s'affiche sur le grand écran de la salle. Le paramètre « HUD »
-## (ou sa touche) cache tout le visuel : barre, réticule, aides.
+## dans l'ordre de l'inventaire), panneau d'information en haut à droite (InfoPanel) et repère de l'objectif
+## (InfoMarker), fondu au noir. L'inventaire s'affiche sur le grand écran de la salle. Le paramètre « HUD » (ou sa
+## touche) cache tout le visuel : barre, réticule, aides, informations.
 
 
 var player: Player
@@ -15,6 +16,8 @@ var _hint_text := ""
 var _cross := ColorRect.new()
 var fade := ColorRect.new()
 var _bar := ToolBar.new()
+var info := InfoPanel.new()
+var marker := InfoMarker.new()
 
 
 func _ready() -> void:
@@ -51,6 +54,10 @@ func _ready() -> void:
 	_cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_cross)
 	add_child(Chat.new())  # chat du groupe (multijoueur), sous le fondu au noir
+	marker.player = player
+	add_child(marker)
+	info.world = player.world
+	add_child(info)
 	fade.color = Color(0, 0, 0, 0)
 	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE

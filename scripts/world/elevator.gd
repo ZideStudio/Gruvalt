@@ -8,8 +8,8 @@ extends Node3D
 ## referme, lumière orange) ; le bouton « ouvrir » réussit alors 99 fois sur 100. Pendant un boss, elle est hors
 ## tension (set_powered) : noire, sourde aux boutons, porte palière éteinte.
 ## Objectif (prix de l'étage suivant, écrans : ElevatorCabin) : caché sur un nouvel étage tant que la porte ne s'est
-## pas refermée derrière le joueur, et sur un étage de boss tant que celui-ci n'est pas battu. Nouvelle partie : la
-## cabine monte fermée depuis l'étage du dessous (lift, Tutorial). Au-dessus du dernier étage, le 0 (Surface) : la
+## pas refermée derrière le joueur, et sur un étage de boss tant que celui-ci n'est pas battu. Nouvelle partie : portes
+## closes, boutons sans effet (locked) tant que le joueur n'a pas appris à bouger (Tutorial). Au-dessus du dernier étage, le 0 (Surface) : la
 ## porte y force, puis la cabine tombe au fond de la phase suivante (ElevatorCrash).
 
 const SPACING := 16.0  # distance verticale entre deux étages (au-dessus de MineFloor.ROOF)
@@ -47,11 +47,11 @@ var is_open := false
 var riding := false  # de la saisie validée jusqu'à l'arrivée
 var ride_target := 0  # étage visé par le dernier trajet (vue d'un joueur : brouillée vers le 0)
 var moving := false
-var _rising := false  # montée d'une nouvelle partie (lift)
 var light_on := true
 var powered := true  # hors tension pendant un boss
 var glow := 0.0  # lampe de la cabine hors tension (événement « remplissez l'ascenseur »)
 var held_open := false  # portes tenues ouvertes, même hors tension (événement « remplis l'ascenseur »)
+var locked := false  # nouvelle partie (Tutorial) : boutons sans effet tant que le joueur n'a pas appris à bouger
 var entry := ""
 var _message := ""
 var _message_time := 0.0
@@ -107,7 +107,6 @@ func place(y: float, doors: Array) -> void:
 	is_open = false
 	riding = false
 	moving = false
-	_rising = false
 	entry = ""
 	_shown_floor = Shaft.floor_at(y)
 	screen_level.text = str(_shown_floor)
@@ -122,21 +121,6 @@ func intro() -> void:
 func _open_intro() -> void:
 	if not riding and not is_open:
 		_set_doors(1.0)
-
-
-## Nouvelle partie (Tutorial) : montée portes closes jusqu'à l'étage courant, après delay secondes à l'arrêt (pavé
-## déjà inerte), en duration secondes, sans payer ni décharger d'étage ; à l'arrivée, la porte s'ouvre à coup sûr.
-func lift(duration: float, delay: float) -> void:
-	riding = true
-	_rising = true
-	_say(tr("GOING_UP"), 999.0)
-	_passing.clear()
-	_from_y = cabin.position.y
-	_target_y = world.level.position.y
-	_duration = duration
-	_ride_t = -delay
-	moving = true
-	sound.ride()
 
 
 ## Porte refermée, joueur dehors : l'objectif de l'étage se dévoile.
@@ -207,7 +191,7 @@ func _player_near() -> bool:
 
 
 func press(k: String) -> void:
-	if not powered:
+	if not powered or locked:
 		world.sfx.ui("error", -6.0)  # bouton sans effet, hors tension
 		return
 	match k:
@@ -295,15 +279,13 @@ func _arrive(sure := false) -> void:
 	for shell in _shells.values():
 		shell.free()
 	_shells.clear()
-	if not _rising:  # montée d'une nouvelle partie : aucun étage quitté
-		world.finish_ride()
+	world.finish_ride()
 	_message_time = 0.0
 	riding = false
 	if world.outdoors:  # le 0 : la porte force, puis la chute
 		world.outdoors.arrived()
 		return
-	var chance := 1.0 if _rising or sure else ARRIVAL_OPEN_CHANCE
-	_rising = false
+	var chance := 1.0 if sure else ARRIVAL_OPEN_CHANCE
 	get_tree().create_timer(BELL - ElevatorSound.EARLY, false).timeout.connect(_open_after_bell.bind(chance))
 
 

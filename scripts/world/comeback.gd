@@ -29,4 +29,5 @@ func _process(delta: float) -> void:
 		GameState.comeback = false
 		GameState.save_game()
 		w.board.show_status()
+		InfoTips.phase(w)  # « C'est reparti pour un tour »
 		queue_free()

@@ -121,10 +121,15 @@ func reach() -> float:
 	return GameState.value("collector_power")
 
 
+## Fond de la gueule, là où vont les pépites (position globale).
+func mouth() -> Vector3:
+	return to_global(Vector3(0, 0.45 + MOUTH.y / 2, D - RECESS) * _k)
+
+
 ## Aspiration : les pépites devant la gueule, celles à portée (puissance × span), toutes au niveau maximal.
 ## Celles que le joueur porte ou aspire lui restent.
 func _physics_process(_delta: float) -> void:
-	var target := to_global(Vector3(0, 0.45 + MOUTH.y / 2, D - RECESS) * _k)
+	var target := mouth()
 	var power := reach()
 	var speed: float = Economy.data.collector_speed * (1.0 + GameState.value("collector_power") * Economy.data.collector_speed_bonus)
 	var near := {}  # dictionnaires : recherche directe, plutôt qu'un parcours par pépite
