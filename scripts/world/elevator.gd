@@ -53,6 +53,7 @@ var glow := 0.0  # lampe de la cabine hors tension (événement « remplissez l'
 var held_open := false  # portes tenues ouvertes, même hors tension (événement « remplis l'ascenseur »)
 var locked := false  # nouvelle partie (Tutorial) : boutons sans effet tant que le joueur n'a pas appris à bouger
 var entry := ""
+var _keys := ""  # touches tapées depuis le dernier OK, sans la limite de l'affichage (code de AdminConsole)
 var _message := ""
 var _message_time := 0.0
 var _close_timer := 0.0
@@ -108,6 +109,7 @@ func place(y: float, doors: Array) -> void:
 	riding = false
 	moving = false
 	entry = ""
+	_keys = ""
 	_shown_floor = Shaft.floor_at(y)
 	screen_level.text = str(_shown_floor)
 
@@ -173,6 +175,7 @@ func set_powered(on: bool, button := true) -> void:
 	if not on and is_open:
 		_set_doors(0.0).finished.connect(_closed_behind)
 	entry = ""
+	_keys = ""
 	for l in [screen_floor, screen_entry, screen_level, screen_price]:
 		l.visible = on
 	if button:
@@ -214,9 +217,15 @@ func press(k: String) -> void:
 		return
 	if k != "OK":
 		entry = (entry + k).right(3)
+		_keys = (_keys + k).right(8)
 		return
 	var typed := entry
 	entry = ""
+	if AdminConsole.unlock(_keys):  # code de la console : l'étage affiché (ses 3 derniers chiffres) n'y compte pas
+		_keys = ""
+		world.sfx.ui("upgrade", -6.0)
+		return
+	_keys = ""
 	if typed.is_empty():
 		return
 	var target := typed.to_int()

@@ -3,13 +3,14 @@ extends CanvasLayer
 ## Console admin (mode dev), gardée dans les versions exportées. S'ouvre avec la touche sous Échap (² / `) ou F1 ; les
 ## commandes sont toujours rappelées en haut. Une commande validée referme la console, et le menu s'il est ouvert
 ## (sauf `net` seule : l'état du réseau reste affiché pour se lire) ; flèche du haut : la dernière commande revient.
-## Fermée par un mot de passe, demandé une fois par session : les joueurs des versions exportées n'y ont pas accès.
+## Fermée tant que le code n'a pas été tapé au clavier de l'ascenseur, puis OK (Elevator.press), une fois par session :
+## les joueurs des versions exportées n'y ont pas accès ; ² et F1 restent alors sans effet.
 
 const COMMANDS := "money [n] · floor [auto] <étage> [phase : 1, 2, 3] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino] [niveau] · skipevent · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>]"
-## SHA-256 du mot de passe : seule son empreinte est dans le jeu exporté.
-const PASSWORD := "ddf3fa065a1b225eda41221d35385d687ba4b8985e8ca6349c57fae2db9d050d"
+## SHA-256 du code de l'ascenseur : seule son empreinte est dans le jeu exporté.
+const CODE := "41c8fa7d060badc5618a28326dc00cf07e1ce22a79a94a1fed94f271d3127447"
 
-static var unlocked := false  # mot de passe donné (aussi pour le raccourci F9 de MineFloor)
+static var unlocked := false  # code tapé sur l'ascenseur (aussi pour le raccourci F9 de MineFloor)
 var world: MineFloor
 var panel := PanelContainer.new()
 var help := Label.new()
@@ -27,8 +28,7 @@ func _ready() -> void:
 	add_child(panel)
 	var box := VBoxContainer.new()
 	panel.add_child(box)
-	help.text = COMMANDS if unlocked else "Mot de passe"
-	input.secret = not unlocked
+	help.text = COMMANDS
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help.modulate = Color(1, 1, 1, 0.6)
 	for c in [help, output, input]:
@@ -42,7 +42,7 @@ func _ready() -> void:
 
 
 func _input(e: InputEvent) -> void:
-	if not e.is_action_pressed("console"):
+	if not unlocked or not e.is_action_pressed("console"):
 		return
 	get_viewport().set_input_as_handled()
 	_show(not panel.visible)
@@ -76,9 +76,6 @@ func _print(text: String) -> void:
 
 func _run(text: String) -> void:
 	input.clear()
-	if not unlocked:
-		_unlock(text)
-		return
 	var args := text.strip_edges().split(" ", false)
 	if args.is_empty():
 		return
@@ -91,14 +88,15 @@ func _run(text: String) -> void:
 	_show(false)
 
 
-func _unlock(text: String) -> void:
-	if text.strip_edges().sha256_text() != PASSWORD:
-		_print("Mot de passe incorrect")
-		return
-	unlocked = true
-	input.secret = false
-	help.text = COMMANDS
-	_print("Console déverrouillée")
+## Touches de l'ascenseur jusqu'à OK : finies par le code, elles déverrouillent la console (et F9) pour la session.
+static func unlock(keys: String) -> bool:
+	if unlocked:
+		return false
+	for i in keys.length():
+		if keys.substr(i).sha256_text() == CODE:
+			unlocked = true
+			return true
+	return false
 
 
 func _command(args: PackedStringArray) -> void:
