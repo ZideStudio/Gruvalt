@@ -87,7 +87,9 @@ func _construct(k: int, s: Dictionary) -> void:
 	if not boss:
 		s.grid = grid_node(w, room)
 		fill(s.grid, n, [] if s.id else _random_stacks(n))
-	FloorLights.build(w, roundi(Extractor.reach(f, n, half) * 2) if boss else n)
+	var marks := roundi(Extractor.reach(f, n, half) * 2) if boss else n
+	FloorLights.build(w, marks)
+	Carpet.build(w, f, marks, half)
 	RoomBuilder.stations(w, half)
 	if half < r - 0.01:  # salle plus petite : un pan plein derrière nos fenêtres, au-delà de ses coins
 		var length := r - half + 0.5

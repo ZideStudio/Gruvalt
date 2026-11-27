@@ -202,7 +202,9 @@ func _build(floor_num: int) -> void:
 	_room.add_child(ex)
 	ex.setup(w, Extractor.reach(floor_num, n, half), boss)
 	GridSpots.build(w, Extractor.reach(floor_num, n, half), half, boss)
-	FloorLights.build(w, roundi(Extractor.reach(floor_num, n, half) * 2) if boss else n)
+	var marks := roundi(Extractor.reach(floor_num, n, half) * 2) if boss else n
+	FloorLights.build(w, marks)
+	Carpet.build(w, floor_num, marks, half)
 	RoomBuilder.stations(w, half)
 	if not boss:
 		_grid = Neighbors.grid_node(w, _room)

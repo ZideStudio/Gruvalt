@@ -55,7 +55,7 @@ func activate(m: String, v: float, material: Material, pos: Vector3, vel: Vector
 	visible = true
 	freeze = false
 	collision_layer = LAYER
-	collision_mask = 1 | LAYER | Roombot.LAYER
+	collision_mask = 1 | LAYER | Roombot.LAYER | Carpet.LAYER
 	global_position = pos
 	linear_velocity = vel
 	last_v = vel

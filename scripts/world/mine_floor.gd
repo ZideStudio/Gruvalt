@@ -219,6 +219,7 @@ func build_level(f: int, keep := false) -> void:
 	blocks = Blocks.new(self, Economy.grid_size(f - 1), f - 1) if boss else Blocks.new(self, n, f)
 	var marks := roundi(Extractor.reach(f, n, r) * 2) if boss else n  # côté du carré des croix au sol
 	FloorLights.build(self, marks)
+	Carpet.build(self, f, marks, r)
 	collector = RoomBuilder.stations(self, r)
 	roombots = Roombots.build(self, marks, r)  # éteints sur un boss tant qu'il n'est pas battu
 	Neighbors.build(self, n, r)

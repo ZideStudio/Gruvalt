@@ -20,6 +20,7 @@ const SURFACES := {
 	"floor": {"tint": Color(0.56, 0.53, 0.48), "pattern": 1, "tile": 0.5, "grime": 0.45, "roughness": 0.7},
 	"rock": {"tint": Color(0.45, 0.41, 0.37), "grain": 0.1, "grime": 0.9, "world": false, "veins": true},
 	"fabric": {"pattern": 2, "grime": 0.5, "roughness": 1.0},
+	"carpet": {"pattern": 2, "grime": 0.25, "roughness": 1.0},  # tapis d'honneur (Carpet)
 	"iron": {"pattern": 3, "grime": 0.3, "metallic": 0.6, "roughness": 0.55, "rust": 0.5},
 	"steel": {"pattern": 3, "grime": 0.2, "metallic": 0.85, "roughness": 0.3, "rust": 0.05},
 	"cabin": {"tint": Color(0.86, 0.86, 0.84), "pattern": 3, "grime": 0.45, "metallic": 0.1, "roughness": 0.45, "rust": 0.12, "world": false},
