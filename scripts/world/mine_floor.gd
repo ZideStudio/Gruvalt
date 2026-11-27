@@ -207,6 +207,7 @@ func build_level(f: int, keep := false) -> void:
 	var r := room_half(n)
 	var boss := Economy.is_boss(f)
 	var intro := GameState.intro and f == int(Economy.data.floor_min) and GameState.phase == 1 and not keep
+	var dark := not intro and Arrival.pending(f)  # étage découvert : éteint jusqu'à la sortie de la cabine (Arrival)
 	level = Node3D.new()
 	level.position = Vector3(0, Shaft.floor_y(f), r)
 	add_child(level)
@@ -246,7 +247,9 @@ func build_level(f: int, keep := false) -> void:
 		player.velocity = Vector3.ZERO
 	if GameState.comeback and not boss:
 		level.add_child(Comeback.new(self))  # tombé au fond de la phase suivante : « Déjà de retour ? »
-	if not boss and not intro:  # nouvelle partie : le premier bloc attend que le joueur entre (Tutorial)
+	if dark:
+		level.add_child(Arrival.new(self))  # après Comeback : son message attend l'allumage, écran noir
+	if not boss and not intro and not dark:  # premier bloc à l'entrée du joueur (Tutorial, Arrival)
 		blocks.drop(blocks.field.empty_cells())
 	if not keep:
 		_after(4.0, func(): SaveShot.take(self))  # vignette de la sauvegarde, une fois les blocs tombés

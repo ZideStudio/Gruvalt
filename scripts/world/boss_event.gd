@@ -266,9 +266,7 @@ func _fail() -> void:
 
 ## Le joueur est sorti de la cabine, à cet étage, ascenseur à l'arrêt.
 func _player_out() -> bool:
-	var e := w.elevator
-	return GameState.floor_num == floor_num and not e.riding and not e._player_near() \
-		and absf(w.player.global_position.y - w.level.global_position.y) < 3.0
+	return Arrival.player_out(w, floor_num)
 
 
 func _start() -> void:
