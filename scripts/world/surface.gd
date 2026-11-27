@@ -12,7 +12,6 @@ const AJAR := 0.14  # ouverture de la porte qui force (part de sa course) : on n
 const TRIES := Vector2i(3, 5)
 const ALARM := 3.2  # alarme et lumière rouge, avant la chute (s)
 const HOUSING_H := Elevator.HALF.y + 0.6  # hauteur intérieure de l'abri
-const UNDER := 3.0  # mur de la gaine sous le sol, devant la cabine qui arrive
 const LIE_FROM := -2.4  # vitres au-dessus de cette hauteur (sous le sol) : elles montrent le cratère vert
 const MIST_SEED := 77
 const GROUND_MIST := 36  # nappes au ras du sol, dans le fond
@@ -78,7 +77,11 @@ static func housing(world: MineFloor, parent: Node3D) -> void:
 	var lintel := h - Elevator.DOOR_H - 0.15
 	parts.append(world.box(parent, Vector3(Elevator.LANDING_W, lintel, 0.5), Vector3(0, h - lintel / 2, -0.25), concrete, true))
 	parts.append(world.box(parent, Vector3(Elevator.LANDING_W + 1.4, 0.25, 1.8), Vector3(0, -0.125, 0.9), world.surface("floor", Color(0.4, 0.39, 0.37))))
-	world.box(parent, Vector3(x * 2 + 0.25, UNDER, 0.5), Vector3(0, -UNDER / 2 - 0.01, -0.25), concrete, true)
+	# Mur de la gaine sous le sol, devant la cabine qui arrive : jusqu'au haut de l'étage de maintenance du dernier
+	# étage, pas plus bas (mêmes faces que son mur : elles se disputeraient l'écran).
+	var last := int(Economy.data.last_floor)
+	var under := Shaft.floor_y(last + 1) - Shaft.floor_y(last) - Shaft.roof(last) - 0.01
+	world.box(parent, Vector3(x * 2 + 0.25, under, 0.5), Vector3(0, -under / 2 - 0.01, -0.25), concrete, true)
 	# Seuil d'acier, de la cabine au seuil de béton, sans collision : par la vitre, on y voit l'ascenseur, pas le sol.
 	var sill := MeshInstance3D.new()
 	sill.mesh = Shapes.rounded_box(Vector3(Elevator.LANDING_W, 0.06, 0.56))
