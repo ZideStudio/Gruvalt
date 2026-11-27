@@ -57,7 +57,7 @@
 		"reward_share": 0.05,
 		"lose_keep": 0.75,
 		"moves": { "rounds": [3, 5, 10], "count": [4, 5, 5], "time": [7, 6, 5.5] },
-		"colors": { "time": [4, 3, 2], "hold": 0.5, "away": 4 },
+		"colors": { "rounds": [3, 4, 5], "time": [4, 3, 2], "hold": 0.5, "away": 4 },
 		"fill": { "share": 0.9, "time": [60, 40, 30], "blocks": [9, 12, 15] },
 		"pressure": { "react": [4, 3.5, 3], "pace": [2.8, 3.2, 3.6], "away": [8, 11, 14], "far": [14, 18, 22] },
 		"targets": { "count": [3, 5, 7], "time": [28, 30, 33] },

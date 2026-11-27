@@ -3,7 +3,9 @@ extends RoomEvent
 ## « Placez-vous sur la couleur » : le sol s'allume par carrés de 2 × 2 dalles (1 m), aux couleurs d'un motif tiré au
 ## hasard (lignes, colonnes, croix, damier, spirale, losanges, carrés emboîtés) ; le fond du grand écran prend l'une
 ## d'elles, son nom en dessous : si possible, aucune case de cette couleur à moins de `away` mètres du joueur. Y rester
-## `hold` secondes, ou s'y trouver à la fin du décompte (time) : gagné.
+## `hold` secondes, ou s'y trouver à la fin du décompte (time) : manche gagnée, la suivante s'enchaîne aussitôt (motif et
+## couleur nouveaux) ; `rounds` manches gagnées : épreuve réussie, une seule perdue : échec. Dalles et fond de l'écran
+## rendus pareil (sans brume, même gain que le grand écran) : la couleur au sol est celle de l'écran.
 
 ## Couleurs franches de luminosités différentes, que les daltoniens distinguent (palette d'Okabe et Ito).
 const COLORS := [Color("f0e442"), Color("0072b2"), Color("d55e00"), Color("cc79a7")]
@@ -13,8 +15,21 @@ const GAP := 0.05  # joint sombre entre deux dalles allumées
 const LIFT := 0.012  # au-dessus du sol et de son balisage
 const FEET := 0.4  # au-delà de cette hauteur, le joueur n'est plus sur le sol (saut, bloc)
 const TRIES := 40  # motifs essayés pour éloigner la couleur du joueur
+## Dalles qui luisent comme le grand écran (ScreenUI : non éclairé, sans brume, Board.GAIN) ; couleurs passées en linéaire.
+const SHADER := """
+shader_type spatial;
+render_mode unshaded, fog_disabled;
+uniform float gain = 1.0;
+void fragment() {
+	ALBEDO = COLOR.rgb * gain;
+}
+"""
 
-var target := 0
+static var _shader: Shader
+
+var target := -1
+var rounds := 1
+var finished := 0  # manches gagnées
 var left := 0.0
 var held := 0.0  # temps passé sur la bonne couleur, d'affilée (s)
 var room := 0.0  # demi-côté de la salle
@@ -23,6 +38,7 @@ var _band := 2.0  # largeur des bandes du motif (m)
 var _order := [0, 1, 2, 3]
 var _center := Vector2.ZERO
 var _second := -1
+var _mm: MultiMesh  # dalles allumées, repeintes à chaque manche
 
 
 func _init(world: MineFloor, lvl: int) -> void:
@@ -33,9 +49,20 @@ func _init(world: MineFloor, lvl: int) -> void:
 
 func begin() -> void:
 	room = MineFloor.room_half(Economy.grid_size(w.level_floor))
+	rounds = maxi(int(value("rounds")), 1)
+	_build()
+	_deal()
+
+
+## Nouvelle manche : motif, couleur, décompte ; la musique reprend au début si elle finirait pendant la manche.
+func _deal() -> void:
 	_pick()
 	left = value("time")
-	_build()
+	held = 0.0
+	_second = -1
+	_paint()
+	if finished > 0:
+		w.music.replay(left)
 
 
 ## Motif et couleur tirés pour qu'aucune case de cette couleur ne soit à moins de `away` mètres du joueur, si possible.
@@ -48,7 +75,9 @@ func _pick() -> void:
 		if near.size() < COLORS.size():
 			break
 	var free := range(COLORS.size()).filter(func(c): return not c in near)
-	target = free.pick_random() if not free.is_empty() else randi() % COLORS.size()
+	var fresh := free.filter(func(c): return c != target)  # pas deux fois la même couleur de suite, si possible
+	target = fresh.pick_random() if not fresh.is_empty() else free.pick_random() if not free.is_empty() \
+		else randi() % COLORS.size()
 
 
 ## Couleurs des cases de la salle que touche le disque de rayon r autour du point p (sol : x et z).
@@ -103,27 +132,37 @@ func _build() -> void:
 	var n := floori(room / TILE)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE * (TILE - GAP)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = plane
-	mm.instance_count = 4 * n * n
+	_mm = MultiMesh.new()
+	_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_mm.use_colors = true
+	_mm.mesh = plane
+	_mm.instance_count = 4 * n * n
 	var k := 0
 	for a in range(-n, n):
 		for c in range(-n, n):
-			var p := Vector2(a + 0.5, c + 0.5) * TILE
-			mm.set_instance_transform(k, Transform3D(Basis(), Vector3(p.x, LIFT, p.y)))
-			mm.set_instance_color(k, COLORS[color_at(p)])
+			_mm.set_instance_transform(k, Transform3D(Basis(), Vector3((a + 0.5) * TILE, LIFT, (c + 0.5) * TILE)))
 			k += 1
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
+	if _shader == null:
+		_shader = Shader.new()
+		_shader.code = SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = _shader
+	mat.set_shader_parameter("gain", Board.GAIN)
 	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = mm
+	mmi.multimesh = _mm
 	mmi.material_override = mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)
+
+
+## Couleurs des dalles d'après le motif en cours (même ordre que _build).
+func _paint() -> void:
+	var n := floori(room / TILE)
+	var k := 0
+	for a in range(-n, n):
+		for c in range(-n, n):
+			_mm.set_instance_color(k, COLORS[color_at(Vector2(a + 0.5, c + 0.5) * TILE)].srgb_to_linear())
+			k += 1
 
 
 ## Le joueur a les pieds sur la bonne couleur.
@@ -139,11 +178,16 @@ func play(delta: float) -> void:
 	var bg: Color = COLORS[target]
 	var fg := Color.BLACK if bg.get_luminance() > 0.5 else WHITE
 	var sub := tr("EVENT_HOLD") if on else tr("EVENT_COLORS") % tr(NAMES[target])
-	screen(str(ceili(maxf(left, 0.0))), bg, fg, false, sub)
+	screen(str(ceili(maxf(left, 0.0))), bg, fg, false, "%s  ·  %d/%d" % [sub, finished + 1, rounds])
 	if ceili(left) != _second:
 		_second = ceili(left)
 		BoardAlert.pulse(w.board)
-	if held >= value("hold"):
-		end(true)
+	if held >= value("hold") or (left <= 0.0 and on):
+		finished += 1
+		if finished >= rounds:
+			end(true)
+		else:
+			w.sfx.ui("step", -14.0)
+			_deal()
 	elif left <= 0.0:
-		end(on)
+		end(false)

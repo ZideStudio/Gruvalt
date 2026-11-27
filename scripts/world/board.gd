@@ -14,6 +14,7 @@ const BEZEL := 0.3  # largeur du cadre
 const DEPTH := 0.3  # épaisseur de la coque
 const GAP := 0.25  # écart au mur au centre, où passent les LED de derrière
 const CURVE_HALF := 0.12  # demi-angle de la courbure (rad, ~7°) : très légère, quelle que soit la largeur
+const GAIN := 1.25  # luminosité de l'écran (ScreenUI), reprise par les dalles de ColorsEvent
 const REACH := 9.0  # portée du réticule sur le grand écran : de loin, pas de partout
 const LED_OFF := Color(0.1, 0.1, 0.11, 0.0)  # alpha : éclat de la LED (0 éteinte, 1 allumée)
 ## LED : couleur par instance du MultiMesh ; allumées (alpha 1), elles dépassent 1 et accrochent le bloom.
@@ -72,7 +73,7 @@ func setup(w: MineFloor, size_m: Vector2) -> void:
 	screen.position.z = 0.003
 	add_child(screen)
 	screen.setup(res, dims, ScreenUI.make_theme(24, Color(0.07, 0.09, 0.13), Color(0.2, 0.27, 0.38), UiKit.TEXT), false,
-		radius() - 0.003, 1.25)
+		radius() - 0.003, GAIN)
 	_show(page)
 	if not rival.is_empty():
 		set_process(false)

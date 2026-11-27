@@ -113,6 +113,15 @@ func hold(on: bool) -> void:
 		c.process_mode = Node.PROCESS_MODE_ALWAYS if on else Node.PROCESS_MODE_INHERIT
 
 
+## Nouvelle manche d'une épreuve, de sec secondes au plus : si le morceau de l'événement finirait avant, il reprend
+## au début plutôt que de boucler en pleine manche.
+func replay(sec: float) -> void:
+	if not is_instance_valid(_player) or not _is_event(_set):
+		return
+	if _player.get_playback_position() + sec > _player.stream.get_length():
+		_player.seek(0.0)
+
+
 ## Silence pendant sec secondes (jingle de fin d'un événement).
 func hush(sec: float) -> void:
 	_quiet = sec
