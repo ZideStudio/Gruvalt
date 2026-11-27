@@ -83,6 +83,7 @@ static func room(w: MineFloor, f: int, n: int, r: float, open := false, skip := 
 ## Panneau « EXIT » au-dessus des portes palières, vert et blanc : il luit par son émission (le bloom) et une faible lampe.
 static func _exit_sign(w: MineFloor, r: float) -> void:
 	var sign := Node3D.new()
+	sign.name = "ExitSign"  # noms du mobilier : AnomalyEvent les retrouve
 	sign.position = Vector3(0, Elevator.DOOR_H + 0.6, -r + 0.07)  # centré sur la porte, seulement penché
 	sign.rotation = Vector3(0.04, -0.02, 0.03)
 	w.level.add_child(sign)
@@ -102,6 +103,7 @@ static func _exit_sign(w: MineFloor, r: float) -> void:
 	# Lueur verte à peine perceptible sur le mur et le sol autour ; décollée du mur et peu atténuée, pour une tache
 	# diffuse plutôt qu'un point chaud. Hors de RoomLights : éclairage de secours, il reste allumé pendant un événement.
 	var glow := OmniLight3D.new()
+	glow.name = "ExitGlow"
 	glow.position = Vector3(0, Elevator.DOOR_H + 0.45, -r + 0.6)
 	glow.omni_range = 4.5
 	glow.omni_attenuation = 0.5
@@ -184,7 +186,8 @@ static func strips(w: MineFloor, reach: float, r: float) -> void:
 static func window(w: MineFloor, pos: Vector3, width := 2.8, clear := true) -> void:
 	var along := Vector3(0, 0, 1)
 	var normal := Vector3(-signf(pos.x), 0, 0)
-	w.box(w.level, Vector3(0.04, 1.0, width), pos, WindowGlass.frosted(w) if clear else WindowGlass.dark())
+	var glass := w.box(w.level, Vector3(0.04, 1.0, width), pos, WindowGlass.frosted(w) if clear else WindowGlass.dark())
+	glass.set_meta("window", width)  # AnomalyDecor : vitre à murer ou à nettoyer
 	var iron := w.material(Color(0.1, 0.1, 0.11))
 	for s in [-1, 1]:
 		w.box(w.level, Vector3(0.08, 0.07, width + 0.14), pos + Vector3.UP * s * 0.535 + normal * 0.02, iron)
@@ -200,6 +203,7 @@ static func furniture(w: MineFloor, r: float) -> void:
 	var iron := w.surface("iron", Color(0.2, 0.2, 0.22))
 	# Imperfections voulues : rien n'est tout à fait droit ni collé au mur.
 	var bed := Node3D.new()
+	bed.name = "Bed"
 	bed.position = Vector3(r - 1.12, 0, r - 2.26)
 	bed.rotation.y = 0.035
 	w.level.add_child(bed)
@@ -208,9 +212,12 @@ static func furniture(w: MineFloor, r: float) -> void:
 	mattress.rotation.y = -0.02
 	var pillow := w.box(bed, Vector3(1.2, 0.2, 0.7), Vector3(-0.08, 1.0, 1.4), w.surface("fabric", Color(0.75, 0.74, 0.7)))
 	pillow.rotation = Vector3(0.03, 0.09, 0)
+	pillow.name = "Pillow"
 	var blanket := w.box(bed, Vector3(1.8, 0.1, 2.4), Vector3(0.06, 0.96, -0.68), w.surface("fabric", Color(0.22, 0.27, 0.22)))
 	blanket.rotation.y = 0.04
+	blanket.name = "Blanket"
 	var wc := Toilet.new()
+	wc.name = "Toilet"
 	wc.position = Vector3(-r + 0.06, 0, r - 0.62)  # hors de la fenêtre voisine
 	wc.rotation.y = PI / 2 - 0.05  # cuvette vers la salle, un peu de biais
 	w.level.add_child(wc)
@@ -237,14 +244,17 @@ static func stations(w: MineFloor, r: float) -> Collector:
 	# De part et d'autre de l'ascenseur, vus de la salle : le micro-ondes et l'arrivée d'eau à gauche, la machine
 	# à sous à droite (un peu de biais, décollée du mur).
 	var oven := Microwave.new()
+	oven.name = "Microwave"
 	oven.position = Vector3(-(Elevator.LANDING_W / 2 + 2.2), 1.45, -r)
 	w.level.add_child(oven)
 	oven.setup(w)
 	var tap := WaterTap.new()
+	tap.name = "WaterTap"
 	tap.position = Vector3(-(Elevator.LANDING_W / 2 + 3.0), 0, -r)
 	w.level.add_child(tap)
 	tap.setup(w)
 	var slot := SlotMachine.new()
+	slot.name = "SlotMachine"
 	slot.position = Vector3(Elevator.LANDING_W / 2 + 2.2, 0, -r + 0.07)
 	slot.rotation.y = -0.05
 	w.level.add_child(slot)

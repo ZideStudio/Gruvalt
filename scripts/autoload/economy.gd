@@ -114,11 +114,15 @@ func boss_events(f: int) -> Array:
 	return kinds
 
 
-## Événements nouveaux au boss de l'étage f (absents du boss d'en dessous ; tous au premier de la phase) : il les joue
-## tous (BossEvent).
+## Événements nouveaux au boss de l'étage f (absents du boss d'en dessous ; au premier de la phase, absents des étages
+## d'en dessous, s'ils en tirent) : il les joue tous (BossEvent).
 func boss_debuts(f: int) -> Array:
 	var below := boss_floors().filter(func(b): return b < f)
-	var old := boss_events(below.max()) if not below.is_empty() else []
+	var old: Array = []
+	if not below.is_empty():
+		old = boss_events(below.max())
+	elif range(int(data.floor_min), f).any(func(g): return event_level(g) > 0):
+		old = data.event_kinds
 	return boss_events(f).filter(func(k): return not k in old)
 
 
@@ -128,9 +132,14 @@ func event_level(f: int) -> int:
 	return int(floor_spec(f).get("event", 0))
 
 
-## Événements que l'étage f peut tirer au hasard : sa liste (events), sinon ceux de la phase (event_kinds).
+## Événements que l'étage f peut tirer au hasard : sa liste (events), sinon celle du boss d'en dessous (ce qu'il a
+## montré), sinon ceux de la phase (event_kinds).
 func event_kinds(f: int) -> Array:
-	return floor_spec(f).get("events", data.event_kinds)
+	var spec := floor_spec(f)
+	if spec.has("events"):
+		return spec.events
+	var below := boss_floors().filter(func(b): return b < f)
+	return boss(below.max()).get("events", data.event_kinds) if not below.is_empty() else data.event_kinds
 
 
 ## Réglage d'un événement (events.<kind> de balance.json) à la difficulté level : une liste en donne un par niveau.

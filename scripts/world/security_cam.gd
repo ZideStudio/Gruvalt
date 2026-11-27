@@ -11,6 +11,7 @@ const RED := Color(1.0, 0.08, 0.05)
 
 var reach := 1.5  # lacet permis de part et d'autre de -z (moins dans un coin)
 var on := false
+var jammed := false  # anomalie (AnomalyEvent) : tournée vers le mur, éteinte, plus rien ne la réveille
 var _w: MineFloor
 var _pan := Node3D.new()
 var _tilt := Node3D.new()
@@ -54,6 +55,17 @@ func follow(target: Vector3, delta: float) -> void:
 	var yaw := clampf(atan2(-d.x, -d.z), -reach, reach)
 	var pitch := clampf(atan2(d.y, Vector2(d.x, d.z).length()), PITCH.x, PITCH.y)
 	_turn(Vector2(yaw, pitch), FOLLOW, delta)
+
+
+## Anomalie : tête tournée vers le mur, voyant éteint ; stuck faux : rendue (elle reprend d'elle-même).
+func jam(stuck: bool) -> void:
+	jammed = stuck
+	on = false
+	_light(false)
+	if stuck:
+		_look = Vector2(reach, PITCH.y)
+		_pan.rotation.y = _look.x
+		_tilt.rotation.x = _look.y
 
 
 ## Éteinte : voyant noir, la tête retombe doucement.

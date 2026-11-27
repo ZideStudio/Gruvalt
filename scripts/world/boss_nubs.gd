@@ -165,6 +165,11 @@ func _face(f: int, kind: int, grow: float) -> void:
 	sides[f].visible = false
 
 
+## Visage d'humeur kind sur la face f, hors du combat (BossView : le boss qui guette sur le grand écran).
+func face_on(f: int, kind: int, grow: float) -> void:
+	_face(f, kind, grow)
+
+
 ## La face f retrouve ses pépites au hasard.
 func _unface(f: int) -> void:
 	if faces[f] != null:

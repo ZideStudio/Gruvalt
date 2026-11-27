@@ -6,11 +6,12 @@ extends CanvasLayer
 ## Fermée tant que le code n'a pas été tapé au clavier de l'ascenseur, puis OK (Elevator.press), une fois par session :
 ## les joueurs des versions exportées n'y ont pas accès ; ² et F1 restent alors sans effet.
 
-const COMMANDS := "money [n] · floor [auto] <étage> [phase : 1, 2, 3] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino] [niveau] · skipevent · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>]"
+const COMMANDS := "money [n] · floor [auto] <étage> [phase : 1, 2, 3] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino|rain|freeze|anomaly] [niveau] · skipevent · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>]"
 ## SHA-256 du code de l'ascenseur : seule son empreinte est dans le jeu exporté.
 const CODE := "41c8fa7d060badc5618a28326dc00cf07e1ce22a79a94a1fed94f271d3127447"
 
 static var unlocked := false  # code tapé sur l'ascenseur (aussi pour le raccourci F9 de MineFloor)
+static var _live: AdminConsole  # la console en service (note)
 var world: MineFloor
 var panel := PanelContainer.new()
 var help := Label.new()
@@ -21,6 +22,7 @@ var _last := ""  # dernière commande validée
 
 
 func _ready() -> void:
+	_live = self
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS  # utilisable depuis le menu, partie en pause
 	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -64,6 +66,12 @@ func _on_key(e: InputEvent) -> void:
 		input.text = _last
 		input.caret_column = _last.length()
 		input.accept_event()
+
+
+## Ligne de debug, lue seulement à l'ouverture de la console (une fois débloquée) : rien pour les joueurs.
+static func note(text: String) -> void:
+	if unlocked and is_instance_valid(_live):
+		_live._print(text)
 
 
 func _print(text: String) -> void:

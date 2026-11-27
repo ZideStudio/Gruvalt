@@ -9,6 +9,7 @@ const ROOM_Y := 3.6  # hauteur des caméras de la salle
 var _w: MineFloor
 var _cabin: SecurityCam
 var _room := []  # caméras de l'étage courant (et de celui qu'on quitte, figé, pendant une montée)
+var stare := false  # toutes celles de la salle fixent le joueur (FreezeEvent : le boss regarde)
 
 
 ## Caméra de la cabine, au coin du plafond à gauche du fond, tournée vers la porte.
@@ -27,6 +28,11 @@ static func room(w: MineFloor, r: float) -> void:
 	var b := make(w, w.level, Vector3(r - 0.02, ROOM_Y - 0.05, 0.05), Vector3(-0.03, PI / 2 - 0.03, -0.04), 1.0)
 	if w.rival.is_empty():
 		w.cams._room.append_array([a, b])
+
+
+## Caméras de la salle (AnomalyEvent en bloque une).
+func room_cams() -> Array:
+	return _room.filter(func(c): return is_instance_valid(c) and c.can_process())
 
 
 ## back > 0 : sans platine, bras enfoncé de back (dans le repère de la caméra) jusqu'au coin.
@@ -52,7 +58,9 @@ func _process(delta: float) -> void:
 				near = d
 				best = c
 	for c: SecurityCam in _room + [_cabin]:
-		if c == best:
+		if c.jammed:
+			continue
+		if c == best or (stare and c != _cabin):
 			c.follow(eye, delta)
 		else:
 			c.rest(delta)

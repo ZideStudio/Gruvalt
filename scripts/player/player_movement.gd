@@ -12,11 +12,19 @@ const SLIDE_JUMP := 1.3  # un saut depuis une glissade amplifie l'élan
 const AIR_ACCEL := 9.0  # contrôle en l'air : oriente l'élan sans en ajouter
 const AIR_DRAG := 0.6  # perte d'élan en l'air au-delà de la vitesse de marche (m/s²)
 const MAX_SPEED := Player.SPEED * 3.0  # les sauts glissés enchaînés ne s'emballent pas
+const SHOVE := 16.0  # poussée (push) : freinage (m/s²), d'un élan qui s'éteint pile au bout du chemin
+const SHOVE_TOP := 17.0  # vitesse au plus fort de la poussée (m/s)
 
 var crouching := false
 var sliding := false
 var cap := CapsuleShape3D.new()
 var col := CollisionShape3D.new()
+var flung := false  # projeté (knock) : la montée garde sa gravité normale jusqu'à l'atterrissage
+var path: Array[Vector3] = []  # repoussé (push) : points à rejoindre dans l'ordre (globaux) ; la vue reste libre
+var _tail: Array[float] = []  # longueur du chemin de chaque point jusqu'au bout
+var _push_done := Callable()
+var _push_last := INF  # reste du chemin à l'image d'avant
+var _push_stuck := 0.0  # temps sans avancer (s) : la poussée s'arrête là
 var _was_on_floor := true
 var _slide_t := 0.0
 var _slide_speed := 0.0  # vitesse au début de la glissade
@@ -34,7 +42,9 @@ func _init() -> void:
 ## accroupi) ; sauter d'une glissade donne un grand élan, qu'on oriente en l'air sans le perdre.
 func step(p: Player, delta: float, dir: Vector3, want_crouch: bool, jump: bool, on_floor: bool) -> void:
 	var flat := Vector3(p.velocity.x, 0, p.velocity.z)
-	if want_crouch and on_floor and not sliding and flat.length() > Player.SPEED * 0.8:
+	if flung and on_floor and p.velocity.y <= 0.0:
+		flung = false
+	if want_crouch and on_floor and not sliding and not p.grounded and flat.length() > Player.SPEED * 0.8:
 		if not crouching:
 			flat *= SLIDE_BOOST
 			_start_slide(flat)
@@ -53,8 +63,8 @@ func step(p: Player, delta: float, dir: Vector3, want_crouch: bool, jump: bool, 
 		_slide_t += delta
 		var k := 1.0 - minf(_slide_t / SLIDE_TIME, 1.0)
 		flat = (flat.normalized() + dir * 0.6 * delta).normalized() * _slide_speed * k * k
-	elif on_floor and not jump:
-		flat = flat.move_toward(dir * (CROUCH_SPEED if crouching else Player.SPEED), Player.SPEED * 10 * delta)
+	elif on_floor and not jump and not flung:
+		flat = flat.move_toward(dir * (CROUCH_SPEED if crouching else Player.SPEED) * p.pace, Player.SPEED * 10 * delta)
 	else:
 		var keep := minf(maxf(flat.length() - AIR_DRAG * delta, Player.SPEED), MAX_SPEED)
 		flat = (flat + dir * AIR_ACCEL * delta).limit_length(keep)
@@ -80,3 +90,65 @@ func _head_clear(p) -> bool:
 	q.exclude = [p.get_rid()]
 	return p.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
+
+## Projeté (bloc sur la tête : RainEvent) : vitesse imposée, en l'air sans frein ni saut écourté jusqu'au sol.
+func knock(p: Player, v: Vector3) -> void:
+	p.velocity = v
+	flung = true
+	sliding = false
+
+
+## Repoussé (FreezeEvent) le long de points (globaux), sans téléportation : une poussée, forte au départ, qui
+## freine jusqu'à s'arrêter au dernier point ; ni marche ni saut tant que ça dure ; done appelé à l'arrivée (ou là où
+## un obstacle l'arrête).
+func push(points: Array, done := Callable()) -> void:
+	path.assign(points)
+	_tail.resize(path.size())
+	var run := 0.0
+	for k in range(path.size() - 1, -1, -1):
+		_tail[k] = run
+		if k > 0:
+			run += _flat(path[k] - path[k - 1]).length()
+	_push_done = done
+	_push_last = INF
+	_push_stuck = 0.0
+
+
+func pushing() -> bool:
+	return not path.is_empty()
+
+
+## Après step : la vitesse au sol suit le chemin, de toute la longueur que permet l'élan de cette image.
+func steer(p: Player, delta: float) -> void:
+	if path.is_empty():
+		return
+	var at := p.global_position
+	var left := _flat(path[0] - at).length() + _tail[0]
+	_push_stuck = _push_stuck + delta if left > _push_last - 0.01 else 0.0
+	_push_last = left
+	var budget := clampf(sqrt(2.0 * SHOVE * left), 1.5, SHOVE_TOP) * delta
+	var goal := at
+	while not path.is_empty():
+		var seg := _flat(path[0] - goal)
+		var l := seg.length()
+		if l > budget:
+			goal += seg / l * budget
+			break
+		budget -= l
+		goal = Vector3(path[0].x, at.y, path[0].z)
+		path.pop_front()
+		_tail.pop_front()
+	var v := _flat(goal - at) / delta
+	p.velocity.x = v.x
+	p.velocity.z = v.z
+	if path.is_empty() or _push_stuck > 0.5:
+		path.clear()
+		_tail.clear()
+		var done := _push_done
+		_push_done = Callable()
+		if done.is_valid():
+			done.call()
+
+
+static func _flat(v: Vector3) -> Vector3:
+	return Vector3(v.x, 0.0, v.z)

@@ -11,6 +11,8 @@ const CHIPS := 2  # éclats par palier franchi
 static var _crack_mats: Array[StandardMaterial3D] = []
 
 
+const CRUMBLE := 0.45  # destruction progressive d'une grille ou des blocs d'une épreuve (s)
+
 ## Palier atteint après hits coups sur needed : 0 = intact, STAGES = sur le point de céder.
 static func stage(hits: int, needed: int) -> int:
 	return mini(STAGES, floori(float(hits) * (STAGES + 1) / needed))
@@ -37,6 +39,28 @@ static func show(w: MineFloor, body: Node3D, s: int) -> void:
 		from[randi() % 3] = size * signf(randf() - 0.3)  # sur une face, plutôt en haut et devant
 		var out := (from.normalized() + Vector3.UP) * randf_range(1.2, 2.2)
 		_fly(w, w.cube([0.08, 0.11, 0.14].pick_random()), body.position + from, out, 0.7, null, body.get_meta("shade", 1.0))
+
+
+## Blocs détruits l'un après l'autre, au hasard, en moins de within secondes (début et fin d'un événement) : chacun
+## s'effondre (shatter), sans lâcher de pépites ; leur collision part tout de suite.
+static func crumble(w: MineFloor, bodies: Array, within := CRUMBLE) -> void:
+	var loud := 0
+	for body in bodies:
+		if not is_instance_valid(body):
+			continue
+		if body is CollisionObject3D:
+			body.collision_layer = 0
+		var tw := (body as Node).create_tween()
+		tw.tween_interval(randf() * within)
+		tw.tween_callback(_crumbled.bind(w, body, loud < 6))  # quelques bruits suffisent
+		loud += 1
+
+
+static func _crumbled(w: MineFloor, body: Node3D, loud: bool) -> void:
+	shatter(w, body)
+	if loud:
+		w.sfx.at("break", body.global_position, -9.0, 0.08)
+	body.queue_free()
 
 
 ## Effondrement : huit morceaux du bloc partent de leurs coins, roulent au sol et disparaissent.

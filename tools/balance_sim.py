@@ -42,13 +42,16 @@ PLAYER = {
 	"intro": 60,  # nouvelle partie : montée du -14, bienvenue, tutoriel lu
 	"surface": 120,  # le 0, puis la chute au fond de la phase suivante
 	"event_every": 400,  # un événement toutes les ~400 s sur les étages qui en ont (events.chances)
-	"event_time": 45,
-	"event_win": 0.75,
 	"boss_gap": 25,  # entre deux faces d'un boss : remontée du bloc, événement
 	"horizon": 300,  # un achat doit se rembourser avant la fin de l'étage, plus ce délai
 	"cheap": 0.08,  # et tout ce qui coûte moins que cette part du prix de l'étage s'achète
 	"contracts_done": 0.6,  # part des contrats d'un étage menés à bien (Missions), payés à l'étage suivant
 	"feats_done": 0.7,  # part des missions globales ouvertes à un étage, finies et payées à l'étage suivant
+}
+## Par épreuve (Events.KINDS) : durée moyenne, alerte, préparation et résultat compris (s), part gagnée.
+EVENTS = {
+	"moves": (32, 0.85), "colors": (22, 0.8), "fill": (47, 0.75), "pressure": (16, 0.75), "targets": (37, 0.65),
+	"dino": (37, 0.6), "rain": (40, 0.55), "freeze": (55, 0.6), "anomaly": (40, 0.6),
 }
 NUGGETS = 7  # pépites par bloc (Blocks : 5 à 9)
 ROOM_SCALE, MOUTH = 3.0, 1.3  # MineFloor.ROOM_SCALE, profondeur du collecteur (Collector.D)
@@ -130,6 +133,13 @@ class Eco:
 		t, start = self.tier(i, lvl)
 		g = t.get("fragment_growth", 1.0)
 		return {m: roundi(n * g ** (lvl - start)) for m, n in t.get("fragments", {}).items()}
+
+	def event_kinds(self, f):
+		"""Economy.event_kinds : la liste de l'étage, sinon celle du boss d'en dessous, sinon event_kinds de la phase."""
+		if "events" in self.spec(f):
+			return self.spec(f)["events"]
+		below = [int(b) for b in self.d["bosses"] if int(b) < f]
+		return self.d["bosses"][str(max(below))].get("events", self.d["event_kinds"]) if below else self.d["event_kinds"]
 
 	def price(self, f):
 		return float(self.d["elevator_prices"].get(str(f), 0))
@@ -273,6 +283,9 @@ def wait(eco, st, f, money, frags, inc, mr):
 	"""Attend d'avoir money et les pépites : temps passé (événements compris). Les pépites voulues vont au stockage."""
 	worth = lambda m: eco.d["materials"][m]["value"]
 	events, ev, every = eco.spec(f).get("event", 0) > 0, eco.d["events"], PLAYER["event_every"]
+	kinds = eco.event_kinds(f) if events else []  # tirées au hasard : la moyenne de celles de l'étage
+	ev_time = sum(EVENTS[k][0] for k in kinds) / len(kinds) if kinds else 0.0
+	ev_win = sum(EVENTS[k][1] for k in kinds) / len(kinds) if kinds else 0.0
 	total = 0.0
 	while total < 1e6:  # au-delà, l'étage est de toute façon hors cible
 		need = missing(st, frags, mr) or {}
@@ -284,10 +297,10 @@ def wait(eco, st, f, money, frags, inc, mr):
 			st.money += inc * dt - sum(q * worth(m) for m, q in share.items())
 			for m, q in share.items():
 				st.store[m] = st.store.get(m, 0) + q
-			win = PLAYER["event_win"]
+			win = ev_win
 			st.money = st.money * (1 - (1 - win) * (1 - ev["lose_keep"])) + win * ev["reward_share"] * eco.price(f)
 			st.idle = 0.0
-			total += dt + PLAYER["event_time"]
+			total += dt + ev_time
 			continue
 		st.money += inc * t - kept
 		for m, n in need.items():

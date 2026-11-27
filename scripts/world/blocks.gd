@@ -92,16 +92,34 @@ func drop(cells: Array, heights := {}) -> void:
 ## faces (pas dessous, ni dessus quand un bloc l'y recouvre), placés et tournés au hasard. Ce sont exactement les
 ## pépites qui tomberont, 5 à 9.
 func _block_body(i: int, s: int, n: int) -> StaticBody3D:
-	var size := MineFloor.CELL
-	var nub := MineFloor.NUB
 	var m := Economy.roll_material(spec, w.rng)
 	if GameState.stone_blocks > 0:  # nouvelle partie : les premiers blocs sont de pierre (balance.json : tutorial_stone)
 		GameState.stone_blocks -= 1
 		m = "stone"
+	var vis := model(w, m, [0, 1, 4, 5] if s < n - 1 else [0, 1, 3, 4, 5])
+	var col_shape := CollisionShape3D.new()
+	col_shape.shape = w.shape(MineFloor.CELL)
+	var body := StaticBody3D.new()
+	body.set_meta("cell", i)
+	body.set_meta("sub", s)
+	for key in ["loot", "rock", "shade"]:
+		body.set_meta(key, vis.get_meta(key))
+	body.add_child(vis)
+	body.add_child(col_shape)
+	body.position = cell_center(i) + Vector3.UP * (s + 0.5) * MineFloor.CELL
+	w.level.add_child(body)
+	return body
+
+
+## Visuel d'un bloc de matériau m (côté MineFloor.CELL) : cube de roche et pépites qui dépassent des faces données
+## (0 à 5 : -x, +x, -y, +y, -z, +z). Métadonnées : « loot » ([matériau, position locale]), « rock » (le cube),
+## « shade » (éclat de sa roche). Aussi les blocs fixes de FreezeEvent.
+static func model(w: MineFloor, m: String, faces: Array) -> Node3D:
+	var size := MineFloor.CELL
+	var nub := MineFloor.NUB
 	var shade := ArtStyle.rock_shade(m)
 	var loot := []  # [matériau, position locale]
 	var tilts := []
-	var faces := [0, 1, 4, 5] if s < n - 1 else [0, 1, 3, 4, 5]
 	for t in w.rng.randi_range(5, 9):
 		var face: int = faces.pick_random()
 		var axis := floori(face / 2.0)
@@ -138,19 +156,10 @@ func _block_body(i: int, s: int, n: int) -> StaticBody3D:
 	mmi.multimesh = mm
 	mmi.material_override = _nub_mat
 	vis.add_child(mmi)
-	var col_shape := CollisionShape3D.new()
-	col_shape.shape = w.shape(size)
-	var body := StaticBody3D.new()
-	body.set_meta("cell", i)
-	body.set_meta("sub", s)
-	body.set_meta("loot", loot)
-	body.set_meta("rock", base)
-	body.set_meta("shade", shade)
-	body.add_child(vis)
-	body.add_child(col_shape)
-	body.position = cell_center(i) + Vector3.UP * (s + 0.5) * size
-	w.level.add_child(body)
-	return body
+	vis.set_meta("loot", loot)
+	vis.set_meta("rock", base)
+	vis.set_meta("shade", shade)
+	return vis
 
 
 func hit(body: Node3D, point: Vector3) -> void:
@@ -304,6 +313,35 @@ func clear() -> void:
 	refill_pending = false
 	var sm: StandardMaterial3D = shadow.material_override
 	sm.albedo_color.a = 0.0
+
+
+## Visuel d'un bloc (model) repeint au matériau m : éclat de la roche, couleur des pépites (RainCeiling réutilise ses
+## blocs d'une chute à l'autre).
+static func paint(vis: Node3D, m: String) -> void:
+	var shade := ArtStyle.rock_shade(m)
+	(vis.get_meta("rock") as MeshInstance3D).set_instance_shader_parameter("tone", shade)
+	vis.set_meta("shade", shade)
+	for mmi: MultiMeshInstance3D in vis.find_children("*", "MultiMeshInstance3D", false, false):
+		for k in mmi.multimesh.instance_count:
+			mmi.multimesh.set_instance_color(k, Economy.color(m))
+
+
+## Grille vidée tout de suite pour le jeu, ses blocs s'effondrant l'un après l'autre en moins de within secondes
+## (BlockDamage.crumble : début et fin d'un événement). Renvoie le nombre de blocs.
+func crumble(within := BlockDamage.CRUMBLE) -> int:
+	var bodies := []
+	for i in views.size():
+		if views[i] is Array:
+			for body in views[i]:
+				if is_instance_valid(body):
+					bodies.append(body)
+		views[i] = []
+		field.cells[i] = []
+	refill_pending = false
+	var sm: StandardMaterial3D = shadow.material_override
+	sm.albedo_color.a = 0.0
+	BlockDamage.crumble(w, bodies, within)
+	return bodies.size()
 
 
 ## Grille vidée sur-le-champ et dalle larguée (événements « remplis l'ascenseur », cibles) ; renvoie le nombre de

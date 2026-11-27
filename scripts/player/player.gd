@@ -36,6 +36,10 @@ var locked := false
 var menu_open := false  # menu d'Échap ouvert (PauseMenu) : le joueur ne bouge plus, le jeu continue
 var motion := PlayerMovement.new()  # posture, glissade, élan en l'air
 var inverted := []  # contrôles mélangés (PressureEvent) : direction de chaque touche de MOVES ; vide : normaux. Pas la caméra
+var grounded := false  # ni saut ni glissade (FreezeEvent) : on marche
+var pace := 1.0  # vitesse de marche relative (FreezeEvent : ralentie)
+## Clic pris par une épreuve (AnomalyEvent) : l'action principale et E l'appellent, sans rien utiliser, frapper ni ramasser.
+var pointer := Callable()
 var cooldown := 0.0
 var _send_hold := 0.0  # durée de l'action principale maintenue : l'envoi accélère
 var _grab_hold := 0.0  # durée de E maintenu : les gants continuent de ramasser
@@ -185,6 +189,10 @@ func _ray(mask: int) -> Dictionary:
 
 ## from_press : vrai pour un clic, faux pour le clic maintenu (qui ne frappe que les blocs).
 func _use(from_press := false) -> void:
+	if pointer.is_valid():
+		if from_press:
+			pointer.call()
+		return
 	# Pépite visée : l'action principale la ramasse aussi (pas avec l'aspirateur, qui expulse ; avec la pioche, seulement
 	# la pépite touchée par le rayon, pas celle qu'aide à viser la détection, pour ne pas voler les coups aux blocs).
 	var nub: Fragment = target as Fragment if is_instance_valid(target) else null  # le bloc visé a pu être cassé
@@ -237,6 +245,9 @@ func _aim() -> Object:
 ## seau en main, il la ramasse, ou se vide s'il n'y en a pas.
 func _grab() -> void:
 	_grab_hold = 0.0
+	if pointer.is_valid():
+		pointer.call()
+		return
 	var c := _aim()
 	if PlayerUse.activate(self, c if c else PlayerUse.far_screen(self), "grab"):  # comme l'action principale
 		return
@@ -256,13 +267,13 @@ func _physics_process(delta: float) -> void:
 		var g := gravity
 		if velocity.y < 0.0:
 			g *= FALL
-		elif locked or menu_open or not Input.is_action_pressed("jump"):
+		elif not motion.flung and (locked or menu_open or not Input.is_action_pressed("jump")):
 			g *= SHORT_HOP
 		velocity.y -= g * delta
 	var dir := Vector3.ZERO
 	var want_crouch := false
 	var jump := false
-	if not locked and not menu_open:
+	if not locked and not menu_open and not motion.pushing():
 		var v := Input.get_vector("left", "right", "forward", "back")
 		if not inverted.is_empty():
 			v = Vector2.ZERO
@@ -271,7 +282,7 @@ func _physics_process(delta: float) -> void:
 			v = v.limit_length(1.0)
 		dir = global_basis * Vector3(v.x, 0, v.y)
 		want_crouch = Input.is_action_pressed("crouch")
-		jump = Input.is_action_just_pressed("jump") and on_floor
+		jump = Input.is_action_just_pressed("jump") and on_floor and not grounded
 		if jump:
 			moved.emit("jump")
 			world.sfx.ui("jump", -14.0)
@@ -280,6 +291,7 @@ func _physics_process(delta: float) -> void:
 	var was_sliding := motion.sliding
 	var was_crouching := motion.crouching
 	motion.step(self, delta, dir, want_crouch, jump, on_floor)
+	motion.steer(self, delta)
 	if motion.sliding and not was_sliding:
 		world.sfx.ui("slide", -18.0)
 	elif motion.crouching and not was_crouching:
@@ -288,7 +300,7 @@ func _physics_process(delta: float) -> void:
 	# Clics maintenus : aspirer, expulser en rafale, ou frapper au rythme du cooldown (comme en cliquant).
 	if not Input.is_action_pressed("hit"):
 		_send_hold = 0.0
-	if not locked and not is_instance_valid(grabbed) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if not locked and not is_instance_valid(grabbed) and not pointer.is_valid() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		if tool == Tool.VACUUM and Input.is_action_pressed("alt"):
 			vac.suck()
 		elif tool == Tool.VACUUM and Input.is_action_pressed("hit") and held.is_empty() and not PlayerUse.usable(target):

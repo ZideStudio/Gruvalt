@@ -83,8 +83,8 @@ static func _add_feat(j: Journal, id: String) -> void:
 	var c: Dictionary = cfg().feats[id]
 	var kind := feat_kind(id)
 	var goal := int(c.get("goal", 1))
-	if kind == "events_all":
-		goal = Economy.base.phases[str(Economy.base.phases.keys().max())].event_kinds.size()
+	if kind == "events_all":  # toutes les épreuves qui existent
+		goal = Events.KINDS.size()
 	if kind == "all_ores":
 		goal = TerminalOres.ids().size()
 	_push(j, {"kind": kind, "fid": id, "feat": true, "detail": "", "goal": goal, "rain": feat_reward(id).has("ore")})

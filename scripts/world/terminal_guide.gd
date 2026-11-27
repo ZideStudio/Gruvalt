@@ -7,9 +7,10 @@ extends RefCounted
 ## (InfoShot rendu quelques images puis figé, ou InfoArt), puis son titre et son texte, touches à jour.
 
 const LIST_W := 170.0
-const EVENTS := ["moves", "colors", "fill", "pressure", "targets", "dino"]
+const EVENTS := ["moves", "colors", "fill", "pressure", "targets", "dino", "rain", "freeze", "anomaly"]
 ## Fiches qui ne se lisent qu'ici : une pastille tant qu'elles ne sont pas ouvertes (TerminalNews, « guide: »).
-const NOTIFY := ["event:moves", "event:colors", "event:fill", "event:pressure", "event:targets", "event:dino", "boss"]
+const NOTIFY := ["event:moves", "event:colors", "event:fill", "event:pressure", "event:targets", "event:dino",
+	"event:rain", "event:freeze", "event:anomaly", "boss"]
 const IMAGE := Vector2(196, 98)
 
 
@@ -80,7 +81,7 @@ static func card(t: Terminal, id: String) -> Dictionary:
 		var text := t.tr("GUIDE_EVENT_" + k.to_upper())
 		if k == "fill":  # la part à déposer vient de balance.json
 			text = text % roundi(float(Economy.data.events.fill.share) * 100.0)
-		return InfoPanel.card(title(t, id), text, InfoArt.icon("jump") if k == "moves" else null)
+		return InfoPanel.card(title(t, id), text, EventArt.new(k))
 	return InfoPanel.card(title(t, id), t.tr("GUIDE_BOSS_TEXT"), InfoTips.board(w))
 
 

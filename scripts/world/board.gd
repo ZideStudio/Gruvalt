@@ -41,6 +41,7 @@ var page := "status"
 ## Page d'alerte : texte, couleurs, sous-titre ; words : mots colorés un à un ([texte, couleur]) à la place du texte.
 var alert := {"text": "", "bg": Color.BLACK, "fg": Color.WHITE, "sub": "", "words": []}
 var dino: DinoRun  # course du dino en cours (DinoEvent), dessinée par BoardDino
+var freeze: FreezeEvent  # « 1, 2, 3 soleil » en cours, dessiné par BoardFreeze
 var alert_label: Label
 var alert_sub: Label
 var alert_words: VBoxContainer
@@ -225,6 +226,12 @@ func show_dino(run: DinoRun) -> void:
 	_show("dino")
 
 
+## Le boss qui guette (FreezeEvent) sur tout l'écran (BoardFreeze).
+func show_freeze(ev: FreezeEvent) -> void:
+	freeze = ev
+	_show("freeze")
+
+
 ## Retour à l'accueil ; reward non nul : le gain (ou la perte) s'anime à côté de l'argent (before = argent avant),
 ## avec sa mention (clé de traduction).
 func show_status(reward := 0.0, before := 0.0, caption := "BOSS_REWARD") -> void:
@@ -244,6 +251,9 @@ func _show(p: String) -> void:
 		return
 	if p == "dino":
 		BoardDino.build(self)
+		return
+	if p == "freeze":
+		BoardFreeze.build(self)
 		return
 	var bg := TextureRect.new()
 	bg.texture = _backdrop()

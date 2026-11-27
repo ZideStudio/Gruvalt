@@ -6,7 +6,7 @@
 	"bosses": {
 		"-10": { "time": 55, "nubs": 9, "rounds": 1, "size": 4.5, "penalty": 10, "event": 1, "events": ["fill", "colors", "moves"] },
 		"-5": { "time": 115, "nubs": 12, "rounds": 2, "size": 5.5, "penalty": 12, "event": 2, "events": ["fill", "colors", "moves", "pressure", "targets"] },
-		"-1": { "time": 160, "nubs": 14, "rounds": 3, "size": 6.5, "penalty": 15, "event": 3, "events": ["fill", "colors", "moves", "pressure", "targets", "dino"] }
+		"-1": { "time": 160, "nubs": 14, "rounds": 3, "size": 6.5, "penalty": 15, "event": 3, "events": ["fill", "colors", "moves", "pressure", "targets", "dino", "rain"] }
 	},
 	"phases": {
 		"2": {
@@ -14,14 +14,14 @@
 			"last_floor": -1,
 			"single_red": true,
 			"gold_time": 4,
-			"event_kinds": ["moves", "colors", "fill", "pressure", "targets", "dino"],
+			"event_kinds": ["moves", "colors", "fill", "pressure", "targets", "dino", "rain"],
 			"elevator_prices": { "-23": 24000, "-22": 34000, "-21": 49000, "-19": 62000, "-18": 78000, "-17": 110000, "-16": 150000, "-14": 190000, "-13": 210000, "-12": 240000, "-11": 250000, "-9": 270000, "-8": 310000, "-7": 320000, "-6": 390000, "-4": 420000, "-3": 470000, "-2": 500000 },
 			"bosses": {
-				"-20": { "time": 65, "nubs": 9, "rounds": 1, "size": 4.5, "penalty": 10, "event": 1, "gold": 1, "events": ["fill", "colors", "moves", "pressure", "targets", "dino"] },
-				"-15": { "time": 100, "nubs": 10, "rounds": 2, "size": 5.0, "penalty": 11, "event": 2, "gold": 1, "events": ["fill", "colors", "moves", "pressure", "targets", "dino"] },
-				"-10": { "time": 135, "nubs": 12, "rounds": 2, "size": 5.5, "penalty": 12, "event": 2, "gold": 2, "events": ["fill", "colors", "moves", "pressure", "targets", "dino"] },
-				"-5": { "time": 165, "nubs": 13, "rounds": 3, "size": 6.0, "penalty": 14, "event": 3, "gold": 2, "events": ["fill", "colors", "moves", "pressure", "targets", "dino"] },
-				"-1": { "time": 190, "nubs": 14, "rounds": 3, "size": 6.5, "penalty": 15, "event": 3, "gold": 3, "loot": 40, "events": ["fill", "colors", "moves", "pressure", "targets", "dino"] }
+				"-20": { "time": 65, "nubs": 9, "rounds": 1, "size": 4.5, "penalty": 10, "event": 1, "gold": 1, "events": ["fill", "colors", "moves", "pressure", "targets", "dino", "rain", "freeze"] },
+				"-15": { "time": 100, "nubs": 10, "rounds": 2, "size": 5.0, "penalty": 11, "event": 2, "gold": 1, "events": ["fill", "colors", "moves", "pressure", "targets", "dino", "rain", "freeze", "anomaly"] },
+				"-10": { "time": 135, "nubs": 12, "rounds": 2, "size": 5.5, "penalty": 12, "event": 2, "gold": 2, "events": ["fill", "colors", "moves", "pressure", "targets", "dino", "rain", "freeze", "anomaly"] },
+				"-5": { "time": 165, "nubs": 13, "rounds": 3, "size": 6.0, "penalty": 14, "event": 3, "gold": 2, "events": ["fill", "colors", "moves", "pressure", "targets", "dino", "rain", "freeze", "anomaly"] },
+				"-1": { "time": 190, "nubs": 14, "rounds": 3, "size": 6.5, "penalty": 15, "event": 3, "gold": 3, "loot": 40, "events": ["fill", "colors", "moves", "pressure", "targets", "dino", "rain", "freeze", "anomaly"] }
 			},
 			"floors": {
 				"-23": { "grid": 5, "event": 1, "ores": { "stone": 0.2, "copper": 0.14, "iron": 0.2, "cobalt": 0.26, "thorium": 0.2 } },
@@ -61,6 +61,9 @@
 		"fill": { "share": 0.9, "time": [60, 40, 30], "blocks": [9, 12, 15] },
 		"pressure": { "react": [4, 3.5, 3], "pace": [2.8, 3.2, 3.6], "away": [8, 11, 14], "far": [14, 18, 22] },
 		"targets": { "count": [3, 5, 7], "time": [28, 30, 33] },
+		"freeze": { "obstacles": [0.15, 0.22, 0.3], "slow": [1.5, 1.7, 2.0], "time": [70, 65, 60], "lives": [3, 2, 1], "count_min": [0.5, 0.4, 0.3], "count_max": [1.4, 1.2, 1.0], "watch_min": 1.5, "watch_max": [3, 3.5, 4], "grace": [0.45, 0.35, 0.25], "bluff": [0, 0.15, 0.3] },
+		"rain": { "time": 30, "drop": [0.25, 0.4, 0.55], "warn_start": 1.8, "warn_end": 0.9, "gap": 1.8 },
+		"anomaly": { "look": [8, 7, 6], "time": [40, 35, 60], "count": [1, 1, 3], "hard": [0, 1, 2], "miss": [3, 4, 5] },
 		"dino": { "time": [20, 30, 40], "speed": [85, 95, 105], "top": [110, 130, 150], "gap_min": [1.3, 1.1, 0.95], "gap_max": [2.4, 2.0, 1.7], "birds": [0.25, 0.35, 0.45] }
 	},
 	"fragment_cap": [500, 1000, 1500],
@@ -232,9 +235,9 @@
 		"-7": { "grid": 3, "event": 1, "top": [1, 3, 4, 5, 7], "ores": { "stone": 0.38, "copper": 0.22, "iron": 0.22, "cobalt": 0.18 } },
 		"-6": { "grid": 3, "event": 1, "top": [0, 1, 2, 3, 4, 5, 6, 7, 8], "ores": { "stone": 0.32, "copper": 0.2, "iron": 0.24, "cobalt": 0.24 } },
 		"-5": { "grid": 3, "boss": true, "ores": { "stone": 1 } },
-		"-4": { "grid": 3, "event": 2, "events": ["moves", "colors", "fill", "pressure", "targets"], "top": [0, 1, 2, 3, 4, 5, 6, 7, 8], "ores": { "stone": 0.28, "copper": 0.17, "iron": 0.22, "cobalt": 0.33 } },
-		"-3": { "grid": 3, "event": 2, "events": ["moves", "colors", "fill", "pressure", "targets"], "top": [0, 1, 2, 3, 4, 5, 6, 7, 8], "ores": { "stone": 0.24, "copper": 0.15, "iron": 0.22, "cobalt": 0.39 } },
-		"-2": { "grid": 3, "event": 2, "events": ["moves", "colors", "fill", "pressure", "targets"], "top": [0, 1, 2, 3, 4, 5, 6, 7, 8], "ores": { "stone": 0.22, "copper": 0.14, "iron": 0.2, "cobalt": 0.26, "thorium": 0.18 } },
+		"-4": { "grid": 3, "event": 2, "top": [0, 1, 2, 3, 4, 5, 6, 7, 8], "ores": { "stone": 0.28, "copper": 0.17, "iron": 0.22, "cobalt": 0.33 } },
+		"-3": { "grid": 3, "event": 2, "top": [0, 1, 2, 3, 4, 5, 6, 7, 8], "ores": { "stone": 0.24, "copper": 0.15, "iron": 0.22, "cobalt": 0.39 } },
+		"-2": { "grid": 3, "event": 2, "top": [0, 1, 2, 3, 4, 5, 6, 7, 8], "ores": { "stone": 0.22, "copper": 0.14, "iron": 0.2, "cobalt": 0.26, "thorium": 0.18 } },
 		"-1": { "grid": 3, "boss": true, "ores": { "stone": 1 } }
 	},
 	"pickaxes": [

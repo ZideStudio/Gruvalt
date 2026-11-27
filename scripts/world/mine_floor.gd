@@ -221,7 +221,7 @@ func build_level(f: int, keep := false) -> void:
 	extractor.setup(self, Extractor.reach(f, n, r), boss)
 	GridSpots.build(self, Extractor.reach(f, n, r), r, boss)
 	blocks = Blocks.new(self, Economy.grid_size(f - 1), f - 1) if boss else Blocks.new(self, n, f)
-	var marks := roundi(Extractor.reach(f, n, r) * 2) if boss else n  # côté du carré des croix au sol
+	var marks := FloorLights.marks(f)  # côté du carré des croix au sol
 	FloorLights.build(self, marks)
 	Carpet.build(self, f, marks, r)
 	collector = RoomBuilder.stations(self, r)

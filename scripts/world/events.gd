@@ -6,7 +6,7 @@ extends Node
 ## probablement que le dernier est loin (events.chances : [secondes sans événement, probabilité]) ; jamais deux fois
 ## le même d'affilée. Le largage part à sa fin (Blocks.resume). Déroulé commun : RoomEvent.
 
-const KINDS := ["moves", "colors", "fill", "pressure", "targets", "dino"]  # tous ceux qui existent
+const KINDS := ["moves", "colors", "fill", "pressure", "targets", "dino", "rain", "freeze", "anomaly"]  # tous ceux qui existent
 
 var w: MineFloor
 var idle := 0.0  # temps passé sans événement sur un étage qui en a (s)
@@ -95,4 +95,10 @@ func _make(kind: String, level: int) -> RoomEvent:
 			return TargetsEvent.new(w, level)
 		"dino":
 			return DinoEvent.new(w, level)
+		"rain":
+			return RainEvent.new(w, level)
+		"freeze":
+			return FreezeEvent.new(w, level)
+		"anomaly":
+			return AnomalyEvent.new(w, level)
 	return FillEvent.new(w, level)

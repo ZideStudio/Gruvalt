@@ -26,18 +26,20 @@ static func kind(f: int) -> int:
 	return 0
 
 
-## Pose le tapis de l'étage f s'il en a un : de la porte palière (mur en z = -r) aux croix du carré de côté marks.
-static func build(w: MineFloor, f: int, marks: int, r: float) -> void:
+## Pose le tapis de l'étage f s'il en a un : de la porte palière (mur en z = -r) aux croix du carré de côté marks ;
+## tint : une autre couleur (AnomalyEvent). Renvoie sa racine (« Carpet »), ou null.
+static func build(w: MineFloor, f: int, marks: int, r: float, tint: Variant = null) -> Node3D:
 	var k := kind(f)
 	var start := -r + 0.16
 	var end := -(marks * MineFloor.CELL / 2.0 + FloorLights.MARGIN) - GAP
 	if k == 0 or end - start < 2.0:
-		return
+		return null
 	var length := end - start
 	var root := Node3D.new()
+	root.name = "Carpet"
 	root.position = Vector3(0, 0, (start + end) / 2)  # droit, dans l'axe de la porte
 	w.level.add_child(root)
-	var c: Color = COLORS[k - 1]
+	var c: Color = COLORS[k - 1] if tint == null else tint
 	var gold := w.material(GOLD)
 	var panel := w.surface("carpet", c)
 	_slab(root, Vector3(WIDTH, THICK, length), THICK / 2, w.surface("carpet", c.darkened(0.4)))
@@ -69,6 +71,7 @@ static func build(w: MineFloor, f: int, marks: int, r: float) -> void:
 	col.position.y = top / 2
 	body.add_child(col)
 	root.add_child(body)
+	return root
 
 
 ## Franges aux deux bouts, brins un peu de travers.

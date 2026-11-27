@@ -260,6 +260,54 @@ void fragment() {
 """
 
 
+## Zones de chute au sol (RainCeiling, en MultiMesh) : carré rayé en biais d'une couleur vive, cadre plein, ajouté à
+## la lumière du sol (le noir ne masque rien). Par instance (INSTANCE_CUSTOM) : x son éclat, y l'urgence (les bandes
+## défilent plus vite).
+const HAZARD := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+
+uniform vec3 tint : source_color = vec3(1.0, 0.1, 0.05);
+varying float k;
+varying float rush;
+
+void vertex() {
+	k = INSTANCE_CUSTOM.x;
+	rush = INSTANCE_CUSTOM.y;
+}
+
+void fragment() {
+	vec2 d = abs(UV - 0.5) * 2.0;
+	float frame = step(0.86, max(d.x, d.y));
+	float band = step(0.5, fract((UV.x + UV.y) * 3.0 - TIME * (0.8 + 3.0 * rush)));
+	ALBEDO = tint * k * max(frame, band * 0.6);
+}
+"""
+
+
+## Lumière rouge qui descend d'un caisson sur sa zone (RainCeiling, en MultiMesh) : plus vive en haut, éclat par
+## instance (INSTANCE_CUSTOM.x) ; height : hauteur du cône.
+const CONE := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+
+uniform vec3 tint : source_color = vec3(1.0, 0.1, 0.05);
+uniform float height = 9.0;
+varying float h;
+varying float k;
+
+void vertex() {
+	h = clamp(VERTEX.y / height + 0.5, 0.0, 1.0);  // 0 au sol, 1 au caisson
+	k = INSTANCE_CUSTOM.x;
+}
+
+void fragment() {
+	float edge = 1.0 - abs(dot(NORMAL, VIEW));
+	ALBEDO = tint * k * (0.2 + 0.8 * h) * (0.12 + edge * edge) * 0.5;
+}
+"""
+
+
 ## Neige d'un écran sans signal (vue d'un joueur brouillée près du 0) : grain qui saute, lignes qui défilent ; amount
 ## règle son opacité (brouillage croissant pendant la montée).
 const STATIC := """

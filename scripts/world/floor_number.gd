@@ -17,6 +17,7 @@ static func paint(w: MineFloor, f: int, r: float) -> void:
 	if f >= 0 or f < int(Economy.data.floor_min):
 		return  # le 0, la coque sous le premier étage (montée du tutoriel) : pas des étages de la mine
 	var mi := MeshInstance3D.new()
+	mi.name = "FloorNumber"  # AnomalyDecor : un faux numéro
 	mi.mesh = _mesh(str(f))
 	mi.material_override = w.surface("paint", _tone(RED if Economy.is_boss(f) else GREY))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

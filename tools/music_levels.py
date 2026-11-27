@@ -33,6 +33,8 @@ def loudness(path: pathlib.Path, highpass: bool) -> float:
 def main() -> None:
 	level = {}
 	for d in DIRS:
+		if not (ROOT / d).is_dir():  # event/spare peut être vide (git ne garde pas un dossier vide)
+			continue
 		for f in sorted((ROOT / d).iterdir()):
 			if f.suffix in EXTS:
 				level["res://" + f.relative_to(ROOT).as_posix()] = (loudness(f, False) + loudness(f, True)) / 2.0

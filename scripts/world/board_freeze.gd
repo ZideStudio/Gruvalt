@@ -1,0 +1,82 @@
+class_name BoardFreeze
+extends Control
+## Page du grand écran (Board) pendant « 1, 2, 3 soleil » (FreezeEvent, b.freeze) : sur le fond habituel de l'écran,
+## le boss en 3D au milieu (BossView), de dos pendant le décompte, de face quand il regarde, sous une lueur rouge ;
+## il tremble quand il a repéré le joueur. À gauche, le grand mot (chiffre en blanc, soleil et repéré en rouge) ; à
+## droite, la consigne, les vies et le temps.
+
+const SIDE := 0.96  # côté du boss, en part de la hauteur de l'écran
+const RED := Color(1.0, 0.28, 0.22)
+const DIM := Color(1, 1, 1, 0.7)
+const LIFE := Color(1.0, 0.25, 0.18)
+const LOST := Color(0.22, 0.24, 0.3)
+
+var b: Board
+var view: BossView
+var _ink := Control.new()  # textes, par-dessus le boss
+var _angry := false
+
+
+static func build(board: Board) -> void:
+	var page := BoardFreeze.new()
+	page.b = board
+	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	board.screen.root.add_child(page)
+	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bg := TextureRect.new()
+	bg.texture = Board._backdrop()
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page.view = BossView.make(board.world)
+	page.add_child(page.view)
+	page._ink.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_child(page._ink)
+	page._ink.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page._ink.draw.connect(page._texts)
+
+
+func _process(_delta: float) -> void:
+	var ev := b.freeze
+	if ev == null:
+		return
+	var side := size.y * SIDE
+	view.size = Vector2.ONE * side
+	view.position = (size - view.size) / 2.0
+	var caught := ev.step == FreezeEvent.Step.CAUGHT
+	if caught != _angry:
+		_angry = caught
+		view.angry(1.0 if caught else 0.4)
+	view.pose(ev.view, ev.view if ev.view > 0.5 or caught else 0.0, caught)
+	_ink.queue_redraw()
+
+
+## Grand mot à gauche du boss ; à droite, consigne, vies, temps.
+func _texts() -> void:
+	var ev := b.freeze
+	if ev == null:
+		return
+	var side := size.y * SIDE
+	var left := (size.x - side) / 2.0
+	var watching := ev.step == FreezeEvent.Step.CAUGHT or (ev.view > 0.5 and ev.step != FreezeEvent.Step.BACK)
+	var big := roundi(size.y * 0.36)
+	var word_color := RED if watching or ev.word == tr("EVENT_FREEZE_SUN") else Color.WHITE
+	_ink.draw_string(UiKit.TITLE_FONT, Vector2(0, size.y / 2.0 + big * 0.35), ev.word, HORIZONTAL_ALIGNMENT_CENTER,
+		left, big, word_color)
+	var x := left + side + size.y * 0.06
+	var width := size.x - x - size.y * 0.04
+	var px := UiKit.size(roundi(size.y * 0.11))
+	var hint := tr("EVENT_FREEZE_STOP") if watching else tr("EVENT_FREEZE_GO")
+	_ink.draw_string(UiKit.TEXT_FONT, Vector2(x, size.y * 0.24), hint, HORIZONTAL_ALIGNMENT_LEFT, width, px,
+		RED if watching else Color.WHITE)
+	_ink.draw_string(UiKit.TEXT_FONT, Vector2(x, size.y * 0.24 + px * 1.1), tr("EVENT_FREEZE_LINE"),
+		HORIZONTAL_ALIGNMENT_LEFT, width, roundi(px * 0.8), DIM)
+	if ev.lives_max > 1:
+		var s := size.y * 0.08
+		for i in ev.lives_max:
+			var r := Rect2(Vector2(x + i * s * 1.4, size.y * 0.52), Vector2.ONE * s)
+			_ink.draw_rect(r, LIFE if i < ev.lives else LOST)
+	_ink.draw_string(UiKit.TITLE_FONT, Vector2(x, size.y * 0.88), RoomEvent.clock(ev.left), HORIZONTAL_ALIGNMENT_LEFT,
+		width, roundi(size.y * 0.16), Color.WHITE)
