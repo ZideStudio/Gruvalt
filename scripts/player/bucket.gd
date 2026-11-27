@@ -156,6 +156,8 @@ func scoop(c: Object, press := false) -> void:
 		GameState.scoop(f.mat, f.value)
 		f.deactivate()
 	p.world.sfx.at("pick", pos, -6.0, 0.12)
+	if full():  # rempli par ce coup-ci, comme le « zap » de l'aspirateur
+		p.world.sfx.at("full", global_position, -6.0)
 	_move(REST + Vector3(0, -0.04, -0.05), LOOK - Vector3(0.5, 0, 0), 0.06)  # coup de seau, puis retour
 	_tween.chain().tween_property(self, "position", REST, 0.14)
 	_tween.tween_property(self, "rotation", LOOK, 0.14)
