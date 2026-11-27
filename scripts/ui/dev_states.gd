@@ -12,7 +12,7 @@ static func apply(f: int) -> String:
 		return "Pas de %s : python3 tools/balance_sim.py --states" % PATH
 	var s: Variant = all.get(str(GameState.phase), {}).get(str(f))
 	if not s is Dictionary:
-		return "Pas de partie simulée au %d (phase %d)" % [f, GameState.phase - 1]
+		return "Pas de partie simulée au %d (phase %d)" % [f, GameState.phase]
 	var g := GameState
 	g.upgrades = {}
 	for id in s.upgrades:

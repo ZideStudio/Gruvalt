@@ -5,7 +5,7 @@ extends CanvasLayer
 ## (sauf `net` seule : l'état du réseau reste affiché pour se lire) ; flèche du haut : la dernière commande revient.
 ## Fermée par un mot de passe, demandé une fois par session : les joueurs des versions exportées n'y ont pas accès.
 
-const COMMANDS := "money [n] · floor [auto] <étage> [phase : 0, 1…] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino] [niveau] · skipevent · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>]"
+const COMMANDS := "money [n] · floor [auto] <étage> [phase : 1, 2, 3] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino] [niveau] · skipevent · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>]"
 ## SHA-256 du mot de passe : seule son empreinte est dans le jeu exporté.
 const PASSWORD := "ddf3fa065a1b225eda41221d35385d687ba4b8985e8ca6349c57fae2db9d050d"
 
@@ -140,10 +140,10 @@ func _command(args: PackedStringArray) -> void:
 			Settings.reset()
 			world.restart()
 			_print("Sauvegarde et paramètres réinitialisés")
-		"floor":  # floor [auto] <étage> [phase, la première étant 0]
+		"floor":  # floor [auto] <étage> [phase : 1, 2, 3]
 			var auto := args.size() > 2 and args[1] == "auto"
 			var at := args.slice(2 if auto else 1)
-			_floor(int(at[0]) if at.size() > 0 else 0, int(at[1]) + 1 if at.size() > 1 else GameState.phase, auto)
+			_floor(int(at[0]) if at.size() > 0 else 0, int(at[1]) if at.size() > 1 else GameState.phase, auto)
 		"skipboss":
 			var boss := world.level.get_children().filter(func(c): return c is BossEvent)
 			_print("Boss battu" if not boss.is_empty() and boss[0].skip() else "Pas de boss en cours")
@@ -272,7 +272,7 @@ func _who(id: int) -> String:
 ## montant du -1 (sa porte qui force, puis la chute). auto : avec la partie du joueur moyen à cet étage (DevStates).
 func _floor(f: int, p: int, auto := false) -> void:
 	if not Economy.has_phase(p):
-		_print("Pas de phase %d" % (p - 1))
+		_print("Pas de phase %d" % p)
 		return
 	for c in world.elevator.get_children():
 		if c is ElevatorCrash:  # chute en cours
@@ -284,7 +284,7 @@ func _floor(f: int, p: int, auto := false) -> void:
 	var low := int(Economy.data.floor_min)
 	var top := int(Economy.data.last_floor) + (1 if Economy.has_phase(p + 1) else 0)
 	if f < low or f > top:
-		_print("Phase %d : étages %d à %d" % [p - 1, low, top])
+		_print("Phase %d : étages %d à %d" % [p, low, top])
 		return
 	if auto:
 		var err := DevStates.apply(f)
@@ -305,5 +305,5 @@ func _floor(f: int, p: int, auto := false) -> void:
 	if surface:
 		world.elevator.go(f)
 	GameState.save_game()
-	_print(("Phase %d : montée du %d au 0" % [p - 1, at] if surface else "Phase %d, étage %d" % [p - 1, f])
+	_print(("Phase %d : montée du %d au 0" % [p, at] if surface else "Phase %d, étage %d" % [p, f])
 		+ (" (partie simulée)" if auto else ""))

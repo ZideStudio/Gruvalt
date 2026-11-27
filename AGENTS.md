@@ -124,8 +124,8 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant. Réseau touché (`scr
 - Debug uniquement dans `AdminConsole` (touche ² ou F1) et le raccourci F9. La console reste dans les versions
   exportées (mode dev), fermée par un mot de passe (empreinte SHA-256 `PASSWORD`, demandé une fois par session ; F9
   aussi derrière) ; ses commandes sont affichées en haut, une commande validée la referme (et le menu), flèche du
-  haut : la dernière commande. `floor <étage> [phase]` (phases comptées depuis 0) y place le joueur, dans la cabine portes
-  ouvertes, sauf le 0 : montée depuis le -1 (`floor 0 0` : la montée au 0 de la phase 1) ; `floor auto <étage> [phase]` : pareil, avec la partie du joueur
+  haut : la dernière commande. `floor <étage> [phase]` (phases 1, 2, 3) y place le joueur, dans la cabine portes
+  ouvertes, sauf le 0 : montée depuis le -1 (`floor 0 1` : la montée au 0 de la phase 1) ; `floor auto <étage> [phase]` : pareil, avec la partie du joueur
   moyen de `balance_sim.py` à cet étage (`DevStates` : argent, améliorations, pioche, stockage ; boss d'en dessous battus ; missions remises à zéro, contrats de l'étage tirés à l'arrivée) ; `skipboss`, `skipevent` : combat ou épreuve en cours gagnés ; `tips` : astuces à revoir ; `missions [new]` : missions finies, ou nouveaux contrats ; `news` : notifications remises ; `net` : état du groupe (reste affiché),
   `net host|open|close|invite [nom]|join|leave|ping|say <texte>`.
 - Export : `make build` (version à incrémenter, toutes les plateformes dans `build/`), `make deploy` (itch.io par butler),
