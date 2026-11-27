@@ -106,6 +106,9 @@ func end(win: bool) -> void:
 	if phase != Phase.PLAY:
 		return
 	won = win
+	GameState.journal.find("event:" + kind)
+	if win and not boss:
+		GameState.journal.record("event", kind)
 	stop()
 	_next(Phase.OUTRO)
 	w.music.event = ""

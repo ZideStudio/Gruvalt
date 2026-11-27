@@ -223,6 +223,7 @@ func _collect() -> void:
 func _dump() -> void:
 	state = State.DUMP
 	_wait = DUMP_TIME
+	GameState.journal.record("roombot", "", contents.size())
 	target = null
 	model.pop()
 	model.clear()

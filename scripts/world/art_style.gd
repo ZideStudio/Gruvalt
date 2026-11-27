@@ -63,7 +63,7 @@ static func surface(kind: String, c: Color, vertex: bool, dark := false) -> Shad
 	return m
 
 
-## Shader de surface : dark = sans lumière ambiante (compartiment d'acheminement), veins = roche des blocs.
+## Shader de surface : dark = sans lumière ambiante (étage de maintenance), veins = roche des blocs.
 static func _variant(dark: bool, veins: bool) -> Shader:
 	var key := int(dark) + 2 * int(veins)
 	if not _shaders.has(key):

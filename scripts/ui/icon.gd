@@ -1,7 +1,8 @@
 class_name Icon
 extends Control
 ## Icône dessinée en code, sans image : "glove", "bag", "pickaxe", "bucket", "vacuum", "collector", "extractor", "slot", "bill", "gear",
-## "power" (quitter), "crate" (stockage), "left" / "right" (flèches, de la couleur color), "cube" (de la couleur color),
+## "power" (quitter), "crate" (stockage), "left" / "right" / "up" / "down" (flèches, de la couleur color), "cube" (de la
+## couleur color), "lock", "exit" (sortie, rouge) ; terminal : "upgrade", "records", "missions", "guide", "star" / "star_full" (suivi),
 ## "jump" / "crouch" (bonshommes de l'épreuve des mouvements, de la couleur color, cernés de sombre) ;
 ## pictos des achats du terminal : "target", "speed", "suction", "range", "throw", "flame". Dessinée pour une boîte de
 ## 34 px, mise à l'échelle de la taille du contrôle.
@@ -192,6 +193,54 @@ func _draw() -> void:
 		"flame":  # surchauffe
 			_poly([Vector2(0, -15), Vector2(6, -5), Vector2(10, 4), Vector2(6, 12), Vector2(-6, 12), Vector2(-10, 4), Vector2(-5, -3)], Color(0.95, 0.4, 0.1))
 			_poly([Vector2(0, -3), Vector2(4, 4), Vector2(3, 11), Vector2(-3, 11), Vector2(-4, 4)], Color(1, 0.85, 0.3))
+		"upgrade":  # barres croissantes, flèche montante
+			for k in 3:
+				_rect(-14 + k * 7, 6 - k * 6, 5, 9 + k * 6, Color(0.55, 0.85, 1.0).darkened(0.3 - k * 0.15))
+			_poly([Vector2(8, -15), Vector2(16, -6), Vector2(11, -6), Vector2(11, 2), Vector2(5, 2), Vector2(5, -6), Vector2(0, -6)], Color(0.45, 0.95, 0.5))
+		"records":  # registre relié : couverture, tranche, pages, signet rouge
+			_rect(-12, -14, 24, 28, Color(0.42, 0.3, 0.2))
+			_rect(-12, -14, 4, 28, Color(0.3, 0.2, 0.13))
+			_rect(-6, -11, 15, 22, Color(0.93, 0.9, 0.8))
+			for y in [-7.0, -3.0, 1.0, 5.0]:
+				_rect(-4, y, 11, 1.4, Color(0.55, 0.55, 0.6))
+			_poly([Vector2(4, -14), Vector2(8, -14), Vector2(8, -4), Vector2(6, -6), Vector2(4, -4)], Color(0.85, 0.2, 0.15))
+		"missions":  # planchette, pince, cases cochées
+			_rect(-12, -12, 24, 27, Color(0.62, 0.46, 0.26))
+			_rect(-9, -9, 18, 21, Color(0.93, 0.92, 0.88))
+			_rect(-5, -15, 10, 5, Color(0.55, 0.57, 0.6))
+			for k in 3:
+				var y := -5.0 + k * 6
+				_line([Vector2(-7, y), Vector2(-5, y + 2), Vector2(-2, y - 2)], Color(0.2, 0.7, 0.3) if k < 2 else Color(0.6, 0.6, 0.6), 1.6)
+				_rect(0, y - 0.5, 7, 1.4, Color(0.45, 0.45, 0.5))
+		"guide":  # bulle d'information : rond, « i »
+			draw_circle(_o, 14 * _k, Color(0.3, 0.6, 1.0))
+			draw_circle(_o + Vector2(0, -7) * _k, 2.4 * _k, Color.WHITE)
+			_rect(-2, -2, 4, 11, Color.WHITE)
+		"star", "star_full":  # étoile de suivi : creuse, ou pleine
+			var pts := []
+			for k in 10:
+				var a := -PI / 2 + k * PI / 5
+				pts.append(Vector2(cos(a), sin(a)) * (15.0 if k % 2 == 0 else 6.5))
+			if kind == "star_full":
+				_poly(pts, Color(1.0, 0.82, 0.25))
+			pts.append(pts[0])
+			_line(pts, color if kind == "star" else Color(1.0, 0.9, 0.5), 2.0)
+		"up":
+			_poly([Vector2(-9, 5), Vector2(9, 5), Vector2(0, -6)], color)
+		"down":
+			_poly([Vector2(-9, -5), Vector2(9, -5), Vector2(0, 6)], color)
+		"lock":  # cadenas
+			draw_arc(_o + Vector2(0, -4) * _k, 7 * _k, PI, TAU, 16, color, 3 * _k, true)
+			_line([Vector2(-7, -4), Vector2(-7, 0)], color, 3)
+			_line([Vector2(7, -4), Vector2(7, 0)], color, 3)
+			_rect(-11, 0, 22, 15, color)
+			_rect(-1.5, 4, 3, 6, Color(0.05, 0.05, 0.06))
+		"exit":  # sortie : porte rouge entrouverte, flèche qui en sort
+			var red := Color(0.9, 0.2, 0.15)
+			_rect(-12, -14, 15, 28, red.darkened(0.45))
+			_poly([Vector2(-12, -14), Vector2(-2, -11), Vector2(-2, 15), Vector2(-12, 14)], red)
+			_line([Vector2(1, 0), Vector2(14, 0)], Color.WHITE, 3.5)
+			_poly([Vector2(9, -6), Vector2(16, 0), Vector2(9, 6)], Color.WHITE)
 		"left":
 			_poly([Vector2(5, -9), Vector2(5, 9), Vector2(-6, 0)], color)
 		"right":

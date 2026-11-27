@@ -3,7 +3,7 @@ extends RefCounted
 ## Ascenseur de la vue d'un autre joueur (SpectateView), en décor : sa cabine bâtie par les mêmes constructeurs
 ## (ElevatorCabin), ses portes et celles du palier à leur ouverture chez lui (fermées par défaut), ses écrans (étage au
 ## linteau, « Vous êtes au », saisie au pavé) ; pendant un trajet, une gaine grise où défilent les portes palières des
-## étages de prison (pas les compartiments d'acheminement), selon la hauteur de sa cabine (Wire.LIFT).
+## étages de prison (pas les étages de maintenance), selon la hauteur de sa cabine (Wire.LIFT).
 
 const WALL := Color(0.36, 0.35, 0.34)
 const DOOR := Color(0.2, 0.19, 0.18)

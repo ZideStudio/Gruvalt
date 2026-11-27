@@ -1,10 +1,10 @@
 class_name Shaft
 extends RefCounted
 ## Géométrie verticale de la mine : hauteur du sol de chaque étage dans la gaine de l'ascenseur. Les étages sont
-## espacés d'Elevator.SPACING ; au-dessus d'un étage de boss, le compartiment d'acheminement est Delivery.BOSS_SCALE
+## espacés d'Elevator.SPACING ; au-dessus d'un étage de boss, l'étage de maintenance est Maintenance.BOSS_SCALE
 ## fois plus haut (il a livré le boss), ce qui décale tous les étages suivants.
 
-const BOSS_EXTRA := (MineFloor.ROOF - MineFloor.HEIGHT) * (Delivery.BOSS_SCALE - 1.0)
+const BOSS_EXTRA := (MineFloor.ROOF - MineFloor.HEIGHT) * (Maintenance.BOSS_SCALE - 1.0)
 
 
 ## Hauteur du sol de l'étage f.
@@ -21,7 +21,7 @@ static func gap(f: int) -> float:
 	return floor_y(f + 1) - floor_y(f)
 
 
-## Haut du compartiment d'acheminement de l'étage f, en coordonnées de l'étage.
+## Haut de l'étage de maintenance de l'étage f, en coordonnées de l'étage.
 static func roof(f: int) -> float:
 	return MineFloor.ROOF + (BOSS_EXTRA if Economy.is_boss(f) else 0.0)
 

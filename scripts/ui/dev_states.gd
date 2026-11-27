@@ -32,5 +32,12 @@ static func apply(f: int) -> String:
 	g.tutorial = Tutorial.STEPS.size()
 	g.stone_blocks = 0
 	g.money = float(s.money)
+	var j := g.journal  # missions remises à zéro : l'arrivée à l'étage (build_level) tire ses contrats
+	j.missions = []
+	j.feats = {}
+	for k in j.found.keys():
+		if k.begins_with("missions:"):
+			j.found.erase(k)
+	j.changed.emit()
 	g.items_changed.emit()
 	return ""

@@ -33,55 +33,54 @@ static func key(action: String) -> String:
 	return ("[%s]" % Settings.key_label(action)).replace(" ", char(0xA0))
 
 
-static func card(t: Tutorial, step: String) -> Dictionary:
-	var w := t.w
+static func card(w: MineFloor, step: String) -> Dictionary:
 	var top := int(Economy.data.floor_min)
 	match step:
 		"MOVE":
 			var moves := " ".join(["forward", "left", "back", "right"].map(func(a): return key(a)))
-			return InfoPanel.card(t.tr("TUTO_MOVE"), t.tr("TUTO_MOVE_TEXT") % moves, InfoArt.new("keys"))
+			return InfoPanel.card(w.tr("TUTO_MOVE"), w.tr("TUTO_MOVE_TEXT") % moves, InfoArt.new("keys"))
 		"ENTER":
-			return InfoPanel.card(t.tr("TUTO_ENTER"), t.tr("TUTO_ENTER_TEXT") % top)
+			return InfoPanel.card(w.tr("TUTO_ENTER"), w.tr("TUTO_ENTER_TEXT") % top)
 		"BREAK":
 			var b := w.level.to_global(w.blocks.cell_center(_cell(w)))
-			return InfoPanel.card(t.tr("TUTO_BREAK"), t.tr("TUTO_BREAK_TEXT") % [key("tool_1"), key("hit")],
+			return InfoPanel.card(w.tr("TUTO_BREAK"), w.tr("TUTO_BREAK_TEXT") % [key("tool_1"), key("hit")],
 				InfoShot.at(w, b + Vector3(-1.7, 1.6, 2.9), b + Vector3(0, 0.5, 0)))
 		"SELL":
 			var col := w.collector
-			return InfoPanel.card(t.tr("TUTO_SELL"), t.tr("TUTO_SELL_TEXT") % [key("hit"), key("hit")],
+			return InfoPanel.card(w.tr("TUTO_SELL"), w.tr("TUTO_SELL_TEXT") % [key("hit"), key("hit")],
 				InfoShot.at(w, col.to_global(Vector3(1.6, 1.7, 3.4)), col.to_global(Vector3(0, 0.9, 0.8))))
 		"EARN":
-			return InfoPanel.card(t.tr("TUTO_EARN") % UiKit.money(cost()), t.tr("TUTO_EARN_TEXT"), InfoTips.board(w))
+			return InfoPanel.card(w.tr("TUTO_EARN") % UiKit.money(cost()), w.tr("TUTO_EARN_TEXT"), InfoTips.board(w))
 		"POWER":
-			return InfoPanel.card(t.tr("TUTO_POWER"), t.tr("TUTO_POWER_TEXT") % key("grab"), _terminal_shot(t))
+			return InfoPanel.card(w.tr("TUTO_POWER"), w.tr("TUTO_POWER_TEXT") % key("grab"), _terminal_shot(w))
 		"PRICE":
-			return InfoPanel.card(t.tr("TUTO_PRICE"), t.tr("TUTO_PRICE_TEXT") % [UiKit.money(cost()), frags_text()],
+			return InfoPanel.card(w.tr("TUTO_PRICE"), w.tr("TUTO_PRICE_TEXT") % [UiKit.money(cost()), frags_text()],
 				InfoArt.icon("glove"), PRICE, true)
 		"STORE":
 			var bin := w.storage
-			return InfoPanel.card(t.tr("TUTO_STORE") % frags_text(), t.tr("TUTO_STORE_TEXT"),
+			return InfoPanel.card(w.tr("TUTO_STORE") % frags_text(), w.tr("TUTO_STORE_TEXT"),
 				InfoShot.at(w, bin.to_global(Vector3(-0.9, 1.75, 2.4)), bin.to_global(Vector3(0.2, 1.1, 0))))
 		"UNLOCK":
-			return InfoPanel.card(t.tr("TUTO_UNLOCK"), t.tr("TUTO_UNLOCK_TEXT"), InfoArt.icon("glove"))
+			return InfoPanel.card(w.tr("TUTO_UNLOCK"), w.tr("TUTO_UNLOCK_TEXT"), InfoArt.icon("glove"))
 		"ELEVATOR":
 			var door := w.level.to_global(Vector3(0, 1.25, -MineFloor.room_half(w.blocks.field.size)))
 			var look := door.lerp(w.call_button.global_position, 0.35)
-			return InfoPanel.card(t.tr("TUTO_ELEVATOR"), t.tr("TUTO_ELEVATOR_TEXT") % key("grab"),
+			return InfoPanel.card(w.tr("TUTO_ELEVATOR"), w.tr("TUTO_ELEVATOR_TEXT") % key("grab"),
 				InfoShot.at(w, door + Vector3(0.7, 0.45, 4.2), look))
 		"OBJECTIVE":
 			var sp := w.elevator.screen_price
-			return InfoPanel.card(t.tr("TUTO_OBJECTIVE"), t.tr("TUTO_OBJECTIVE_TEXT") % [top + 1],
+			return InfoPanel.card(w.tr("TUTO_OBJECTIVE"), w.tr("TUTO_OBJECTIVE_TEXT") % [top + 1],
 				InfoShot.at(w, sp.to_global(Vector3(0.1, -0.15, 1.1)), sp.global_position, 38.0), 0.0, false, LINGER)
 	var r := MineFloor.room_half(w.blocks.field.size)  # END : la salle vue d'en haut, depuis l'ascenseur
-	return InfoPanel.card(t.tr("TUTO_END"), t.tr("TUTO_END_TEXT"),
+	return InfoPanel.card(w.tr("TUTO_END"), w.tr("TUTO_END_TEXT"),
 		InfoShot.at(w, w.level.to_global(Vector3(r * 0.6, MineFloor.HEIGHT * 0.55, -r + 1.0)), w.level.to_global(Vector3(-r * 0.15, 0.5, r * 0.25)), 50.0),
 		END, true)
 
 
 ## Le terminal et son bouton de marche, de trois quarts.
-static func _terminal_shot(t: Tutorial) -> InfoShot:
-	var term := t.terminal
-	return InfoShot.at(t.w, term.to_global(Vector3(0.55, 1.5, 1.7)), term.to_global(Vector3(0.12, 1.2, 0)))
+static func _terminal_shot(w: MineFloor) -> InfoShot:
+	var term := w.terminal
+	return InfoShot.at(w, term.to_global(Vector3(0.75, 1.5, 1.9)), term.to_global(Vector3(0.12, 1.2, 0)))
 
 
 ## Ce que pointe le repère (position globale), ou null.
@@ -95,7 +94,7 @@ static func target(t: Tutorial, step: String) -> Variant:
 		"SELL", "EARN":
 			return _loop(w, w.collector.mouth())
 		"STORE":
-			return _loop(w, w.storage.to_global(Vector3(0, StorageCollector.MOUTH_Y, StorageCollector.HEAD.z / 2)))
+			return _loop(w, w.storage.mouth_point())
 		"POWER":
 			return t.terminal.power.button.global_position if t.terminal else null
 		"PRICE", "UNLOCK":

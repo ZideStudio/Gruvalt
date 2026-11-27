@@ -5,7 +5,7 @@ extends CanvasLayer
 ## (sauf `net` seule : l'état du réseau reste affiché pour se lire) ; flèche du haut : la dernière commande revient.
 ## Fermée par un mot de passe, demandé une fois par session : les joueurs des versions exportées n'y ont pas accès.
 
-const COMMANDS := "money [n] · floor [auto] <étage> [phase : 0, 1…] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino] [niveau] · skipevent · reset · resetall · tips · net [host|open|close|invite [nom]|join|leave|ping|say <texte>]"
+const COMMANDS := "money [n] · floor [auto] <étage> [phase : 0, 1…] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino] [niveau] · skipevent · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>]"
 ## SHA-256 du mot de passe : seule son empreinte est dans le jeu exporté.
 const PASSWORD := "ddf3fa065a1b225eda41221d35385d687ba4b8985e8ca6349c57fae2db9d050d"
 
@@ -155,6 +155,21 @@ func _command(args: PackedStringArray) -> void:
 			Settings.data.erase("tips")
 			Settings.save()
 			_print("Astuces remises à zéro")
+		"missions":  # missions [new] : toutes finies, ou de nouveaux contrats pour l'étage atteint
+			var j := GameState.journal
+			if args.size() > 1 and args[1] == "new":
+				j.found.erase("missions:%d:%d" % [GameState.phase, GameState.max_floor])
+				Missions.arrive()
+				_print("Nouveaux contrats")
+			else:
+				for m in j.missions:
+					m.n = m.goal
+				j.changed.emit()
+				_print("Missions finies")
+		"news":
+			GameState.journal.seen.clear()
+			GameState.journal.changed.emit()
+			_print("Notifications remises")
 		_:
 			_print("Commande inconnue : " + args[0])
 

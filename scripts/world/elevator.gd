@@ -298,7 +298,7 @@ func _open_after_bell(chance: float) -> void:
 ## Étages traversés : leur coque n'existe que tant que la cabine en est proche.
 func _stream_shells() -> void:
 	for f in _passing:
-		var y := Shaft.floor_y(f)  # la coque va jusqu'au haut de son compartiment, plus haut au-dessus d'un boss
+		var y := Shaft.floor_y(f)  # la coque va jusqu'au haut de son étage de maintenance, plus haut au-dessus d'un boss
 		var near := cabin.position.y > y - SPACING * 1.3 and cabin.position.y < y + Shaft.gap(f) + SPACING * 0.3
 		if near and not _shells.has(f):
 			_shells[f] = world.build_shell(f)

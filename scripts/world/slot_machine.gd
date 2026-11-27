@@ -115,6 +115,9 @@ func _stopped() -> void:
 	_gain = _bet * pay.mult
 	GameState.money += _gain
 	_combo = _combo_text(pay)
+	GameState.journal.record("spin")
+	if pay.mult >= BIG_WIN:
+		GameState.journal.record("jackpot")
 	_result_left = RESULT_TIME
 	if pay.mult > 1.0:
 		_flash_left = FLASH_TIME * (2.0 if pay.mult >= BIG_WIN else 1.0)

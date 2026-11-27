@@ -1,7 +1,7 @@
 class_name RoomBuilder
 extends RefCounted
 ## Géométrie d'un étage, en coordonnées de l'étage (salle centrée, mur de la gaine en z = -r) :
-## salle, coque du compartiment d'acheminement (son contenu : Delivery), fenêtres, mobilier, postes.
+## salle, coque de l'étage de maintenance (son contenu : Maintenance), fenêtres, mobilier, postes.
 
 static var _strip_mat: StandardMaterial3D
 
@@ -13,7 +13,7 @@ const CALL_COLOR := Color(0.9, 0.6, 0.1)  # bouton d'appel de la porte palière
 
 
 ## Salle + dalles + mur de la gaine percé de la porte palière (Elevator.LANDING_W × DOOR_H) et de la vitre du
-## compartiment (HEIGHT + 1 jusqu'au haut du compartiment). open : murs latéraux percés des fenêtres (salles voisines
+## l'étage de maintenance (HEIGHT + 1 jusqu'à son haut). open : murs latéraux percés des fenêtres (salles voisines
 ## visibles) ; skip : côté (-1 ou 1) sans mur latéral, celui d'une salle voisine, partagé avec la nôtre.
 static func room(w: MineFloor, f: int, n: int, r: float, open := false, skip := 0) -> void:
 	var concrete := w.surface("wall", Color(0.32, 0.31, 0.3))
@@ -25,14 +25,14 @@ static func room(w: MineFloor, f: int, n: int, r: float, open := false, skip := 
 	var top := Shaft.gap(f) - 0.5
 	var roof := Shaft.roof(f)
 	var hw := Elevator.LANDING_W / 2
-	var deck := MineFloor.HEIGHT + 0.5  # dessus du plafond : au-delà, le compartiment (calque sombre)
+	var deck := MineFloor.HEIGHT + 0.5  # dessus du plafond : au-delà, l'étage de maintenance (calque sombre)
 	w.box(w.level, Vector3(inset, 0.5, inset), Vector3(0, -0.25, 0), w.surface("floor", Color(0.32, 0.31, 0.3)))
 	var slab := 0.5 if w.rival.is_empty() else 0.4  # voisine : dalle plus mince, sous le tunnel qui la traverse
 	w.box(w.level, Vector3(inset, slab / 2, inset), Vector3(0, MineFloor.HEIGHT + slab / 4, 0), ceiling)
 	dark(w, Vector3(inset, slab / 2, inset), Vector3(0, MineFloor.HEIGHT + slab * 0.75, 0), dark_ceiling)
 	dark(w, Vector3(inset, top - roof, inset), Vector3(0, (top + roof) / 2, 0), dark_ceiling)
-	# Mur droit (+x) percé, dans le compartiment, pour laisser passer les tapis roulants.
-	var band := Delivery.belt(f, n)
+	# Mur droit (+x) percé, dans l'étage de maintenance, pour laisser passer les tapis roulants.
+	var band := Maintenance.belt(f, n)
 	var gap := band.x + 0.3
 	var wx := r + 0.25
 	var side := wide / 2 - gap
@@ -51,7 +51,7 @@ static func room(w: MineFloor, f: int, n: int, r: float, open := false, skip := 
 		dark(w, Vector3(r - hw, roof - deck, 0.5), Vector3(s * (r + hw) / 2, (roof + deck) / 2, -(r + 0.25)), dark_wall, true)
 	w.box(w.level, Vector3(r * 2, deck, 0.5), Vector3(0, deck / 2, r + 0.25), concrete)
 	dark(w, Vector3(r * 2, roof - deck, 0.5), Vector3(0, (roof + deck) / 2, r + 0.25), dark_wall)
-	var sill := MineFloor.HEIGHT + 1.0  # bas de la vitre du compartiment
+	var sill := MineFloor.HEIGHT + 1.0  # bas de la vitre de l'étage de maintenance
 	w.box(w.level, Vector3(hw * 2, deck - Elevator.DOOR_H, 0.5), Vector3(0, (deck + Elevator.DOOR_H) / 2, -(r + 0.25)), concrete, true)
 	dark(w, Vector3(hw * 2, sill - deck, 0.5), Vector3(0, (sill + deck) / 2, -(r + 0.25)), dark_wall, true)
 	dark(w, Vector3(hw * 2, 0.5, 0.5), Vector3(0, roof - 0.25, -(r + 0.25)), dark_wall, true)
@@ -112,7 +112,7 @@ static func _exit_sign(w: MineFloor, r: float) -> void:
 	w.level.add_child(glow)
 
 
-## Pavé du compartiment d'acheminement : calque sombre, seule sa lampe l'éclaire.
+## Pavé de l'étage de maintenance : calque sombre, seule sa lampe l'éclaire.
 static func dark(w: MineFloor, size: Vector3, pos: Vector3, mat: Material, sharp := false) -> StaticBody3D:
 	var body := w.box(w.level, size, pos, mat, sharp)
 	(body.get_child(0) as MeshInstance3D).layers = MineFloor.DARK
@@ -218,7 +218,7 @@ static func furniture(w: MineFloor, r: float) -> void:
 
 
 ## Postes et mobilier d'un étage complet (pas des coques) : collecteur, grand écran, lit et toilettes,
-## micro-ondes et robinet, machine à sous, fenêtres, terminal et collecteur de stockage. Renvoie le collecteur.
+## micro-ondes et robinet, machine à sous, fenêtres, borne (stockage, terminal, livraison). Renvoie le collecteur.
 static func stations(w: MineFloor, r: float) -> Collector:
 	var collector := Collector.new()
 	collector.position = Vector3(-r, 0, 0)
@@ -255,17 +255,5 @@ static func stations(w: MineFloor, r: float) -> Collector:
 	for x in [-1, 1]:
 		for z in [-1, 1]:
 			window(w, Vector3(x * (r - 0.02), WINDOW_Y, z * (WINDOW_GAP + span / 2)), span, w.rival.is_empty() or x == w.rival.shared)
-	var term := Terminal.new()
-	term.position = Vector3(r - 1.2, 0, 0)
-	term.rotation.y = -PI / 2
-	w.level.add_child(term)
-	term.setup(w)
-	# Collecteur de stockage à côté du terminal, côté ascenseur, un peu de biais.
-	var bin := StorageCollector.new()
-	bin.position = Vector3(r - 0.7, 0, -1.6)
-	bin.rotation.y = -PI / 2 + 0.07
-	w.level.add_child(bin)
-	bin.setup(w)
-	if w.rival.is_empty():
-		w.storage = bin
+	Kiosk.build(w, r)  # stockage, terminal et livraison, d'un seul tenant contre le mur
 	return collector

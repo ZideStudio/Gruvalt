@@ -274,6 +274,7 @@ func _strike(_point: Vector3, s: Dictionary) -> void:
 	if not s.alive or not s.face in live:
 		return
 	var pos: Vector3 = s.mesh.global_position
+	GameState.journal.find("ore:red")
 	s.alive = false
 	s.mesh.queue_free()
 	s.hit.queue_free()

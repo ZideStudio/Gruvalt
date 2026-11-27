@@ -1,0 +1,177 @@
+class_name TerminalKit
+extends RefCounted
+## Briques des pages du terminal (Terminal) : lignes de texte, bloc d'état, titre, bouton d'achat au prix rougi s'il
+## manque quelque chose, grandes cases (accueil, registre), pagination, texte brouillé de ce qui n'est pas trouvé.
+
+const PANEL := Color(0.01, 0.04, 0.22)
+const EDGE := Color(0.6, 0.8, 1, 0.5)
+const DIM := Color(0.6, 0.75, 1, 0.55)
+const LOCKED := Color(0.45, 0.45, 0.5)
+
+
+## Ligne de texte (dans content, ou parent) ; « {bill} » et « {ore:m} » y deviennent des icônes (rich).
+static func line(t: Terminal, text: String, parent: Control = null) -> Control:
+	parent = parent if parent else t.content
+	if "{" in text:
+		return UiKit.rich(parent, text, Terminal.ICON)
+	var l := Label.new()
+	l.text = text
+	parent.add_child(l)
+	return l
+
+
+## Ligne du bloc d'état, encadré sous le titre : ce qu'aucun achat de l'onglet ne change, à part des achats.
+static func state(t: Terminal, text: String) -> void:
+	if t.state_box == null:
+		var panel := PanelContainer.new()
+		panel.add_theme_stylebox_override("panel", box())
+		panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN  # aussi large que son texte
+		t.content.add_child(panel)
+		t.state_box = VBoxContainer.new()
+		t.state_box.add_theme_constant_override("separation", 0)
+		panel.add_child(t.state_box)
+	line(t, text, t.state_box)
+
+
+## Cadre sombre au liseré clair des blocs du terminal.
+static func box(bg := PANEL, edge := EDGE) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = edge
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(3)
+	s.content_margin_left = 6
+	s.content_margin_right = 6
+	s.content_margin_top = 2
+	s.content_margin_bottom = 2
+	return s
+
+
+## Titre en Rubik Pixels, sur fond blanc : lisible sur l'écran bleu.
+static func title(t: Terminal, text: String, parent: Control = null, px := 12) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", UiKit.TITLE_FONT)
+	l.add_theme_font_size_override("font_size", px)
+	UiKit.backed(l, px, Color.WHITE)
+	(parent if parent else t.content).add_child(l)
+	return l
+
+
+## Bouton d'achat (dans content, ou parent) ; can : vrai s'il est abordable, réévalué dès que l'argent ou les
+## pépites changent. parts : le prix, part par part ([texte, Callable vrai s'il y en a assez]), jointes par « + ».
+static func button(t: Terminal, parts: Array, fn: Callable, can: Callable, parent: Control = null) -> Button:
+	var b := Button.new()
+	b.text = " "  # le prix passe dans une rangée posée sur le bouton, qui garde sa hauteur d'une ligne
+	b.pressed.connect(fn)
+	b.set_meta("can", can)
+	b.disabled = not can.call()
+	(parent if parent else t.content).add_child(b)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 3)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(row)
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for k in parts.size():
+		if k > 0:
+			UiKit.rich(row, "+", Terminal.ICON)
+		var part := UiKit.rich(row, parts[k][0], Terminal.ICON)
+		part.set_meta("ok", parts[k][1])
+		t.checks.append(part)
+		tint(part)
+	b.custom_minimum_size.x = row.get_combined_minimum_size().x + 8  # aussi large que son texte
+	return b
+
+
+## Part d'un prix : son texte en rouge s'il en manque (argent, ou pépites de ce minerai dans le stockage) ; l'icône
+## garde sa couleur, celle du minerai.
+static func tint(part: Control) -> void:
+	var c := Color.WHITE if part.get_meta("ok").call() else Color(1, 0.4, 0.35)
+	for l in part.get_children():
+		if l is Label:
+			l.modulate = c
+
+
+## Grande case cliquable : icône (ou pépite, kind "ore:m"), titre, sous-titre. Fermée : silhouette noire, titre
+## brouillé, non cliquable. dot : pastille de notification.
+static func tile(t: Terminal, parent: Control, kind: String, name: String, sub: String, open: bool, fn: Callable,
+		desc: String, dot := false, icon_px := 44) -> Button:
+	var b := Button.new()
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	b.disabled = not open
+	if open:
+		b.pressed.connect(fn)
+	parent.add_child(b)
+	t.describe(b, desc)
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 2)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(col)
+	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var ore := kind.begins_with("ore:")
+	var icon := UiKit.icon(col, "cube" if ore else kind, icon_px, TerminalOres.color(kind.substr(4)) if ore else Color.WHITE)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	if not open:
+		icon.modulate = Color(0, 0, 0, 0.9)
+	if dot:  # par-dessus l'icône, en haut à droite : bien en vue, sans place réservée
+		NotifDot.on(icon, 4.0)
+	if open:
+		var l := Label.new()
+		l.text = name
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(l)
+	else:
+		Scramble.make(col, name).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	if not sub.is_empty():
+		var s := Label.new()
+		s.text = sub
+		s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		s.modulate = DIM if open else LOCKED
+		s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(s)
+	return b
+
+
+## Pagination : ◄ « page / pages » ► ; fn reçoit la nouvelle page ; la molette aussi tourne les pages. Rien s'il
+## n'y a qu'une page.
+static func pager(t: Terminal, parent: Control, page: int, pages: int, fn: Callable) -> void:
+	if pages <= 1:
+		return
+	t.wheel = func(step: int) -> void:
+		if page + step >= 0 and page + step < pages:
+			fn.call(page + step)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 6)
+	parent.add_child(row)
+	for side in [-1, 1]:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(22, 16)
+		b.disabled = page + side < 0 or page + side >= pages
+		b.pressed.connect(fn.bind(page + side))
+		var i := Icon.new("left" if side < 0 else "right")
+		b.add_child(i)
+		i.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		row.add_child(b)
+		if side < 0:
+			line(t, "%d / %d" % [page + 1, pages], row)
+
+
+## Colonne qui défile (barre fine à droite, molette en vue écran) ; la renvoie pour qu'on la remplisse.
+static func scroller(parent: Control, separation := 1) -> VBoxContainer:
+	var sc := ScrollContainer.new()
+	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(sc)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", separation)
+	sc.add_child(col)
+	return col

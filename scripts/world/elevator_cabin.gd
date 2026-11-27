@@ -160,7 +160,7 @@ static func _light(e: Elevator, w: MineFloor) -> void:
 	e.lamp.position = Vector3(0, y - 0.25, 0)
 	e.lamp.omni_range = 6
 	e.lamp.light_energy = 0.8
-	e.lamp.light_cull_mask = MineFloor.ROOM_LIGHTS  # le compartiment, au passage, reste noir
+	e.lamp.light_cull_mask = MineFloor.ROOM_LIGHTS  # l'étage de maintenance, au passage, reste noir
 	e.cabin.add_child(e.lamp)
 
 

@@ -105,6 +105,7 @@ func _process(delta: float) -> void:
 			if t >= TITLE * 2:
 				_next(Phase.FIGHT)
 				left = float(spec.time)
+				GameState.journal.find("boss")
 				lights.paint(ORANGE)  # et le reste tant que le boss n'est pas battu
 				lights.grid(RED, SPOTS)  # le bloc, seul éclairé de rouge
 		Phase.FIGHT, Phase.RETURN:
@@ -200,6 +201,7 @@ func _on_cleared() -> void:
 
 ## Dernière pépite cassée (ou console) : le bloc explose, félicitations.
 func _win() -> void:
+	GameState.journal.record("boss", "", left / maxf(1.0, float(spec.time)))  # part du temps restant
 	if is_instance_valid(block):
 		block.explode()
 		block.loot(int(spec.loot), floor_num)

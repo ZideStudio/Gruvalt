@@ -88,7 +88,7 @@ static func _load() -> void:
 	var keys := PackedStringArray(d.materials.keys())
 	keys.sort()
 	_materials = keys
-	_frag_cap = int(d.fragment_cap)
+	_frag_cap = int(d.fragment_cap.max())  # le plus haut des niveaux de graphismes : chacun a le sien
 
 
 static func bare(t: int) -> PackedByteArray:

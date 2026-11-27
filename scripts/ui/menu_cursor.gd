@@ -24,6 +24,7 @@ const WOOD := Color(0.35, 0.24, 0.13)
 const SHARD_LIFE := 0.45
 
 var world: MineFloor
+var size_k := 1.0  # échelle en plus de SIZE (plus petite devant un écran : Terminal)
 var _angle := 0.0
 var _rings: Array[Vector3] = []  # x, y : point d'impact ; z : âge en secondes
 var _tween: Tween
@@ -93,7 +94,7 @@ func _draw() -> void:
 		var k := r.z / 0.25
 		draw_arc(Vector2(r.x, r.y), 4.0 + 18.0 * k, 0.0, TAU, 20, Color(1, 1, 1, 1.0 - k), 2.0)
 	# Pointe à la souris ; le geste pivote autour de la main.
-	var xf := Transform2D(TILT, Vector2.ONE * SIZE, 0.0, get_viewport().get_mouse_position())
+	var xf := Transform2D(TILT, Vector2.ONE * SIZE * size_k, 0.0, get_viewport().get_mouse_position())
 	xf *= Transform2D(0.0, GRIP - TIP) * Transform2D(_angle, Vector2.ZERO) * Transform2D(0.0, TIP - GRIP)
 	xf *= Transform2D(0.0, -TIP)
 	draw_pickaxe(self, xf, Color.html(Economy.pickaxe(GameState.pickaxe).color))

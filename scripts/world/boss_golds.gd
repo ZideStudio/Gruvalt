@@ -54,6 +54,7 @@ func _strike(_point: Vector3, mi: MeshInstance3D, hit: StaticBody3D) -> void:
 	if not is_instance_valid(mi):
 		return
 	var pos := mi.global_position
+	GameState.journal.find("ore:golden")
 	mi.queue_free()
 	hit.queue_free()
 	n.w.dust(pos, GOLD)

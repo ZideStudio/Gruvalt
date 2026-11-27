@@ -187,6 +187,7 @@ func _process(delta: float) -> void:
 	var full := GameState.bag_count() >= GameState.bag_capacity()
 	if on and full and not _zapped:  # plein en aspirant, ou aspiration lancée sac plein : un petit « zap »
 		p.world.sfx.at("full", global_position, -6.0)
+		GameState.journal.record("full")
 	_zapped = on and full
 	var hum := on and not full
 	if hum != _humming and not _mute:

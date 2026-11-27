@@ -166,6 +166,12 @@ func _met_before(m: String) -> bool:
 	return false
 
 
+## Pépites au plus dans le monde, selon le niveau de graphismes (moyen, haut, épique) : elles coûtent au rendu.
+func fragment_cap() -> int:
+	var caps: Array = data.fragment_cap
+	return int(caps[clampi(int(Settings.get_value("graphics")), 0, caps.size() - 1)])
+
+
 func mat(m: String) -> Dictionary:
 	return data.materials[m]
 

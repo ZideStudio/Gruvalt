@@ -18,6 +18,7 @@ var fade := ColorRect.new()
 var _bar := ToolBar.new()
 var info := InfoPanel.new()
 var marker := InfoMarker.new()
+var screen_view := false  # devant un écran (Terminal) : seul le panneau d'information reste
 
 
 func _ready() -> void:
@@ -65,7 +66,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	var shown: bool = Settings.get_value("hud")
+	var shown: bool = Settings.get_value("hud") and not screen_view
 	_bar.visible = shown
 	_hint_row.visible = shown
 	var text := hint if Settings.get_value("hints") else ""

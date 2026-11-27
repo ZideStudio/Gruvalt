@@ -62,7 +62,7 @@ func _begin() -> void:
 
 
 ## Étages traversés, sans leurs salles : à chaque étage, le mur de la gaine et sa porte palière fermée, puis un mur
-## noir devant le compartiment d'acheminement (plus haut au-dessus d'un boss), jusqu'au sol de l'étage du dessus.
+## noir devant l'étage de maintenance (plus haut au-dessus d'un boss), jusqu'au sol de l'étage du dessus.
 func _passing(w: MineFloor) -> Node3D:
 	var root := Node3D.new()
 	var concrete := w.surface("wall", Color(0.32, 0.31, 0.3))

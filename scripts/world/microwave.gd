@@ -108,6 +108,7 @@ func _process(_delta: float) -> void:
 ## E : ouvre ou referme la porte ; l'intérieur s'allume porte ouverte.
 func interact() -> void:
 	is_open = not is_open
+	GameState.journal.record("prop", "microwave")
 	var t := create_tween().set_parallel()
 	t.tween_property(door, "rotation:y", -1.7 if is_open else 0.0, 0.4).set_trans(Tween.TRANS_QUAD)
 	t.tween_property(lamp, "light_energy", 0.6 if is_open else 0.0, 0.3)

@@ -71,3 +71,4 @@ func apply() -> void:
 	tree.call_group("shadow", "set", "shadow_enabled", _level >= 3)
 	ArtStyle.apply(w)
 	ArtStyle.aberration(w)
+	w.trim_fragments()

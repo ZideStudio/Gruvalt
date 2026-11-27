@@ -31,7 +31,7 @@ func point(fn: Callable) -> void:
 
 func _process(delta: float) -> void:
 	var p: Variant = target.call() if target.is_valid() else null
-	visible = p is Vector3 and Settings.get_value("hud") and is_instance_valid(player)
+	visible = p is Vector3 and Settings.get_value("hud") and is_instance_valid(player) and not player.hud.screen_view
 	if not visible:
 		_placed = false
 		return

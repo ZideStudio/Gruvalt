@@ -35,10 +35,14 @@ var curve := 0.0  # rayon de courbure (m), 0 = plat
 var focused := false
 var focus_size := Vector2.ZERO  # zone centrale (m) cadrée exactement en vue écran ; nulle = tout l'écran, avec marge
 var key_handler := Callable()  # en focus : reçoit touches et clics d'abord (hors molette) ; true s'il les garde
+var wheel_handler := Callable()  # en focus : reçoit la molette (true vers le bas) avant l'interface ; true s'il la garde
 var _player: Player
 var _hovered: BaseButton  # bouton actif sous le curseur : un son quand il change, un autre au clic
 var _uv := Vector2(-1, -1)
-var _cam_rest: Transform3D
+var _cam_rest: Transform3D  # pose de la caméra dans le joueur, à retrouver en sortant
+var _cam_view: Transform3D  # pose devant l'écran, dans le monde : le corps peut encore bouger (saut, élan)
+var _blend := 0.0  # 0 : vue du joueur, 1 : cadrée devant l'écran ; appliqué à chaque image tant qu'il n'est pas nul
+var _blend_tw: Tween
 
 
 ## Thème commun des écrans : boutons à fond plein et liseré, survol plus clair, désactivé assombri.
@@ -71,6 +75,7 @@ static func make_theme(font_size: int, base: Color, border: Color, text: Color) 
 ## crt : écran cathodique (bombé, lignes de balayage, scintillement) ; sinon écran plat, ou incurvé de rayon
 ## radius. gain : luminosité. Rendu seulement quand l'écran est à l'image.
 func setup(res: Vector2i, size_m: Vector2, theme: Theme, crt := false, radius := 0.0, gain := 1.0) -> void:
+	set_process(false)  # seulement le temps d'un cadrage (_glide)
 	screen_size = size_m
 	bulge = 0.12 if crt else 0.0
 	curve = radius
@@ -221,7 +226,10 @@ func focus(player: Player) -> void:
 	_player = player
 	focused = true
 	player.locked = true
-	_cam_rest = player.cam.transform
+	player.velocity = Vector3(0, player.velocity.y, 0)  # l'élan s'arrête ; un saut retombe sous la vue
+	if _blend <= 0.0:  # pas en plein retour : la pose de repos est encore celle d'avant
+		_cam_rest = player.cam.transform
+		_cam_rest.basis = Basis.from_euler(Vector3(player.cam.rotation.x, 0, 0))  # sans le roulis d'une glissade
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	player.show_tools(false)
 	var aspect := player.get_viewport().get_visible_rect().size.aspect()
@@ -229,8 +237,8 @@ func focus(player: Player) -> void:
 	if focus_size != Vector2.ZERO:
 		fit = maxf(focus_size.y, focus_size.x / aspect) * 1.12  # un peu de recul : rien ne touche les bords
 	var dist := fit / (2.0 * tan(deg_to_rad(player.cam.fov) / 2.0))
-	var target := Transform3D(Basis(), global_position + global_basis.z * dist).looking_at(global_position, Vector3.UP)
-	player.cam.create_tween().tween_property(player.cam, "global_transform", target, 0.45).set_trans(Tween.TRANS_SINE)
+	_cam_view = Transform3D(Basis(), global_position + global_basis.z * dist).looking_at(global_position, Vector3.UP)
+	_glide(1.0, 0.45)
 	ArtStyle.screen_focus(player.world, true)
 	focus_changed.emit(true)
 
@@ -241,13 +249,32 @@ func unfocus() -> void:
 	focused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	var p := _player
-	var t := p.cam.create_tween()
-	t.tween_property(p.cam, "transform", _cam_rest, 0.35).set_trans(Tween.TRANS_SINE)
-	t.tween_callback(func():
+	_glide(0.0, 0.35).tween_callback(func():
+		p.cam.transform = _cam_rest
 		p.locked = false
 		p.show_tools(true))
 	ArtStyle.screen_focus(p.world, false)
 	focus_changed.emit(false)
+
+
+## Mène _blend vers to ; la caméra suit à chaque image (_process), entre la vue du joueur, où qu'il soit, et l'écran.
+func _glide(to: float, time: float) -> Tween:
+	if _blend_tw:
+		_blend_tw.kill()  # une entrée et une sortie rapprochées ne se disputent pas la caméra
+	set_process(true)
+	_blend_tw = create_tween()
+	_blend_tw.tween_property(self, "_blend", to, time * absf(to - _blend)).set_trans(Tween.TRANS_SINE)
+	return _blend_tw
+
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(_player):
+		set_process(false)
+		return
+	var cam := _player.cam
+	cam.global_transform = (_player.global_transform * _cam_rest).interpolate_with(_cam_view, _blend)
+	if _blend <= 0.0 and not focused:
+		set_process(false)
 
 
 func _input(e: InputEvent) -> void:
@@ -262,6 +289,10 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventMouse:
 		var cam := _player.cam
 		_uv = uv_from_ray(cam.project_ray_origin(e.position), cam.project_ray_normal(e.position))
+		var wheel: bool = e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]
+		if wheel and wheel_handler.is_valid() and (not e.pressed or wheel_handler.call(e.button_index == MOUSE_BUTTON_WHEEL_DOWN)):
+			get_viewport().set_input_as_handled()  # gardée (page suivante…) ; son relâchement aussi
+			return
 		var ev: InputEventMouse = e.duplicate()
 		ev.position = _uv * Vector2(vp.size)
 		ev.global_position = ev.position

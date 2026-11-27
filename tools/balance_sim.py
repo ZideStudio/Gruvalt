@@ -47,6 +47,8 @@ PLAYER = {
 	"boss_gap": 25,  # entre deux faces d'un boss : remontée du bloc, événement
 	"horizon": 300,  # un achat doit se rembourser avant la fin de l'étage, plus ce délai
 	"cheap": 0.08,  # et tout ce qui coûte moins que cette part du prix de l'étage s'achète
+	"contracts_done": 0.6,  # part des contrats d'un étage menés à bien (Missions), payés à l'étage suivant
+	"feats_done": 0.7,  # part des missions globales ouvertes à un étage, finies et payées à l'étage suivant
 }
 NUGGETS = 7  # pépites par bloc (Blocks : 5 à 9)
 ROOM_SCALE, MOUTH = 3.0, 1.3  # MineFloor.ROOM_SCALE, profondeur du collecteur (Collector.D)
@@ -343,6 +345,27 @@ def nice(x):  # deux chiffres significatifs, arrondi vers le bas : le prix trouv
 	return int(math.floor(x / step) * step)
 
 
+def missions_bonus(eco, st, phase, f):
+	"""Récompenses des missions ouvertes à l'étage f (contrats, missions globales), versées en arrivant au suivant ;
+	pépites comptées à leur valeur de vente."""
+	m, at = eco.base["missions"], eco.base["unlocks"]["missions"]
+	at = tuple(at) if isinstance(at, list) else (1, at)
+	if (phase, f) < at:
+		return 0.0
+	price, g = eco.price(f), f
+	while price <= 0 and g > eco.d["floor_min"]:  # boss : le dernier prix en dessous (Missions.next_price)
+		g -= 1
+		price = eco.price(g)
+	out = PLAYER["contracts_done"] * m["per_floor"] * m["share"] * price
+	for c in m["feats"].values():
+		fr = c.get("from", eco.base["floor_min"])
+		if (tuple(fr) if isinstance(fr, list) else (1, fr)) != (phase, f) or ("needs" in c and st.l(c["needs"]) <= 0):
+			continue
+		r = m["feat_rewards"][str(c["tier"])]
+		out += PLAYER["feats_done"] * (r.get("money", 0) + r.get("count", 0) * eco.base["materials"].get(r.get("ore"), {"value": 0})["value"])
+	return out
+
+
 def snapshot(st):
 	"""Partie du joueur moyen à son arrivée sur un étage, pour la console (floor auto)."""
 	return {"money": max(0, int(st.money)), "pickaxe": st.tier, "upgrades": {k: v for k, v in sorted(st.lv.items()) if v > 0},
@@ -360,8 +383,11 @@ def run(base, solve=False, buys=False, states=None):
 			total += PLAYER["surface"]
 			st.phase, st.top, st.idle = phase, -999, 0.0
 			eco.set_phase(phase)
-		prices[phase] = {}
+		prices[phase], gift = {}, 0.0
 		for f in range(eco.d["floor_min"], eco.d["last_floor"] + 1):
+			bonus = missions_bonus(eco, st, phase, f - 1) if f > eco.d["floor_min"] else 0.0
+			st.money += bonus
+			gift += bonus
 			if states is not None:
 				states.setdefault(str(phase), {})[str(f)] = snapshot(st)
 			boss = eco.spec(f).get("boss")
@@ -382,7 +408,7 @@ def run(base, solve=False, buys=False, states=None):
 				print("         bloqués faute de minerai : " + ", ".join(sorted("%s (%s)" % b for b in blocked)))
 		if states is not None:
 			states[str(phase)]["0"] = snapshot(st)
-		print("Phase %d : %.0f min au total" % (phase, total / 60))
+		print("Phase %d : %.0f min au total (missions : %s versés)" % (phase, total / 60, "{:,}".format(int(gift)).replace(",", " ")))
 	print("Niveaux finaux : " + ", ".join("%s %d" % (k, v) for k, v in sorted(st.lv.items())) + ", pioche %d" % st.tier)
 	return prices
 

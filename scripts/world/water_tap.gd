@@ -32,7 +32,7 @@ func _part(size: Vector3, pos: Vector3, mat: Material) -> void:
 
 ## E : boire (la soif viendra plus tard).
 func interact() -> void:
-	pass
+	GameState.journal.record("prop", "tap")
 
 
 func hint() -> String:

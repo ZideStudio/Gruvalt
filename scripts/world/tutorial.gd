@@ -34,9 +34,7 @@ func _init(world: MineFloor) -> void:
 
 func _ready() -> void:
 	GameState.happened.connect(_on_happened)
-	for c in w.level.get_children():  # enfants directs : pas les postes des salles voisines
-		if c is Terminal:
-			terminal = c
+	terminal = w.terminal
 	if GameState.intro:
 		GameState.tutorial = 0
 		_dark()
@@ -109,13 +107,13 @@ func _begin() -> void:
 	if _held:
 		return
 	if step() == "END":  # le mot de la fin reste encore son temps, mais le tutoriel est fini : musique, événements
-		w.hud.info.push(TutorialSteps.card(self, step()))
+		w.hud.info.push(TutorialSteps.card(w, step()))
 		GameState.tutorial = STEPS.size()
 		GameState.save_game()
 		InfoTips.crouch_later(w)
 		queue_free()
 		return
-	card = TutorialSteps.card(self, step())
+	card = TutorialSteps.card(w, step())
 	card.on_end = _ended
 	w.hud.info.push(card)
 	var s := step()

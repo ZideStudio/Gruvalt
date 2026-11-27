@@ -134,7 +134,8 @@ static func _mine(b: Board, area: Control) -> void:
 	b.money_label = _outline(UiKit.title(money, UiKit.money(GameState.money), 40))
 	UiKit.icon(money, "bill", 36)
 	_stock(b, box, "crate", BoardStatus._counts(GameState.storage), "")
-	_stock(b, box, "vacuum", BoardStatus._counts(GameState.inventory), "%d/%d" % [GameState.bag_count(), GameState.bag_capacity()])
+	if BoardStatus.show_bag():
+		_stock(b, box, "vacuum", BoardStatus._counts(GameState.inventory), "%d/%d" % [GameState.bag_count(), GameState.bag_capacity()])
 
 
 static func _stock(b: Board, parent: Control, icon: String, items: Dictionary, note: String) -> void:

@@ -35,7 +35,8 @@ static func _vspace(parent: Control) -> void:
 	parent.add_child(c)
 
 
-## Les deux blocs du bas, reconstruits quand l'inventaire ou le stockage change.
+## Les deux blocs du bas, reconstruits quand l'inventaire ou le stockage change ; le nôtre sans inventaire tant que
+## ni le seau ni l'aspistolet ne sont débloqués (show_bag).
 static func refresh(b: Board) -> void:
 	if not is_instance_valid(b.stocks):
 		return
@@ -43,8 +44,14 @@ static func refresh(b: Board) -> void:
 		c.free()
 	var mine := b.rival.is_empty()
 	_panel(b, "crate", b.tr("STORAGE"), _counts(GameState.storage) if mine else b.rival.get("storage", {}))
+	if mine and not show_bag():
+		return
 	var fill := "%d/%d" % [GameState.bag_count(), GameState.bag_capacity()] if mine else ""
 	_panel(b, "vacuum", b.tr("INVENTORY"), _counts(GameState.inventory) if mine else b.rival.get("bag", {}), fill)
+
+
+static func show_bag() -> bool:
+	return GameState.bucket_unlocked() or GameState.vacuum_unlocked()
 
 
 static func _counts(d: Dictionary) -> Dictionary:

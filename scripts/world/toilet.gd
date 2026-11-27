@@ -60,6 +60,7 @@ func _part(size: Vector3, pos: Vector3, mat: Material) -> void:
 ## E : relève ou rabat la lunette.
 func interact() -> void:
 	is_open = not is_open
+	GameState.journal.record("prop", "toilet")
 	create_tween().tween_property(lid, "rotation:x", -1.45 if is_open else 0.0, 0.35).set_trans(Tween.TRANS_QUAD)
 
 

@@ -11,21 +11,38 @@ const LOST := 15.0
 const PHASE := 15.0
 
 
+const IDS := ["group", "boss_won", "boss_lost", "phase_2", "crouch"]  # dans l'ordre de l'onglet Tutoriels du terminal
+
+
+## Carte de l'astuce id (aussi relue au terminal, TerminalGuide).
+static func card(w: MineFloor, id: String) -> Dictionary:
+	match id:
+		"group":
+			return InfoPanel.card(w.tr("TIP_GROUP"), w.tr("TIP_GROUP_TEXT") % Settings.key_label("chat"), InfoArt.new("group"), GROUP, true)
+		"boss_won":
+			return InfoPanel.card(w.tr("TIP_BOSS_WON"), w.tr("TIP_BOSS_WON_TEXT"), board(w), WON, true)
+		"boss_lost":
+			return InfoPanel.card(w.tr("TIP_BOSS_LOST"), w.tr("TIP_BOSS_LOST_TEXT"), board(w), LOST, true)
+		"phase_2":
+			return InfoPanel.card(w.tr("TIP_PHASE_2"), w.tr("TIP_PHASE_2_TEXT"), InfoShot.green(w), PHASE, true)
+	return InfoPanel.card(w.tr("TIP_CROUCH"), w.tr("TIP_CROUCH_TEXT") % Settings.key_label("crouch"), InfoArt.icon("crouch"), CROUCH, true)
+
+
 static func group(w: MineFloor) -> Dictionary:
-	return InfoPanel.card(w.tr("TIP_GROUP"), w.tr("TIP_GROUP_TEXT") % Settings.key_label("chat"), InfoArt.new("group"), GROUP, true)
+	return card(w, "group")
 
 
 static func boss_won(w: MineFloor) -> void:
-	w.hud.info.tip("boss_won", func(): return InfoPanel.card(w.tr("TIP_BOSS_WON"), w.tr("TIP_BOSS_WON_TEXT"), board(w), WON, true))
+	w.hud.info.tip("boss_won", func(): return card(w, "boss_won"))
 
 
 static func boss_lost(w: MineFloor) -> void:
-	w.hud.info.tip("boss_lost", func(): return InfoPanel.card(w.tr("TIP_BOSS_LOST"), w.tr("TIP_BOSS_LOST_TEXT"), board(w), LOST, true))
+	w.hud.info.tip("boss_lost", func(): return card(w, "boss_lost"))
 
 
 static func phase(w: MineFloor) -> void:
 	if GameState.phase == 2:
-		w.hud.info.tip("phase_2", func(): return InfoPanel.card(w.tr("TIP_PHASE_2"), w.tr("TIP_PHASE_2_TEXT"), InfoShot.green(w), PHASE, true))
+		w.hud.info.tip("phase_2", func(): return card(w, "phase_2"))
 
 
 ## Tutoriel fini : l'astuce de l'accroupi attend CROUCH_AFTER s de jeu (minuteur de la racine : il survit aux
@@ -40,8 +57,7 @@ static func crouch_later(w: MineFloor) -> void:
 	t.wait_time = CROUCH_AFTER
 	t.timeout.connect(func():
 		t.queue_free()
-		w.hud.info.tip("crouch", func(): return InfoPanel.card(w.tr("TIP_CROUCH"),
-			w.tr("TIP_CROUCH_TEXT") % Settings.key_label("crouch"), InfoArt.icon("crouch"), CROUCH, true)))
+		w.hud.info.tip("crouch", func(): return card(w, "crouch")))
 	w.add_child(t)
 
 

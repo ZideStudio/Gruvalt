@@ -8,6 +8,8 @@ extends Control
 ## si elle le permet), la ligne se remplit en vert, puis la carte s'efface.
 ## Une carte minutée qui arrive pendant un objectif passe devant lui : il revient ensuite. tip : une carte d'astuce,
 ## montrée une seule fois par joueur (paramètre « tips »). Le temps ne s'écoule pas menu ouvert.
+## Devant un écran (Hud.screen_view), en bas à droite, loin des onglets et des achats ; sous la souris (libre),
+## presque effacée : on voit et on clique ce qu'elle couvre (elle ne prend jamais la souris).
 
 const WIDTH := 200.0
 const IMAGE := Vector2(184, 92)
@@ -29,6 +31,8 @@ const HOLD := 0.45  # ligne verte pleine, avant l'effacement (s)
 const OUT := 0.35  # effacement (s)
 const SHIFT := 12.0  # glissement à l'apparition et à l'effacement (px)
 const WARN := 2.5  # durée d'un avertissement (s)
+const HOVER_ALPHA := 0.15  # souris dessus
+const FADE := 8.0  # vitesse du passage d'une opacité à l'autre (/s)
 
 var world: MineFloor
 var current := {}
@@ -240,8 +244,13 @@ func _process(delta: float) -> void:
 	_column.offset_left = -WIDTH - MARGIN + _shift
 	_column.offset_right = -MARGIN + _shift
 	_column.offset_top = MARGIN
+	_column.offset_bottom = -MARGIN
+	var hud := get_parent() as Hud
+	_column.alignment = BoxContainer.ALIGNMENT_END if hud and hud.screen_view else BoxContainer.ALIGNMENT_BEGIN
 	if current.is_empty():
 		return
+	var hover := Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and _box.get_global_rect().has_point(get_global_mouse_position())
+	_column.modulate.a = move_toward(_column.modulate.a, HOVER_ALPHA if hover else 1.0, delta * FADE)
 	var running: bool = world == null or not world.menu.is_open
 	if running and (_state == "linger" or (_state == "show" and _span > 0.0)):
 		_left -= delta

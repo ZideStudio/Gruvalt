@@ -152,9 +152,11 @@ func scoop(c: Object, press := false) -> void:
 			p.world.sfx.at("full", global_position, -6.0)
 		return
 	var pos := first.global_position
-	for f in p.world.fragments_near(pos, RADIUS).slice(0, room):
+	var got := p.world.fragments_near(pos, RADIUS).slice(0, room)
+	for f in got:
 		GameState.scoop(f.mat, f.value)
 		f.deactivate()
+	GameState.journal.record("scoop", "", got.size())
 	p.world.sfx.at("pick", pos, -6.0, 0.12)
 	if full():  # rempli par ce coup-ci, comme le « zap » de l'aspirateur
 		p.world.sfx.at("full", global_position, -6.0)

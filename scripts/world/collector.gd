@@ -249,6 +249,11 @@ func _on_body_entered(body: Node3D) -> void:
 	f.active = false
 	GameState.money += f.value
 	GameState.happened.emit("sell")
+	GameState.journal.record("sell", f.mat)
+	GameState.journal.record("earn", "", f.value)
+	GameState.journal.count_sale(GameState.phase, GameState.floor_num, f.value)
+	if f.gravity_scale < 1.0 and world.player.global_position.distance_to(global_position) >= float(Missions.cfg().trick_range):
+		GameState.journal.record("trick")  # expulsée à l'aspistolet (encore en vol plané), de loin
 	world.sfx.at("whoosh", f.global_position, -14.0, 0.1)
 	world.dust(f.global_position, Economy.color(f.mat))
 	f.call_deferred("deactivate")

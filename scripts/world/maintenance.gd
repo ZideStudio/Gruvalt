@@ -1,8 +1,8 @@
-class_name Delivery
+class_name Maintenance
 extends RefCounted
-## Compartiment d'acheminement au-dessus du plafond d'un étage (visible depuis la cabine, très peu éclairé) : un
+## Étage de maintenance au-dessus du plafond d'un étage (visible depuis la cabine, très peu éclairé) : un
 ## tapis roulant par rangée de la grille arrive de la droite depuis un tunnel sans fin, file de blocs retenue par une
-## barrière. Au-dessus d'un boss, le compartiment est BOSS_SCALE fois plus haut (Shaft.roof) et un seul tapis,
+## barrière. Au-dessus d'un boss, l'étage de maintenance est BOSS_SCALE fois plus haut (Shaft.roof) et un seul tapis,
 ## BOSS_SCALE fois plus large et vide, a livré le boss : la salle paraît vide.
 
 const BOSS_SCALE := 2.0

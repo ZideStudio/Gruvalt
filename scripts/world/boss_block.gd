@@ -126,6 +126,7 @@ func loot(count: int, f: int) -> void:
 	var center := global_position + Vector3.UP * size / 2.0
 	for k in count:
 		var m := Economy.roll_material(f, w.rng)
+		GameState.journal.find("ore:" + m)
 		var dir := Vector3(randf_range(-1, 1), randf_range(0.2, 1.0), randf_range(-1, 1)).normalized()
 		w.spawn_fragment(m, Economy.fragment_value(m, f), center + dir * size * 0.3,
 			dir * randf_range(LOOT_SPEED.x, LOOT_SPEED.y))

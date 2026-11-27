@@ -47,7 +47,9 @@ static func add(t: Terminal, key: String, title: String, lvl: int, top: int, fx:
 				fresh = p
 	if not fx.is_empty():
 		row.set_meta("fx", UiKit.rich(row, fx, Terminal.ICON))
-	row.set_meta("price", t.button(price, fn, can, row) if fn.is_valid() else _max_badge(t, row, locked))
+	row.set_meta("price", TerminalKit.button(t, price, fn, can, row) if fn.is_valid() else _max_badge(t, row, locked))
+	if t.news.fresh("cap:" + key):  # plafond tout juste relevé
+		NotifDot.on(pic)
 	if key == t.flash:
 		_light(row, fresh)
 

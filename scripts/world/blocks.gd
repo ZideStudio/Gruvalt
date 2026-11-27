@@ -177,6 +177,7 @@ func _break(i: int, s: int, body: Node3D, loot: Array) -> void:
 	views[i][s] = null
 	for n in loot:
 		var m: String = n[0]
+		GameState.journal.find("ore:" + m)
 		var pos := body.to_global(n[1])
 		var vel := (pos - body.global_position).normalized() * 2.0 + Vector3.UP * 2.0
 		w.spawn_fragment(m, Economy.fragment_value(m, spec), pos, vel)
@@ -185,6 +186,8 @@ func _break(i: int, s: int, body: Node3D, loot: Array) -> void:
 	body.free()
 	wake(i)
 	GameState.happened.emit("break")
+	GameState.journal.count_block(GameState.phase, GameState.floor_num)
+	GameState.journal.record("break", loot[0][0] if not loot.is_empty() else "")
 	w.player.shake(0.2)
 	if field.settle(i, s):
 		for k in range(s, views[i].size() - 1):
@@ -260,6 +263,7 @@ func _on_cell_emptied(i: int) -> void:
 		w._after(GameState.value("extractor"), _refill_cell.bind(i))
 	if field.empty_cells().size() == field.cells.size() and not refill_pending:
 		refill_pending = true
+		GameState.journal.record("clear")
 		var delay: float = Economy.data.slab_delay
 		shadow.create_tween().tween_property(shadow.material_override, "albedo_color:a", 0.7, delay)
 		w._after(delay, _drop_slab)

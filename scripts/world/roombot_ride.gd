@@ -45,6 +45,7 @@ func _find() -> Roombot:
 ## Le robot porteur a bougé de moved : le joueur aussi.
 func carry(moved: Vector3) -> void:
 	fleet.w.player.global_position += moved
+	GameState.journal.record("ride", "", fleet.w.get_physics_process_delta_time())
 
 
 ## Robot b au contact du joueur, qui s'en approche (ou l'inverse) : le joueur monte dessus.

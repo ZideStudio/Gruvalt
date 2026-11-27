@@ -1,6 +1,6 @@
 class_name MineFloor
 extends Node3D
-## Racine du jeu : construit les étages depuis les données (salle, compartiment d'acheminement, stations,
+## Racine du jeu : construit les étages depuis les données (salle, étage de maintenance, stations,
 ## grille), gère les coups, les fragments et la chute des dalles. Les étages sont empilés dans la gaine (Shaft),
 ## mur de la gaine en z = 0 ; seuls l'étage courant (`level`) et, pendant une montée, celui qu'on quitte existent.
 ## Un étage de boss n'a pas de grille : un extracteur géant, et l'événement du boss (BossEvent) tant qu'il vit.
@@ -8,8 +8,8 @@ extends Node3D
 const CELL := 1.0
 const ROOM_SCALE := 3.0  # salles trois fois plus grandes au sol
 const HEIGHT := 10.0  # hauteur sous plafond
-const ROOF := HEIGHT + 3.5  # haut du compartiment d'acheminement, au-dessus du plafond (plus haut sur un boss : Shaft.roof)
-## Calque visuel du compartiment d'acheminement, noir : seule sa lampe l'éclaire. Les lampes de la salle ont le
+const ROOF := HEIGHT + 3.5  # haut de l'étage de maintenance, au-dessus du plafond (plus haut sur un boss : Shaft.roof)
+## Calque visuel de l'étage de maintenance, noir : seule sa lampe l'éclaire. Les lampes de la salle ont le
 ## masque ROOM_LIGHTS, ses matériaux ignorent la lumière ambiante (paramètre dark).
 const DARK := 2
 const ROOM_LIGHTS := 0xFFFFF & ~DARK
@@ -30,12 +30,14 @@ var menu := PauseMenu.new()  # menu d'Échap, ouvert au lancement (partie en pau
 var pool: Array[Fragment] = []
 var rng := RandomNumberGenerator.new()
 var _old_level: Node3D
-var lamps := []  # lampes du compartiment, qui grésillent
+var lamps := []  # lampes de l'étage de maintenance, qui grésillent
 var _flicker := 0.0
 var collector: Collector
 var extractor: Extractor
 var board: Board  # grand écran de la salle (pas des voisines)
 var storage: StorageCollector  # collecteur de stockage de la salle, hors service pendant un boss
+var terminal: Terminal  # terminal de la salle (pas des voisines)
+var dispenser: Dispenser  # zone de livraison de la borne : pépites des missions
 var roombots: Roombots  # robots ramasseurs de la salle (pas au 0 ; éteints pendant un boss)
 var outdoors: Surface  # le 0, quand c'est l'étage construit
 var call_button: StaticBody3D  # bouton d'appel de la porte palière, éteint quand l'ascenseur est hors tension
@@ -113,8 +115,10 @@ func _physics_process(_delta: float) -> void:
 			f.deactivate()
 
 
-## Lampe orange du compartiment, en panne : presque éteinte, elle clignote sans cesse, par salves irrégulières.
+## Lampe orange de l'étage de maintenance, en panne : presque éteinte, elle clignote sans cesse, par salves irrégulières.
 func _process(delta: float) -> void:
+	if not is_instance_valid(outdoors):  # temps passé à l'étage (Registre)
+		GameState.journal.spend(GameState.phase, GameState.floor_num, delta)
 	_flicker -= delta
 	if _flicker > 0.0:
 		return
@@ -126,12 +130,12 @@ func _process(delta: float) -> void:
 		l.light_energy = l.get_meta("base") * flicker
 
 
-## Aplat de couleur dans les deux modes (voir Look) ; dark : sans lumière ambiante (compartiment).
+## Aplat de couleur dans les deux modes (voir Look) ; dark : sans lumière ambiante (étage de maintenance).
 func material(c: Color, glow := false, dark := false) -> StandardMaterial3D:
 	return look.material(c, glow, dark)
 
 
-## Surface texturée (voir Look et ArtStyle.SURFACES) ; dark : sans lumière ambiante (compartiment).
+## Surface texturée (voir Look et ArtStyle.SURFACES) ; dark : sans lumière ambiante (étage de maintenance).
 func surface(kind: String, c: Color, vertex := false, dark := false) -> ShaderMaterial:
 	return look.surface(kind, c, vertex, dark)
 
@@ -207,7 +211,7 @@ func build_level(f: int, keep := false) -> void:
 	level.position = Vector3(0, Shaft.floor_y(f), r)
 	add_child(level)
 	RoomBuilder.room(self, f, n, r, true)
-	Delivery.build(self, f, n, r)
+	Maintenance.build(self, f, n, r)
 	extractor = Extractor.new()
 	level.add_child(extractor)
 	extractor.setup(self, Extractor.reach(f, n, r), boss)
@@ -245,6 +249,7 @@ func build_level(f: int, keep := false) -> void:
 		blocks.drop(blocks.field.empty_cells())
 	if not keep:
 		_after(4.0, func(): SaveShot.take(self))  # vignette de la sauvegarde, une fois les blocs tombés
+		Missions.arrive()
 
 
 ## Départ de l'ascenseur : l'étage courant se fige, l'étage d'arrivée est construit.
@@ -254,7 +259,7 @@ func prepare_floor(f: int) -> void:
 	build_level(f, true)
 
 
-## Étage traversé sans arrêt : seulement sa coque (salle vide, mur de la gaine, porte palière, compartiment),
+## Étage traversé sans arrêt : seulement sa coque (salle vide, mur de la gaine, porte palière, étage de maintenance),
 ## pour ce qu'on voit depuis la cabine. Rien n'y est chargé ; l'ascenseur la libère une fois passé.
 func build_shell(f: int) -> Node3D:
 	var keep := [level, outer_doors, call_button, rig]  # le constructeur de salle les remplace
@@ -265,7 +270,7 @@ func build_shell(f: int) -> Node3D:
 	add_child(level)
 	rig = {}  # les lumières de la coque ne remplacent pas celles de l'étage
 	RoomBuilder.room(self, f, n, r)
-	Delivery.build(self, f, n, r)
+	Maintenance.build(self, f, n, r)
 	var shell := level
 	level = keep[0]
 	outer_doors = keep[1]
@@ -291,6 +296,7 @@ func finish_ride() -> void:
 		GameState.objective_seen = false
 	if GameState.tutorial < Tutorial.STEPS.size():  # monté en plein tutoriel : il suit le joueur
 		level.add_child(Tutorial.new(self))
+	Missions.arrive()
 	GameState.save_game()
 
 
@@ -306,18 +312,22 @@ func _after(sec: float, fn: Callable) -> void:
 
 
 func spawn_fragment(m: String, value: float, pos: Vector3, vel: Vector3) -> Fragment:
+	var cap := Economy.fragment_cap()
 	var f: Fragment = null
+	var live := 0
 	for p in pool:
-		if not p.active:
+		if p.active:
+			live += 1
+		elif f == null:
 			f = p
-			break
-	if f == null:
-		if pool.size() < int(Economy.data.fragment_cap):
+	if f == null or live >= cap:  # graphismes baissés : des pépites inactives en trop restent au pool, inutilisées
+		f = null
+		if pool.size() < cap:
 			f = Fragment.new()
 			add_child(f)
 		else:  # monde plein : la plus ancienne (hors des mains) part en poussière
 			for p in pool:
-				if not p in player.held:
+				if p.active and not p in player.held:
 					f = p
 					break
 			dust(f.global_position, Economy.color(f.mat))
@@ -340,6 +350,19 @@ func fragments_near(pos: Vector3, radius: float) -> Array:
 
 
 ## Poussière à une position globale.
+## Plafond abaissé (graphismes) : les pépites en trop, les plus anciennes d'abord, partent en poussière.
+func trim_fragments() -> void:
+	var live := pool.filter(func(p: Fragment) -> bool: return p.active).size()
+	var cap := Economy.fragment_cap()
+	for p in pool:
+		if live <= cap:
+			return
+		if p.active and not p in player.held:
+			dust(p.global_position, Economy.color(p.mat))
+			p.deactivate()
+			live -= 1
+
+
 func dust(pos: Vector3, c: Color) -> void:
 	var p := CPUParticles3D.new()
 	p.mesh = cube(0.05)

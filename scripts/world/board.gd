@@ -51,6 +51,7 @@ var counting := false  # l'argent affiché est animé (récompense de boss) : on
 var reward_box: Control  # gain ou perte affiché à côté de l'argent (BoardStatus.reward), le temps de son animation
 var _stale := false  # accueil à refaire (groupe) quand le gain affiché aura disparu
 var spectate: SpectateView  # caméra du joueur que l'on regarde (en groupe)
+var missions_box: Control  # missions épinglées, en haut à droite de l'accueil (BoardMissions)
 
 
 ## Taille de l'écran pour un mur de demi-largeur r : toute la hauteur utile, presque toute la largeur (4:1 au
@@ -81,6 +82,7 @@ func setup(w: MineFloor, size_m: Vector2) -> void:
 		return
 	GameState.money_changed.connect(_on_money)
 	GameState.items_changed.connect(_on_items)
+	GameState.journal.changed.connect(_on_journal)
 	add_to_group("far_screens")
 	for sig in [Net.members_changed, Net.group_changed, w.feed.watchers_changed]:
 		sig.connect(_net_refresh)
@@ -126,6 +128,10 @@ func _process(_delta: float) -> void:
 func _on_money() -> void:
 	if page == "status" and not counting and is_instance_valid(money_label):
 		money_label.text = UiKit.money(GameState.money)
+
+
+func _on_journal() -> void:
+	BoardMissions.refresh(self)
 
 
 func _on_items() -> void:
@@ -256,6 +262,7 @@ func _show(p: String) -> void:
 		BoardStatus.build(self, margin)
 		if _group():
 			BoardGroup.overlay(self)  # accueil habituel, plus la liste des joueurs en bas à droite
+	BoardMissions.build(self, _watching())
 
 
 ## Fond : presque noir, un soupçon de bleu acier au centre qui se perd vers les bords (l'écran n'est pas embrumé).
