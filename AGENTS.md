@@ -252,8 +252,9 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant. Réseau touché (`scr
   LED à la couleur de son fond (`RoomEvent.screen`). Gagné : `reward_share` du prix du prochain étage à débloquer, en
   compte rond (`Economy.round_down`) ; perdu : il reste `lose_keep` de l'argent ; animés sur l'accueil. Jingle de fin, puis 5 s de silence avant la musique
   habituelle (`Music.hush`).
-  Épreuves : répéter des suites de mouvements (`MovesEvent`, `Player.moved` ; 3, 5 ou 10 suites ; icônes `Icon` "jump", "crouch"), se placer sur sa couleur au sol (`ColorsEvent`, carrés de
-  2 × 2 dalles ; 3, 4 ou 5 manches enchaînées, musique reprise au début si elle finirait pendant une manche : `Music.replay`), remplir l'ascenseur (`FillEvent` : pépites du joueur vidées, `RoomEvent.wipe`, dalle d'au plus `blocks` blocs, gagné dès 90 % déposés ; plafond orange à moitié, porte vitrée seule, `CabinPurge`),
+  Chaque épreuve part d'une salle nette : grille et pépites du sol en poussière (`RoomEvent.sweep`), le joueur garde les siennes.
+  Épreuves : répéter des suites de mouvements (`MovesEvent`, `Player.moved` ; 3, 5 ou 10 suites ; icônes `Icon` "jump", "crouch", légendées ; jamais accroupi : carte de l'accroupi, non passable), se placer sur sa couleur au sol (`ColorsEvent`, carrés de
+  2 × 2 dalles ; 3, 4 ou 5 manches enchaînées, musique reprise au début si elle finirait pendant une manche : `Music.replay`), remplir l'ascenseur (`FillEvent` : pépites du joueur vidées, `RoomEvent.wipe`, dalle d'au plus `blocks` blocs, gagné dès 90 % déposés, joueur chassé avant que la vitre ne se ferme, rien aspiré au travers : `Elevator.glass_shut` ; plafond orange à moitié, porte vitrée seule, `CabinPurge`),
   plaque de pression (`PressureEvent` : salle noire, touches de déplacement mélangées au hasard `Player.inverted`, plaque dorée sous un faisceau
   `ArtShaders.BEAM`, loin du joueur ; temps `react` + distance / `pace`), toucher les cibles (`TargetsEvent` : pépites vidées et
   dalle larguée comme pour remplir ; `WallTarget` sur les trois murs sans grand écran, rétroéclairées en rouge, vertes une fois

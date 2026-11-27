@@ -187,6 +187,20 @@ func _player_inside() -> bool:
 	return absf(p.x) < HALF.x - 0.05 and absf(p.z - CABIN_Z) < HALF.z - 0.05 and absf(p.y - cabin.position.y) < 2.0
 
 
+## Porte vitrée fermée, même en partie (FillEvent la ferme seule).
+func glass_shut() -> bool:
+	if glass.is_empty():
+		return false
+	var g: Node3D = glass[0]
+	return absf(g.position.x - float(g.get_meta("open_x"))) > 0.05
+
+
+## Point dans la cabine, en deçà de sa porte vitrée.
+func in_cabin(p: Vector3) -> bool:
+	var q := cabin.to_local(p)
+	return absf(q.x) < HALF.x and q.z < HALF.z - ElevatorCabin.WALL / 2 and q.y > -0.2 and q.y < HALF.y
+
+
 ## Joueur dans la cabine ou sur le seuil.
 func _player_near() -> bool:
 	var p := world.player.global_position

@@ -59,11 +59,12 @@ static func paint(b: Board) -> void:
 	UiKit.backed(b.alert_label, b.alert_label.get_theme_font_size("font_size"), b.alert.fg.darkened(0.45), b.alert.fg.darkened(0.85))
 
 
-## Mots colorés un à un ([texte, couleur], ou [icône, couleur, true] : une Icon de ce nom), sur une ligne (jusqu'à 5)
-## ou deux ; reconstruits seulement s'ils changent.
+## Mots colorés un à un ([texte, couleur], ou [icône, couleur, true, légende] : une Icon de ce nom, sa légende
+## facultative dessous), sur une ligne (jusqu'à 5) ou deux ; reconstruits seulement s'ils changent.
 static func _words(b: Board, words: Array, room: Vector2) -> void:
 	var plain := PackedStringArray(words.map(func(wd): return wd[0]))
 	var icons: bool = not words.is_empty() and words[0].size() > 2
+	var notes: bool = icons and words[0].size() > 3
 	var rows := 1 if plain.size() <= 5 else 2
 	var per := ceili(plain.size() / float(rows))
 	var key := " ".join(plain)
@@ -75,8 +76,8 @@ static func _words(b: Board, words: Array, room: Vector2) -> void:
 		for r in rows:
 			lines.append(" ".join(plain.slice(r * per, (r + 1) * per)))
 		var px := fit("\n".join(lines), room)
-		if icons:  # des carrés : autant qu'il en tient par ligne, espaces compris
-			px = mini(floori(room.x / (per * 1.3)), floori(room.y / (rows * 1.05)))
+		if icons:  # des carrés : autant qu'il en tient par ligne, espaces compris (et la légende sous chacun)
+			px = mini(floori(room.x / (per * 1.3)), floori(room.y / (rows * (1.4 if notes else 1.05))))
 		b.alert_words.set_meta("size", px)
 		for r in rows:
 			var row := HBoxContainer.new()
@@ -85,9 +86,18 @@ static func _words(b: Board, words: Array, room: Vector2) -> void:
 			b.alert_words.add_child(row)
 			for k in range(r * per, mini((r + 1) * per, plain.size())):
 				if icons:
+					var cell := VBoxContainer.new()
+					cell.add_theme_constant_override("separation", 0)
+					row.add_child(cell)
 					var ic := Icon.new(plain[k])
 					ic.custom_minimum_size = Vector2.ONE * px
-					row.add_child(ic)
+					cell.add_child(ic)
+					if notes:
+						var note := Label.new()
+						note.text = words[k][3]
+						note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+						note.add_theme_font_size_override("font_size", UiKit.size(roundi(px * 0.2)))
+						cell.add_child(note)
 					continue
 				var l := Label.new()
 				l.text = plain[k]
@@ -100,10 +110,15 @@ static func _words(b: Board, words: Array, room: Vector2) -> void:
 		for l in row.get_children():
 			var c: Color = words[at][1]
 			at += 1
-			if l is Icon:
-				if l.color != c:
-					l.color = c
-					l.queue_redraw()
+			if l is VBoxContainer:  # icône, et sa légende
+				var ic: Icon = l.get_child(0)
+				if ic.color != c:
+					ic.color = c
+					ic.queue_redraw()
+				if l.get_child_count() > 1:
+					var note: Label = l.get_child(1)
+					note.add_theme_color_override("font_color", c)
+					UiKit.backed(note, note.get_theme_font_size("font_size"), c.darkened(0.45), c.darkened(0.85))
 				continue
 			l.add_theme_color_override("font_color", c)
 			UiKit.backed(l, size, c.darkened(0.45), c.darkened(0.85))

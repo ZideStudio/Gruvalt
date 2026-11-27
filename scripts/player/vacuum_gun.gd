@@ -123,8 +123,15 @@ func suck() -> void:
 	var pull := GameState.value("suction")
 	var room := GameState.bag_capacity() - GameState.bag_count()
 	var cone := []  # [distance, pépite]
+	var lift := p.world.elevator
+	var shut := lift.glass_shut()  # rien n'est aspiré au travers de la porte vitrée fermée
+	var inside := lift.in_cabin(p.cam.global_position)
 	for f in p.world.pool:
 		if not f.active or f in p.held:
+			continue
+		if shut and lift.in_cabin(f.global_position) != inside:
+			if Engine.get_physics_frames() - f.claimed < 3:  # lancée juste avant la fermeture : elle ne passe pas
+				f.linear_velocity = Vector3.ZERO
 			continue
 		var to := tip - f.global_position
 		var d := to.length()

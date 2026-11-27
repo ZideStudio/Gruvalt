@@ -3,14 +3,16 @@ extends RoomEvent
 ## « Remplissez l'ascenseur » : les pépites au sol et celles du joueur (mains, seau, inventaire) partent en poussière,
 ## et une dalle retombe de l'extracteur, d'au plus events.fill : blocks blocs ; portes de l'ascenseur ouvertes (hors tension), plafond rallumé à
 ## moitié en orange, il faut en déposer une part (events.fill : share) dans la cabine avant la fin du décompte (time).
-## Part atteinte : la porte vitrée se ferme aussitôt en chassant le joueur, la cabine avale les pépites (CabinPurge),
-## la porte se rouvre et c'est gagné.
+## Part atteinte : le joueur est chassé de la cabine, la porte vitrée ne se ferme qu'une fois qu'il en est sorti (elle
+## le bloquerait dedans), la cabine avale les pépites (CabinPurge), la porte se rouvre et c'est gagné.
 
 const DOOR := 0.6  # fermeture, et réouverture, de la porte vitrée (s)
 const CEILING := 0.5  # intensité des bandeaux du plafond, en orange, pendant l'épreuve
 const CABIN_GLOW := 0.35  # lampe de la cabine, hors tension : assez pour voir dedans
+const SILL := 0.62  # le joueur est chassé jusque-là (z du monde), au-delà du seuil de la cabine
+const OUT_MAX := 1.2  # encore dedans passé ce temps (il lutte contre la poussée) : sorti d'un coup (s)
 
-enum Stage { FILL, SHUT, PURGE, OPEN }
+enum Stage { FILL, OUT, SHUT, PURGE, OPEN }
 
 var total := 0  # pépites de la dalle
 var need := 0
@@ -43,10 +45,15 @@ func play(delta: float) -> void:
 			var sub := tr("EVENT_NAME_FILL") + "  ·  " + clock(left)
 			screen("%d / %d" % [mini(n, need), need], SCREEN_GREEN if n >= need else SCREEN_ORANGE, WHITE, false, sub)
 			if n >= need:
-				_go(Stage.SHUT)
-				_glass(false)
+				_go(Stage.OUT)
 			elif left <= 0.0:
 				end(false)
+		Stage.OUT:
+			if not w.elevator._player_near():
+				_go(Stage.SHUT)
+				_glass(false)
+			elif _t >= OUT_MAX:
+				w.player.global_position.z = SILL
 		Stage.SHUT:
 			if _t >= DOOR + 0.2:
 				_go(Stage.PURGE)
@@ -85,12 +92,12 @@ func _glass(open: bool) -> void:
 	w.sfx.at("doors", e.cabin.global_position + Vector3(0, 1.2, Elevator.HALF.z), -12.0, 0.05)
 
 
-## Pendant que la porte vitrée se ferme, le joueur est chassé de la cabine vers la salle, d'un petit saut (comme sous
-## un largage de blocs : BlockFall).
+## Avant que la porte vitrée ne se ferme, et tant qu'elle se ferme, le joueur est chassé de la cabine vers la salle,
+## d'un petit saut (comme sous un largage de blocs : BlockFall).
 func _physics_process(delta: float) -> void:
-	if stage != Stage.SHUT or not w.elevator._player_near():
+	if not (stage == Stage.OUT or stage == Stage.SHUT) or not w.elevator._player_near():
 		return
 	var p := w.player
-	p.global_position.z += minf(0.62 - p.global_position.z, BlockFall.PUSH * 1.5 * delta)
+	p.global_position.z += minf(SILL - p.global_position.z, BlockFall.PUSH * 1.5 * delta)
 	if p.is_on_floor():
 		p.velocity = Vector3.BACK * BlockFall.PUSH + Vector3.UP * BlockFall.HOP

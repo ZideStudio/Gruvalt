@@ -70,6 +70,8 @@
 	"RIGHT": "Right",
 	"JUMP": "Jump",
 	"CROUCH": "Crouch",
+	"MOVE_JUMP": "Jump",
+	"MOVE_CROUCH": "Crouch",
 	"USE_PICK_UP": "Use / pick up",
 	"KEYS_CONFLICT_NOTE": "Resolve your key conflicts. If you don't fix them, the keys in red will do nothing in game.",
 	"PICKAXE": "Pickaxe",

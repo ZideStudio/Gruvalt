@@ -8,7 +8,8 @@ extends Node3D
 ## le gain ou la perte, comme la récompense d'un boss. Les LED de derrière l'écran prennent toujours la couleur de son
 ## fond. Nœud de l'étage, en coordonnées de l'étage : il disparaît avec lui. Pendant un boss (boss), ni gain ni perte :
 ## il dit seulement s'il est réussi (ended), et le boss garde l'ascenseur hors tension. Les deux collecteurs (vente et
-## stockage) sont coupés le temps de l'événement : ils n'avalent pas les pépites de l'épreuve.
+## stockage) sont coupés le temps de l'événement : ils n'avalent pas les pépites de l'épreuve. Chaque épreuve part
+## d'une salle nette (sweep) : grille et pépites du sol en poussière.
 
 const ORANGE := Color(1.0, 0.48, 0.06)
 const GREEN := Color(0.25, 1.0, 0.4)
@@ -66,17 +67,29 @@ func value(key: String) -> float:
 ## Les pépites du sol et celles du joueur (mains, seau, inventaire) partent en poussière : l'épreuve part de rien
 ## (les pépites viennent de la dalle qu'elle largue).
 func wipe() -> void:
-	var puffs := 0
-	for f in w.pool:
-		if f.active:
-			if puffs < PUFFS:
-				w.dust(f.global_position, Economy.color(f.mat))
-				puffs += 1
-			f.deactivate()
+	_dust(true)
 	w.player.held.clear()
 	GameState.inventory = {}
 	GameState.bucket = {}
 	GameState.items_changed.emit()
+
+
+## Salle nette, au départ de chaque épreuve : la grille et les pépites du sol en poussière, le joueur garde les
+## siennes. La grille revient pleine au largage retenu, après l'épreuve.
+func sweep() -> void:
+	w.blocks.clear()
+	_dust(false)
+
+
+## Pépites en poussière ; held : celles que le joueur tient aussi.
+func _dust(held: bool) -> void:
+	var puffs := 0
+	for f in w.pool:
+		if f.active and (held or not f in w.player.held):
+			if puffs < PUFFS:
+				w.dust(f.global_position, Economy.color(f.mat))
+				puffs += 1
+			f.deactivate()
 
 
 ## L'épreuve commence (après l'alerte).
@@ -127,6 +140,7 @@ func _process(delta: float) -> void:
 			if t >= INTRO:
 				_next(Phase.PLAY)
 				w.music.event = kind
+				sweep()
 				begin()
 		Phase.PLAY:
 			play(delta)
