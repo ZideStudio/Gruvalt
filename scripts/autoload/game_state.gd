@@ -46,6 +46,7 @@ var stone_blocks := 0  # premiers blocs d'une nouvelle partie, toujours de pierr
 var tutorial := 0  # étape du tutoriel en cours (Tutorial.STEPS) ; au-delà de la dernière, il est fini
 var current := 1  # emplacement de sauvegarde en cours
 var pull_storage := false  # puissance d'aspiration du collecteur donnée au collecteur de stockage (switch du terminal)
+var roombots_off := false  # Roombots arrêtés au terminal : rangés, éteints
 var tools: Array = TOOLS.duplicate()  # ordre des outils dans les emplacements (touches tool_1 à tool_3), réglé dans l'inventaire
 var journal := Journal.new()  # notifications vues, trouvailles, missions, chiffres par étage
 var _autosave := Timer.new()
@@ -106,6 +107,7 @@ func reset() -> void:
 	slot = {"used": 0, "until": 0.0}
 	tools = TOOLS.duplicate()
 	pull_storage = false
+	roombots_off = false
 	journal.clear()
 	save_name = Time.get_datetime_string_from_system(false, true).left(16)
 	rivals = Rivals.generate()
@@ -356,7 +358,7 @@ func _remove(d: Dictionary, m: String) -> float:
 
 
 func save_game() -> void:
-	_write_save(save_path(current), {"name": save_name, "phase": phase, "comeback": comeback, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "stone": stone_blocks, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot, "tools": tools, "pull_storage": pull_storage, "journal": journal.to_dict()})
+	_write_save(save_path(current), {"name": save_name, "phase": phase, "comeback": comeback, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "stone": stone_blocks, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot, "tools": tools, "pull_storage": pull_storage, "roombots_off": roombots_off, "journal": journal.to_dict()})
 
 
 ## Charge l'emplacement en cours ; vide ou illisible, une nouvelle partie y commence.
@@ -400,6 +402,7 @@ func load_game() -> void:
 	kicked = int(d.get("kicked", 0))
 	slot = d.get("slot", slot)
 	pull_storage = d.get("pull_storage", false)
+	roombots_off = d.get("roombots_off", false)
 	tools = d.get("tools", []).filter(func(t): return t in TOOLS)
 	if tools.size() != TOOLS.size():
 		tools = TOOLS.duplicate()

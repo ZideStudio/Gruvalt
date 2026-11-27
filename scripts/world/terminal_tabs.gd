@@ -58,12 +58,15 @@ static func build(t: Terminal, id: String) -> void:
 			upgrade(t, "roombot_size")
 			upgrade(t, "roombot_speed")
 			upgrade(t, "roombot_brain")
+			_switch(t, "ROOMBOT_POWER", ["ON", "OFF"], func() -> int: return int(GameState.roombots_off),
+				func(k: int) -> void: GameState.roombots_off = k == 1)
 		"collector":
 			TerminalKit.title(t, t.tr("COLLECTOR"))
 			upgrade(t, "collector_size")
 			upgrade(t, "collector_power")
-			if GameState.level("collector_power") > 0:
-				_pull_switch(t)
+			if GameState.level("collector_power") > 0:  # qui a la puissance d'aspiration : vente ou stockage
+				_switch(t, "PULL_TARGET", ["PULL_SALE", "STORAGE"], func() -> int: return int(GameState.pull_storage),
+					func(k: int) -> void: GameState.pull_storage = k == 1)
 		"extractor":
 			TerminalKit.title(t, t.tr("EXTRACTOR").to_upper())
 			TerminalKit.state(t, t.tr("EXTRACTOR_SLAB") % Economy.data.slab_delay)
@@ -120,23 +123,23 @@ static func _backpack(t: Terminal) -> void:
 	upgrade(t, "backpack_size")
 
 
-## Switch : qui a la puissance d'aspiration, le collecteur de vente ou celui de stockage (toujours l'un des deux).
-static func _pull_switch(t: Terminal) -> void:
-	TerminalKit.line(t, t.tr("PULL_TARGET"))
+## Switch sous la ligne line : une case par libellé, toujours une enfoncée, celle de pick() ; choose(k) au changement.
+static func _switch(t: Terminal, line: String, labels: Array, pick: Callable, choose: Callable) -> void:
+	TerminalKit.line(t, t.tr(line))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
 	t.content.add_child(row)
 	var group := ButtonGroup.new()
-	for storage in [false, true]:
+	for k in labels.size():
 		var b := Button.new()
-		b.text = t.tr("STORAGE" if storage else "PULL_SALE").to_upper()
+		b.text = t.tr(labels[k]).to_upper()
 		b.toggle_mode = true
 		b.button_group = group
-		b.button_pressed = GameState.pull_storage == storage
+		b.button_pressed = pick.call() == k
 		b.pressed.connect(func() -> void:
-			if GameState.pull_storage == storage:
+			if pick.call() == k:
 				return
-			GameState.pull_storage = storage
+			choose.call(k)
 			GameState.save_game()
 			t.world.sfx.ui("upgrade", -12.0)
 			t._queue(2))

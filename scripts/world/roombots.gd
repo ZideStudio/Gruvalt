@@ -4,14 +4,16 @@ extends Node
 ## robots que l'amélioration "roombot_count" (une fois "roombot" acheté), rangés entre le terminal et le mur de
 ## l'ascenseur dès l'arrivée ; chaque robot acheté ensuite tombe de l'extracteur. Elle tient les pépites qu'ils peuvent
 ## viser (au sol, dans la salle, hors des croix), leur choix selon l'intelligence, leur route autour des croix, et guide
-## vers le collecteur les pépites qu'ils vident. Un événement les renvoie à leur place ; sur un boss pas encore battu,
-## ils restent éteints à leur place.
+## vers le collecteur les pépites qu'ils vident. Un événement, ou l'arrêt au terminal (GameState.roombots_off), les renvoie
+## à leur place ; sur un boss pas encore battu, ils restent éteints à leur place. Une pépite hors d'atteinte est
+## abandonnée par tous tant qu'elle ne bouge pas (RoombotEscape).
 
 const LIFT := 0.35  # gerbe d'un vidage avant que ses pépites filent au collecteur (s)
 const HOMING := 6.0  # au-delà (s), une pépite vidée qui n'est pas arrivée redevient libre
 const DROP_GAP := 0.9  # écart entre deux robots largués (s)
 const CLUSTER := 4.0  # côté des amas de l'intelligence 0 (m)
 const SPACE := 1.4  # distance gardée entre deux robots (m)
+const MOVED := 0.5  # une pépite abandonnée qui a bougé d'autant redevient visable (m)
 
 var w: MineFloor
 var floor_num := 0
@@ -19,11 +21,12 @@ var bots: Array[Roombot] = []
 var ride := RoombotRide.new()  # le joueur debout sur un robot
 var asleep := false  # boss en cours : robots éteints
 var cross := 0.0  # demi-côté du carré des croix au sol, centré sur la salle : les pépites dedans restent au joueur
-var half := 0.0  # demi-côté du carré interdit à l'axe d'un robot (croix + son rayon)
+var paths := RoombotRoute.new()  # routes autour du carré des croix
 var room := 0.0  # demi-côté de la salle
 var nug_mat: StandardMaterial3D  # pépites miniatures, colorées par instance
 var targets: Array = []  # pépites visables : [Fragment, xz dans l'étage, valeur], refaites à chaque frame physique
 var claims := {}  # pépite -> robot qui la vise (intelligence 3)
+var lost := {}  # pépites abandonnées, hors d'atteinte -> où elles étaient (xz)
 var _homing: Array = []  # pépites vidées : [Fragment, temps écoulé]
 var queue: Array = []  # file au collecteur : le premier se vide (ou se vide déjà), les autres attendent derrière lui
 var _drop_wait := 0.0
@@ -35,8 +38,9 @@ static func build(w: MineFloor, n: int, r: float) -> Roombots:
 	fleet.floor_num = w.level_floor
 	fleet.ride.fleet = fleet
 	fleet.cross = n * MineFloor.CELL / 2.0 + FloorLights.MARGIN
-	fleet.half = fleet.cross + Roombot.RADIUS + 0.1
 	fleet.room = r
+	fleet.paths.half = fleet.cross + Roombot.RADIUS + 0.1
+	fleet.paths.room = r
 	fleet.process_physics_priority = -1  # cibles à jour avant que les robots ne bougent
 	w.level.add_child(fleet)
 	return fleet
@@ -84,7 +88,7 @@ func _physics_process(delta: float) -> void:
 		if queue[k].state != Roombot.State.RETURN and queue[k].state != Roombot.State.DUMP:
 			queue.remove_at(k)
 	targets.clear()
-	if bots.is_empty():
+	if bots.is_empty() or GameState.roombots_off:
 		return
 	var held := {}
 	for h in w.player.held:
@@ -95,9 +99,14 @@ func _physics_process(delta: float) -> void:
 		if not f.active or held.has(f) or frame - f.claimed < 3 or frame - f.towed < 3:
 			continue
 		var p := f.global_position - origin
-		if p.y > 0.6 or p.y < -0.5 or not _free(Vector2(p.x, p.z)):
+		var at := Vector2(p.x, p.z)
+		if p.y > 0.6 or p.y < -0.5 or not _free(at):
 			continue
-		targets.append([f, Vector2(p.x, p.z), f.value])
+		if lost.has(f):
+			if at.distance_to(lost[f]) < MOVED:
+				continue
+			lost.erase(f)
+		targets.append([f, at, f.value])
 
 
 ## Pépite que peut viser un robot : dans la salle, hors du carré des croix.
@@ -138,9 +147,14 @@ func home(f: Fragment) -> void:
 	_homing.append([f, 0.0])
 
 
-## Un événement est en cours : tous rangés.
+## Un événement est en cours, ou ils sont arrêtés au terminal : tous rangés.
 func calm() -> bool:
-	return is_instance_valid(w.events.current)
+	return GameState.roombots_off or is_instance_valid(w.events.current)
+
+
+## Pépite hors d'atteinte : plus visée par aucun robot tant qu'elle reste là.
+func abandon(f: Fragment) -> void:
+	lost[f] = where(f)
 
 
 ## Place de rangement du robot b : en rang entre le terminal et le mur de l'ascenseur.
@@ -183,7 +197,7 @@ func where(f: Fragment) -> Vector2:
 func pick(b: Roombot, p: Vector2) -> Fragment:
 	var brain := int(GameState.value("roombot_brain"))
 	var now := Time.get_ticks_msec()
-	var pool := targets.filter(func(t): return t[0].active and not b.banned(t[0], now))
+	var pool := targets.filter(func(t): return t[0].active and not b.escape.banned(t[0], now))
 	if brain >= 3:
 		pool = pool.filter(func(t): return _mine(t[0], b))
 	if brain == 0:
@@ -239,58 +253,6 @@ func spacing(b: Roombot) -> Vector2:
 		if l < SPACE and l > 0.01:
 			out += d / l * (SPACE - l) * 1.2
 	return out
-
-
-## Prochain point de passage de p vers goal (xz de l'étage) : jamais au travers du carré des croix ; il le contourne
-## par le coin le plus court, et s'il se retrouve dedans (largué, éjecté), il en sort par le bord le plus proche.
-func route(p: Vector2, goal: Vector2) -> Vector2:
-	var edge := room - Roombot.RADIUS - 0.03  # au contact des murs, pas au travers : il aspire jusqu'à leur pied
-	goal = goal.clamp(Vector2(-edge, -edge), Vector2(edge, edge))
-	if absf(p.x) < half and absf(p.y) < half:
-		return _edge(p, half + 0.6)
-	if absf(goal.x) < half and absf(goal.y) < half:  # au bord du carré, au plus près
-		goal = _edge(goal, half)
-	if not _crosses(p, goal):
-		return goal
-	var best := goal
-	var length := INF
-	for sx in [-1, 1]:
-		for sy in [-1, 1]:
-			var c := Vector2(sx, sy) * (half + 0.7)
-			if _crosses(p, c):
-				continue
-			var l := p.distance_to(c) + c.distance_to(goal)
-			if l < length:
-				length = l
-				best = c
-	return best
-
-
-## Point du bord du carré de demi-côté h le plus proche de p (pris dedans).
-static func _edge(p: Vector2, h: float) -> Vector2:
-	if absf(p.x) > absf(p.y):
-		return Vector2(h if p.x >= 0.0 else -h, p.y)
-	return Vector2(p.x, h if p.y >= 0.0 else -h)
-
-
-## Le segment a-b passe dans le carré interdit (Liang-Barsky).
-func _crosses(a: Vector2, b: Vector2) -> bool:
-	var h := half - 0.02
-	var t0 := 0.0
-	var t1 := 1.0
-	var d := b - a
-	for axis in 2:
-		if absf(d[axis]) < 0.00001:
-			if absf(a[axis]) >= h:
-				return false
-			continue
-		var ta := (-h - a[axis]) / d[axis]
-		var tb := (h - a[axis]) / d[axis]
-		t0 = maxf(t0, minf(ta, tb))
-		t1 = minf(t1, maxf(ta, tb))
-		if t0 >= t1:
-			return false
-	return true
 
 
 ## Blocs posés dans la boîte (centre global, demi-tailles) : les robots dessous sont éjectés, à l'opposé du centre.

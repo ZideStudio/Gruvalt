@@ -4,8 +4,9 @@ extends CharacterBody3D
 ## verte tant qu'il a de la place, rouge une fois plein : il file au collecteur et « explose » devant sa gueule (couvercle
 ## soufflé, pépites projetées partout, qui filent ensuite au collecteur). On tient debout dessus : il porte le joueur, et
 ## passe sous lui s'il est sur sa route (le joueur y monte de lui-même : RoombotRide). Un bloc qui lui tombe dessus
-## l'éjecte ; il ne franchit pas les croix au sol (Roombots.route) et se range quand il n'y a rien à ramasser, antenne
-## éteinte. Éteint à sa place pendant un boss. Visage : -z.
+## l'éjecte ; il ne franchit pas les croix au sol (Roombots.route), se range quand il n'y a rien à ramasser, antenne
+## éteinte, et se débloque seul (RoombotEscape). Éteint à sa place pendant un boss, ou arrêté au terminal (brosse
+## immobile). Visage : -z.
 
 enum State { WAIT, AIR, SEEK, RETURN, DUMP, PARK }
 
@@ -20,6 +21,7 @@ const EJECT := Vector2(9.0, 6.0)  # éjection par un bloc : vitesse horizontale,
 const GHOST := 0.4  # éjecté : traverse tout ce temps, pour sortir de la grille (s)
 const DUMP_TIME := 0.9
 const LAYER := 16  # calque des robots : hors des plateformes du joueur, que RoombotRide porte lui-même
+const HOP := 1.1  # durée d'un saut hors de ce qui le retient (s)
 
 var w: MineFloor
 var fleet: Roombots
@@ -28,22 +30,19 @@ var contents: Array = []  # pépites avalées : [matériau, valeur]
 var target: Fragment
 var cluster := Vector2i(9999, 9999)  # amas visé (intelligence 0)
 var model := RoombotModel.new()
+var escape := RoombotEscape.new()
 var _goal := Vector2.ZERO  # destination, en xz de l'étage
 var _think := 0.0
 var _ghost := 0.0
 var _wait := 0.0
 var _spin := Vector3.ZERO  # culbute en l'air (axe × vitesse)
-var _stuck := 0.0
-var _last := Vector2.ZERO
-var _detour := 0.0
-var _detour_dir := Vector2.ZERO
-var _banned := {}  # pépites inaccessibles -> fin de l'interdiction (ms)
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 
 
 func setup(f: Roombots) -> void:
 	fleet = f
 	w = f.w
+	escape.bot = self
 	collision_layer = LAYER
 	collision_mask = 1 | LAYER
 	floor_snap_length = 0.15
@@ -99,10 +98,6 @@ func full() -> bool:
 	return contents.size() >= capacity()
 
 
-func banned(f: Fragment, now: int) -> bool:
-	return _banned.get(f, 0) > now
-
-
 func _physics_process(delta: float) -> void:
 	var carried := fleet.ride.on(self)  # avant que les robots ne bougent
 	if fleet.asleep:  # boss en cours : éteint, à sa place
@@ -128,8 +123,15 @@ func _physics_process(delta: float) -> void:
 			if _think <= 0.0:
 				_think = RETARGET
 				_decide()
-			_drive(delta, _steer(delta), carried)
-	model.light(full(), state == State.PARK and _goal.distance_to(_flat()) < 0.2, delta)
+			var want := _steer(delta)
+			if state != State.AIR:  # sauté hors de ce qui le retenait (RoombotEscape)
+				_drive(delta, want, carried)
+	model.light(full(), _resting(), delta)
+
+
+## Rangé à sa place.
+func _resting() -> bool:
+	return state == State.PARK and _goal.distance_to(_flat()) < 0.2
 
 
 ## Choix du moment : se ranger (rien à ramasser, ou un événement), rentrer se vider (plein, ou plus rien à prendre),
@@ -156,25 +158,22 @@ func _decide() -> void:
 
 
 ## Vitesse voulue vers la destination : contournement des croix (Roombots.route), écart avec les autres robots,
-## ralenti à l'arrivée, détour quand il est bloqué.
+## ralenti à l'arrivée ; détour ou saut quand il est bloqué (RoombotEscape).
 func _steer(delta: float) -> Vector2:
 	var p := _flat()
-	var next := fleet.route(p, _goal)
-	var to := next - p
 	var far := _goal.distance_to(p)
+	var want := Vector2.ZERO
 	if (state == State.PARK or state == State.RETURN and not fleet.first(self)) and far < 0.15:  # rangé, ou en file
 		rotation.y = lerp_angle(rotation.y, PI / 2, delta * 4)
-		return Vector2.ZERO
-	var dir := to.normalized() if to.length() > 0.05 else Vector2.ZERO
-	if _detour > 0.0:
-		_detour -= delta
-		dir = _detour_dir
-	dir = (dir + fleet.spacing(self)).limit_length(1.0)
-	var speed := GameState.value("roombot_speed")
-	if state != State.SEEK:
-		speed *= clampf(far / 1.2, 0.2, 1.0)
-	var want := dir * speed
-	_unstick(delta, p, want)
+	else:
+		var to := fleet.paths.route(p, _goal) - p
+		var dir := escape.steer(to.normalized() if to.length() > 0.05 else Vector2.ZERO, delta)
+		dir = (dir + fleet.spacing(self)).limit_length(1.0)
+		var speed := GameState.value("roombot_speed")
+		if state != State.SEEK:
+			speed *= clampf(far / 1.2, 0.2, 1.0)
+		want = dir * speed
+	escape.check(delta, p, want)
 	return want
 
 
@@ -192,13 +191,13 @@ func _drive(delta: float, want: Vector2, carried: bool) -> void:
 		fleet.ride.climb(self)
 	if v.length() > 0.3:
 		rotation.y = lerp_angle(rotation.y, atan2(-v.x, -v.y), delta * 6)
-	model.roll(delta, v.length())
+	model.roll(delta, v.length(), not (GameState.roombots_off and _resting()))
 	_collect()
 
 
-## Avale les pépites visables sous lui (Roombots.targets), jusqu'à être plein.
+## Avale les pépites visables sous lui (Roombots.targets), jusqu'à être plein ; arrêté au terminal, plus rien.
 func _collect() -> void:
-	if full():
+	if full() or GameState.roombots_off:
 		return
 	var p := global_position - w.level.global_position
 	var at := Vector2(p.x, p.z)
@@ -281,6 +280,19 @@ func _land() -> void:
 	model.create_tween().tween_property(model, "quaternion", Quaternion.IDENTITY, 0.25)
 
 
+## Saut par-dessus ce qui le retient, jusqu'en to (xz de l'étage) : il traverse tout pendant la montée et presque
+## toute la descente.
+func hop(to: Vector2) -> void:
+	var d := to - _flat()
+	state = State.AIR
+	target = null
+	velocity = Vector3(d.x, 0, d.y) / HOP + Vector3.UP * _gravity * HOP / 2
+	_ghost = HOP * 0.8
+	collision_mask = 0
+	_tumble(4.0)
+	w.sfx.at("whoosh", global_position, -10.0, 0.15)
+
+
 func _tumble(rate: float) -> void:
 	_spin = Vector3(randf_range(-1, 1), randf_range(-0.3, 0.3), randf_range(-1, 1)).normalized() * rate
 
@@ -295,27 +307,6 @@ func _bonk(_at: Vector3) -> void:
 	velocity = away.normalized() * 2.5 + Vector3.UP * 3.5
 	_tumble(4.0)
 	w.sfx.at("clink", global_position, -4.0, 0.15)
-
-
-## Bloqué (meuble, autre robot, case vide entre deux piles) : détour de biais, et la pépite visée est oubliée un moment.
-func _unstick(delta: float, p: Vector2, want: Vector2) -> void:
-	if want.length() < 0.3:
-		_stuck = 0.0
-		_last = p
-		return
-	_stuck += delta
-	if _stuck < 0.8:
-		return
-	_stuck = 0.0
-	if p.distance_to(_last) < 0.2:
-		_detour = 0.7
-		var side := 1.0 if randf() < 0.5 else -1.0
-		_detour_dir = want.normalized().rotated(randf_range(PI * 0.4, PI * 0.9) * side)
-		if target:
-			_banned[target] = Time.get_ticks_msec() + 15000  # derrière un meuble, sous le lit : pas tout de suite
-			target = null
-			_think = 0.0
-	_last = p
 
 
 func _flat() -> Vector2:

@@ -27,6 +27,7 @@ var bulb := MeshInstance3D.new()
 var brush := Node3D.new()
 var heap := MultiMesh.new()
 var _lit := Color.BLACK
+var _brush := 0.0  # vitesse de la brosse (rad/s)
 var _blink := 0.0
 
 
@@ -89,9 +90,10 @@ func pop() -> void:
 	t.parallel().tween_property(lid, "rotation", Vector3.ZERO, 0.3)
 
 
-## Brosse latérale, d'autant plus vive qu'il roule vite.
-func roll(delta: float, speed: float) -> void:
-	brush.rotate_y(-delta * (5.0 + speed * 6.0))
+## Brosse latérale, d'autant plus vive qu'il roule vite ; robot arrêté (on faux), elle ralentit jusqu'à s'immobiliser.
+func roll(delta: float, speed: float, on := true) -> void:
+	_brush = move_toward(_brush, 5.0 + speed * 6.0 if on else 0.0, delta * 15.0)
+	brush.rotate_y(-delta * _brush)
 
 
 ## Tas de pépites miniatures : places tirées une fois (le centre monte avant les bords), couleurs par instance.
