@@ -320,7 +320,7 @@ func _wire(b: BaseButton) -> void:
 	if b.has_meta("break_fn"):
 		BreakItem.attach(b, b.get_meta("break_fn"), self)
 	else:
-		b.pressed.connect(func(): world.sfx.ui("click", -6.0))
+		b.pressed.connect(func(): world.sfx.ui("click", -10.0))  # comme au terminal : s'ajoute au son du curseur
 
 
 ## Textes sans fond, cernés de noir ; survol orangé, option bloquée assombrie. Curseurs et barres discrets.
