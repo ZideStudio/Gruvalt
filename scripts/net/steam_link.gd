@@ -269,6 +269,11 @@ func mode() -> String:
 	return "Steam (App ID %d)" % _app_id
 
 
+func clock() -> int:
+	var t := int(_steam.getServerRealTime())
+	return t if t > 0 else super()
+
+
 ## Valeur de key dans d ou dans un de ses sous-dictionnaires (GodotSteam les range selon les versions), 0 sinon.
 static func _find(d: Dictionary, key: String) -> Variant:
 	if d.has(key):

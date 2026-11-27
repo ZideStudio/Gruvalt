@@ -1,7 +1,7 @@
 extends Node
 ## Autoload : le multijoueur. Un groupe (lobby) de Seating.MAX joueurs au plus, chacun dans sa salle et sa propre
 ## partie : le réseau ne fait que montrer les autres, rien de ce qu'il apporte ne touche la partie locale (argent,
-## sauvegarde, objets). Transport : Steam (SteamLink, relais seulement) ou, dans l'éditeur, des instances locales
+## sauvegarde, objets), sauf le départ d'une épreuve commune (EventSync), qui suit ses propres règles. Transport : Steam (SteamLink, relais seulement) ou, dans l'éditeur, des instances locales
 ## (LocalLink, argument --net=local). Tout ce qui arrive passe ici : expéditeur membre, ni exclu ni en sourdine,
 ## débit (NetGuard), type attendu et forme exacte (Wire), texte rendu inerte (SafeText). Rien en headless.
 
@@ -17,7 +17,7 @@ signal watch_asked(id: int, on: bool)  ## un membre veut (ou ne veut plus) voir 
 signal watching_changed  ## le joueur que montre notre grand écran a changé
 signal host_changed(id: int)  ## nouvel hôte : l'ancien est parti (Steam en désigne un) ou lui a cédé la place
 
-const PROTOCOL := "3"  ## à changer avec Wire : deux versions différentes ne se rejoignent pas
+const PROTOCOL := "4"  ## à changer avec Wire : deux versions différentes ne se rejoignent pas
 const PER_FRAME := 64  ## messages lus au plus par image
 const PUBLISH := 0.5  ## s entre deux relevés de nos données de membre
 const CHAT_MAX := 120  ## caractères d'un message de chat
@@ -31,6 +31,7 @@ var left := 0  ## voisin de gauche (côté −x), 0 : personne
 var right := 0
 var watching := 0  ## joueur dont notre grand écran montre la caméra, 0 : aucun
 var state := 0  ## notre état publié (Wire.View)
+var event_mark := ""  ## notre dernière épreuve publiée (EventSync), vide : on ne peut pas en avoir
 var invites := {}  ## groupe -> qui nous y invite
 var error := ""  ## dernier échec : clé de traduction
 var pending := false  ## création ou entrée dans un groupe en cours
@@ -121,6 +122,11 @@ func in_group() -> bool:
 
 func me() -> int:
 	return link.me if link else 0
+
+
+## Horloge commune du groupe (s, temps Unix : NetLink.clock).
+func clock() -> int:
+	return link.clock() if link else int(Time.get_unix_time_from_system())
 
 
 func host() -> bool:

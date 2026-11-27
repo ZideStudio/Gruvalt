@@ -33,6 +33,7 @@ func _initialize() -> void:
 		WireView.read_frags(data)
 		WireView.read_view(data)
 		WireView.read_lift(data)
+		Wire.read_event(data)
 		if ok and (Wire.kind(data) == 0 or data.size() > Wire.MAX_SIZE):
 			_fail("message hors protocole accepté", data)
 	for _i in TEXT_ROUNDS:
@@ -71,7 +72,8 @@ func _samples() -> Array[PackedByteArray]:
 		Wire.cell(12, [[1, 200], [2, 3], [7, 255]]),
 		WireView.frags(65535, [[0, Vector3(1, 2, 3), 1], [499, Vector3(-300, 0, 300), Wire.GONE]]),
 		Wire.bare(Wire.WATCH), Wire.bare(Wire.UNWATCH), WireView.view(Wire.View.ELEVATOR, -1, 0, 128),
-		WireView.view(Wire.View.EVENT, -7, 4, 0), WireView.lift(0.5, 1.0, -123.4, -7, "-12"), WireView.lift(0.0, 0.0, 0.0, 0, "")]
+		WireView.view(Wire.View.EVENT, -7, 0, 255), WireView.lift(0.5, 1.0, -123.4, -7, "-12"), WireView.lift(0.0, 0.0, 0.0, 0, ""),
+		Wire.event(PackedByteArray([3, 0, 8, 1, 7, 2, 6, 4, 5]))]
 
 
 func _roundtrips() -> void:
@@ -102,6 +104,11 @@ func _roundtrips() -> void:
 	var li := WireView.read_lift(WireView.lift(0.25, 1.0, -123.45, -7, "-1a2"))
 	if li.is_empty() or li.entry != "-12" or li.shown != -7 or absf(li.cabin_y + 123.5) > 0.06 or absf(li.doors - 0.25) > 0.01:
 		_fail("aller-retour LIFT", PackedByteArray())
+	if Wire.read_event(Wire.event(PackedByteArray([2, 0, 1]))) != PackedByteArray([2, 0, 1]):
+		_fail("aller-retour EVENT", PackedByteArray())
+	for bad in [[Wire.EVENT, 2, 0, 0], [Wire.EVENT, 2, 0, 2], [Wire.EVENT, 0], [Wire.EVENT, 3, 0, 1]]:
+		if Wire.valid(PackedByteArray(bad)):
+			_fail("ordre d'épreuves invalide accepté", PackedByteArray(bad))
 	if not Wire.newer(0, 65535) or Wire.newer(65535, 0) or Wire.newer(5, 5):
 		_fail("séquences", PackedByteArray())
 

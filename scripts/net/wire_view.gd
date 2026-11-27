@@ -55,7 +55,7 @@ static func read_view(data: PackedByteArray) -> Dictionary:
 		return {}
 	var f := data.decode_s8(2)
 	var t := data.decode_s8(3)
-	if f < Wire.FLOORS.x or f > Wire.FLOORS.y or t < Wire.FLOORS.x or t > -Wire.FLOORS.x:  # cible : un étage, ou le rang d'une épreuve
+	if f < Wire.FLOORS.x or f > Wire.FLOORS.y or t < Wire.FLOORS.x or t > -Wire.FLOORS.x:  # cible : un étage
 		return {}
 	return {"state": data[1], "floor": f, "target": t, "scramble": data[4]}
 

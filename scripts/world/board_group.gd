@@ -71,6 +71,8 @@ static func _view(b: Board, sv: SpectateView) -> void:
 	var text := b.tr("NET_WAIT")
 	if state == Wire.View.BOSS:  # tout le combat est brouillé chez lui, ses épreuves comprises
 		text = b.tr("NET_VIEW_BOSS")
+	elif state == Wire.View.EVENT:  # brouillée chez lui : le groupe a la sienne au même moment
+		text = b.tr("NET_VIEW_EVENT")
 	elif scramble >= 255 or state == Wire.View.SCRAMBLED:
 		text = b.tr("NET_VIEW_LOST")
 	var center := CenterContainer.new()
@@ -108,14 +110,12 @@ static func _header(b: Board, area: Control, watched: int, sv: SpectateView) -> 
 		_center(_outline(UiKit.label(box, note, 22, UiKit.ACCENT)))
 
 
-## Ce qu'il fait, sous ses stats : son trajet en ascenseur, ou le nom de l'épreuve en cours.
+## Ce qu'il fait, sous ses stats : son trajet en ascenseur.
 static func _note(b: Board, sv: SpectateView) -> String:
 	var state := int(sv.view.get("state", -1))
 	var target := int(sv.view.get("target", 0))
 	if state == Wire.View.ELEVATOR:
 		return b.tr("NET_VIEW_ELEVATOR") % target
-	if state == Wire.View.EVENT and target >= 0 and target < Events.KINDS.size():
-		return b.tr(RoomEvent.TITLES.get(Events.KINDS[target], "NET_VIEW_EVENT"))
 	return ""
 
 

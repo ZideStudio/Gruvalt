@@ -5,7 +5,7 @@ extends Node
 ## grand écran) : la même chose, plus l'état de la vue (salle, ascenseur, boss, épreuve) et nos pépites. Rien sans
 ## destinataire ; un nouveau reçoit tout, puis seulement ce qui change. Le 0 ne se montre pas (le plus gros spoiler) :
 ## brouillage croissant pendant la montée, total au 0, pendant la chute et jusqu'à la sortie de cabine en bas ; brouillé,
-## seul l'état part. Décidé ici, chez l'émetteur : rien à débrouiller chez les autres.
+## seul l'état part. Une épreuve ne se montre pas non plus : le groupe a la sienne au même moment (EventSync). Décidé ici, chez l'émetteur : rien à débrouiller chez les autres.
 
 signal watchers_changed  ## quelqu'un commence ou cesse de regarder notre caméra
 
@@ -227,9 +227,9 @@ func _frag_items() -> Array:
 	return items
 
 
-## État de notre vue : [état (Wire.View), brouillage 0-255, cible]. Le 0, la chute puis la cabine en bas, et tout un
-## boss (ses épreuves comprises) : brouillage total. La montée vers le 0 se brouille peu à peu ; les autres trajets et
-## les épreuves se voient.
+## État de notre vue : [état (Wire.View), brouillage 0-255, cible]. Le 0, la chute puis la cabine en bas, tout un
+## boss (ses épreuves comprises) et toute épreuve : brouillage total. La montée vers le 0 se brouille peu à peu ; les
+## autres trajets se voient.
 func _view_state(delta: float) -> Array:
 	var crashing := w.elevator.get_children().any(func(c: Node) -> bool: return c is ElevatorCrash)
 	if crashing or is_instance_valid(w.outdoors):
@@ -249,7 +249,7 @@ func _view_state(delta: float) -> Array:
 		return [Wire.View.ELEVATOR, clampi(roundi(_ramp / RAMP * 230.0), 0, 230), to]
 	_ramp = 0.0
 	if is_instance_valid(w.events.current):
-		return [Wire.View.EVENT, 0, maxi(Events.KINDS.find(w.events.last), 0)]
+		return [Wire.View.EVENT, 255, 0]
 	return [Wire.View.ROOM, 0, 0]
 
 

@@ -99,6 +99,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## Reconstruit le monde d'après la partie chargée (sauvegarde changée, effacée ou remise à zéro).
 func restart() -> void:
+	events.sync.drop()  # une épreuve commune reçue appartenait à l'autre partie
 	player.pick.refresh()
 	elevator.build_shaft()  # la phase a pu changer, et la hauteur de la gaine avec
 	build_level(GameState.floor_num)

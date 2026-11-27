@@ -25,6 +25,28 @@ static func info(id: int) -> Dictionary:
 	return out
 
 
+## Dernière épreuve de id (EventSync) : instant de l'horloge du groupe où son attente est partie de zéro ; 0 s'il ne
+## peut pas en avoir, ou si la donnée est mal formée. La nôtre : celle que nous publions.
+static func event_mark(id: int) -> int:
+	if not Net.in_group():
+		return 0
+	var s: String = Net.event_mark if id == Net.me() else Net.link.member_data(id, "e")
+	return s.to_int() if s.length() <= 10 and s.is_valid_int() and s[0].is_valid_int() and s[0] != "0" else 0
+
+
+## Membres (en sourdine exclus) qui peuvent avoir une épreuve commune : [leur nombre, l'instant de la plus ancienne
+## dernière épreuve parmi eux] ; [0, 0] si personne.
+static func event_pool() -> Array:
+	var count := 0
+	var oldest := 0
+	for id in Net.members():
+		var m := event_mark(id)
+		if m > 0 and not Net.guard.muted(id):
+			count += 1
+			oldest = m if oldest == 0 else mini(oldest, m)
+	return [count, oldest]
+
+
 ## Mot de la phase p, à côté d'un pseudo : Novice, Vétéran, Légende. Rien n'y trahit le retour au fond après le 0.
 static func rank(p: int) -> String:
 	return Net.tr("PHASE_%d" % clampi(p, 1, 3))

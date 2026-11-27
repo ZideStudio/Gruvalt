@@ -4,8 +4,8 @@ extends Node
 ## comme le cratère vert de Surface), par les mêmes constructeurs en simple décor, à sa taille et aux réglages de sa
 ## phase, éclairée comme la vraie (lit), avec son ascenseur (SpectateLift : cabine, portes, écrans, gaine en trajet) ;
 ## sa grille et ses pépites (MultiMesh) suivent les siennes, la caméra sa pose (dans la cabine : sa position dans la
-## cabine), l'outil qu'il tient à la même place qu'en vue joueur. Épreuves : la vue continue. Boss, le 0 : brouillé chez
-## lui, il n'envoie plus rien ; on ne bâtit jamais la surface. Rendue une image sur deux, et seulement face au grand
+## cabine), l'outil qu'il tient à la même place qu'en vue joueur. Boss, épreuves (le groupe a les siennes en même
+## temps : EventSync), le 0 : brouillé chez lui, il n'envoie plus rien ; on ne bâtit jamais la surface. Rendue une image sur deux, et seulement face au grand
 ## écran ; sans bloom (la petite image repasse par le gain de l'écran et le bloom de la vue principale).
 
 signal changed  ## état de sa vue ou son argent : la page du grand écran se refait
@@ -72,11 +72,11 @@ func setup(world: MineFloor, board: Board, watched: int) -> void:
 	Net.received.connect(_on_message)
 
 
-## Sa salle est bâtie et on peut la montrer : salle, épreuve ou ascenseur, pas tout à fait brouillé.
+## Sa salle est bâtie et on peut la montrer : salle ou ascenseur, pas tout à fait brouillé.
 func live() -> bool:
 	var state := int(view.get("state", -1))
 	return is_instance_valid(_room) and _seen and int(view.get("scramble", 0)) < 255 \
-		and state in [Wire.View.ROOM, Wire.View.EVENT, Wire.View.ELEVATOR]
+		and state in [Wire.View.ROOM, Wire.View.ELEVATOR]
 
 
 func _exit_tree() -> void:

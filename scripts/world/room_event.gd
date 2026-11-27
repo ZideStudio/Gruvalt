@@ -55,6 +55,8 @@ func _init(world: MineFloor, lvl: int) -> void:
 
 func _ready() -> void:
 	lights = RoomLights.new(w)
+	if is_instance_valid(w.terminal) and w.terminal.view:
+		w.terminal.view.leave()  # devant le terminal : la vue revient au joueur, qui voit l'épreuve venir
 	if w.blocks.crumble() == 0:  # avant l'alerte : la grille s'effondre d'abord (PREP)
 		_alert()
 

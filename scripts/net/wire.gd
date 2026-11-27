@@ -15,15 +15,16 @@ const FRAGS := 7  ## pépites d'un joueur regardé
 const WATCH := 8  ## « je te regarde »
 const UNWATCH := 9
 const LIFT := 11  ## ascenseur d'un joueur regardé : portes, hauteur de la cabine, étage affiché, saisie au pavé
-const VIEW := 10  ## état d'un joueur regardé : salle, ascenseur (cible : étage visé), boss, épreuve (cible : son rang dans
-## Events.KINDS), brouillé
-const LAST := LIFT
+const VIEW := 10  ## état d'un joueur regardé : salle, ascenseur (cible : étage visé), boss, épreuve, brouillé
+const EVENT := 12  ## épreuve commune du groupe (EventSync) : ordre de tirage, une permutation des rangs d'Events.KINDS
+const LAST := EVENT
 const ENTRY_MAX := 4  ## saisie au pavé de la cabine : « - » et chiffres seulement
 
 const MAX_SIZE := 1200  ## plus gros message accepté (octets)
 const MAX_GRID := 8  ## côté de grille le plus grand accepté
 const MAX_STACK := 3  ## blocs empilés sur une case
 const MAX_FRAGS := 100  ## pépites par message
+const MAX_KINDS := 32  ## épreuves dans un ordre de tirage (EVENT) ; le destinataire exige le compte d'Events.KINDS
 const GONE := 255  ## matériau d'une pépite retirée (FRAGS)
 const FLOORS := Vector2i(-99, 0)  ## étages acceptés (0 : la surface)
 const PHASES := Vector2i(1, 9)
@@ -65,6 +66,8 @@ static func valid(data: PackedByteArray) -> bool:
 			return not WireView.read_view(data).is_empty()
 		LIFT:
 			return not WireView.read_lift(data).is_empty()
+		EVENT:
+			return not read_event(data).is_empty()
 	return false
 
 
@@ -219,6 +222,26 @@ static func read_cell(data: PackedByteArray) -> Dictionary:
 	if _read_stack(data, 2, out) != data.size():
 		return {}
 	return {"index": data[1], "stack": out[0]}
+
+
+## Ordre de tirage d'une épreuve commune : rangs dans Events.KINDS, chacun une fois.
+static func event(order: PackedByteArray) -> PackedByteArray:
+	var b := PackedByteArray([EVENT, mini(order.size(), MAX_KINDS)])
+	b.append_array(order.slice(0, b[1]))
+	return b
+
+
+## L'ordre d'un EVENT (une permutation de 0 à n − 1), vide si le message est mal formé.
+static func read_event(data: PackedByteArray) -> PackedByteArray:
+	if data.size() < 3 or data[0] != EVENT or data[1] > MAX_KINDS or data.size() != 2 + data[1]:
+		return PackedByteArray()
+	var order := data.slice(2)
+	var seen := {}
+	for k in order:
+		if k >= order.size() or seen.has(k):
+			return PackedByteArray()
+		seen[k] = true
+	return order
 
 
 ## Vrai si la séquence s est plus récente que last (compteur sur 16 bits qui reboucle).

@@ -8,6 +8,8 @@ extends RefCounted
 const NEIGHBOR := [Wire.POSE, Wire.STATUS, Wire.GRID, Wire.GRID_CELL]
 ## Ce que seul le joueur regardé envoie.
 const WATCHED := [Wire.FRAGS, Wire.VIEW, Wire.LIFT]
+## Ce que tout membre peut envoyer (son destinataire juge s'il le suit : EventSync).
+const ANYONE := [Wire.EVENT]
 
 
 static func message(n: Node, id: int, bytes: PackedByteArray) -> void:
@@ -27,7 +29,8 @@ static func message(n: Node, id: int, bytes: PackedByteArray) -> void:
 		n._pings.erase(t)
 	elif kind == Wire.WATCH or kind == Wire.UNWATCH:
 		n.watch_asked.emit(id, kind == Wire.WATCH)
-	elif (kind in NEIGHBOR and (n.present(id) or id == n.watching)) or (kind in WATCHED and id == n.watching):
+	elif (kind in NEIGHBOR and (n.present(id) or id == n.watching)) or (kind in WATCHED and id == n.watching) \
+			or kind in ANYONE:
 		n.received.emit(id, kind, bytes)
 	else:
 		n.guard.drop(id)  # d'un type que cet expéditeur n'a pas à envoyer

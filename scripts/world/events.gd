@@ -4,18 +4,24 @@ extends Node
 ## tirés parmi ceux de l'étage (Economy.event_kinds : sa liste « events », sinon « event_kinds » de la phase).
 ## Juste avant qu'un largage de blocs ne parte, un événement peut le retenir et commencer, d'autant plus
 ## probablement que le dernier est loin (events.chances : [secondes sans événement, probabilité]) ; jamais deux fois
-## le même d'affilée. Le largage part à sa fin (Blocks.resume). Déroulé commun : RoomEvent.
+## le même d'affilée. Le largage part à sa fin (Blocks.resume). Déroulé commun : RoomEvent. En groupe, épreuves
+## communes : n'importe qui la déclenche, d'après l'attente la plus longue du groupe, et tous ont la leur en même temps
+## (EventSync).
 
 const KINDS := ["moves", "colors", "fill", "pressure", "targets", "dino", "rain", "freeze", "anomaly"]  # tous ceux qui existent
 
 var w: MineFloor
 var idle := 0.0  # temps passé sans événement sur un étage qui en a (s)
 var last := ""  # dernier événement joué : il ne revient pas tout de suite
+var last_at := -1  # début du dernier événement de salle (ms, Time.get_ticks_msec), -1 : aucun ; ceux d'un boss n'y comptent pas
 var current: RoomEvent
+var sync: EventSync
 
 
 func _init(world: MineFloor) -> void:
 	w = world
+	sync = EventSync.new(self)
+	add_child(sync)
 
 
 func _process(delta: float) -> void:
@@ -28,16 +34,55 @@ func intercept() -> bool:
 	if is_instance_valid(current):
 		return true
 	var level := Economy.event_level(w.level_floor)
-	if level == 0 or GameState.tutorial < Tutorial.STEPS.size() or randf() >= chance():
+	if level == 0 or GameState.tutorial < Tutorial.STEPS.size() or sync.waiting():
+		return false
+	if sync.active():
+		return sync.roll()  # épreuve commune : la nôtre, puis celle des autres
+	if randf() >= chance(idle):
 		return false
 	return start("", level).is_empty()
 
 
-## Probabilité qu'un événement commence au prochain largage, d'après le temps passé sans.
-func chance() -> float:
+## Le joueur peut avoir un événement là où il est (tutoriel fini, étage qui en tire, ni boss ni le 0) : il compte dans
+## les épreuves communes du groupe.
+func eligible() -> bool:
+	var f := w.level_floor
+	return Economy.event_level(f) > 0 and not Economy.is_boss(f) and not Economy.is_surface(f) \
+		and GameState.tutorial >= Tutorial.STEPS.size()
+
+
+## Ce qui empêche un événement de commencer maintenant, ou "".
+func blocked() -> String:
+	if is_instance_valid(current):
+		return "Un événement est déjà en cours"
+	if w.elevator.riding or w.elevator._player_near():
+		return "Sortez d'abord de l'ascenseur"
+	if Economy.is_boss(w.level_floor):
+		return "Pas d'événement sur un étage de boss"
+	if is_instance_valid(w.level) and w.level.get_children().any(func(c: Node) -> bool: return c is Arrival):
+		return "Étage pas encore découvert"
+	return ""
+
+
+## Première épreuve d'un ordre de tirage (rangs dans KINDS) que l'étage peut tirer, "" si aucune.
+func pick(order: PackedByteArray) -> String:
+	var kinds: Array = Economy.event_kinds(w.level_floor)
+	for k in order:
+		if k < KINDS.size() and KINDS[k] in kinds:
+			return KINDS[k]
+	return ""
+
+
+## Temps réel depuis le début du dernier événement de salle (s), INF s'il n'y en a pas eu.
+func since_last() -> float:
+	return INF if last_at < 0 else (Time.get_ticks_msec() - last_at) / 1000.0
+
+
+## Probabilité qu'un événement commence au prochain largage, après wait s sans.
+func chance(wait: float) -> float:
 	var p := 0.0
 	for step in Economy.data.events.chances:
-		if idle >= float(step[0]):
+		if wait >= float(step[0]):
 			p = float(step[1])
 	return p
 
@@ -53,12 +98,9 @@ func skip() -> bool:
 ## Lance l'événement kind (au hasard si vide, jamais le dernier joué) à la difficulté level ; renvoie ce qui l'en
 ## empêche (pour la console), ou "".
 func start(kind := "", level := 1) -> String:
-	if is_instance_valid(current):
-		return "Un événement est déjà en cours"
-	if w.elevator.riding or w.elevator._player_near():
-		return "Sortez d'abord de l'ascenseur"
-	if Economy.is_boss(w.level_floor):
-		return "Pas d'événement sur un étage de boss"
+	var why := blocked()
+	if not why.is_empty():
+		return why
 	if kind.is_empty():
 		var kinds: Array = Economy.event_kinds(w.level_floor)
 		var fresh := kinds.filter(func(k): return k != last)
@@ -67,6 +109,7 @@ func start(kind := "", level := 1) -> String:
 		return "Événement inconnu : %s (%s)" % [kind, ", ".join(PackedStringArray(KINDS))]
 	last = kind
 	idle = 0.0
+	last_at = Time.get_ticks_msec()
 	current = _make(kind, clampi(level, 1, 3))
 	w.level.add_child(current)
 	return ""

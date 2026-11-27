@@ -149,3 +149,8 @@ func filter(_id: int, text: String) -> String:
 
 func mode() -> String:
 	return ""
+
+
+## Horloge commune du groupe (s, temps Unix) : celle des serveurs Steam, sinon celle de la machine (instances locales).
+func clock() -> int:
+	return int(Time.get_unix_time_from_system())
