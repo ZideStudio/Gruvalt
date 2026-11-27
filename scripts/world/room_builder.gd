@@ -16,7 +16,7 @@ const CALL_COLOR := Color(0.9, 0.6, 0.1)  # bouton d'appel de la porte palière
 ## l'étage de maintenance (HEIGHT + 1 jusqu'à son haut). open : murs latéraux percés des fenêtres (salles voisines
 ## visibles) ; skip : côté (-1 ou 1) sans mur latéral, celui d'une salle voisine, partagé avec la nôtre.
 static func room(w: MineFloor, f: int, n: int, r: float, open := false, skip := 0) -> void:
-	var concrete := w.surface("wall", Color(0.32, 0.31, 0.3))
+	var concrete := w.surface("boss_wall" if Economy.is_boss(f) else "wall", Color(0.32, 0.31, 0.3))
 	var ceiling := w.surface("ceiling", Color(0.32, 0.31, 0.3))
 	var dark_wall := w.surface("wall", Color(0.32, 0.31, 0.3), false, true)
 	var dark_ceiling := w.surface("ceiling", Color(0.32, 0.31, 0.3), false, true)
@@ -256,4 +256,5 @@ static func stations(w: MineFloor, r: float) -> Collector:
 		for z in [-1, 1]:
 			window(w, Vector3(x * (r - 0.02), WINDOW_Y, z * (WINDOW_GAP + span / 2)), span, w.rival.is_empty() or x == w.rival.shared)
 	Kiosk.build(w, r)  # stockage, terminal et livraison, d'un seul tenant contre le mur
+	SecurityCams.room(w, r)
 	return collector

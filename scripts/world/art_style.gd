@@ -15,6 +15,7 @@ const DEFAULTS := {
 }
 const SURFACES := {
 	"wall": {"tint": Color(0.63, 0.61, 0.56), "grime": 0.6, "drips": 0.7, "holes": 0.9, "moss": 0.35},
+	"boss_wall": {"tint": Color(0.36, 0.36, 0.37), "grime": 0.6, "drips": 0.7, "holes": 0.9, "moss": 0.2},  # salle d'un boss : béton gris
 	"paint": {"grime": 0.6, "drips": 0.7, "holes": 0.9},  # peinture sur le mur (FloorNumber) : son motif, teinté
 	"ceiling": {"tint": Color(0.5, 0.49, 0.47), "grime": 0.9},
 	"floor": {"tint": Color(0.56, 0.53, 0.48), "pattern": 1, "tile": 0.5, "grime": 0.45, "roughness": 0.7},

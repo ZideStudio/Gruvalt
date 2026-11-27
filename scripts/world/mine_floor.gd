@@ -48,6 +48,7 @@ var sfx := Sfx.new(self)  # bruitages
 var music := Music.new(self)
 var events := Events.new(self)  # événements de salle (à partir du -9)
 var feed := NetFeed.new()  # ce que notre salle envoie aux autres joueurs (multijoueur)
+var cams := SecurityCams.new()  # caméras de surveillance : une seule allumée, qui suit le joueur
 ## Pendant la construction d'une salle voisine (Neighbors) : son joueur (nom, argent, sac, côté du mur commun).
 ## Les postes s'y construisent en simple décor : rien ne tourne, peu de lumières.
 var rival := {}
@@ -69,6 +70,8 @@ func _ready() -> void:
 	add_child(hud)
 	add_child(elevator)  # avant le joueur : la cabine bouge avant lui à chaque frame physique
 	elevator.setup(self)
+	add_child(cams)
+	cams.setup(self)
 	add_child(player)
 	var console := AdminConsole.new()  # console de développement (² ou F1), gardée dans les versions exportées
 	console.world = self
