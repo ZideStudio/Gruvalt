@@ -24,8 +24,8 @@ static func build(t: Terminal) -> void:
 		var name := t.tr(NAMES[id]).to_upper()
 		var sub := _sub(t, id) if open else t.tr("TAB_LOCKED") % Economy.unlock_at(id)[1]
 		var dot := open and pend.any(func(k): return NEWS[id].any(func(p): return k.begins_with(p)))
-		TerminalKit.tile(t, row, ICONS[id], name, sub, open, t.go.bind([id]),
-			t.tr(NAMES[id] + "_DESC") if open else t.tr("TAB_LOCKED") % Economy.unlock_at(id)[1], dot, 40)
+		t.cue.mark(id, TerminalKit.tile(t, row, ICONS[id], name, sub, open, t.go.bind([id]),
+			t.tr(NAMES[id] + "_DESC") if open else t.tr("TAB_LOCKED") % Economy.unlock_at(id)[1], dot, 40))
 	var foot := HBoxContainer.new()
 	foot.custom_minimum_size.y = 18
 	t.content.add_child(foot)

@@ -34,6 +34,7 @@ var power: TerminalPower
 var view: TerminalView  # vue écran : caméra devant l'écran, souris, Échap
 var wheel := Callable()  # molette hors des listes qui défilent : reçoit ±1 (pagination, tour des étages)
 var glow := OmniLight3D.new()
+var cue := TerminalCue.new()  # repère de ce qu'il faut cliquer (tutoriel)
 var _described: Array[Control] = []  # lignes et cases qui portent une description
 var _pending := 0  # 1 : états des boutons à revoir ; 2 : toute la page à reconstruire
 var _alert := MeshInstance3D.new()  # voyant rouge : il reste une nouveauté
@@ -135,6 +136,7 @@ func _build_ui() -> void:
 	desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	desc.custom_minimum_size.y = 18  # vide, elle garde sa hauteur : le trait au-dessus ne bouge pas
 	column.add_child(desc)
+	screen.root.add_child(cue)  # par-dessus la page
 	_refresh()
 	_describe_aimed()
 

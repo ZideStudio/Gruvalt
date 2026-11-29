@@ -59,6 +59,7 @@ static func build(t: Terminal) -> void:
 		b.disabled = not open
 		b.modulate = Color(1, 1, 1, 1.0 if t.tab == id else 0.6) if open else Color(0.45, 0.45, 0.5)
 		row.add_child(b)
+		t.cue.mark("tab:" + id, b)
 		t.describe(b, t.tr(TAB_NAMES[id]).to_upper() if open else t.tr("TAB_LOCKED") % Economy.unlock_at(id)[1])
 		if open and id != t.tab and _news(id, pend):
 			NotifDot.on(b)

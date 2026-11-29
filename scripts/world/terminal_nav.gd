@@ -19,6 +19,7 @@ static func build(t: Terminal) -> void:
 	arrow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	back.visible = not t.path.is_empty()
 	t.bar.add_child(back)
+	t.cue.mark("back", back)
 	t.describe(back, t.tr("TERM_BACK"))
 	if back.visible and not TerminalNews.pending().is_empty():
 		NotifDot.on(back)

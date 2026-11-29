@@ -48,6 +48,7 @@ static func add(t: Terminal, key: String, title: String, lvl: int, top: int, fx:
 	if not fx.is_empty():
 		row.set_meta("fx", UiKit.rich(row, fx, Terminal.ICON))
 	row.set_meta("price", TerminalKit.button(t, price, fn, can, row) if fn.is_valid() else _max_badge(t, row, locked))
+	t.cue.mark("buy:" + key, row.get_meta("price"))
 	if t.news.fresh("cap:" + key):  # plafond tout juste relevé
 		NotifDot.on(pic)
 	if key == t.flash:

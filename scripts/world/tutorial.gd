@@ -118,6 +118,12 @@ func _begin() -> void:
 	w.hud.info.push(card)
 	var s := step()
 	w.hud.marker.point(func(): return TutorialSteps.target(self, s))
+	_cue(TutorialSteps.SCREEN_CUES.get(s, []))
+
+
+func _cue(keys: Array) -> void:
+	if is_instance_valid(terminal):
+		terminal.cue.wanted = keys
 
 
 ## Un bloc est posé, et l'est depuis SETTLE (le largage est fini).
@@ -132,6 +138,7 @@ func _process(_delta: float) -> void:
 		return
 	w.hud.info.complete(card)
 	w.hud.marker.point(Callable())
+	_cue([])
 	_reached(step())
 
 
@@ -149,6 +156,7 @@ func _reached(key: String) -> void:
 func _ended() -> void:
 	card = {}
 	w.hud.marker.point(Callable())
+	_cue([])
 	GameState.tutorial += 1
 	GameState.save_game()
 	_begin()
@@ -177,5 +185,6 @@ func _exit_tree() -> void:
 		w.hud.info.drop(card)
 	if is_instance_valid(w.hud):
 		w.hud.marker.point(Callable())
+	_cue([])
 	if is_instance_valid(w.elevator):
 		w.elevator.locked = false

@@ -5,15 +5,18 @@ extends Control
 ## fois (card), les suivantes attendent leur tour (push). Une carte minutée (time) a sa ligne du bas pleine, en vert,
 ## qui se vide ; vide, la carte s'efface. Les autres se ferment à leur complétion (complete : objectif du tutoriel) ;
 ## linger : le temps qu'elles restent ensuite, passables, la ligne verte se vidant de même. Complétée ou passée (Échap,
-## si elle le permet), la ligne se remplit en vert, puis la carte s'efface.
+## si elle le permet), la ligne se remplit en vert, puis la carte s'efface ; passée par Échap, elle s'efface ligne vide.
 ## Une carte minutée qui arrive pendant un objectif passe devant lui : il revient ensuite. tip : une carte d'astuce,
 ## montrée une seule fois par joueur (paramètre « tips »). Le temps ne s'écoule pas menu ouvert.
-## Devant un écran (Hud.screen_view), en bas à droite, loin des onglets et des achats ; sous la souris (libre),
-## presque effacée : on voit et on clique ce qu'elle couvre (elle ne prend jamais la souris).
+## Jamais plus haute que la moitié de l'écran : ses textes rapetissent jusqu'à tenir (_fit).
+## Devant un écran (Hud.screen_view) : réduite à un onglet en bas à droite, une flèche et le titre seul, temps
+## suspendu ; sous la souris (libre), presque effacée : on voit et on clique ce qu'elle couvre (elle ne prend jamais
+## la souris).
 
 const WIDTH := 200.0
 const IMAGE := Vector2(184, 92)
 const MARGIN := 8.0  # au bord de l'écran
+const MIN_SCALE := 0.55  # textes au plus petit, pour tenir dans la moitié de l'écran
 const PAD := 8.0  # marge intérieure
 const RADIUS := 4
 const BG := Color(0, 0, 0, 0.75)
@@ -40,6 +43,10 @@ var _queue: Array[Dictionary] = []
 var _column := VBoxContainer.new()
 var _box := PanelContainer.new()
 var _body := VBoxContainer.new()
+var _tab: InfoTab  # carte réduite, devant un écran
+var _k := 1.0  # échelle des textes de la carte en cours
+var _measured := 0.0  # hauteur de la carte à l'image d'avant : on n'ajuste qu'une mise en page posée
+var _fade := 0.0  # opacité de la carte (apparition, effacement)
 var _warn: Label
 var _hint: Label
 var _state := ""  # "show", "linger", "close"
@@ -70,11 +77,13 @@ func _ready() -> void:
 	style.content_margin_bottom = PAD + LINE + 3
 	_box.add_theme_stylebox_override("panel", style)
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_box.draw.connect(_draw_line)
+	_box.draw.connect(_draw_line.bind(_box))
 	_column.add_child(_box)
 	_body.add_theme_constant_override("separation", 5)
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.add_child(_body)
+	_tab = InfoTab.new(style, _draw_line)
+	_column.add_child(_tab)
 	_column.visible = false
 	Net.members_changed.connect(_on_members)
 
@@ -151,34 +160,52 @@ func _on_members() -> void:
 
 func _open(c: Dictionary) -> void:
 	current = c
-	for child in _body.get_children():
-		_body.remove_child(child)
-		if child != c.image:
-			child.queue_free()
-	if c.image:
-		_body.add_child(_frame(c.image))
-	UiKit.flow(_body, c.title, TITLE, Color.WHITE)
-	if not c.text.is_empty():
-		UiKit.flow(_body, c.text, TEXT, TEXT_COLOR)
-	_warn = UiKit.label(_body, "", TEXT, RED)
-	_warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_warn.visible = false
-	_hint = UiKit.label(_body, "", SMALL, UiKit.DIM)
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_hint.text = tr("INFO_SKIP") if c.skip and c.time > 0.0 else tr("INFO_CLOSE") if c.skip else ""
-	_hint.visible = not _hint.text.is_empty()
+	_k = 1.0
+	_measured = 0.0
+	_fill(c, tr("INFO_SKIP") if c.skip and c.time > 0.0 else tr("INFO_CLOSE") if c.skip else "", "")
 	_state = "show"
 	_left = c.time
 	_span = c.time
 	_sweep = 0.0
 	_warn_left = 0.0
-	_box.modulate.a = 0.0
+	_fade = 0.0
 	_shift = SHIFT
 	if _tween:
 		_tween.kill()
 	_tween = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_tween.tween_property(_box, "modulate:a", 1.0, IN)
+	_tween.tween_property(self, "_fade", 1.0, IN)
 	_tween.tween_property(self, "_shift", 0.0, IN)
+
+
+## Contenu de la carte, textes à l'échelle _k (refait quand elle ne tient pas : l'aide et l'avertissement suivent).
+func _fill(c: Dictionary, hint: String, warning: String) -> void:
+	_detach(c)
+	for child in _body.get_children():
+		_body.remove_child(child)
+		child.queue_free()
+	if c.image:
+		_body.add_child(_frame(c.image))
+	UiKit.flow(_body, c.title, roundi(TITLE * _k), Color.WHITE)
+	if not c.text.is_empty():
+		UiKit.flow(_body, c.text, roundi(TEXT * _k), TEXT_COLOR)
+	_warn = UiKit.label(_body, warning, roundi(TEXT * _k), RED)
+	_warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_warn.visible = not warning.is_empty()
+	_hint = UiKit.label(_body, hint, roundi(SMALL * _k), UiKit.DIM)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_hint.visible = not hint.is_empty()
+	_tab.set_title(c.title, TEXT)
+
+
+## Trop haute pour la moitié de l'écran : textes un cran plus petits, une fois la mise en page posée.
+func _fit() -> void:
+	var h := _box.size.y
+	var stable := is_equal_approx(h, _measured)
+	_measured = h
+	if stable and h > get_viewport_rect().size.y * 0.5 - MARGIN and _k > MIN_SCALE:
+		_k = maxf(_k - 0.08, MIN_SCALE)
+		_measured = 0.0
+		_fill(current, _hint.text if _hint.visible else "", _warn.text if _warn.visible else "")
 
 
 ## Image dans un cadre aux coins arrondis, qui la rogne (le lent zoom des vues en déborde).
@@ -206,7 +233,7 @@ func _close(sweep: bool) -> void:
 	_state = "close"
 	if _tween:
 		_tween.kill()
-	_box.modulate.a = 1.0
+	_fade = 1.0
 	_shift = 0.0
 	_sweep = clampf(_left / _span, 0.0, 1.0) if sweep and _span > 0.0 else 0.0
 	_tween = create_tween()
@@ -214,7 +241,7 @@ func _close(sweep: bool) -> void:
 		_tween.tween_property(self, "_sweep", 1.0, SWEEP).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		_tween.tween_interval(HOLD)
 	_tween.set_parallel()
-	_tween.chain().tween_property(_box, "modulate:a", 0.0, OUT)
+	_tween.chain().tween_property(self, "_fade", 0.0, OUT)
 	_tween.tween_property(self, "_shift", SHIFT, OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_tween.chain().tween_callback(_closed)
 
@@ -246,12 +273,20 @@ func _process(delta: float) -> void:
 	_column.offset_top = MARGIN
 	_column.offset_bottom = -MARGIN
 	var hud := get_parent() as Hud
-	_column.alignment = BoxContainer.ALIGNMENT_END if hud and hud.screen_view else BoxContainer.ALIGNMENT_BEGIN
+	var small := hud != null and hud.screen_view
+	_column.alignment = BoxContainer.ALIGNMENT_END if small else BoxContainer.ALIGNMENT_BEGIN
+	_box.visible = not small
+	_tab.visible = small
 	if current.is_empty():
 		return
-	var hover := Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and _box.get_global_rect().has_point(get_global_mouse_position())
+	_box.modulate.a = _fade
+	_tab.modulate.a = _fade
+	var shown := _tab if small else _box
+	var hover := Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and shown.get_global_rect().has_point(get_global_mouse_position())
 	_column.modulate.a = move_toward(_column.modulate.a, HOVER_ALPHA if hover else 1.0, delta * FADE)
-	var running: bool = world == null or not world.menu.is_open
+	if not small and _state != "close":
+		_fit()
+	var running: bool = (world == null or not world.menu.is_open) and not small
 	if running and (_state == "linger" or (_state == "show" and _span > 0.0)):
 		_left -= delta
 		if _left <= 0.0:
@@ -259,18 +294,18 @@ func _process(delta: float) -> void:
 	if _warn_left > 0.0 and running:
 		_warn_left -= delta
 		_warn.visible = _warn_left > 0.0
-	_box.queue_redraw()
+	shown.queue_redraw()
 
 
 ## Ligne du bas, verte, sur son rail : elle se vide avec le temps qui reste, se remplit à la fermeture d'une carte
-## complétée ou passée.
-func _draw_line() -> void:
-	var w := _box.size.x - PAD * 2
-	var y := _box.size.y - PAD * 0.5 - LINE
-	_box.draw_rect(Rect2(PAD, y, w, LINE), Color(1, 1, 1, 0.1))
+## complétée.
+func _draw_line(on: Control) -> void:
+	var w := on.size.x - PAD * 2
+	var y := on.size.y - PAD * 0.5 - LINE
+	on.draw_rect(Rect2(PAD, y, w, LINE), Color(1, 1, 1, 0.1))
 	var k := _sweep if _state == "close" else _left / _span if _span > 0.0 else 0.0
 	if k > 0.0:
-		_box.draw_rect(Rect2(PAD, y, w * clampf(k, 0.0, 1.0), LINE), GREEN)
+		on.draw_rect(Rect2(PAD, y, w * clampf(k, 0.0, 1.0), LINE), GREEN)
 
 
 ## Échap : passe la carte en cours si elle le permet (en jeu seulement : ni menu, ni chat, ni écran en main).
@@ -282,4 +317,4 @@ func _input(e: InputEvent) -> void:
 	if world.player.locked or world.menu.is_open or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	get_viewport().set_input_as_handled()
-	_close(true)
+	_close(false)

@@ -4,6 +4,8 @@ extends RefCounted
 ## le repère, et leur condition de réussite. Les touches citées sont celles des paramètres.
 
 const UNLOCK := "grab"  # objet à débloquer au terminal : les gants
+## Repère dans l'écran du terminal (TerminalCue), par étape : ce qu'il faut cliquer, le plus proche du but d'abord.
+const SCREEN_CUES := {"UNLOCK": ["buy:" + UNLOCK, "tab:glove", "upgrades", "back"]}
 const PRICE := 10.0  # durée de la carte du prix des gants (s)
 const LINGER := 10.0  # objectif regardé : sa carte reste encore ce temps (s)
 const END := 15.0  # durée du mot de la fin (s)

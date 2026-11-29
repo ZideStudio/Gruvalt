@@ -56,12 +56,12 @@ func _ready() -> void:
 	_cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_cross)
 	add_child(Chat.new())  # chat du groupe (multijoueur), sous le fondu au noir
-	marker.player = player
-	add_child(marker)
-	cue.player = player
-	add_child(cue)
 	info.world = player.world
 	add_child(info)
+	marker.player = player
+	add_child(marker)  # repères par-dessus le panneau d'information, quand ils glissent au bord droit
+	cue.player = player
+	add_child(cue)
 	fade.color = Color(0, 0, 0, 0)
 	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
