@@ -16,8 +16,9 @@ const CALL_COLOR := Color(0.9, 0.6, 0.1)  # bouton d'appel de la porte palière
 ## l'étage de maintenance (HEIGHT + 1 jusqu'à son haut). open : murs latéraux percés des fenêtres (salles voisines
 ## visibles) ; skip : côté (-1 ou 1) sans mur latéral, celui d'une salle voisine, partagé avec la nôtre.
 static func room(w: MineFloor, f: int, n: int, r: float, open := false, skip := 0) -> void:
-	var concrete := w.surface("boss_wall" if Economy.is_boss(f) else "wall", Color(0.32, 0.31, 0.3))
-	var ceiling := w.surface("ceiling", Color(0.32, 0.31, 0.3))
+	var boss := "boss_" if Economy.is_boss(f) else ""  # salle d'un boss : noire et propre
+	var concrete := w.surface(boss + "wall", Color(0.32, 0.31, 0.3))
+	var ceiling := w.surface(boss + "ceiling", Color(0.32, 0.31, 0.3))
 	var dark_wall := w.surface("wall", Color(0.32, 0.31, 0.3), false, true)
 	var dark_ceiling := w.surface("ceiling", Color(0.32, 0.31, 0.3), false, true)
 	var wide := r * 2 + 1
@@ -26,7 +27,7 @@ static func room(w: MineFloor, f: int, n: int, r: float, open := false, skip := 
 	var roof := Shaft.roof(f)
 	var hw := Elevator.LANDING_W / 2
 	var deck := MineFloor.HEIGHT + 0.5  # dessus du plafond : au-delà, l'étage de maintenance (calque sombre)
-	w.box(w.level, Vector3(inset, 0.5, inset), Vector3(0, -0.25, 0), w.surface("floor", Color(0.32, 0.31, 0.3))) \
+	w.box(w.level, Vector3(inset, 0.5, inset), Vector3(0, -0.25, 0), w.surface(boss + "floor", Color(0.32, 0.31, 0.3))) \
 		.set_meta("room_floor", true)  # le sol de la salle (le détecteur le creuse)
 	var slab := 0.5 if w.rival.is_empty() else 0.4  # voisine : dalle plus mince, sous le tunnel qui la traverse
 	w.box(w.level, Vector3(inset, slab / 2, inset), Vector3(0, MineFloor.HEIGHT + slab / 4, 0), ceiling)

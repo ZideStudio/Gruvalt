@@ -1,12 +1,12 @@
 class_name FloorNumber
 extends RefCounted
-## Numéro de l'étage peint sur le mur de la gaine, du sol au plafond, centré sur la porte palière : gris foncé, rouge
-## foncé sur un étage de boss. Maillage des contours exacts des glyphes (TextMesh, sans les marges de la police),
+## Numéro de l'étage peint sur le mur de la gaine, du sol au plafond, centré sur la porte palière : gris foncé ; sur un
+## étage de boss, blanc franc et propre (surface « boss_paint »), sur le mur presque noir. Maillage des contours exacts des glyphes (TextMesh, sans les marges de la police),
 ## découpé autour de l'ouverture de la porte : rien n'est peint sur les battants ni sur la cabine. Surface « paint » :
 ## le béton du mur (même motif fixé au monde), teinté.
 
 const GREY := Color(0.17, 0.17, 0.18)
-const RED := Color(0.36, 0.05, 0.04)
+const WHITE := Color(0.88, 0.88, 0.88)  # numéro d'un étage de boss, plein, sans fondu dans le béton
 const OPACITY := 0.3  # peinture passée, presque fondue dans le béton
 const LIFT := 0.005  # décollé du mur : pas de scintillement, trop peu pour que les contours l'encrent
 
@@ -19,7 +19,7 @@ static func paint(w: MineFloor, f: int, r: float) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "FloorNumber"  # AnomalyDecor : un faux numéro
 	mi.mesh = _mesh(str(f))
-	mi.material_override = w.surface("paint", _tone(RED if Economy.is_boss(f) else GREY))
+	mi.material_override = w.surface("boss_paint", WHITE) if Economy.is_boss(f) else w.surface("paint", _tone(GREY))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position.z = -r + LIFT
 	w.level.add_child(mi)

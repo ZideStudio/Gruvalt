@@ -1,7 +1,8 @@
 class_name Carpet
 extends RefCounted
 ## Tapis d'honneur, de la porte palière jusqu'aux croix de la grille, au premier étage de chaque phase : rouge à
-## celui de la phase en cours, bleu à ceux des phases passées (le -13 en phase 2, le -23 et le -13 en phase 3).
+## celui de la phase en cours, bleu à ceux des phases passées (le -13 en phase 2, le -23 et le -13 en phase 3) ; noir et
+## rouge à un étage de boss (galon, losanges et franges rouges).
 ## À peine surélevé et sans gêne : seules les pépites s'y posent (calque LAYER), joueur et Roombots le traversent.
 
 const LAYER := 32  # calque du tapis, dans le masque des pépites seulement
@@ -12,18 +13,19 @@ const BORDER := 0.12  # bande sombre autour du panneau
 const PIPING := Vector2(0.06, 0.04)  # galon doré : retrait depuis le bord du panneau, largeur
 const MOTIF := 1.7  # écart entre deux losanges
 const GAP := 0.5  # recul avant les croix
-const COLORS := [Color(0.6, 0.06, 0.08), Color(0.08, 0.19, 0.55)]  # phase en cours, phases passées
+const COLORS := [Color(0.6, 0.06, 0.08), Color(0.08, 0.19, 0.55), Color(0.035, 0.03, 0.03)]  # phase en cours, phases passées, boss
+const BOSS_RED := Color(0.62, 0.05, 0.06)  # bande, galon, losanges et franges du tapis d'un boss
 const GOLD := Color(0.92, 0.7, 0.26)
 const FRINGE := Color(0.93, 0.85, 0.64)
 
 
-## Tapis de l'étage f selon les réglages en vigueur (Economy.within compris) : 0 aucun, 1 rouge, 2 bleu.
+## Tapis de l'étage f selon les réglages en vigueur (Economy.within compris) : 0 aucun, 1 rouge, 2 bleu, 3 noir et rouge (boss).
 static func kind(f: int) -> int:
 	for p in range(Economy.phase, 0, -1):
 		var at: Dictionary = Economy.base if p == 1 else Economy.base.get("phases", {}).get(str(p), {})
 		if at.has("floor_min") and f == int(at.floor_min):
 			return 1 if p == Economy.phase else 2
-	return 0
+	return 3 if Economy.is_boss(f) else 0
 
 
 ## Pose le tapis de l'étage f s'il en a un : de la porte palière (mur en z = -r) aux croix du carré de côté marks ;
@@ -40,9 +42,10 @@ static func build(w: MineFloor, f: int, marks: int, r: float, tint: Variant = nu
 	root.position = Vector3(0, 0, (start + end) / 2)  # droit, dans l'axe de la porte
 	w.level.add_child(root)
 	var c: Color = COLORS[k - 1] if tint == null else tint
-	var gold := w.material(GOLD)
+	var boss := k == 3
+	var gold := w.material(BOSS_RED if boss else GOLD)
 	var panel := w.surface("carpet", c)
-	_slab(root, Vector3(WIDTH, THICK, length), THICK / 2, w.surface("carpet", c.darkened(0.4)))
+	_slab(root, Vector3(WIDTH, THICK, length), THICK / 2, w.surface("carpet", BOSS_RED.darkened(0.25) if boss else c.darkened(0.4)))
 	var inner := Vector2(WIDTH - BORDER * 2, length - BORDER * 2)
 	_slab(root, Vector3(inner.x, PILE + 0.002, inner.y), THICK + PILE / 2 - 0.001, panel)
 	# Galon doré qui cadre le panneau.
@@ -59,7 +62,7 @@ static func build(w: MineFloor, f: int, marks: int, r: float, tint: Variant = nu
 	_many(root, _plane(0.42), spots, gold, top + 0.002)
 	_many(root, _plane(0.3), spots, panel, top + 0.004)
 	_many(root, _plane(0.13), spots, gold, top + 0.006)
-	_fringes(w, root, length)
+	_fringes(w, root, length, BOSS_RED if boss else FRINGE)
 	# Seules les pépites s'y posent : ni le joueur ni les Roombots n'ont ce calque dans leur masque.
 	var body := StaticBody3D.new()
 	body.collision_layer = LAYER
@@ -75,7 +78,7 @@ static func build(w: MineFloor, f: int, marks: int, r: float, tint: Variant = nu
 
 
 ## Franges aux deux bouts, brins un peu de travers.
-static func _fringes(w: MineFloor, root: Node3D, length: float) -> void:
+static func _fringes(w: MineFloor, root: Node3D, length: float, tone: Color) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var at: Array[Transform3D] = []
@@ -85,7 +88,7 @@ static func _fringes(w: MineFloor, root: Node3D, length: float) -> void:
 			var x := (i - (n - 1) / 2.0) * 0.05
 			var turn := rng.randf_range(-0.12, 0.12)
 			at.append(Transform3D(Basis(Vector3.UP, turn), Vector3(x, 0, s * (length / 2 + 0.045 + rng.randf_range(-0.01, 0.01)))))
-	var strands := _many(root, Shapes.rounded_box(Vector3(0.022, 0.006, 0.11)), at, w.material(FRINGE), 0.004)
+	var strands := _many(root, Shapes.rounded_box(Vector3(0.022, 0.006, 0.11)), at, w.material(tone), 0.004)
 	w.look.detail(strands, 2)
 
 

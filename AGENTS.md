@@ -51,7 +51,7 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant. Réseau touché (`scr
 - **Un seul rendu** (`Look`, via `w.look`) : la DA d'`ArtStyle`, au niveau de graphismes des paramètres (moyen,
   haut, épique). Plus de mode alpha.
   - `w.material(c)` : aplat de couleur, ombrage toon (mobilier secondaire, boutons, écrans, pépites).
-  - `w.surface(kind, c)` : shader procédural d'`ArtStyle`. Pour toute surface texturée ; `kind` est une clé de
+  - `w.surface(kind, c)` : shader procédural d'`ArtStyle`. Murs, sol et plafond de la salle en pixels de la taille de ceux des blocs (`pixel`), béton gris. Pour toute surface texturée ; `kind` est une clé de
     `ArtStyle.SURFACES` (en ajouter une plutôt que coder un cas à part). `"world": false` pour ce qui bouge
     (blocs, cabine, portes), sinon la texture glisse.
   - `w.look.detail(node, niveau)` : décor affiché à partir du niveau 1 (toujours), 2 (graphismes hauts) ou
@@ -239,7 +239,7 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant. Réseau touché (`scr
   montre sa caméra (`SpectateView`) : disposition minimale et partagée seulement alors (sinon l'accueil habituel et la
   liste). Sa cabine (portes, écrans, saisie, gaine qui défile : `Wire.LIFT`) se voit ; brouillage croissant pendant la montée vers le 0, total au 0, pendant la
   chute, pendant tout un boss et pendant ses épreuves (« Épreuve en cours » : le groupe a les siennes au même moment) (décidé chez lui, `NetFeed` : il n'envoie plus rien).
-- **Boss** (`BossEvent`, -10, -5, -1 en phase 1 ; réglages dans `bosses`) : murs gris (surface `boss_wall`) ; salle éteinte (sauf EXIT) jusqu'à la sortie de l'ascenseur, puis rallumée par à-coups en rouge (`RoomLights.ignite`, couleur `tint`) ; le boss se lance alors (hors tension
+- **Boss** (`BossEvent`, -10, -5, -1 en phase 1 ; réglages dans `bosses`) : salle presque noire (surfaces `boss_wall`, `boss_floor`, `boss_ceiling` : moitié moins d'imperfections que la salle), tapis noir et rouge ; salle éteinte (sauf EXIT) jusqu'à la sortie de l'ascenseur, puis rallumée par à-coups en rouge (`RoomLights.ignite`, couleur `tint`) ; le boss se lance alors (hors tension
   jusqu'à la fin, stockage personnel hors service, bouton du terminal qui s'enfonce sans rien allumer), en temps limité. Un bloc géant (`BossBlock`) tombe de l'extracteur ; ses pépites rouges (`BossNubs`, un coup de
   pioche, zone de frappe ×1,5) à casser face par face : devant (face à l'ascenseur), un côté au choix (le premier touché ;
   l'autre repasse au noir), derrière, l'autre côté ; autant de tours que `rounds` (-5 : 2, -1 : 3 ; pépites revenues, côté
@@ -383,8 +383,8 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant. Réseau touché (`scr
   éclaire le mur et le sol autour (notre salle seulement), restée allumée pendant les événements (éclairage de secours).
 - **Machine à sous** (`SlotMachine`) : activée au terminal, lancée seulement au levier ; quelques coups par période, puis surchauffe.
 - **Balisage** (`FloorLights`) : croix au sol autour de la grille.
-- **Tapis** (`Carpet`) : de la porte palière aux croix, au premier étage de chaque phase (`floor_min`) : rouge à celui de
-  la phase en cours, bleu à ceux des phases passées (phase 2 : -23 rouge, -13 bleu). À peine surélevé, sans collision
+- **Tapis** (`Carpet`) : de la porte palière aux croix, au premier étage de chaque phase (`floor_min`) et aux boss : rouge à celui de
+  la phase en cours, bleu à ceux des phases passées (phase 2 : -23 rouge, -13 bleu), noir et rouge aux étages de boss. À peine surélevé, sans collision
   pour le joueur ni les Roombots ; les pépites s'y posent. Galon doré, losanges, franges (graphismes hauts).
 
 ## Git

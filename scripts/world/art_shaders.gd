@@ -18,6 +18,9 @@ uniform float moss = 0.0;
 uniform float metallic = 0.0;
 uniform float roughness = 0.92;
 uniform float rust = 0.0;
+uniform float pixel_size = 0.0;  // côté d'un pixel de la texture (m), comme la roche des blocs ; 0 : lisse
+uniform float mottle = 1.0;  // marbrure de fond et nuance des carreaux (0 : surface unie, propre)
+uniform float speckle = 0.0;  // écart de teinte d'un pixel à l'autre
 uniform float joints = 1.0;  // force des joints du carrelage (0 en graphismes moyens)
 uniform vec3 rust_color : source_color = vec3(0.36, 0.17, 0.07);
 uniform vec3 moss_color : source_color = vec3(0.24, 0.3, 0.1);
@@ -61,6 +64,15 @@ float line(float v, float step) {
 	return (joint_sum(x + 0.5 * w) - joint_sum(x - 0.5 * w)) * JOINT / w * joints;
 }
 
+// Valeur s (0 à 1) d'un motif en pixels, ramenée à n paliers francs, le bord tramé d'un pixel à l'autre : des
+// taches de pixel art, sans dégradé. Lisse sans pixels.
+float steps(float s, float n, vec3 p) {
+	if (pixel_size <= 0.0) {
+		return s;
+	}
+	return clamp(floor(s * n + 0.05 + 0.9 * hash(p * 3.17 + 1.3)) / n, 0.0, 1.0);
+}
+
 // @rock_functions
 
 void vertex() {
@@ -77,18 +89,30 @@ void vertex() {
 void fragment() {
 	vec3 an = abs(nrm);
 	vec3 sp = pos;  // point de la texture
+	if (pixel_size > 0.0) {
+		// Centre du pixel, pris juste sous la face (sinon elle tomberait entre deux couches) : tout le motif, taches
+		// comprises, est fait de carrés calés sur le monde.
+		sp = (floor((pos - nrm * 0.5 * pixel_size) / pixel_size) + 0.5) * pixel_size;
+	}
 	// @rock_pixel
 	vec3 c = tint;
 	bool vertical = an.y < 0.5;
 	// u le long de la face, v vers le haut (au sol et au plafond : x et z).
 	vec2 uv = vertical ? vec2(an.x > an.z ? sp.z : sp.x, sp.y) : sp.xz;
-	float shade = mix(0.85, 1.1, fbm(sp * 0.3));
+	float shade = mix(1.0 - 0.15 * mottle, 1.0 + 0.1 * mottle, steps(fbm(sp * 0.3), 4.0, sp));
+	shade *= 1.0 + speckle * (hash(sp * 7.31 + 2.0) - 0.5);
 	float metal = metallic;
 	float rough = roughness;
 	if (pattern == 1) {
 		// Carrelage : une nuance par carreau, joints sombres.
-		shade *= mix(0.86, 1.06, hash(vec3(floor(uv / tile), 3.0)));
-		shade *= 1.0 - 0.55 * max(line(uv.x, tile), line(uv.y, tile));
+		shade *= mix(1.0 - 0.14 * mottle, 1.0 + 0.06 * mottle, hash(vec3(floor(uv / tile), 3.0)));
+		if (pixel_size > 0.0) {
+			// Joint d'un pixel de large, la première rangée de chaque carreau.
+			vec2 f = fract(uv / tile);
+			shade *= 1.0 - 0.35 * joints * float(min(f.x, f.y) < pixel_size / tile);
+		} else {
+			shade *= 1.0 - 0.55 * max(line(uv.x, tile), line(uv.y, tile));
+		}
 	} else if (pattern == 2) {
 		// Tissu : trame croisée discrète.
 		shade *= 0.94 + 0.06 * (noise(vec3(uv.x * 160.0, uv.y * 5.0, 1.0)) + noise(vec3(uv.x * 5.0, uv.y * 160.0, 2.0)) - 1.0);
@@ -113,18 +137,19 @@ void fragment() {
 	if (pattern < 3) {
 		c = tint;
 	}
-	// Stries de planches (roche), coulures sous les arêtes, trous de banche.
+	// Stries de planches (roche), coulures sous les arêtes, trous de banche. En pixels (salle), taches plus rares : seuils relevés.
+	float rare = pixel_size > 0.0 ? 1.0 : 0.0;
 	shade *= 1.0 - grain * 0.5 * noise(vec3(uv.x * 70.0, uv.y * 1.5, 3.7));
 	if (vertical) {
-		shade *= 1.0 - drips * 0.45 * smoothstep(0.5, 0.8, fbm(vec3(uv.x * 6.0, uv.y * 0.12, 9.0)));
+		shade *= 1.0 - drips * 0.45 * steps(smoothstep(0.5 + 0.12 * rare, 0.8 + 0.06 * rare, fbm(vec3(uv.x * 6.0, uv.y * 0.12, 9.0))), 2.0, sp + 3.0);
 		if (holes > 0.0) {
 			float d = length((fract(uv / holes + 0.5) - 0.5) * holes);
-			shade *= 1.0 - 0.6 * (1.0 - smoothstep(0.015, 0.025, d));
+			shade *= 1.0 - (pixel_size > 0.0 ? 0.22 * float(d < pixel_size * 0.6) : 0.6 * (1.0 - smoothstep(0.015, 0.025, d)));  // en pixels : discrets
 		}
 	}
 	// Taches d'humidité et piqûres sombres.
-	shade *= 1.0 - grime * 0.6 * smoothstep(0.45, 0.8, fbm(sp * vec3(1.1, 0.3, 1.1)));
-	shade *= 1.0 - grime * 0.3 * smoothstep(0.6, 0.75, fbm(sp * 4.0 + 5.0));
+	shade *= 1.0 - grime * 0.6 * steps(smoothstep(0.45 + 0.12 * rare, 0.8 + 0.06 * rare, fbm(sp * vec3(1.1, 0.3, 1.1))), 2.0, sp + 5.0);
+	shade *= 1.0 - grime * 0.3 * steps(smoothstep(0.6 + 0.1 * rare, 0.75 + 0.07 * rare, fbm(sp * 4.0 + 5.0)), 1.0, sp + 7.0);
 	c *= shade;
 	float m = moss * smoothstep(0.4, 0.9, nrm.y) * smoothstep(0.42, 0.58, fbm(sp * 1.7 + 11.0));
 	c = mix(c, moss_color * (0.7 + 0.6 * noise(sp * 25.0)), m);

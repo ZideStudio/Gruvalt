@@ -7,18 +7,28 @@ extends RefCounted
 ## Réglages par type de surface, complétés par DEFAULTS : teinte (null = la couleur de l'aplat), motif (0 béton,
 ## 1 carrelage, 2 tissu, 3 métal, 4 tôle larmée), côté des carreaux (m), stries de planches, taches, coulures verticales,
 ## trous de banche (espacement en m, 0 = aucun), mousse sur les faces tournées vers le haut, métal (metallic,
-## roughness, rouille), world = motif fixé au monde (false pour ce qui bouge, comme les blocs qui tombent), et veins =
-## roche des blocs (RockShader : en pixels, éclat selon le minerai, franges entre voisins : rock_shade, RockFringes).
+## roughness, rouille), world = motif fixé au monde (false pour ce qui bouge, comme les blocs qui tombent), veins =
+## roche des blocs (RockShader : en pixels, éclat selon le minerai, franges entre voisins : rock_shade, RockFringes),
+## pixel = motif en pixels de la taille de ceux des blocs (salle), mottle = marbrure de fond (0 : uni), speckle = écart
+## de teinte d'un pixel à l'autre.
 const DEFAULTS := {
 	"tint": null, "pattern": 0, "tile": 0.5, "grain": 0.0, "grime": 0.5, "drips": 0.0, "holes": 0.0, "moss": 0.0,
-	"metallic": 0.0, "roughness": 0.92, "rust": 0.0, "world": true, "veins": false,
+	"metallic": 0.0, "roughness": 0.92, "rust": 0.0, "world": true, "veins": false, "pixel": false, "mottle": 1.0, "speckle": 0.0,
 }
 const SURFACES := {
-	"wall": {"tint": Color(0.63, 0.61, 0.56), "grime": 0.6, "drips": 0.7, "holes": 0.9, "moss": 0.35},
-	"boss_wall": {"tint": Color(0.36, 0.36, 0.37), "grime": 0.6, "drips": 0.7, "holes": 0.9, "moss": 0.2},  # salle d'un boss : béton gris
-	"paint": {"grime": 0.6, "drips": 0.7, "holes": 0.9},  # peinture sur le mur (FloorNumber) : son motif, teinté
-	"ceiling": {"tint": Color(0.5, 0.49, 0.47), "grime": 0.9},
-	"floor": {"tint": Color(0.56, 0.53, 0.48), "pattern": 1, "tile": 0.5, "grime": 0.45, "roughness": 0.7},
+	# Salle : béton gris en pixels, comme la roche des blocs ; un soupçon de rouge, que l'étalonnage teal (_grade) et les
+	# bandeaux bleutés ramènent au gris.
+	"wall": {"tint": Color(0.53, 0.5, 0.5), "grime": 0.6, "drips": 0.7, "holes": 1.8, "pixel": true, "speckle": 0.03},
+	"paint": {"grime": 0.6, "drips": 0.7, "holes": 1.8, "pixel": true, "speckle": 0.03},  # peinture sur le mur (FloorNumber) : son motif, teinté
+	"ceiling": {"tint": Color(0.45, 0.43, 0.43), "grime": 0.8, "pixel": true, "speckle": 0.03},
+	"floor": {"tint": Color(0.49, 0.46, 0.46), "pattern": 1, "tile": 1.0, "grime": 0.45, "roughness": 0.7, "pixel": true, "speckle": 0.03},
+	# Salle d'un boss : presque noire, quelques imperfections, moitié moins que la salle ; le sol, lisse, renvoie un peu
+	# la lumière rouge. Pas plus sombre : en linéaire, 0,1 ne renvoie que 1 % de la lumière, le sol restait noir sous
+	# les lampes, d'autant que le rouge et l'orange du boss éclairent moins que le blanc.
+	"boss_wall": {"tint": Color(0.3, 0.3, 0.31), "grime": 0.3, "drips": 0.35, "holes": 1.8, "mottle": 0.6, "pixel": true, "speckle": 0.03},
+	"boss_ceiling": {"tint": Color(0.24, 0.24, 0.25), "grime": 0.4, "mottle": 0.6, "pixel": true, "speckle": 0.03},
+	"boss_paint": {"grime": 0.0, "mottle": 0.0},  # numéro peint d'un étage de boss (FloorNumber) : blanc propre
+	"boss_floor": {"tint": Color(0.36, 0.36, 0.37), "pattern": 1, "tile": 1.0, "grime": 0.22, "mottle": 0.6, "roughness": 0.45, "pixel": true, "speckle": 0.03},
 	"rock": {"tint": Color(0.45, 0.41, 0.37), "grain": 0.1, "grime": 0.9, "world": false, "veins": true},
 	"fabric": {"pattern": 2, "grime": 0.5, "roughness": 1.0},
 	"carpet": {"pattern": 2, "grime": 0.25, "roughness": 1.0},  # tapis d'honneur (Carpet)
@@ -68,7 +78,8 @@ static func surface(kind: String, c: Color, vertex: bool, dark := false) -> Shad
 		m.set_shader_parameter("pixels", ROCK_PIXELS)
 	m.set_shader_parameter("tint", c if s.tint == null else s.tint)
 	m.set_shader_parameter("world_space", s.world)
-	for p in ["pattern", "tile", "grain", "grime", "drips", "holes", "moss", "metallic", "roughness", "rust"]:
+	m.set_shader_parameter("pixel_size", MineFloor.CELL / ROCK_PIXELS if s.pixel else 0.0)
+	for p in ["pattern", "tile", "grain", "grime", "drips", "holes", "moss", "metallic", "roughness", "rust", "mottle", "speckle"]:
 		m.set_shader_parameter(p, s[p])
 	return m
 
@@ -212,7 +223,7 @@ static func _grade() -> GradientTexture1D:
 	var g := Gradient.new()
 	g.set_color(0, Color(0.0, 0.03, 0.04))
 	g.set_color(1, Color(1.0, 0.96, 0.88))
-	g.add_point(0.5, Color(0.46, 0.52, 0.52))
+	g.add_point(0.5, Color(0.48, 0.51, 0.51))
 	var t := GradientTexture1D.new()
 	t.gradient = g
 	return t

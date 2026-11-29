@@ -154,7 +154,7 @@ static func _window(a: Anomalies, wall: bool) -> Array[AABB]:
 	return a._recolor(glass, clean)
 
 
-## Pan de mur d'une autre teinte (le gris des boss dans une salle normale, et inversement), au-dessus des fenêtres
+## Pan de mur d'une autre teinte (le noir des boss dans une salle normale, et inversement), au-dessus des fenêtres
 ## d'un mur latéral, loin des caméras.
 static func _grey_wall(a: Anomalies) -> Array[AABB]:
 	var w := a.w
