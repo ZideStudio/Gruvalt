@@ -2,7 +2,8 @@ class_name Icon
 extends Control
 ## Icône dessinée en code, sans image : "glove", "bag", "pickaxe", "bucket", "vacuum", "collector", "extractor", "slot", "bill", "gear",
 ## "power" (quitter), "crate" (stockage), "left" / "right" / "up" / "down" (flèches, de la couleur color), "cube" (de la
-## couleur color), "lock", "exit" (sortie, rouge) ; terminal : "upgrade", "records", "missions", "guide", "star" / "star_full" (suivi),
+## couleur color), "lock", "exit" (sortie, rouge) ; terminal : "upgrade", "records", "missions", "guide", "prestige" (couronne),
+## "cosmetics" (palette), "star" / "star_full" (suivi),
 ## "jump" / "crouch" (bonshommes de l'épreuve des mouvements, de la couleur color, cernés de sombre) ;
 ## pictos des achats du terminal : "target", "speed", "suction", "range", "throw", "flame". Dessinée pour une boîte de
 ## 34 px, mise à l'échelle de la taille du contrôle.
@@ -216,6 +217,26 @@ func _draw() -> void:
 			draw_circle(_o, 14 * _k, Color(0.3, 0.6, 1.0))
 			draw_circle(_o + Vector2(0, -7) * _k, 2.4 * _k, Color.WHITE)
 			_rect(-2, -2, 4, 11, Color.WHITE)
+		"prestige":  # couronne dorée à trois pointes, joyaux
+			var gold := Color(1.0, 0.78, 0.22)
+			_poly([Vector2(-14, 10), Vector2(-15, -8), Vector2(-7, 0), Vector2(0, -13), Vector2(7, 0), Vector2(15, -8),
+				Vector2(14, 10)], gold)
+			_rect(-14, 8, 28, 6, gold.darkened(0.25))
+			for tip in [Vector2(-15, -9), Vector2(0, -14), Vector2(15, -9)]:
+				draw_circle(_o + tip * _k, 2.2 * _k, gold.lightened(0.3))
+			draw_circle(_o + Vector2(0, 11) * _k, 2.2 * _k, Color(0.85, 0.15, 0.2))
+			for x in [-8.0, 8.0]:
+				draw_circle(_o + Vector2(x, 11) * _k, 1.6 * _k, Color(0.25, 0.55, 1.0))
+		"cosmetics":  # palette de peintre : godets de couleur, trou du pouce, pinceau
+			_poly([Vector2(-15, 2), Vector2(-12, -9), Vector2(-2, -14), Vector2(10, -12), Vector2(15, -4), Vector2(13, 6),
+				Vector2(5, 8), Vector2(2, 13), Vector2(-7, 14), Vector2(-14, 10)], Color(0.78, 0.6, 0.4))
+			draw_circle(_o + Vector2(-3, 7) * _k, 2.6 * _k, Color(0.12, 0.12, 0.14))
+			var dabs := [[Vector2(-9, -3), Color(0.9, 0.2, 0.2)], [Vector2(-4, -9), Color(1.0, 0.8, 0.2)],
+				[Vector2(4, -9), Color(0.3, 0.8, 0.35)], [Vector2(9, -3), Color(0.3, 0.55, 1.0)]]
+			for d in dabs:
+				draw_circle(_o + d[0] * _k, 2.8 * _k, d[1])
+			_line([Vector2(16, -15), Vector2(6, 3)], Color(0.55, 0.35, 0.2), 2.4)
+			_line([Vector2(6, 3), Vector2(4, 7)], Color(0.85, 0.3, 0.6), 3.4)
 		"star", "star_full":  # étoile de suivi : creuse, ou pleine
 			var pts := []
 			for k in 10:

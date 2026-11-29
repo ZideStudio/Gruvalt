@@ -1,11 +1,16 @@
 class_name TerminalHome
 extends RefCounted
-## Accueil du terminal : quatre grandes cases (Améliorations, Registre, Missions, Tutoriels). Une case pas encore
-## ouverte : silhouette noire, nom brouillé, l'étage qui l'ouvre. En bas, « Tout marquer comme lu » efface les pastilles.
+## Accueil du terminal : six grandes cases sur deux lignes (Améliorations, Prestige, Registre, Missions, Cosmétiques,
+## Tutoriels). Une case pas encore ouverte : silhouette noire, nom brouillé, l'étage qui l'ouvre ; Prestige et
+## Cosmétiques (SOON) restent fermées pour l'instant. En bas, « Tout marquer comme lu » efface les pastilles.
 
-const PAGES := ["upgrades", "registry", "missions", "guide"]
-const ICONS := {"upgrades": "upgrade", "registry": "records", "missions": "missions", "guide": "guide"}
-const NAMES := {"upgrades": "TERM_UPGRADES", "registry": "TERM_REGISTRY", "missions": "TERM_MISSIONS", "guide": "TERM_GUIDE"}
+const PAGES := ["upgrades", "prestige", "registry", "missions", "cosmetics", "guide"]
+const ICONS := {"upgrades": "upgrade", "prestige": "prestige", "registry": "records", "missions": "missions",
+	"cosmetics": "cosmetics", "guide": "guide"}
+const NAMES := {"upgrades": "TERM_UPGRADES", "prestige": "TERM_PRESTIGE", "registry": "TERM_REGISTRY",
+	"missions": "TERM_MISSIONS", "cosmetics": "TERM_COSMETICS", "guide": "TERM_GUIDE"}
+## Cases à venir : pas encore de page, jamais ouvertes.
+const SOON := ["prestige", "cosmetics"]
 ## Notifications rangées sous chaque case.
 const NEWS := {"upgrades": ["up:", "cap:"], "registry": ["page:registry", "ore:", "floor:"],
 	"missions": ["page:missions", "mission:"], "guide": ["guide:"]}
@@ -13,19 +18,21 @@ const NEWS := {"upgrades": ["up:", "cap:"], "registry": ["page:registry", "ore:"
 
 static func build(t: Terminal) -> void:
 	var pend := TerminalNews.pending()
-	var row := GridContainer.new()  # deux lignes, deux colonnes
-	row.columns = 2
+	var row := GridContainer.new()  # deux lignes, trois colonnes
+	row.columns = 3
 	row.add_theme_constant_override("h_separation", 8)
 	row.add_theme_constant_override("v_separation", 8)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	t.content.add_child(row)
 	for id in PAGES:
-		var open := GameState.available(id)
+		var soon: bool = id in SOON
+		var open := not soon and GameState.available(id)
 		var name := t.tr(NAMES[id]).to_upper()
-		var sub := _sub(t, id) if open else t.tr("TAB_LOCKED") % Economy.unlock_at(id)[1]
+		var locked := t.tr("TERM_SOON") if soon else t.tr("TAB_LOCKED") % Economy.unlock_at(id)[1]
+		var sub := _sub(t, id) if open else locked
 		var dot := open and pend.any(func(k): return NEWS[id].any(func(p): return k.begins_with(p)))
 		t.cue.mark(id, TerminalKit.tile(t, row, ICONS[id], name, sub, open, t.go.bind([id]),
-			t.tr(NAMES[id] + "_DESC") if open else t.tr("TAB_LOCKED") % Economy.unlock_at(id)[1], dot, 40))
+			t.tr(NAMES[id] + "_DESC") if open else locked, dot, 40))
 	var foot := HBoxContainer.new()
 	foot.custom_minimum_size.y = 18
 	t.content.add_child(foot)
