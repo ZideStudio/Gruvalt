@@ -148,6 +148,28 @@ func event_value(kind: String, key: String, level: int) -> float:
 	return float(v[clampi(level, 1, v.size()) - 1] if v is Array else v)
 
 
+## Poids d'un événement au tirage (events.<kind>.weight) : 3 revient trois fois plus souvent que 1.
+func event_weight(kind: String) -> float:
+	return maxf(float(data.events.get(kind, {}).get("weight", 1.0)), 0.01)
+
+
+## Événements que le jeu peut tirer, toutes phases (listes des phases, des boss, des étages) : les autres ne viennent
+## que de la console.
+func drawn_events() -> Array:
+	var out: Array = []
+	for ph in [base] + base.get("phases", {}).values():
+		var lists: Array = [ph.get("event_kinds", [])]
+		for b in ph.get("bosses", {}).values():
+			lists.append(b.get("events", []))
+		for f in ph.get("floors", {}).values():
+			lists.append(f.get("events", []))
+		for l in lists:
+			for k in l:
+				if not k in out:
+					out.append(k)
+	return out
+
+
 ## Arrondi vers le bas à un compte rond (gain d'un événement) : deux chiffres significatifs, à la dizaine au moins.
 func round_down(v: float) -> float:
 	if v < 10.0:

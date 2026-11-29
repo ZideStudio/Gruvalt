@@ -17,7 +17,7 @@ signal watch_asked(id: int, on: bool)  ## un membre veut (ou ne veut plus) voir 
 signal watching_changed  ## le joueur que montre notre grand écran a changé
 signal host_changed(id: int)  ## nouvel hôte : l'ancien est parti (Steam en désigne un) ou lui a cédé la place
 
-const PROTOCOL := "4"  ## à changer avec Wire : deux versions différentes ne se rejoignent pas
+const PROTOCOL := "6"  ## à changer avec Wire : deux versions différentes ne se rejoignent pas
 const PER_FRAME := 64  ## messages lus au plus par image
 const PUBLISH := 0.5  ## s entre deux relevés de nos données de membre
 const CHAT_MAX := 120  ## caractères d'un message de chat

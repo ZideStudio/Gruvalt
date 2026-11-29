@@ -26,7 +26,8 @@ static func room(w: MineFloor, f: int, n: int, r: float, open := false, skip := 
 	var roof := Shaft.roof(f)
 	var hw := Elevator.LANDING_W / 2
 	var deck := MineFloor.HEIGHT + 0.5  # dessus du plafond : au-delà, l'étage de maintenance (calque sombre)
-	w.box(w.level, Vector3(inset, 0.5, inset), Vector3(0, -0.25, 0), w.surface("floor", Color(0.32, 0.31, 0.3)))
+	w.box(w.level, Vector3(inset, 0.5, inset), Vector3(0, -0.25, 0), w.surface("floor", Color(0.32, 0.31, 0.3))) \
+		.set_meta("room_floor", true)  # le sol de la salle (le détecteur le creuse)
 	var slab := 0.5 if w.rival.is_empty() else 0.4  # voisine : dalle plus mince, sous le tunnel qui la traverse
 	w.box(w.level, Vector3(inset, slab / 2, inset), Vector3(0, MineFloor.HEIGHT + slab / 4, 0), ceiling)
 	dark(w, Vector3(inset, slab / 2, inset), Vector3(0, MineFloor.HEIGHT + slab * 0.75, 0), dark_ceiling)

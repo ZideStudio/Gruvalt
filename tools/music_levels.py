@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Égalise le volume des musiques (sounds/music, sounds/boss, sounds/event) : écrit data/music_levels.json, le gain
+"""Égalise le volume des musiques (sounds/music, sounds/boss, sounds/event, dont les versions électro d'Écho) : écrit data/music_levels.json, le gain
 (dB) de chaque morceau, que Music ajoute à son volume.
 
 Volume perçu d'un morceau : moyenne de sa sonie intégrée (LUFS, EBU R128) en pleine bande et au-dessus de 200 Hz ; la
@@ -16,7 +16,7 @@ import re
 import subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-DIRS = ["sounds/music", "sounds/boss", "sounds/event", "sounds/event/spare"]
+DIRS = ["sounds/music", "sounds/boss", "sounds/event", "sounds/event/spare", "sounds/event/echo"]
 EXTS = {".mp3", ".ogg", ".wav"}
 LIMIT = (-12.0, 8.0)  # gain minimal et maximal (dB)
 OUT = ROOT / "data" / "music_levels.json"

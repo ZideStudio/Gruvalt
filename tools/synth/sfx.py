@@ -1,0 +1,115 @@
+"""Bruitages des épreuves, tous synthétisés (sounds/synth/<nom>.wav, mono) : détecteur, gaz, inondation, lasers, vol.
+Les boucles se referment sans couture (seamless) ou durent un nombre entier de périodes.
+"""
+
+import math
+
+from dsp import RATE, add, envelope, hz, noise, samples, seamless, sine, svf, rng
+
+
+def _sweep(n: int, f, amp=None) -> list:
+	"""Sinus dont la fréquence suit f(t) (Hz), volume amp(t)."""
+	out = [0.0] * n
+	ph = 0.0
+	for i in range(n):
+		t = i / RATE
+		ph += 2.0 * math.pi * f(t) / RATE
+		out[i] = math.sin(ph) * (amp(t) if amp else 1.0)
+	return out
+
+
+def _bubbles(n: int, count: int, g: float) -> list:
+	"""Bulles : petits sifflements qui montent (300 à 1100 Hz en 25 ms), semés au hasard."""
+	out = [0.0] * n
+	for _ in range(count):
+		f0 = rng.uniform(300.0, 700.0)
+		k = samples(0.03)
+		b = _sweep(k, lambda t, f0=f0: f0 * (1.0 + 18.0 * t), lambda t: math.exp(-t / 0.008))
+		add(out, b, rng.randrange(0, max(1, n - k)), g * rng.uniform(0.4, 1.0))
+	return out
+
+
+def hiss() -> list:
+	"""Sifflement de gaz (boucle) : souffle aigu qui palpite."""
+	n = samples(2.7)
+	x = svf(svf(noise(n), 2500.0, 0.7, "hp"), 9000.0, 0.7)
+	wobble = svf(noise(n), 6.0, 0.7)
+	top = max(abs(v) for v in wobble) or 1.0
+	return seamless([v * (0.75 + 0.25 * w / top) for v, w in zip(x, wobble)], 0.25)
+
+
+def valve() -> list:
+	"""Grincement du volant : résonance métallique qui bouge."""
+	y = svf(noise(samples(0.45)), lambda t: 900.0 + 500.0 * math.sin(2.0 * math.pi * 7.0 * t), 9.0, "bp")
+	return envelope(y, 0.02, 0.08, 0.3)
+
+
+def water() -> list:
+	"""Eau qui coule (boucle) : grondement sourd et bulles."""
+	n = samples(3.3)
+	x = svf(svf(noise(n), 900.0, 0.6), 120.0, 0.7, "hp")
+	add(x, _bubbles(n, 70, 0.35), 0)
+	return seamless(x, 0.3)
+
+
+def splash() -> list:
+	"""Bloc qui tombe dans l'eau : gerbe, coup sourd, bulles."""
+	n = samples(0.7)
+	x = [v * math.exp(-i / RATE / 0.12) for i, v in enumerate(svf(noise(n), 1700.0, 0.8, "bp"))]
+	add(x, sine(90.0, n, 0.0, 0.08), 0, 0.8)
+	add(x, _bubbles(n, 14, 0.3), samples(0.05))
+	return envelope(x, 0.002, 0.1, 0.5)
+
+
+def laser_charge() -> list:
+	"""Émetteur qui se charge : sifflement qui grimpe et vibre."""
+	sec = 0.6
+	return _sweep(samples(sec), lambda t: 250.0 * 5.0 ** (t / sec),
+		lambda t: (t / sec) ** 1.5 * (0.8 + 0.2 * math.sin(2.0 * math.pi * 30.0 * t)))
+
+
+def laser_hum() -> list:
+	"""Bourdonnement d'un faisceau (boucle d'une seconde : 110 périodes pile)."""
+	n = samples(1.0)
+	body = svf(saw(110.0, 2 * n), 1800.0, 1.2)[n:]  # la seconde où le filtre est établi : pas de clic au bouclage
+	return [0.6 * a + 0.35 * b for a, b in zip(sine(110.0, n), body)]
+
+
+def laser_zap() -> list:
+	"""Faisceau touché : décharge qui plonge."""
+	n = samples(0.28)
+	x = _sweep(n, lambda t: 180.0 + 1400.0 * math.exp(-t / 0.05), lambda t: math.exp(-t / 0.09))
+	add(x, [v * math.exp(-i / RATE / 0.03) for i, v in enumerate(svf(noise(n), 3000.0, 0.8, "hp"))], 0, 0.5)
+	return x
+
+
+def hoop() -> list:
+	"""Cerceau franchi : arpège de cloche vif."""
+	out = [0.0] * samples(1.0)
+	for start, m in ((0.0, 88), (0.06, 92), (0.12, 95)):
+		for ratio, a, tau in ((1.0, 1.0, 0.45), (2.76, 0.35, 0.2), (5.4, 0.15, 0.1)):
+			add(out, sine(hz(m) * ratio, samples(0.8), 0.0, tau), samples(start), a * 0.4)
+	return out
+
+
+def rotor() -> list:
+	"""Hélices du Roombot volant (boucle d'une seconde) : 60 passages de pales et un bourdon."""
+	n = samples(1.1)  # une seconde, plus le fondu qui referme la boucle
+	air = svf(noise(n), 1200.0, 0.7)
+	x = [a * (0.5 + 0.5 * math.cos(2.0 * math.pi * 60.0 * i / RATE)) ** 3 for i, a in enumerate(air)]
+	add(x, sine(120.0, n), 0, 0.25)
+	return seamless(x, 0.1)
+
+
+def tile() -> list:
+	"""Dalle qui remonte : souffle qui monte, petit choc en place."""
+	sec = 0.4
+	n = samples(sec)
+	x = svf(noise(n), lambda t: 300.0 * 7.0 ** (t / sec), 1.5, "bp")
+	x = [v * (i / n) ** 2 for i, v in enumerate(x)]
+	add(x, sine(70.0, samples(0.15), 0.0, 0.04), samples(sec - 0.08), 0.9)
+	return x
+
+
+SOUNDS = {"hiss": hiss, "valve": valve, "water": water, "splash": splash,
+	"laser_charge": laser_charge, "laser_hum": laser_hum, "laser_zap": laser_zap, "hoop": hoop, "rotor": rotor, "tile": tile}

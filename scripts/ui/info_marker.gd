@@ -1,6 +1,7 @@
 class_name InfoMarker
 extends Control
-## Repère de l'objectif du tutoriel : un petit triangle qui scintille à peine. Cible dans le champ : il se pose
+## Repère de l'objectif du tutoriel (et, d'une autre couleur, Hud.cue : ce qu'une épreuve ou un boss désigne) : un
+## petit triangle qui scintille à peine. Cible dans le champ : il se pose
 ## au-dessus d'elle et la pointe ; sinon il glisse au bord de l'écran, pointé vers elle. Caché avec le HUD.
 
 const SIZE := 5.5  # demi-longueur du triangle (px)
@@ -10,6 +11,7 @@ const COLOR := Color(1.0, 0.93, 0.74)
 const FOLLOW := 14.0  # vitesse à laquelle il rejoint sa place
 
 var player: Player
+var color := COLOR
 var target := Callable()  # renvoie la position globale visée (Vector3), ou null
 var _pos := Vector2.ZERO
 var _angle := 0.0
@@ -65,9 +67,9 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var pulse := 0.5 + 0.5 * sin(_t * 4.5)
-	draw_colored_polygon(_tri(SIZE + 3.0), Color(COLOR, 0.1 + 0.1 * pulse))  # halo
+	draw_colored_polygon(_tri(SIZE + 3.0), Color(color, 0.1 + 0.1 * pulse))  # halo
 	draw_colored_polygon(_tri(SIZE + 1.2), Color(0, 0, 0, 0.55))  # liseré : lisible sur tout fond
-	draw_colored_polygon(_tri(SIZE), Color(COLOR, 0.85 + 0.15 * pulse))
+	draw_colored_polygon(_tri(SIZE), Color(color, 0.85 + 0.15 * pulse))
 
 
 ## Triangle pointé dans la direction _angle, centré sur _pos.

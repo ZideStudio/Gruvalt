@@ -1,0 +1,199 @@
+{
+	"_doc": "Partitions de l'épreuve Écho (EchoEvent) et de ses versions électro (tools/synth/render.py). notes : la phrase du jeu, du do4 (C4) au do6 (C6), le clavier du piano ; beats : durée de chaque note en temps (bpm) ; levels : par difficulté, la fin de chaque salve (2 à 4 salves ; difficulté absente : morceau absent à ce niveau). electro : bpm (ou [début, fin] : accélère), meter (temps par mesure, 4 par défaut ; 3 : valse ou 3/8), feel (3 : accompagnement en triolets), scale (temps du morceau -> temps de la version électro), end (accord final) ; a : la phrase (chords : un accord par mesure, « A|B » ou « A|B|C|D » : la mesure partagée ; pickup : temps de levée avant la première barre ; repeat : jouée deux fois au premier drop ; notes, beats : une autre version que celle du jeu) ; b : sa suite dans l'œuvre (notes, beats, chords, pickup), ou shift : la phrase transposée. Für Elise est transposée en do mineur pour tenir sur le clavier.",
+	"songs": [
+		{
+			"id": "fur_elise",
+			"title": "SONG_FUR_ELISE",
+			"composer": "Ludwig van Beethoven",
+			"bpm": 140,
+			"notes": "G5 F#5 G5 F#5 G5 D5 F5 D#5 C5 D#4 G4 C5 D5 G4 B4 D5 D#5",
+			"beats": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1.5, 0.5, 0.5, 0.5, 1.5, 0.5, 0.5, 0.5, 2],
+			"levels": {"1": [5, 9], "2": [5, 9, 13], "3": [5, 9, 13, 17]},
+			"epic": "res://sounds/event/echo/fur_elise.mp3",
+			"electro": {
+				"bpm": 128, "meter": 3, "end": "Cm",
+				"a": {"pickup": 1, "chords": ["Cm", "Cm", "G", "Cm"]},
+				"b": {
+					"pickup": 1.5,
+					"notes": "D5 D#5 F5 G5 A#4 G#5 G5 F5 G#4 G5 F5 D#5 G4 F5 D#5 D5",
+					"beats": [0.5, 0.5, 0.5, 1.5, 0.5, 0.5, 0.5, 1.5, 0.5, 0.5, 0.5, 1.5, 0.5, 0.5, 0.5, 2],
+					"chords": ["Eb", "Bb", "Cm", "G"]
+				}
+			}
+		},
+		{
+			"id": "ode_to_joy",
+			"title": "SONG_ODE_TO_JOY",
+			"composer": "Ludwig van Beethoven",
+			"bpm": 116,
+			"notes": "E5 E5 F5 G5 G5 F5 E5 D5 C5 C5 D5 E5 E5 D5 D5",
+			"beats": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5, 0.5, 2],
+			"levels": {"1": [4, 8], "2": [4, 8, 13], "3": [4, 8, 12, 15]},
+			"epic": "res://sounds/event/echo/ode_to_joy.mp3",
+			"electro": {
+				"bpm": 128, "end": "C",
+				"a": {"chords": ["C", "G", "C", "G"]},
+				"b": {
+					"notes": "D5 D5 E5 C5 D5 E5 F5 E5 C5 D5 E5 F5 E5 D5 C5 D5 G4",
+					"beats": [1, 1, 1, 1, 1, 0.5, 0.5, 1, 1, 1, 0.5, 0.5, 1, 1, 1, 1, 2],
+					"chords": ["G", "G", "G", "C|G"]
+				}
+			}
+		},
+		{
+			"id": "mountain_king",
+			"title": "SONG_MOUNTAIN_KING",
+			"composer": "Edvard Grieg",
+			"bpm": 132,
+			"notes": "B4 C#5 D5 E5 F#5 D5 F#5 F5 C#5 F5 E5 C5 E5 B4 C#5 D5 E5 F#5 D5 F#5 B5 A5 F#5 D5 F#5 A5",
+			"beats": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1, 0.5, 0.5, 1, 0.5, 0.5, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 2],
+			"levels": {"1": [7, 13], "2": [7, 13, 21], "3": [7, 13, 21, 26]},
+			"epic": "res://sounds/event/echo/mountain_king.mp3",
+			"electro": {
+				"bpm": [128, 150], "end": "Bm",
+				"a": {"chords": ["Bm", "C#|C", "Bm", "D"], "repeat": 2},
+				"b": {
+					"notes": "F#5 G#5 A5 B5 C#6 A5 C#6 C6 G#5 C6 B5 G5 B5 F#5 G#5 A5 B5 C#6 A5 C#6 F#6 E6 C#6 A5 C#6 E6",
+					"beats": [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1, 0.5, 0.5, 1, 0.5, 0.5, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 2],
+					"chords": ["F#m", "G#|G", "F#m", "A"]
+				}
+			}
+		},
+		{
+			"id": "cancan",
+			"title": "SONG_CANCAN",
+			"composer": "Jacques Offenbach",
+			"bpm": 150,
+			"notes": "C5 D5 F5 E5 D5 G5 G5 G5 A5 E5 F5 D5 D5 D5 F5 E5 D5 C5 C6 B5 A5 G5 F5 E5 D5",
+			"beats": [2, 0.5, 0.5, 0.5, 0.5, 1, 1, 0.5, 0.5, 0.5, 0.5, 1, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+			"levels": {"1": [5, 11], "2": [5, 11, 17], "3": [5, 11, 17, 25]},
+			"epic": "res://sounds/event/echo/cancan.mp3",
+			"electro": {
+				"bpm": 140, "end": "C",
+				"a": {"chords": ["C", "G7", "G7", "C"]},
+				"b": {
+					"notes": "C5 D5 F5 E5 D5 G5 G5 G5 A5 E5 F5 D5 G5 E5 F5 D5 E5 C5 G4 C5",
+					"beats": [2, 0.5, 0.5, 0.5, 0.5, 1, 1, 0.5, 0.5, 0.5, 0.5, 1, 1, 0.5, 0.5, 0.5, 0.5, 1, 1, 2],
+					"chords": ["C", "G7", "G7", "C"]
+				}
+			}
+		},
+		{
+			"id": "mozart_40",
+			"title": "SONG_MOZART_40",
+			"composer": "Wolfgang Amadeus Mozart",
+			"bpm": 160,
+			"notes": "D#5 D5 D5 D#5 D5 D5 D#5 D5 D5 A#5 A#5 A5 G5 G5 F5 D#5 D#5 D5 C5 C5",
+			"beats": [0.5, 0.5, 1, 0.5, 0.5, 1, 0.5, 0.5, 1, 2, 0.5, 0.5, 1, 0.5, 0.5, 1, 0.5, 0.5, 1, 2],
+			"levels": {"1": [6, 10], "2": [6, 10, 16], "3": [6, 10, 16, 20]},
+			"epic": "res://sounds/event/echo/mozart_40.mp3",
+			"electro": {
+				"bpm": 132, "end": "Gm",
+				"a": {"pickup": 1, "chords": ["Gm", "Gm", "Cm", "D7"]},
+				"b": {
+					"pickup": 1,
+					"notes": "D5 C5 C5 D5 C5 C5 D5 C5 C5 A5 A5 G5 F#5 F#5 D#5 D5 D5 C5 A#4 A#4",
+					"beats": [0.5, 0.5, 1, 0.5, 0.5, 1, 0.5, 0.5, 1, 2, 0.5, 0.5, 1, 0.5, 0.5, 1, 0.5, 0.5, 1, 2],
+					"chords": ["D7", "D7", "D7", "Gm"]
+				}
+			}
+		},
+		{
+			"id": "beethoven_5",
+			"title": "SONG_BEETHOVEN_5",
+			"composer": "Ludwig van Beethoven",
+			"bpm": 108,
+			"notes": "G4 G4 G4 D#4 F4 F4 F4 D4 G4 G4 G4 D#4 G#4 G#4 G#4 G4 D#5 D#5 D#5 C5",
+			"beats": [0.5, 0.5, 0.5, 2.5, 0.5, 0.5, 0.5, 2.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 2.5],
+			"levels": {"1": [4, 8], "2": [4, 8, 16], "3": [4, 8, 16, 20]},
+			"epic": "res://sounds/event/echo/beethoven_5.mp3",
+			"electro": {
+				"bpm": 128, "end": "Cm",
+				"a": {"pickup": 1.5, "chords": ["Cm", "G7", "Cm", "Cm"]},
+				"b": {"shift": 12}
+			}
+		},
+		{
+			"id": "spring",
+			"title": "SONG_SPRING",
+			"composer": "Antonio Vivaldi",
+			"bpm": 100,
+			"notes": "E5 G#5 G#5 G#5 F#5 E5 B5 B5 A5 G#5 G#5 G#5 F#5 E5 B5",
+			"beats": [0.5, 0.5, 0.5, 0.5, 0.25, 0.25, 1.5, 0.25, 0.25, 0.5, 0.5, 0.5, 0.25, 0.25, 1.5],
+			"levels": {"1": [4, 7], "2": [4, 7, 12], "3": [4, 7, 12, 15]},
+			"epic": "res://sounds/event/echo/spring.mp3",
+			"electro": {
+				"bpm": 120, "end": "E",
+				"a": {"pickup": 0.5, "chords": ["E", "E"]},
+				"b": {
+					"pickup": 0.5,
+					"notes": "B5 A5 G#5 A5 B5 A5 G#5 F#5 E5",
+					"beats": [0.25, 0.25, 0.5, 0.25, 0.25, 0.5, 0.5, 2, 3.5],
+					"chords": ["E|B", "E"]
+				}
+			}
+		},
+		{
+			"id": "moonlight",
+			"title": "SONG_MOONLIGHT",
+			"composer": "Ludwig van Beethoven",
+			"bpm": 80,
+			"notes": "G#4 C#5 E5 G#4 C#5 E5 A4 C#5 E5 A4 D5 F#5 G#4 C5 F#5 G#4 C#5 E5 G#4 C#5 D#5 F#4 C5 D#5",
+			"beats": [0.333, 0.333, 0.334, 0.333, 0.333, 0.334, 0.333, 0.333, 0.334, 0.333, 0.333, 0.334, 0.333, 0.333, 0.334, 0.333, 0.333, 0.334, 0.333, 0.333, 0.334, 0.333, 0.333, 0.334],
+			"levels": {"1": [6, 12], "2": [6, 12, 18], "3": [6, 12, 18, 24]},
+			"epic": "res://sounds/event/echo/moonlight.mp3",
+			"electro": {
+				"bpm": 112, "scale": 2, "feel": 3, "end": "C#m",
+				"a": {"chords": ["C#m", "A|D", "G#|C#m", "G#"]},
+				"b": {"shift": 12}
+			}
+		},
+		{
+			"id": "flowers",
+			"title": "SONG_FLOWERS",
+			"composer": "Pyotr Ilyich Tchaikovsky",
+			"bpm": 136,
+			"notes": "D4 F#4 A4 B4 A4 G4 F#4 E4 D4 F#4 A4 D5 C#5 B4 A4 D5 E5 F#5 G5 F#5 E5",
+			"beats": [1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2],
+			"levels": {"1": [6, 9], "2": [6, 9, 15], "3": [6, 9, 15, 21]},
+			"epic": "res://sounds/event/echo/flowers.mp3",
+			"electro": {
+				"bpm": 136, "meter": 3, "end": "D",
+				"a": {
+					"notes": "D4 F#4 A4 B4 A4 G4 F#4 E4 D4 D4 F#4 A4 B4 A4 G4 F#4 A4 D5 C#5 B4 A4",
+					"beats": [1, 1, 1, 1, 1, 1, 1, 1, 4, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+					"chords": ["D", "G", "D", "D", "D", "G", "D", "A"]
+				},
+				"b": {
+					"notes": "D5 E5 F#5 G5 F#5 E5 D5 C#5 B4 A4 B4 C#5 D5 F#5 A5 G5 F#5 E5 D5 C#5 B4 A4",
+					"beats": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 3],
+					"chords": ["D", "Em", "Bm", "A", "D", "A7", "G", "A"]
+				}
+			}
+		},
+		{
+			"id": "hungarian_5",
+			"title": "SONG_HUNGARIAN_5",
+			"composer": "Johannes Brahms",
+			"bpm": 120,
+			"notes": "G4 G4 A4 A#4 A4 G4 F#4 G4",
+			"beats": [1.5, 0.5, 0.5, 1.5, 1, 0.5, 0.5, 2],
+			"levels": {"1": [4, 8]},
+			"epic": "res://sounds/event/echo/hungarian_5.mp3",
+			"electro": {
+				"bpm": 120, "end": "Gm",
+				"a": {"chords": ["Gm", "D|Gm"]},
+				"b": {
+					"notes": "A4 A4 A#4 C5 A#4 A4 G4 A4 A#4 A#4 C5 D5 C5 A#4 A4 A#4",
+					"beats": [1.5, 0.5, 0.5, 1.5, 1, 0.5, 0.5, 2, 1.5, 0.5, 0.5, 1.5, 1, 0.5, 0.5, 2],
+					"chords": ["D7", "D7", "Gm", "Gm"]
+				}
+			}
+		}
+	],
+	"fail": {
+		"bpm": 100,
+		"notes": "C5 C5 C5 C5 D#5 D5 D5 C5 C5 B4 C5",
+		"beats": [1, 0.75, 0.25, 1, 0.75, 0.25, 0.75, 0.25, 0.75, 0.25, 2]
+	}
+}

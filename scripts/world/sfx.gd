@@ -4,6 +4,8 @@ extends Node3D
 ## place dans la salle, sans position sinon (interface). Les sons fréquents ont un débit plafonné (LIMIT). Les chocs
 ## des pépites se devinent à leur vitesse qui change d'un coup : pas de suivi de contacts sur des centaines de corps.
 ## Rien en headless : son pilote audio factice ne libère jamais les lectures (fuites signalées à la fermeture).
+## Sons générés par tools/synth/render.py : notes du piano (note_<midi>, sounds/piano) et bruitages (synth_<nom>,
+## sounds/synth). Boucles (loop) : un lecteur à elles, le temps qu'elles servent (sifflement, eau qui coule).
 
 const FILES := {
 	"bell": "elevator_bell.wav", "beep": "extractor_beep.wav", "upgrade": "upgrade.mp3", "clink": "nugget_clink.wav",
@@ -52,16 +54,23 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	for p in _players:
-		p.stop()
-	for p in _flat:
-		p.stop()
+	for p in get_children():
+		if p is AudioStreamPlayer3D or p is AudioStreamPlayer:
+			p.stop()
 
 
 func _stream(id: String) -> AudioStream:
 	if not _streams.has(id):
-		_streams[id] = load("res://sounds/" + FILES[id])
+		_streams[id] = load("res://sounds/" + _path(id))
 	return _streams[id]
+
+
+func _path(id: String) -> String:
+	if FILES.has(id):
+		return FILES[id]
+	if id.begins_with("note_"):
+		return "piano/%s.wav" % id.trim_prefix("note_")
+	return "synth/%s.wav" % id.trim_prefix("synth_")
 
 
 func _allowed(id: String) -> bool:
@@ -91,6 +100,36 @@ func at(id: String, pos: Vector3, db := 0.0, pitch := 0.0, start := 0.0) -> void
 	p.volume_db = db
 	p.pitch_scale = 1.0 + randf_range(-pitch, pitch)
 	p.play(start)
+
+
+## Son en boucle placé dans le monde, jusqu'à stop_loop ; db : volume. null en headless.
+func loop(id: String, pos: Vector3, db := 0.0) -> AudioStreamPlayer3D:
+	if _mute:
+		return null
+	var s := _stream(id)
+	if s is AudioStreamWAV and (s as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_DISABLED:
+		var wav := (s as AudioStreamWAV).duplicate() as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = int(wav.get_length() * wav.mix_rate)
+		_streams[id] = wav
+		s = wav
+	var p := AudioStreamPlayer3D.new()
+	p.unit_size = 3.0
+	p.max_distance = 45.0
+	p.stream = s
+	p.volume_db = db
+	add_child(p)
+	p.global_position = pos
+	p.play(randf() * s.get_length())  # deux boucles voisines ne battent pas ensemble
+	return p
+
+
+## Arrête la boucle p (sans effet si elle l'est déjà : la poignée peut être libérée).
+func stop_loop(p) -> void:
+	if is_instance_valid(p):
+		p.stop()
+		p.queue_free()
 
 
 ## Son d'interface, sans position.

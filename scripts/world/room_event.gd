@@ -1,8 +1,8 @@
 class_name RoomEvent
 extends Node3D
 ## Déroulé commun d'un événement de salle (Events) : d'abord la grille s'effondre bloc après bloc (PREP), puis alarme, lumières de la salle presque éteintes (plafond à dim de
-## son intensité), gyrophares de l'extracteur allumés, ascenseur hors tension ; « ÉVÉNEMENT » clignote sur le grand
-## écran, le nom de l'épreuve dessous, puis l'épreuve (sous-classes : begin, play, stop, qui appellent end) sur sa
+## son intensité), gyrophares de l'extracteur allumés, ascenseur hors tension ; « ÉVÉNEMENT » et le nom de l'épreuve
+## clignotent en grand sur le grand écran, puis ses règles (RULES) tant qu'elle n'a jamais été réussie, puis l'épreuve (sous-classes : begin, play, stop, qui appellent end) sur sa
 ## musique (Music.event), puis « RÉUSSI » ou « ÉCHEC » et leur jingle ; la musique habituelle reprend 5 s après. Gagné : reward_share du prix du prochain étage
 ## à débloquer, arrondi à un compte rond ; perdu : il ne reste que lose_keep de l'argent. L'accueil du grand écran anime
 ## le gain ou la perte, comme la récompense d'un boss. Les LED de derrière l'écran prennent toujours la couleur de son
@@ -21,15 +21,16 @@ const SCREEN_RED := Color(0.66, 0.04, 0.03)
 const SCREEN_BLUE := Color(0.05, 0.13, 0.45)
 const BLINK := 0.25  # alternance des couleurs de l'écran (s)
 const INTRO := 3.5  # « ÉVÉNEMENT » et le nom de l'épreuve (s)
+const RULES := 6.0  # ses règles, tant qu'elle n'a jamais été réussie (s)
 const OUTRO := 3.0  # « RÉUSSI » ou « ÉCHEC » (s)
 const HUSH := 5.0  # silence après le jingle de fin, avant que la musique habituelle ne reprenne (s)
 const TITLES := {"fill": "EVENT_NAME_FILL", "colors": "EVENT_NAME_COLORS", "moves": "EVENT_NAME_MOVES",
 	"pressure": "EVENT_NAME_PRESSURE", "targets": "EVENT_NAME_TARGETS", "dino": "EVENT_NAME_DINO",
-	"rain": "EVENT_NAME_RAIN", "freeze": "EVENT_NAME_FREEZE", "anomaly": "EVENT_NAME_ANOMALY"}
+	"rain": "EVENT_NAME_RAIN", "freeze": "EVENT_NAME_FREEZE", "anomaly": "EVENT_NAME_ANOMALY", "echo": "EVENT_NAME_ECHO", "lasers": "EVENT_NAME_LASERS", "flight": "EVENT_NAME_FLIGHT", "gas": "EVENT_NAME_GAS", "stealth": "EVENT_NAME_STEALTH", "flood": "EVENT_NAME_FLOOD"}
 const GLOOM := 0.03  # plafond pendant un noir : on devine à peine les murs (le panneau EXIT reste allumé)
 const PUFFS := 40  # nuages de poussière au plus, quand les pépites du sol disparaissent (wipe)
 
-enum Phase { PREP, INTRO, PLAY, OUTRO, DONE }
+enum Phase { PREP, INTRO, RULES, PLAY, OUTRO, DONE }
 
 signal ended(won: bool)  ## résultat affiché, salle rendue (boss)
 
@@ -41,6 +42,8 @@ var t := 0.0  # temps écoulé dans la phase (s)
 var won := false
 var boss := false  # entre deux faces d'un boss (Events.for_boss)
 var dim := 0.1  # intensité du plafond pendant l'événement : on y voit un peu
+var exiting := false  # l'étage disparaît (console, sauvegarde changée) : stop() sans animation de fin
+var quiet_win := false  # réussie, sans le jingle : l'épreuve joue sa propre musique de succès (Écho)
 var lights: RoomLights
 var _shown := ""  # dernier état de l'écran appliqué
 var _led := Color(0, 0, 0, 0)  # couleur actuelle des LED de derrière l'écran
@@ -57,13 +60,16 @@ func _ready() -> void:
 	lights = RoomLights.new(w)
 	if is_instance_valid(w.terminal) and w.terminal.view:
 		w.terminal.view.leave()  # devant le terminal : la vue revient au joueur, qui voit l'épreuve venir
-	if w.blocks.crumble() == 0:  # avant l'alerte : la grille s'effondre d'abord (PREP)
+	var crumbling := w.blocks.crumble()  # avant l'alerte : la grille s'effondre d'abord (PREP)
+	_dust(false)  # et les pépites du sol avec elle, même celles qui volent encore
+	if crumbling == 0:
 		_alert()
 
 
 ## Alerte : salle éteinte, gyrophares, ascenseur et collecteurs coupés, alarme ; « ÉVÉNEMENT » sur le grand écran.
 func _alert() -> void:
 	_next(Phase.INTRO)
+	w.music.stop_epic()  # la version électro d'un Écho réussi s'efface en fondu
 	lights.power(false)
 	if dim > 0.0:
 		lights.dim(dim)
@@ -177,7 +183,7 @@ func stop() -> void:
 func skip() -> void:
 	if phase == Phase.PREP:
 		_alert()
-	if phase == Phase.INTRO:
+	if phase == Phase.INTRO or phase == Phase.RULES:
 		_next(Phase.PLAY)
 	end(true)
 
@@ -188,6 +194,8 @@ func end(win: bool) -> void:
 		return
 	won = win
 	GameState.journal.find("event:" + kind)
+	if win:
+		GameState.journal.found["won:" + kind] = true  # réussie une fois : ses règles ne s'affichent plus
 	if win and not boss:
 		GameState.journal.record("event", kind)
 	stop()
@@ -195,7 +203,8 @@ func end(win: bool) -> void:
 	_next(Phase.OUTRO)
 	w.music.event = ""
 	w.music.hush(HUSH)
-	w.sfx.ui("event_won" if win else "event_lost", -2.0)
+	if not (win and quiet_win):
+		w.sfx.ui("event_won" if win else "event_lost", -2.0)
 
 
 func _process(delta: float) -> void:
@@ -208,18 +217,30 @@ func _process(delta: float) -> void:
 			if t >= BlockDamage.CRUMBLE:
 				_alert()
 		Phase.INTRO:
-			screen(tr("EVENT_TITLE"), SCREEN_ORANGE, WHITE, odd, tr(TITLES[kind]))
+			screen(tr("EVENT_TITLE") + "\n" + tr(TITLES[kind]), SCREEN_ORANGE, WHITE, odd)
 			if t >= INTRO:
-				_next(Phase.PLAY)
-				w.music.event = kind
-				sweep()
-				begin()
+				if GameState.journal.found.has("won:" + kind):
+					_play()
+				else:
+					_next(Phase.RULES)
+		Phase.RULES:
+			screen(tr(TITLES[kind]), SCREEN_BLUE, WHITE, false, tr("EVENT_RULES_" + kind.to_upper()), [], true)
+			if t >= RULES:
+				_play()
 		Phase.PLAY:
 			play(delta)
 		Phase.OUTRO:
 			screen(tr("EVENT_WON") if won else tr("EVENT_LOST"), SCREEN_GREEN if won else SCREEN_RED, WHITE, odd)
 			if t >= OUTRO:
 				_finish()
+
+
+## L'épreuve commence : sa musique, la salle nette, puis la sous-classe.
+func _play() -> void:
+	_next(Phase.PLAY)
+	w.music.event = kind
+	sweep()
+	begin()
 
 
 func _next(p: Phase) -> void:
@@ -229,13 +250,13 @@ func _next(p: Phase) -> void:
 
 ## Grand écran : fond bg et texte fg, inversés si swap ; sous-titre, mots colorés (BoardAlert). Les LED de derrière
 ## prennent la couleur du fond au même instant. Rien n'est repeint tant que rien ne change.
-func screen(text: String, bg: Color, fg: Color, swap := false, sub := "", words := []) -> void:
-	var key := "%s|%s|%s|%s|%s|%s" % [text, sub, swap, bg.to_html(), fg.to_html(), str(words)]
+func screen(text: String, bg: Color, fg: Color, swap := false, sub := "", words := [], long := false) -> void:
+	var key := "%s|%s|%s|%s|%s|%s|%s" % [text, sub, swap, bg.to_html(), fg.to_html(), str(words), long]
 	if key == _shown:
 		return
 	_shown = key
 	var back := fg if swap else bg
-	w.board.show_alert(text, back, bg if swap else fg, sub, words)
+	w.board.show_alert(text, back, bg if swap else fg, sub, words, long)
 	if back != _led:
 		_led = back
 		w.board.leds(true, back)
@@ -286,6 +307,7 @@ func _finish() -> void:
 
 ## Étage reconstruit pendant l'événement (console, sauvegarde changée) : l'ascenseur revient sous tension.
 func _exit_tree() -> void:
+	exiting = true
 	w.music.event = ""
 	if _dark:
 		_black(false)

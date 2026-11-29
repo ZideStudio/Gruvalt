@@ -83,8 +83,8 @@ static func _add_feat(j: Journal, id: String) -> void:
 	var c: Dictionary = cfg().feats[id]
 	var kind := feat_kind(id)
 	var goal := int(c.get("goal", 1))
-	if kind == "events_all":  # toutes les épreuves qui existent
-		goal = Events.KINDS.size()
+	if kind == "events_all":  # toutes les épreuves que le jeu tire (pas celles de la console seulement)
+		goal = Economy.drawn_events().size()
 	if kind == "all_ores":
 		goal = TerminalOres.ids().size()
 	_push(j, {"kind": kind, "fid": id, "feat": true, "detail": "", "goal": goal, "rain": feat_reward(id).has("ore")})

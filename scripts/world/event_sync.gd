@@ -42,7 +42,7 @@ func _process(_delta: float) -> void:
 	if GameState.phase != _phase or Economy.is_surface(ev.w.level_floor):
 		_order = PackedByteArray()  # le 0, puis une autre mine : elle n'a plus lieu d'être
 	elif ev.eligible() and ev.blocked().is_empty():
-		ev.start(ev.pick(_order), Economy.event_level(ev.w.level_floor))
+		ev.start(ev.pick(_order), Economy.event_level(ev.w.level_floor), 0, shared(_order))
 		_order = PackedByteArray()
 
 
@@ -78,12 +78,15 @@ func roll() -> bool:
 ## l'en empêche, ou "" (rien n'est envoyé si la nôtre ne peut pas commencer).
 func trigger() -> String:
 	var ks := range(Events.KINDS.size())
-	ks.shuffle()
+	var keys := {}  # mélange pondéré : la première que chacun peut tirer l'est selon son poids (Economy.event_weight)
+	for k in ks:
+		keys[k] = pow(randf(), 1.0 / Economy.event_weight(Events.KINDS[k]))
+	ks.sort_custom(func(a: int, b: int) -> bool: return keys[a] > keys[b])
 	var i := ks.find(Events.KINDS.find(ev.last))
 	if i >= 0:
 		ks.append(ks.pop_at(i))  # jamais deux fois la même d'affilée, si l'on a le choix
 	var order := PackedByteArray(ks)
-	var err := ev.start(ev.pick(order), Economy.event_level(ev.w.level_floor))
+	var err := ev.start(ev.pick(order), Economy.event_level(ev.w.level_floor), 0, shared(order))
 	if not err.is_empty():
 		return err
 	var bytes := Wire.event(order)
@@ -134,3 +137,11 @@ func _publish(now := false) -> void:
 	if now or _mark == 0 or (absi(m - _mark) > DRIFT and not is_instance_valid(ev.current)):
 		_mark = m
 	Net.event_mark = str(_mark)
+
+
+## Graine commune tirée de l'ordre d'une épreuve (le même pour tout le groupe) : Écho y prend le même morceau pour tous.
+static func shared(order: PackedByteArray) -> int:
+	var h := 0
+	for b in order:
+		h = (h * 31 + b) % 1000003
+	return h

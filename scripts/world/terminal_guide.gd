@@ -7,10 +7,11 @@ extends RefCounted
 ## (InfoShot rendu quelques images puis figé, ou InfoArt), puis son titre et son texte, touches à jour.
 
 const LIST_W := 170.0
-const EVENTS := ["moves", "colors", "fill", "pressure", "targets", "dino", "rain", "freeze", "anomaly"]
+const EVENTS := ["moves", "colors", "fill", "pressure", "targets", "dino", "rain", "freeze", "anomaly", "echo", "lasers", "flight", "gas", "stealth", "flood"]
 ## Fiches qui ne se lisent qu'ici : une pastille tant qu'elles ne sont pas ouvertes (TerminalNews, « guide: »).
 const NOTIFY := ["event:moves", "event:colors", "event:fill", "event:pressure", "event:targets", "event:dino",
-	"event:rain", "event:freeze", "event:anomaly", "boss"]
+	"event:rain", "event:freeze", "event:anomaly", "event:echo", "event:lasers", "event:flight", "event:gas",
+	"event:stealth", "event:flood", "boss"]
 const IMAGE := Vector2(196, 98)
 
 

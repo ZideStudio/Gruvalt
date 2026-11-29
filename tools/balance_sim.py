@@ -51,7 +51,7 @@ PLAYER = {
 ## Par épreuve (Events.KINDS) : durée moyenne, alerte, préparation et résultat compris (s), part gagnée.
 EVENTS = {
 	"moves": (32, 0.85), "colors": (22, 0.8), "fill": (47, 0.75), "pressure": (16, 0.75), "targets": (37, 0.65),
-	"dino": (37, 0.6), "rain": (40, 0.55), "freeze": (55, 0.6), "anomaly": (40, 0.6),
+	"dino": (37, 0.6), "rain": (40, 0.55), "freeze": (55, 0.6), "anomaly": (40, 0.6), "echo": (85, 0.6), "lasers": (50, 0.6), "flight": (45, 0.6), "gas": (55, 0.6), "stealth": (100, 0.55), "flood": (60, 0.55),
 }
 NUGGETS = 7  # pépites par bloc (Blocks : 5 à 9)
 ROOM_SCALE, MOUTH = 3.0, 1.3  # MineFloor.ROOM_SCALE, profondeur du collecteur (Collector.D)
@@ -283,9 +283,11 @@ def wait(eco, st, f, money, frags, inc, mr):
 	"""Attend d'avoir money et les pépites : temps passé (événements compris). Les pépites voulues vont au stockage."""
 	worth = lambda m: eco.d["materials"][m]["value"]
 	events, ev, every = eco.spec(f).get("event", 0) > 0, eco.d["events"], PLAYER["event_every"]
-	kinds = eco.event_kinds(f) if events else []  # tirées au hasard : la moyenne de celles de l'étage
-	ev_time = sum(EVENTS[k][0] for k in kinds) / len(kinds) if kinds else 0.0
-	ev_win = sum(EVENTS[k][1] for k in kinds) / len(kinds) if kinds else 0.0
+	kinds = eco.event_kinds(f) if events else []  # tirées au hasard selon leur poids : la moyenne pondérée de l'étage
+	weight = {k: ev[k].get("weight", 1) for k in kinds}
+	total_w = sum(weight.values()) or 1.0
+	ev_time = sum(EVENTS[k][0] * weight[k] for k in kinds) / total_w
+	ev_win = sum(EVENTS[k][1] * weight[k] for k in kinds) / total_w
 	total = 0.0
 	while total < 1e6:  # au-delà, l'étage est de toute façon hors cible
 		need = missing(st, frags, mr) or {}

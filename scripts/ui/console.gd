@@ -3,12 +3,16 @@ extends CanvasLayer
 ## Console admin (mode dev), gardée dans les versions exportées. S'ouvre avec la touche sous Échap (² / `) ou F1 ; les
 ## commandes sont toujours rappelées en haut. Une commande validée referme la console, et le menu s'il est ouvert
 ## (sauf `net` seule : l'état du réseau reste affiché pour se lire) ; flèche du haut : la dernière commande revient.
-## Fermée tant que le code n'a pas été tapé au clavier de l'ascenseur, puis OK (Elevator.press), une fois par session :
-## les joueurs des versions exportées n'y ont pas accès ; ² et F1 restent alors sans effet.
+## Fermée tant que le code n'a pas été tapé au clavier de l'ascenseur, puis OK (Elevator.press) : les joueurs des
+## versions exportées n'y ont pas accès ; ² et F1 restent alors sans effet. Le code tapé est retenu (DEV_FILE) : la
+## console reste ouverte d'une session à l'autre, jusqu'à logout.
 
-const COMMANDS := "money [n] · floor [auto] <étage> [phase : 1, 2, 3] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino|rain|freeze|anomaly] [niveau] · event group · skipevent · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>]"
+const COMMANDS := "money [n] · floor [auto] <étage> [phase : 1, 2, 3] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino|rain|freeze|anomaly|echo|lasers|flight|gas|stealth|flood] [niveau] · event group · skipevent · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>] · logout"
 ## SHA-256 du code de l'ascenseur : seule son empreinte est dans le jeu exporté.
 const CODE := "41c8fa7d060badc5618a28326dc00cf07e1ce22a79a94a1fed94f271d3127447"
+## Code retenu, chiffré comme les sauvegardes : on garde le code lui-même (vérifié par CODE), pas un simple drapeau, pour
+## que personne ne fabrique ce fichier sans le connaître.
+const DEV_FILE := "user://dev.sav"
 
 static var unlocked := false  # code tapé sur l'ascenseur (aussi pour le raccourci F9 de MineFloor)
 static var _live: AdminConsole  # la console en service (note)
@@ -23,6 +27,9 @@ var _last := ""  # dernière commande validée
 
 func _ready() -> void:
 	_live = self
+	if not unlocked:
+		var d = GameState._read_save(DEV_FILE)
+		unlocked = d is Dictionary and str(d.get("code", "")).sha256_text() == CODE
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS  # utilisable depuis le menu, partie en pause
 	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -96,13 +103,15 @@ func _run(text: String) -> void:
 	_show(false)
 
 
-## Touches de l'ascenseur jusqu'à OK : finies par le code, elles déverrouillent la console (et F9) pour la session.
+## Touches de l'ascenseur jusqu'à OK : finies par le code, elles déverrouillent la console (et F9), retenue jusqu'à logout.
 static func unlock(keys: String) -> bool:
 	if unlocked:
 		return false
 	for i in keys.length():
-		if keys.substr(i).sha256_text() == CODE:
+		var code := keys.substr(i)
+		if code.sha256_text() == CODE:
 			unlocked = true
+			GameState._write_save(DEV_FILE, {"code": code})
 			return true
 	return false
 
@@ -127,20 +136,26 @@ func _command(args: PackedStringArray) -> void:
 			GameState.kicked = 0
 			world.build_level(GameState.floor_num)
 			_print("Boss du %d relancé" % GameState.floor_num)
-		"event":  # event [type] [niveau] : au hasard et au niveau de l'étage par défaut ; event group : épreuve commune
+		"event":  # event [type] [niveau] [morceau d'Écho] : au hasard et au niveau de l'étage par défaut ; event group : épreuve commune
 			if args.size() > 1 and args[1] == "group":
 				var why := world.events.sync.trigger() if world.events.sync.active() else "Pas à plusieurs dans un groupe"
 				_print(why if not why.is_empty() else "Épreuve commune : %s, envoyée au groupe" % world.events.last)
 				return
 			var kind := ""
 			var level := maxi(Economy.event_level(GameState.floor_num), 1)
+			var song := 0
+			var ints := 0
 			for a in args.slice(1):
-				if a.is_valid_int():
-					level = a.to_int()
-				else:
+				if not a.is_valid_int():
 					kind = a
-			var err := world.events.start(kind, level)
-			_print(err if not err.is_empty() else "Événement %s, niveau %d" % [world.events.last, clampi(level, 1, 3)])
+				elif ints == 0:
+					level = a.to_int()
+					ints = 1
+				else:
+					song = a.to_int()
+			var err := world.events.start(kind, level, song)
+			_print(err if not err.is_empty() else "Événement %s, niveau %d" % [world.events.last, clampi(level, 1, 3)] \
+					+ (", morceau %d" % song if song > 0 else ""))
 		"reset":
 			GameState.reset()
 			world.restart()
@@ -180,6 +195,9 @@ func _command(args: PackedStringArray) -> void:
 			GameState.journal.seen.clear()
 			GameState.journal.changed.emit()
 			_print("Notifications remises")
+		"logout":  # mode dev quitté : code oublié, ², F1 et F9 sans effet jusqu'au prochain code
+			unlocked = false
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(DEV_FILE))
 		_:
 			_print("Commande inconnue : " + args[0])
 

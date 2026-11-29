@@ -212,8 +212,9 @@ func _go(p: String) -> void:
 
 ## Alerte plein écran (boss, événement) : texte énorme, fond et texte aux couleurs données ; sub : sous-titre, plus
 ## petit ; words : mots de couleurs différentes ([texte, couleur]) à la place du texte.
-func show_alert(text: String, bg: Color, fg: Color, sub := "", words := []) -> void:
-	alert = {"text": text, "bg": bg, "fg": fg, "sub": sub, "words": words}
+## long : sous-titre en gros et sur plusieurs lignes (règles d'une épreuve).
+func show_alert(text: String, bg: Color, fg: Color, sub := "", words := [], long := false) -> void:
+	alert = {"text": text, "bg": bg, "fg": fg, "sub": sub, "words": words, "long": long}
 	if page != "alert":
 		_show("alert")
 	else:

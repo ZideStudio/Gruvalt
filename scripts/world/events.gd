@@ -8,7 +8,7 @@ extends Node
 ## communes : n'importe qui la déclenche, d'après l'attente la plus longue du groupe, et tous ont la leur en même temps
 ## (EventSync).
 
-const KINDS := ["moves", "colors", "fill", "pressure", "targets", "dino", "rain", "freeze", "anomaly"]  # tous ceux qui existent
+const KINDS := ["moves", "colors", "fill", "pressure", "targets", "dino", "rain", "freeze", "anomaly", "echo", "lasers", "flight", "gas", "stealth", "flood"]  # tous ceux qui existent (rangs du réseau : ajouter à la fin)
 
 var w: MineFloor
 var idle := 0.0  # temps passé sans événement sur un étage qui en a (s)
@@ -64,6 +64,19 @@ func blocked() -> String:
 	return ""
 
 
+## Tirage pondéré parmi kinds (Economy.event_weight).
+static func weighted(kinds: Array) -> String:
+	var r := 0.0
+	for k in kinds:
+		r += Economy.event_weight(k)
+	r *= randf()
+	for k in kinds:
+		r -= Economy.event_weight(k)
+		if r < 0.0:
+			return k
+	return kinds.back()
+
+
 ## Première épreuve d'un ordre de tirage (rangs dans KINDS) que l'étage peut tirer, "" si aucune.
 func pick(order: PackedByteArray) -> String:
 	var kinds: Array = Economy.event_kinds(w.level_floor)
@@ -96,21 +109,27 @@ func skip() -> bool:
 
 
 ## Lance l'événement kind (au hasard si vide, jamais le dernier joué) à la difficulté level ; renvoie ce qui l'en
-## empêche (pour la console), ou "".
-func start(kind := "", level := 1) -> String:
+## empêche (pour la console), ou "". song : numéro de morceau d'Écho (console ; 0 : au hasard) ; shared : graine commune
+## du groupe (EventSync : le même morceau pour tous ; -1 : aucune).
+func start(kind := "", level := 1, song := 0, shared := -1) -> String:
 	var why := blocked()
 	if not why.is_empty():
 		return why
 	if kind.is_empty():
 		var kinds: Array = Economy.event_kinds(w.level_floor)
 		var fresh := kinds.filter(func(k): return k != last)
-		kind = (fresh if not fresh.is_empty() else kinds).pick_random()
+		kind = weighted(fresh if not fresh.is_empty() else kinds)
 	if not kind in KINDS:
 		return "Événement inconnu : %s (%s)" % [kind, ", ".join(PackedStringArray(KINDS))]
+	level = clampi(level, 1, 3)
+	if song > 0:
+		var bad := PianoScore.missing(song, level) if kind == "echo" else "Numéro de morceau : Écho seulement"
+		if not bad.is_empty():
+			return bad
 	last = kind
 	idle = 0.0
 	last_at = Time.get_ticks_msec()
-	current = _make(kind, clampi(level, 1, 3))
+	current = _make(kind, level, song, shared)
 	w.level.add_child(current)
 	return ""
 
@@ -119,14 +138,14 @@ func start(kind := "", level := 1) -> String:
 ## la difficulté level : sans gain ni perte d'argent, il dit seulement s'il est réussi (RoomEvent.ended).
 func for_boss(level: int, kinds: Array) -> RoomEvent:
 	var pick := kinds.filter(func(k): return k != last and k in KINDS)
-	last = pick.pick_random() if not pick.is_empty() else kinds[0]
+	last = weighted(pick) if not pick.is_empty() else kinds[0]
 	current = _make(last, clampi(level, 1, 3))
 	current.boss = true
 	w.level.add_child(current)
 	return current
 
 
-func _make(kind: String, level: int) -> RoomEvent:
+func _make(kind: String, level: int, song := 0, shared := -1) -> RoomEvent:
 	match kind:
 		"moves":
 			return MovesEvent.new(w, level)
@@ -144,4 +163,16 @@ func _make(kind: String, level: int) -> RoomEvent:
 			return FreezeEvent.new(w, level)
 		"anomaly":
 			return AnomalyEvent.new(w, level)
+		"echo":
+			return EchoEvent.new(w, level, song, shared)
+		"lasers":
+			return LasersEvent.new(w, level)
+		"flight":
+			return FlightEvent.new(w, level)
+		"gas":
+			return GasEvent.new(w, level)
+		"stealth":
+			return StealthEvent.new(w, level)
+		"flood":
+			return FloodEvent.new(w, level)
 	return FillEvent.new(w, level)

@@ -11,3 +11,6 @@
 /libgodotsteam.*.dll
 /steam_api64.dll
 /steam_appid.txt
+
+# Caches de Python (tools/synth)
+__pycache__/

@@ -31,22 +31,26 @@ const SURFACES := {
 
 
 ## Niveaux de graphismes (moyen, haut, épique) : hauteur du rendu 3D en pixels (0 = celle de la
-## fenêtre ; sinon agrandi en FSR), anticrénelage, occlusion ambiante, éclairage indirect, brume volumétrique.
+## fenêtre ; sinon agrandi en FSR), anticrénelage, occlusion ambiante, éclairage indirect, brume volumétrique, eau de
+## l'inondation (FloodWater : 0 opaque, 1 transparente et reflétée, 2 réfractée et éclaboussée).
 ## Jamais la résolution native en épique : sur un écran Retina, elle triplait le travail du GPU (30 images/s au
 ## lieu de 80 sur un Mac, machine brûlante) pour un gain à peine visible sous le grain et les contours.
 ## Les ombres et les nœuds de détail suivent aussi le niveau (Look.shadow, Look.detail).
 const QUALITY := [
-	{"height": 540, "msaa": Viewport.MSAA_DISABLED, "ssao": false, "ssil": false, "fog": false},
-	{"height": 900, "msaa": Viewport.MSAA_DISABLED, "ssao": true, "ssil": false, "fog": true},
-	{"height": 1080, "msaa": Viewport.MSAA_DISABLED, "ssao": true, "ssil": true, "fog": true},
+	{"height": 540, "msaa": Viewport.MSAA_DISABLED, "ssao": false, "ssil": false, "fog": false, "water": 0},
+	{"height": 900, "msaa": Viewport.MSAA_DISABLED, "ssao": true, "ssil": false, "fog": true, "water": 1},
+	{"height": 1080, "msaa": Viewport.MSAA_DISABLED, "ssao": true, "ssil": true, "fog": true, "water": 2},
 ]
 
 ## Éclat de la roche des blocs, du minerai le plus commun au plus rare (facteurs de la teinte « rock », en sRGB) :
 ## un bloc est d'autant plus sombre que son minerai est rare, sans tourner au noir.
 const ROCK_SHADE := Vector2(1.1, 0.7)
 
-static var _shaders := {}  # variantes de la surface (sombre, roche des blocs) -> Shader
+static var _shaders := {}  # variantes de la surface (sombre, roche des blocs, trous) -> Shader
 static var _focus := false  # vue cadrée sur un écran
+const FOG := Color(0.06, 0.1, 0.11)  # brume de profondeur de la DA
+const FOG_DENSITY := 0.03
+static var _haze := Color(0, 0, 0, 0)  # brume d'une épreuve (couleur, densité en alpha ; 0 : aucune), par-dessus la brume de la DA
 
 
 ## Matériau d'une surface de type kind (clé de SURFACES) : teinte c (si le type n'en impose pas) ; vertex = teinte multipliée par la
@@ -147,16 +151,34 @@ static func apply(w: MineFloor) -> void:
 	env.volumetric_fog_enabled = q.fog
 	env.ambient_light_color = Color(0.4, 0.55, 0.6)
 	env.ambient_light_energy = 0.25
-	env.fog_light_color = Color(0.06, 0.1, 0.11)
-	env.fog_density = 0.03
+	env.fog_light_color = FOG
+	env.fog_density = FOG_DENSITY
 	env.volumetric_fog_density = 0.03
 	env.volumetric_fog_albedo = Color(0.75, 0.85, 0.85)
 	env.volumetric_fog_anisotropy = 0.6
 	env.adjustment_contrast = 1.15
 	env.adjustment_saturation = 1.1
 	env.adjustment_color_correction = _grade()
+	if _haze.a > 0.0:
+		haze(w, Color(_haze, 1.0), _haze.a)
 	if is_instance_valid(w.outdoors):
 		w.outdoors.weather()  # au 0 : le ciel gris du dehors
+
+
+## Brume d'une épreuve (fuite de gaz) : couleur c, densité de la brume de profondeur (0 : celle de la DA revient). Sans
+## volumétrie : rien de plus à payer. Gardée par apply(), qu'un changement de graphismes ne l'efface pas.
+## k : part de la brume, fondue depuis celle de la DA (0 : celle-ci seule), qu'elle vienne et parte peu à peu.
+static func haze(w: MineFloor, c: Color, density: float, k := 1.0) -> void:
+	k = clampf(k, 0.0, 1.0)
+	var env := w.env
+	if density <= 0.0 or k <= 0.0:
+		_haze = Color(0, 0, 0, 0)
+		env.fog_light_color = FOG
+		env.fog_density = FOG_DENSITY
+		return
+	env.fog_light_color = FOG.lerp(c, k)
+	env.fog_density = lerpf(FOG_DENSITY, density, k)
+	_haze = Color(env.fog_light_color, env.fog_density)
 
 
 ## Vue cadrée sur un écran : sans les franges colorées (aberration) du post-traitement, gênantes pour lire.

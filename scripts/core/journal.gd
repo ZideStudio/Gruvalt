@@ -13,6 +13,7 @@ var feats := {}  # fait d'armes déjà réclamé -> true
 var floors := {}  # "phase:étage" -> {"b": blocs cassés, "s": pépites vendues, "m": argent gagné, "t": secondes passées}
 var totals := {}  # fait noté (record : « event », « boss », « spin »…) -> quantité sur toute la partie
 var next_id := 1  # numéro de la prochaine mission
+var replay := ""  # morceau d'Écho raté sans avoir jamais été réussi : rejoué à la prochaine (PianoScore.pick)
 var legacy := false  # ancienne sauvegarde : ce qui existe déjà passe pour vu (TerminalNews.pending)
 var _queued := false
 
@@ -25,12 +26,13 @@ func clear() -> void:
 	floors = {}
 	totals = {}
 	next_id = 1
+	replay = ""
 	legacy = false
 	changed.emit()
 
 
 func to_dict() -> Dictionary:
-	return {"seen": seen, "found": found.keys(), "missions": missions, "feats": feats.keys(), "floors": floors, "totals": totals, "next": next_id}
+	return {"seen": seen, "found": found.keys(), "missions": missions, "feats": feats.keys(), "floors": floors, "totals": totals, "next": next_id, "replay": replay}
 
 
 ## Relit un carnet sauvegardé (JSON : les nombres reviennent en flottants).
@@ -47,6 +49,8 @@ func from_dict(d: Dictionary) -> void:
 			m["fid"] = str(m.get("fid", m.kind))
 			if not Missions.cfg().feats.has(m.fid):
 				continue  # retirée de balance.json
+		if m.kind == "events_all":  # le but suit les épreuves tirées (une retirée des tirages n'est plus exigée)
+			m["goal"] = mini(int(m.get("goal", 1)), Economy.drawn_events().size())
 		missions.append(m)
 	for k in d.get("feats", []):
 		feats[str(k)] = true
@@ -56,6 +60,7 @@ func from_dict(d: Dictionary) -> void:
 	for k in d.get("totals", {}):
 		totals[str(k)] = float(d.totals[k])
 	next_id = int(d.get("next", 1))
+	replay = str(d.get("replay", ""))
 	changed.emit()
 
 

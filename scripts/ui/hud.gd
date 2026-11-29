@@ -18,6 +18,7 @@ var fade := ColorRect.new()
 var _bar := ToolBar.new()
 var info := InfoPanel.new()
 var marker := InfoMarker.new()
+var cue := InfoMarker.new()  # même repère, pour une épreuve ou un boss : la note à regarder, la face à frapper
 var screen_view := false  # devant un écran (Terminal) : seul le panneau d'information reste
 
 
@@ -57,6 +58,8 @@ func _ready() -> void:
 	add_child(Chat.new())  # chat du groupe (multijoueur), sous le fondu au noir
 	marker.player = player
 	add_child(marker)
+	cue.player = player
+	add_child(cue)
 	info.world = player.world
 	add_child(info)
 	fade.color = Color(0, 0, 0, 0)

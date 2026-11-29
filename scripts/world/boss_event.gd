@@ -20,6 +20,7 @@ const RED := Color(1.0, 0.12, 0.08)
 const ORANGE := Color(1.0, 0.48, 0.06)
 const GREEN := Color(0.25, 1.0, 0.4)
 const WHITE := Color(1.0, 1.0, 1.0)
+const CUE := Color(1.0, 0.45, 0.35)  # repère de la face à attaquer
 const SCREEN_RED := Color(0.66, 0.04, 0.03)
 const SCREEN_GREEN := Color(0.05, 0.55, 0.16)
 const BLINK := 0.25  # alternance des couleurs de l'écran (s)
@@ -173,6 +174,7 @@ func _drop() -> void:
 	block.landed.connect(func(): block.nubs.stage(stage))
 	block.nubs.cleared.connect(_on_cleared)
 	block.drop()
+	_cue()
 
 
 ## Face débarrassée de ses pépites rouges : la dernière, le bloc explose ; sinon il remonte dans l'extracteur et un
@@ -184,6 +186,7 @@ func _on_cleared() -> void:
 		_win()
 		return
 	w.sfx.ui("step", -12.0)
+	w.hud.cue.point(Callable())  # l'épreuve qui vient a peut-être son propre repère
 	block.retreat()
 	_next(Phase.EVENT)
 	var kinds := Economy.boss_events(floor_num)
@@ -253,6 +256,26 @@ func _resume() -> void:
 	block.nubs.show_face(stage)
 	block.drop()
 	_next(Phase.FIGHT)
+	_cue()
+
+
+## Repère au-dessus de la face à attaquer (pas sur ses pépites) : devant, le plus proche des deux côtés au choix, etc.
+func _cue() -> void:
+	w.hud.cue.color = CUE
+	w.hud.cue.point(_face_spot)
+
+
+func _face_spot() -> Variant:
+	if phase != Phase.FIGHT or not is_instance_valid(block) or block.nubs.live.is_empty():
+		return null
+	var n := block.nubs
+	var me := w.player.global_position
+	var best: Variant = null
+	for f in n.live:
+		var p := n.to_global(BossNubs.NORMALS[f] * n.half + Vector3.UP * n.half * 1.8)
+		if best == null or me.distance_squared_to(p) < me.distance_squared_to(best):
+			best = p
+	return best
 
 
 ## Décompte écoulé : le bloc remonte dans l'extracteur et le boss chasse le joueur.
@@ -296,6 +319,7 @@ func _screen(text: String, bg: Color, fg: Color, swap: bool, sub := "") -> void:
 ## Salle rendue à la normale, ascenseur sous tension.
 func _end() -> void:
 	phase = Phase.DONE
+	w.hud.cue.point(Callable())
 	w.music.boss = false
 	lights.paint(null)
 	lights.grid(null)

@@ -28,6 +28,9 @@ func _init(k: String) -> void:
 
 
 func _draw() -> void:
+	if kind in EventSketches.KINDS:
+		EventSketches.draw(self, kind)
+		return
 	var c := size / 2.0
 	var ground := size.y - 12.0
 	match kind:

@@ -1,156 +1,203 @@
-# Gruvalt — Pistes pour varier l'expérience
+# Gruvalt — Épreuves retenues
 
-Rapport du 3 novembre 2026. Il complète le [GDD](GDD.md) et part de l'état actuel de l'alpha.
-Effort : **S** (moins d'une journée), **M** (2 à 4 jours), **L** (une semaine ou plus).
+Les épreuves retenues le 28 novembre 2026. Elles sont toutes codées (`scripts/world/events/`) ; le détecteur a été
+retiré le 29 novembre 2026.
 
-## Constat
-La boucle actuelle fonctionne mais tourne vite en rond :
-- elle se résume à frapper, ramasser, vendre, améliorer, puis prendre l'ascenseur ;
-- chaque dalle ressemble à la précédente ;
-- d'un étage à l'autre, seuls la taille de la grille et la table des minerais changent ;
-- l'attente entre deux dalles est un temps mort ;
-- peu de choix ont un vrai coût, car on finit par tout acheter.
+**Où les trouver :** chaque épreuve débute à un boss, puis les étages du dessus la tirent au hasard, avec celles
+d'avant. La phase 2 commence avec toutes celles de la phase 1.
+- **Phase 1 :**
+  - -10 : mouvements, couleurs, pluie de blocs.
+  - -5 : remplir l'ascenseur, lasers.
+  - -1 : dino, Écho.
+- **Phase 2 :**
+  - -20 : plaque de pression, inondation.
+  - -15 : cibles, « 1, 2, 3 soleil ».
+  - -10 : fuite de gaz, Roombot volant.
+  - -5 : infiltration.
+  - -1 : anomalie.
+- **Console :** `event <type> <niveau>` les lance.
+- **Réglages :** dans `data/balance.json` (`events.<type>`), un par niveau : `[1, 2, 3]`.
+- **Équilibrage :** environ 60 % de réussite chez le joueur moyen (`tools/balance_sim.py`).
 
-La machine à sous et le balisage au sol apportent déjà du rythme et de l'ambiance. Les pistes ci-dessous suivent cinq principes :
-- **casser le rythme** avec des événements ;
-- **donner des objectifs courts** ;
-- **récompenser l'adresse** ;
-- **donner une identité à chaque étage** ;
-- **réserver des surprises rares**.
+**Commun à toutes les épreuves :**
+- **Le titre :** « ÉVÉNEMENT » et le nom de l'épreuve, en grand, sur le grand écran.
+- **Les règles :** tant que l'épreuve n'a jamais été réussie, ses règles s'affichent avant le départ.
 
----
+## Écho (`echo`)
+**Principe :** un piano géant, à hauteur de mains, tombe de l'extracteur. Il joue lentement une phrase connue, salve par
+salve, et le joueur la rejoue à chaque étape, en visant les touches et en cliquant, de n'importe où.
 
-## 1. Priorité haute : rapide, fort impact
+**Les étapes :** les salves vont deux par deux, chacune puis les deux, puis tout depuis le début.
+- **2 salves :** A, B, AB.
+- **3 salves :** A, B, AB, C, ABC.
+- **4 salves :** A, B, AB, C, D, CD, ABCD.
 
-### 1.1 Blocs spéciaux (S–M)
-Ils sont prévus « plus tard » dans le GDD et ce sont eux qui varient le plus la boucle de base.
-- **Doré** : rare, brillant, il vaut ×10. Le repérer dans la dalle devient un petit jeu.
-- **Soufre** : il explose quand on le casse. Il abîme ses voisins et projette les pépites, ce qui permet des réactions en chaîne.
-- **Maudit** : frappé, il saute d'une case sur la grille ; il faut le coincer contre un autre bloc.
-- **Minuté** : un compte à rebours s'affiche sur une face. Cassé à temps, il paie double ; sinon il implose et emporte son butin.
-- **Géode** : coque dure, mais elle libère d'un coup une gerbe de pépites rares.
+Le nombre et la longueur des salves dépendent du morceau et du niveau (`levels` dans `data/piano_songs.json`) : le
+niveau 3 joue plus de notes, plus vite. Pendant la démo, les touches jouées sont cernées d'un contour lumineux, et un repère (celui du tutoriel, doré)
+désigne la première note de chaque démo, le temps qu'elle sonne. Les
+graves sont à gauche du joueur, comme sur un vrai piano. Pas de musique de fond : le piano seul.
 
-Où : `Blocks._block_body()` pour le visuel et le comportement, un drapeau dans `BlockField` pour l'état, et des chances par étage dans `balance.json` (table `"specials"`).
+**Les erreurs :** une fausse note, ou une attente trop longue, est une erreur, et la démo de l'étape rejoue. L'épreuve
+est perdue au-delà des erreurs permises :
+- **en tout :** `errors` ;
+- **dans une même étape :** `step_errors`.
 
-### 1.2 Contrats sur le grand écran (M)
-Le grand écran propose un contrat à la fois, renouvelé une fois accompli. Exemples :
-- « Livre 30 cuivres en 2 min » ;
-- « Casse une dalle sans rater un coup » ;
-- « Remplis le sac en 60 s ».
+**En groupe :** tout le monde tombe sur le même morceau (graine tirée de l'ordre commun, `EventSync.shared`), parmi
+ceux des trois niveaux.
 
-La récompense est de l'argent, ou un **jeton** qui sert à la machine à sous (un coup sans surchauffe) ou à une amélioration rare. On obtient ainsi un objectif toujours visible, ce qui est un pilier du GDD.
+**Morceau raté :** tant qu'il n'a jamais été réussi, il revient à l'épreuve suivante, même en groupe (au niveau le plus
+proche s'il manque à celui de l'épreuve). Réussi une fois, un échec ne le fait plus revenir.
 
-Où : un nouvel onglet de `Board`, et `data/balance.json` (`"contracts"` : type, cible, durée, gain).
+**Fin :**
+- **Réussie :** la version électro part dès la dernière note, plus fort que l'ambiance et sans le jingle de réussite.
+  Elle dure de 20 à 40 s, dans le rythme de l'œuvre (levée, mesure à 3 ou 4 temps) : la phrase une seule fois,
+  puis sa suite dans l'œuvre (ou la phrase à l'octave), une pause au piano, et un dernier accord doux. Elle joue jusqu'au bout, puis la musique habituelle reprend. Pendant un boss, elle couvre la
+  face suivante ; la prochaine épreuve l'efface en fondu.
+- **Ratée :** le piano joue faux la marche funèbre de Chopin.
 
-### 1.3 Combo de frappe et point faible (S)
-- **Combo** : des coups rapprochés font monter un multiplicateur de valeur (×1,1 puis ×1,2… jusqu'à ×2). Il s'affiche près du réticule et retombe après 2 s sans frapper.
-- **Point faible** : un carré lumineux apparaît sur une face du bloc. Le frapper compte double et change de place. Cela donne une touche d'adresse sans pénaliser le joueur occasionnel.
+**Réglages :** `errors [5,3,1]`, `step_errors [2,2,1]`, `wait [8,7,6]` s, `tempo [0.5,0.56,0.66]`.
 
-Où : `Player._use()`, `Blocks.hit()`, `Hud`.
+**Console :** `event echo <niveau> <n>` lance le morceau n (dans l'ordre ci-dessous, ceux de tous les niveaux
+d'abord) ; refusé s'il manque à ce niveau.
 
-### 1.4 Dalles à événement (M)
-Une dalle sur 8 environ est spéciale. Les gyrophares de l'extracteur changent de couleur et le grand écran l'annonce.
-- **Ruée** : beaucoup de petits blocs vite cassés.
-- **Lourde** : blocs plus durs, butin ×3.
-- **Panne** : la salle s'éteint, seul le balisage au sol reste allumé. Une lampe frontale s'achète au terminal.
-- **Secousse** : les blocs glissent d'une case et les pépites roulent.
-- **Pluie d'or** : la dalle ne contient que des minerais.
+**Morceaux actifs** (`data/piano_songs.json`, numéros de la console) :
+1. Für Elise ;
+2. Hymne à la joie ;
+3. Dans l'antre du roi de la montagne ;
+4. French cancan ;
+5. Symphonie n° 40 (Mozart) ;
+6. Symphonie n° 5 (Beethoven) ;
+7. Le Printemps (Vivaldi) ;
+8. Sonate au clair de lune ;
+9. Valse des fleurs (Tchaïkovski) ;
+10. Danse hongroise n° 5 (Brahms), au niveau 1 seulement.
 
-Où : `Blocks._drop_slab()`, `Extractor.spit()` (couleur des gyrophares), et `ArtStyle` ou les lumières de `RoomBuilder` pour la panne.
+**À valider à l'oreille :** la Danse hongroise n° 5 et sa suite, la Sonate au clair de lune et la suite du Printemps
+(transcriptions de mémoire).
 
-### 1.5 Le panini du micro-ondes (S)
-Il est déjà annoncé. Le bouton orange commande un panini payant, qui descend par le tuyau après 20 s. Le manger donne un bonus temporaire : par exemple, cadence ×1,5 pendant 60 s.
+**Suites encore à trouver :** le French cancan rejoue sa phrase avec la cadence ; la Symphonie n° 5 et le Clair de lune
+la rejouent à l'octave ; la Valse des fleurs s'arrête à la fin de son refrain.
 
-L'arrivée d'eau pourrait aussi donner un petit bonus (glissade plus longue). Il faut éviter les corvées de survie, comme une faim obligatoire.
+**En réserve, à ajouter plus tard** (domaine public) :
+- Toccata et fugue en ré mineur ;
+- Marche turque et Une petite musique de nuit ;
+- Guillaume Tell ;
+- La Chevauchée des Walkyries ;
+- L'Entrée des gladiateurs ;
+- The Entertainer (version de 1902) ;
+- Le Lac des cygnes et La Danse de la fée Dragée ;
+- Ainsi parlait Zarathoustra ;
+- Au matin ;
+- Marche nuptiale ;
+- Dies Irae ;
+- La Cucaracha ;
+- Habanera ;
+- Danse macabre ;
+- Le Beau Danube bleu ;
+- Korobeiniki.
 
-Où : `Microwave` (la commande existe déjà visuellement), plus un minuteur de bonus dans `GameState`.
+**Pour ajouter un morceau :**
+1. Ajouter sa partition à `data/piano_songs.json` : les notes, les salves de chaque niveau dans `levels`, et sa version
+   électro (`a` : les accords de la phrase, sa levée ; `b` : sa suite, ou `shift` ; `meter`, `feel` : voir `_doc`).
+2. Ajouter la clé `SONG_*` dans `data/lang/en.json` et `fr.json`.
+3. Lancer `python3 tools/synth/render.py echo <id>`, puis `tools/music_levels.py`.
 
-### 1.6 Suites de la machine à sous (S–M)
-- Symbole **joker** et symbole **dispersé** : trois dispersés n'importe où donnent 5 coups gratuits.
-- **Quitte ou double** après un gain : plus haut / plus bas sur une carte affichée sur la vitre.
-- **Jackpot progressif** alimenté par une part des mises et affiché sur le fronton.
-- Un gain rare « bloc doré » qui fait tomber un bloc doré dans la grille. Cela relie le jeu de hasard à la mine.
+## Les lasers (`lasers`)
+**Principe :** des faisceaux traversent la salle, d'un mur de bout à l'autre.
+- **Bas :** il faut sauter.
+- **Haut :** il faut s'accroupir ou glisser.
+- **Aux niveaux 2 et 3 :** des rideaux percés d'une brèche.
 
----
+**Déroulé :**
+- Les premiers faisceaux viennent de face, du mur du grand écran.
+- Le premier qui vient de dos s'annonce : « ATTENTION DERRIÈRE ! ».
+- Chaque touche coûte une vie. Touché par un faisceau haut, le joueur voit la carte « s'accroupir ».
 
-## 2. Priorité moyenne : nouveaux systèmes
+**Réglages :** `time [30,35,40]`, `lives 3`, `speed [3.6,4.0,4.4]`, `gap [1.7,1.55,1.45]`, `double [0.15,0.25,0.3]`,
+`curtain [0,0.1,0.2]`.
 
-### 2.1 Automatisation progressive (M–L)
-C'est la colonne vertébrale d'un incrémental. Elle reprend les « diablotins » et les « tapis roulants » du GDD.
-- **Diablotins** : de petits ouvriers qui frappent lentement le bloc le plus proche ; on les nourrit de paninis.
-- **Tapis** de la grille au collecteur, achetés tronçon par tronçon.
-- **Aspiration automatique** du collecteur par impulsions, déjà amorcée avec la puissance d'aspiration.
+## Le Roombot volant (`flight`)
+**Principe :** un Roombot à hélices se glisse sous le joueur et le porte, au-dessus du sol.
+- Avancer vole là où l'on regarde, en hauteur aussi : regarder en l'air fait monter.
+- Sauter fait monter, s'accroupir fait descendre.
 
-Le jeu actif doit toujours rester plus rentable que l'automatique.
+**Les cerceaux :** ils jalonnent un parcours tracé, une boucle autour du milieu de la salle qui monte et descend en
+vagues. Chacun est tourné dans le sens de la route. Il faut traverser celui qui est allumé, puis le suivant s'allume,
+un peu plus loin sur la boucle. Leur bord est solide : on glisse dessus, on ne passe pas au travers. Le temps est tiré
+de la longueur du parcours.
 
-### 2.2 Identité des étages (M par étage)
-Chaque étage reçoit une contrainte et une ambiance :
-- **-12, inondé** : l'eau au sol ralentit et les pépites flottent ;
-- **-11, gaz** : une vanne à ouvrir régulièrement, sinon le brouillard s'épaissit ;
-- **-10, glace** : on glisse et les blocs aussi ;
-- **-9, cobalt magnétique** : les pépites collent aux murs métalliques ;
-- **-8, noir** : seul le balisage éclaire.
+**Aide :** si le joueur reste au-dessus du cerceau allumé sans descendre, la carte « s'accroupir » s'affiche.
 
-L'environnement change avec `ArtStyle` (couleur de brume, lumières), et les règles avec un champ `"hazard"` par étage dans `balance.json`.
+**Fin :** le robot redescend le joueur, puis rentre dans l'extracteur.
 
-### 2.3 Consommables (S chacun)
-On les achète au terminal et on les choisit avec la touche 3 :
-- **bombe**, qui casse un bloc et entame ses voisins ;
-- **aimant**, qui attire les pépites pendant 10 s ;
-- **fusée éclairante**, utile pendant une panne.
+**Réglages :** `count [5,7,9]`, `radius [2.0,1.75,1.5]` m, `slack [1.8,1.5,1.3]`, `speed 6`, `moving [0,0,0.4]`.
 
-Ils créent des choix d'achat à court terme.
+## Fuite de gaz (`gas`)
+**Principe :** dans un noir, des vannes apparaissent. Chacune siffle et amasse sa nappe de gaz, puis la brume
+jaune-vert envahit peu à peu la salle.
 
-### 2.4 Maîtrise d'étage (S–M)
-Trois étoiles par étage : casser N blocs, gagner N $, finir un contrat. Chaque étoile donne un petit bonus permanent. C'est un avant-goût des Âmes et des Cercles, et une raison de redescendre dans les étages déjà faits.
+**Fermer une vanne :** on la tient, puis on décrit des cercles avec la vue autour du volant, sans lâcher : le volant
+suit le regard, on la visse. Dans l'autre sens, on la dévisse. Au survol, deux flèches courbes (en haut, en bas)
+montrent le sens. Elles s'effacent quand on tourne bien et clignotent si l'on tourne à l'envers.
 
-### 2.5 Secrets et exploration (M)
-- Une section de mur fissurée par étage, qui se casse à la pioche et ouvre une petite pièce. On y trouve un mot sur l'histoire de Gruvalt ou un objet de collection.
-- Des conduits d'aération où l'on passe accroupi ou en glissade, des mécaniques déjà en place.
-- Le bouton d'alarme de la cabine qui déclenche un easter egg.
+**Déroulé :**
+- La jauge monte selon le nombre de vannes ouvertes.
+- Au niveau 3, une vanne se rouvre.
+- À la fin, le collecteur se rallume et aspire la brume, qui s'efface peu à peu.
+- Les vannes disparaissent dans le noir de la fin.
 
-### 2.6 La voix du superviseur (S–M)
-Des messages courts et drôles s'affichent sur le grand écran : « Rendement en baisse, matricule 4417. » Ils réagissent aux événements (jackpot, surchauffe, toilettes, chute dans le vide) et donnent les contrats. Ils servent de liant narratif, sans doublage.
+**Réglages :** `valves [3,4,5]`, `fog [8,5,3.5]` m, `fill [45,50,55]` s, `close [6,8,10]` rad (tours de regard autour
+du volant), `reopen [0,0,1]`.
 
----
+## Infiltration (`stealth`)
+**Mise en place :** dans un noir, le joueur est poussé vers son départ, et des blocs à pépites d'or, lumineux,
+tombent du plafond.
 
-## 3. Plus tard : gros chantiers
+**Les caméras :** quatre, pendues au plafond près des projecteurs. Elles balaient lentement le sol, chacune selon son
+schéma :
+- un va-et-vient ;
+- un cercle ;
+- un huit ;
+- un va-et-vient avec pauses.
 
-### 3.1 Le boss, à refaire (L)
-Le méga-bloc de debug est retiré. Quelques idées pour la refonte :
-- Le **balisage au sol** annonce les attaques : les croix virent au rouge là où tomberont les stalactites.
-- L'**extracteur** devient l'arme du boss : il largue des blocs piégés.
-- Des **phases** marquées par la rotation de la face vulnérable, prévue dans le GDD.
+Chacune projette un cône et une tache rouges : la base du cône est posée à plat sur la tache, au sol.
 
-### 3.2 Coopération (L)
-Les fenêtres sans tain le prévoient déjà. Les rôles se dessinent naturellement : un mineur, un porteur, un joueur qui gère les machines.
+**Principe :** il faut casser tous les blocs sans rester dans une tache. Repéré, le joueur perd une vie. Un chemin est
+toujours possible, mais serré (`StealthPlan`).
 
-### 3.3 Cercles et modificateurs (L)
-Exemples de modificateurs :
-- « dalles pressées » ;
-- « gravité basse » ;
-- « pépites fragiles », qui perdent de la valeur à chaque rebond ;
-- « machine à sous déréglée », sans surchauffe mais avec une mise ×5.
+**Réglages :** `blocks [6,9,12]`, `cone [3.3,4.0,4.7]` m, `time [70,90,110]`, `sweep 0.28`, `grace 0.35`,
+`lives 3`, `hits 3`.
 
-### 3.4 Cosmétiques (M)
-- Apparences de pioche gagnées au jackpot ou par les succès.
-- Décoration de la salle achetable : posters, plantes, tapis.
-- Couleur du nom sur le grand écran.
+## Inondation (`flood`)
+**Principe :** le plafond de « Pluie de blocs » lâche, par vagues, des dalles de 2 × 2 blocs à pépites, au centre des
+cases. Elles forment des piles séparées d'un mètre de vide.
 
----
+**Déroulé :**
+- **La pile du joueur ne monte pas d'elle-même :** une voisine plus haute l'attend, et il faut sauter de pile en pile.
+- **Attaques :** parfois, une dalle vise la pile du joueur. Elle le soulève et le projette : à lui de s'être placé
+  pour retomber sur une voisine.
+- **L'eau :** elle monte (jusqu'à juste sous le haut des piles), tient, puis se vide.
+- **Zones annoncées :** posées sur la pile visée, au-dessus de l'eau : on les voit à ses pieds.
+- **Dans l'eau :** la marche ralentit avec la profondeur ; la tête sous l'eau, la vue se trouble (image qui ondule,
+  teintée, brume courte). Une petite jauge en bas au milieu de l'écran montre le temps qui reste avant de perdre.
 
-## 4. Ressenti, petits plus (S chacun)
-- Micro-pause d'impact (hit-stop) quand un bloc casse ; léger ralenti sur un jackpot.
-- Compteur d'argent qui défile au lieu de sauter.
-- Page **Statistiques** sur le grand écran : blocs cassés, meilleur jackpot, mètres glissés, temps passé aux toilettes.
-- Succès Steam : ils sont bon marché à faire et prolongent la durée de vie.
+**L'eau, selon les graphismes :**
+- **Moyen :** opaque.
+- **Haut :** transparente au bord, opaque dès quelques dizaines de centimètres (rien d'enfoui ne se voit), avec un
+  léger reflet de la salle ; l'écume ne cerne que ce qui traverse la surface.
+- **Épique :** réfraction et éclaboussures en plus.
 
----
+**Réglages :** `peak [2,3,4]` m, `rise [0.09,0.11,0.13]` m/s, `every [2.0,1.8,1.6]` s, `zones [2,2,3]`,
+`attack [0.1,0.18,0.28]`, `hold [5,7,9]` s, `grace [3.0,2.2,1.5]` s, `drain 6` s.
 
-## Ordre recommandé
-1. **Blocs spéciaux** : doré, soufre, maudit. C'est le meilleur rapport entre variété et effort, au cœur de la boucle.
-2. **Contrats sur le grand écran** : des objectifs courts et une raison de rejouer chaque minute.
-3. **Combo et point faible** : l'adresse rend la frappe plus vivante.
-4. **Dalles à événement**, dont la panne qui met en valeur le balisage au sol.
-5. **Panini** : il fait vivre le micro-ondes et sert de premier bonus temporaire.
-6. Ensuite viennent l'automatisation, l'identité des étages, puis le boss.
+## Poids des épreuves
+Chaque épreuve a un poids (`events.<type>.weight`) : une épreuve de poids 3 revient trois fois plus souvent qu'une de
+poids 1. Il compte au tirage solo, en groupe (mélange pondéré de l'ordre commun), entre les faces d'un boss, et dans
+`balance_sim.py` (moyenne pondérée des durées et réussites).
+- **3 :** Écho, couleurs, lasers, inondation, fuite de gaz.
+- **2 :** cibles, pluie de blocs, anomalie, dino.
+- **1 :** mouvements, remplir l'ascenseur, plaque de pression, « 1, 2, 3 soleil », Roombot volant, infiltration.
+
+## Musiques des épreuves
+Chaque épreuve ajoutée reprend la musique d'une autre (`Music.ALIASES`). Un fichier `sounds/event/<type>.mp3`
+prend sa place dès qu'il existe.

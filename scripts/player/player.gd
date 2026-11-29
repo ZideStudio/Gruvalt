@@ -40,6 +40,8 @@ var grounded := false  # ni saut ni glissade (FreezeEvent) : on marche
 var pace := 1.0  # vitesse de marche relative (FreezeEvent : ralentie)
 ## Clic pris par une épreuve (AnomalyEvent) : l'action principale et E l'appellent, sans rien utiliser, frapper ni ramasser.
 var pointer := Callable()
+## Vol pris par une épreuve (FlightEvent) : drive(direction, montée, pas) rend la vitesse, à la place de la marche.
+var drive := Callable()
 var cooldown := 0.0
 var _send_hold := 0.0  # durée de l'action principale maintenue : l'envoi accélère
 var _grab_hold := 0.0  # durée de E maintenu : les gants continuent de ramasser
@@ -260,8 +262,8 @@ func _grab() -> void:
 		held.clear()
 
 
-func _physics_process(delta: float) -> void:
-	cooldown -= delta
+## Marche : gravité (saut court si la touche est lâchée), entrées, posture et élan (PlayerMovement).
+func _walk(delta: float) -> void:
 	var on_floor := is_on_floor()
 	if not on_floor:
 		var g := gravity
@@ -296,6 +298,27 @@ func _physics_process(delta: float) -> void:
 		world.sfx.ui("slide", -18.0)
 	elif motion.crouching and not was_crouching:
 		world.sfx.ui("crouch", -16.0)  # le saut à l'envers
+
+
+## Vol piloté par une épreuve (drive, FlightEvent) : elle rend la vitesse d'après la direction voulue (à plat, dans le
+## repère du regard) et la montée (saut : +1, accroupi : -1) ; ni gravité ni posture.
+func _fly(delta: float) -> void:
+	var v := Vector2.ZERO
+	var lift := 0.0
+	if not locked and not menu_open:
+		v = Input.get_vector("left", "right", "forward", "back")
+		lift = Input.get_action_strength("jump") - Input.get_action_strength("crouch")
+		if Input.is_action_just_pressed("crouch"):
+			moved.emit("crouch")  # les épreuves le suivent aussi en vol (aide « s'accroupir »)
+	velocity = drive.call(global_basis * Vector3(v.x, 0, v.y), lift, delta)
+
+
+func _physics_process(delta: float) -> void:
+	cooldown -= delta
+	if drive.is_valid():
+		_fly(delta)
+	else:
+		_walk(delta)
 	move_and_slide()
 	# Clics maintenus : aspirer, expulser en rafale, ou frapper au rythme du cooldown (comme en cliquant).
 	if not Input.is_action_pressed("hit"):

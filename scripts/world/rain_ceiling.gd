@@ -26,6 +26,8 @@ const MOUTH := MineFloor.HEIGHT - DEPTH  # bas des caissons
 
 enum State { IDLE, WARN, FALL, SHUT }
 
+signal placed(k: int, block: Node3D)  ## mode keep : bloc posé, laissé à l'épreuve (inondation)
+
 static var _hazard: Shader
 static var _cone: Shader
 
@@ -33,7 +35,10 @@ var w: MineFloor
 var count := 1  # cases par côté
 var tile := TILE
 var size := 1.0  # côté d'un bloc (m)
-var cells := []  # {pos (centre au sol), land (hauteur d'arrivée), state, t, warn, open, fall, block}
+var cells := []  # {pos (centre au sol), land (hauteur d'arrivée), base (sol de la case), state, t, warn, open, fall, block, spot, size}
+var keep := false  # inondation : des dalles de 2 × 2 blocs d'un mètre, qui restent où elles se posent (placed)
+var surface := -INF  # inondation : hauteur de l'eau ; une zone annoncée reste au-dessus, visible
+var _mark_size := 1.0  # côté d'une zone (m)
 var _flaps: MultiMesh
 var _marks: MultiMesh
 var _cones: MultiMesh
@@ -53,8 +58,8 @@ func setup(world: MineFloor, r: float) -> void:
 			var q := PhysicsRayQueryParameters3D.create(to_global(p + Vector3.UP * 7.5), to_global(p), 1)
 			var hit := space.intersect_ray(q)
 			var land := to_local(hit.position).y if hit else 0.0
-			cells.append({"pos": p, "land": land, "state": State.IDLE, "t": 0.0, "warn": 1.0, "open": OPEN, "fall": FALL,
-				"block": null})
+			cells.append({"pos": p, "land": land, "base": land, "state": State.IDLE, "t": 0.0, "warn": 1.0, "open": OPEN,
+				"fall": FALL, "block": null, "spot": p, "size": size})
 	_build()
 
 
@@ -90,7 +95,9 @@ func _build() -> void:
 	mark.shader = _hazard
 	mark.set_shader_parameter("tint", RED)
 	var plane := PlaneMesh.new()
-	plane.size = Vector2.ONE * (inner - 0.1)
+	_mark_size = inner - 0.1
+	plane.size = Vector2.ONE * _mark_size
+	mark.render_priority = 1  # par-dessus l'eau de l'inondation
 	_marks = _multi(plane, [], mark, true).multimesh
 	var beam := ShaderMaterial.new()
 	beam.shader = _cone
@@ -141,9 +148,18 @@ func cell_at(p: Vector3) -> int:
 	return i * count + j if i >= 0 and j >= 0 and i < count and j < count else -1
 
 
-## Annonce la chute de la case k dans time secondes ; ouverture et chute tiennent dans DROP_SHARE de l'annonce.
-func warn(k: int, time: float) -> void:
+## Annonce la chute de la case k dans time secondes ; ouverture et chute tiennent dans DROP_SHARE de l'annonce. Mode
+## keep : la dalle tombe en spot (coordonnées de l'étage ; par défaut le centre de la case) et se pose sur ce qui s'y
+## trouve.
+func warn(k: int, time: float, spot := Vector3.INF) -> void:
 	var c: Dictionary = cells[k]
+	if keep:
+		spot = c.pos if spot == Vector3.INF else spot
+		c.spot = spot
+		c.size = MineFloor.CELL
+		var q := PhysicsRayQueryParameters3D.create(to_global(spot + Vector3.UP * MOUTH), to_global(spot + Vector3.DOWN), 1)
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		c.land = to_local(hit.position).y if hit else 0.0
 	c.state = State.WARN
 	c.t = 0.0
 	c.warn = time
@@ -151,8 +167,18 @@ func warn(k: int, time: float) -> void:
 	c.open = drop * OPEN / (OPEN + FALL)
 	c.fall = drop - c.open
 	var p: Vector3 = c.pos
-	_marks.set_instance_transform(k, Transform3D(Basis(), p + Vector3.UP * (c.land + 0.015)))
+	_marks.set_instance_transform(k, _mark_at(k))
 	_cones.set_instance_transform(k, Transform3D(Basis(Vector3.UP, PI / 4), p + Vector3.UP * (MOUTH / 2.0)))
+
+
+## Zone de la case k : au sol ; en mode keep, de la taille de la dalle, posée sur ce qui l'attend (le haut d'une pile,
+## là où se tient le joueur) et toujours au-dessus de l'eau.
+func _mark_at(k: int) -> Transform3D:
+	var c: Dictionary = cells[k]
+	if not keep:
+		return Transform3D(Basis(), c.pos + Vector3.UP * (c.base + 0.015))
+	var s := 2.0 * MineFloor.CELL / _mark_size
+	return Transform3D(Basis.from_scale(Vector3(s, 1.0, s)), c.spot + Vector3.UP * (maxf(c.land, surface) + 0.03))
 
 
 ## Plus rien ne s'annonce ; les blocs déjà lâchés finissent leur chute.
@@ -171,7 +197,7 @@ func _unmark(k: int) -> void:
 ## Bas du bloc qui tombe de la case k, en hauteur dans l'étage (INF : rien ne tombe).
 func bottom(k: int) -> float:
 	var b: Node3D = cells[k].block
-	return b.position.y - size / 2.0 if cells[k].state == State.FALL and b and b.visible else INF
+	return b.position.y - cells[k].size / 2.0 if cells[k].state == State.FALL and b and b.visible else INF
 
 
 func _process(delta: float) -> void:
@@ -196,7 +222,7 @@ func _process(delta: float) -> void:
 					var b: Node3D = c.block
 					b.visible = true
 					var u := minf((c.t - c.open) / c.fall, 1.0)
-					b.position.y = lerpf(MOUTH + size / 2.0, c.land + size / 2.0, u * u)  # accélère
+					b.position.y = lerpf(MOUTH + c.size / 2.0, c.land + c.size / 2.0, u * u)  # accélère
 					if u >= 1.0:
 						_land(k)
 						if noisy < 0 or me.distance_to(c.pos) < me.distance_to(cells[noisy].pos):
@@ -217,6 +243,8 @@ func _glow(k: int, rush: float, beat: float) -> void:
 	rush = clampf(rush, 0.0, 1.0)
 	var glow := 0.5 + 0.7 * (0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * PULSE * (1.0 + rush)))
 	_marks.set_instance_custom_data(k, Color(glow, rush, 0, 0))
+	if keep:
+		_marks.set_instance_transform(k, _mark_at(k))  # l'eau monte pendant l'annonce
 	_cones.set_instance_custom_data(k, Color(0.6 + 0.6 * beat, 0, 0, 0))
 
 
@@ -231,14 +259,23 @@ func _drop(k: int) -> void:
 	c.t = 0.0
 	var m := Economy.roll_material(w.blocks.spec, w.rng)  # un minerai de l'étage, comme la grille
 	var b: Node3D
-	if _pool.is_empty():
+	if keep:  # une dalle de 2 × 2 blocs d'un mètre, du même minerai
+		b = Node3D.new()
+		for o in [Vector3(-0.5, 0, -0.5), Vector3(0.5, 0, -0.5), Vector3(-0.5, 0, 0.5), Vector3(0.5, 0, 0.5)]:
+			var cube := Blocks.model(w, m, FACES)
+			cube.position = o
+			cube.rotation.y = w.rng.randf_range(-0.04, 0.04)
+			b.add_child(cube)
+		b.set_meta("shade", b.get_child(0).get_meta("shade", 1.0))
+		add_child(b)
+	elif _pool.is_empty():
 		b = Blocks.model(w, m, FACES)
 		b.scale = Vector3.ONE * size / MineFloor.CELL
 		add_child(b)
 	else:
 		b = _pool.pop_back()
 		Blocks.paint(b, m)
-	b.position = c.pos + Vector3.UP * (MOUTH + size / 2.0)
+	b.position = c.spot + Vector3.UP * (MOUTH + c.size / 2.0)
 	b.rotation = Vector3(0, w.rng.randf_range(-0.12, 0.12), 0)
 	b.visible = false
 	c.block = b
@@ -251,9 +288,12 @@ func _land(k: int) -> void:
 	c.t = 0.0
 	_unmark(k)
 	var b: Node3D = c.block
+	c.block = null
+	if keep:
+		placed.emit(k, b)
+		return
 	b.visible = false
 	_pool.append(b)
-	c.block = null
 	var p: Vector3 = c.pos
 	if to_local(w.player.global_position).distance_to(p) < NEAR:
 		w.dust(to_global(p + Vector3.UP * (c.land + 0.4)), MineFloor.GREY)
