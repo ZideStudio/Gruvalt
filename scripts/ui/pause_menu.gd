@@ -232,7 +232,7 @@ func _main(parent: Control) -> void:
 	column.add_theme_constant_override("separation", 0)
 	parent.add_child(column)
 	column.add_child(_push())
-	UiKit.title(column, "GRUVALT", 52)
+	UiKit.logo(column, "GRUVALT", 52)
 	UiKit.label(column, tr("CLOSED_ALPHA_DEMO") + "  ·  Zide Studio", 13, UiKit.DIM)
 	column.add_child(_gap(18))
 	# Trois groupes espacés : jouer et sauvegardes ; multijoueur ; paramètres et crédits. Puis, tout en bas, à l'écart :

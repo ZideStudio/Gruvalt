@@ -306,7 +306,7 @@
 	"SAVE_AND_QUIT": "Sauvegarder et quitter",
 	"CREDITS": "Crédits",
 	"CREDITS_STEAM": "Multijoueur : GodotSteam (licence MIT)",
-	"CREDITS_FONTS": "Polices : Jersey 15 et Rubik Pixels (licence SIL OFL)",
+	"CREDITS_FONTS": "Polices : Jersey 15, Science Gothic et Rubik Pixels (licence SIL OFL)",
 	"NET_CLOSE_SURE": "Fermer pour tous ?",
 	"NET_GIVE_HOST": "Hôte",
 	"NET_GIVE_HOST_SURE": "Hôte ?",

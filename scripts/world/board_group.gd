@@ -131,7 +131,7 @@ static func _mine(b: Board, area: Control) -> void:
 	var money := HBoxContainer.new()
 	money.add_theme_constant_override("separation", 8)
 	box.add_child(money)
-	b.money_label = _outline(UiKit.title(money, UiKit.money(GameState.money), 40))
+	b.money_label = _outline(UiKit.logo(money, UiKit.money(GameState.money), 40))
 	UiKit.icon(money, "bill", 36)
 	_stock(b, box, "crate", BoardStatus._counts(GameState.storage), "")
 	if BoardStatus.show_bag():

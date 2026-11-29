@@ -32,7 +32,7 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant. Réseau touché (`scr
 | `data/` | `balance.json` (toutes les valeurs d'équilibrage), `lang/<code>.json` (une langue par fichier : `en`, `fr`), `piano_songs.json` (partitions d'Écho et de ses versions électro) |
 | `tools/` | `balance_sim.py` : simulation d'équilibrage (joueur moyen, chiffres dans `PLAYER` ; durée et réussite de chaque épreuve dans `EVENTS`, moyennées sur celles que tire l'étage) : temps par étage, achats ; `--solve --write` recalcule les prix d'ascenseur des durées visées (`TARGETS`) ; `--states` écrit `data/dev_states.json` (partie du joueur moyen à l'arrivée sur chaque étage, pour `floor auto` : à relancer après tout changement d'équilibrage) ; `music_levels.py` (ffmpeg) : gain de chaque musique pour un même volume perçu, dans `data/music_levels.json`, appliqué par `Music` (à relancer après tout ajout de musique ; retouches à l'oreille dans `EAR`) ; `net_fuzz.gd` : fuzz du protocole réseau et du texte reçu (headless, `--script`) ; `synth/` (`render.py`, sans dépendance Python, ffmpeg) : sons générés, notes du piano d'Écho (`sounds/piano`), versions électro de ses morceaux (`sounds/event/echo`), bruitages des épreuves (`sounds/synth`) ; à relancer après un changement de partition, puis `music_levels.py` |
 | `sounds/` | Sons du jeu : `music/` (salle, au hasard), `boss/` (décompte du boss), `event/<événement>` (musique d'un événement, en boucle ; `event/spare/` : morceaux en réserve, vide pour l'instant), `pickaxe/hit_1..5.wav` (coups dans l'ordre, à chaque bloc), bruitages à la racine (`Sfx.FILES`) ; générés par `tools/synth` : `piano/<midi>.wav` (notes d'Écho, `note_<midi>`), `synth/` (bruitages des épreuves, `synth_<nom>`), `event/echo/` (versions électro). Bruitages placés dans la salle en WAV mono 16 bits, sans métadonnées (sinon erreurs d'import) ; musiques en MP3, boucles courtes en WAV (MP3 : coupure au bouclage ; pas d'encodeur Vorbis) |
-| `fonts/` | Les deux seules polices (et leur licence OFL) : Jersey 15 (textes), Rubik Pixels (titres) |
+| `fonts/` | Les trois seules polices (et leur licence OFL) : Jersey 15 (textes), Science Gothic grasse (titres), Rubik Pixels (nom du jeu, argent du grand écran) |
 | `logo/` | `gruvalt_full_white.png` : écran de démarrage (`application/boot_splash`, fond noir), repris par `LoadingScreen`, le logo `gruvalt_full.png` passé en blanc ; `gruvalt_icon.png` : icône de la fenêtre et des exécutables (`application/config/icon`), le G de `gruvalt_g.png` sur un carré blanc arrondi |
 
 ## Règles de code
@@ -93,9 +93,11 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant. Réseau touché (`scr
   maximal, dans sa phase de déblocage) ; `unlocks` : un étage de la phase 1, ou `[phase, étage]`.
 - **Polices** : Jersey 15 (`fonts/Jersey15-Regular.ttf`) pour tous les textes, police par défaut du projet
   (`gui/theme/custom_font`, thèmes des écrans via `UiKit.TEXT_FONT`, `font = UiKit.TEXT_FONT` sur chaque `Label3D`) ;
-  Rubik Pixels (`fonts/RubikPixels-Regular.ttf`) pour les titres seulement, via `UiKit.title()` : alerte du boss, argent
-  du grand écran, titres de pages et d'onglets, « GRUVALT ». Jersey est plus petite à taille égale : toute taille de
-  texte passe par `UiKit.size()` (déjà fait par `UiKit.label()` et `ScreenUI.make_theme()`), pas celle des titres.
+  Science Gothic grasse, 700 (`fonts/ScienceGothic-Bold.ttf`, `UiKit.TITLE_FONT`) pour les titres, via `UiKit.title()` :
+  alertes et décomptes du grand écran, titres de pages et d'onglets ; Rubik Pixels (`fonts/RubikPixels-Regular.ttf`,
+  `UiKit.LOGO_FONT`) pour le nom du jeu (« GRUVALT ») et l'argent du grand écran seulement, via `UiKit.logo()`. Jersey
+  est plus petite à taille égale : toute taille de texte passe par `UiKit.size()` (déjà fait par `UiKit.label()` et
+  `ScreenUI.make_theme()`), pas celle des titres.
   Les licences OFL restent à côté et partent dans l'export (`include_filter`).
 - **Contrôles qui remplissent leur parent** : `set_anchors_and_offsets_preset()`, jamais `set_anchors_preset()` (dans un
   parent déjà dimensionné, ce dernier garde la taille nulle du contrôle : écran gris, contenu collé en haut à gauche).

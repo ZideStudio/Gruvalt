@@ -306,7 +306,7 @@
 	"SAVE_AND_QUIT": "Save and quit",
 	"CREDITS": "Credits",
 	"CREDITS_STEAM": "Multiplayer: GodotSteam (MIT license)",
-	"CREDITS_FONTS": "Fonts: Jersey 15 and Rubik Pixels (SIL OFL)",
+	"CREDITS_FONTS": "Fonts: Jersey 15, Science Gothic and Rubik Pixels (SIL OFL)",
 	"NET_CLOSE_SURE": "Close for everyone?",
 	"NET_GIVE_HOST": "Host",
 	"NET_GIVE_HOST_SURE": "Host?",

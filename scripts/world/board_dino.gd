@@ -55,7 +55,7 @@ const BIRDS := {
 		"..#o##########..", "++############..", "....###########.", "......#####.....", "......####......",
 		"......###.......", "......##........"],
 }
-const TIMER := 44  # taille du décompte (px de l'écran, Rubik Pixels)
+const TIMER := 44  # taille du décompte (px de l'écran, police des titres)
 const HINT := 22  # taille des consignes (Jersey, avant UiKit.size)
 const HINT_X := 62.0  # début des consignes, après le dino qui saute (u)
 

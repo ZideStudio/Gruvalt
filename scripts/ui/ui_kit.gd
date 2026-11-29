@@ -1,10 +1,12 @@
 class_name UiKit
 extends RefCounted
 ## Petites briques d'interface partagées par les écrans 3D : textes, boutons, icônes, pastilles, styles. Polices :
-## Jersey 15 pour tous les textes (police par défaut du projet), Rubik Pixels pour les titres (title()).
+## Jersey 15 pour tous les textes (police par défaut du projet), Science Gothic grasse (700) pour les titres (title()),
+## Rubik Pixels, celle du logo, pour le nom du jeu et l'argent du grand écran seulement (logo()).
 
 const TEXT_FONT := preload("res://fonts/Jersey15-Regular.ttf")
-const TITLE_FONT := preload("res://fonts/RubikPixels-Regular.ttf")
+const TITLE_FONT := preload("res://fonts/ScienceGothic-Bold.ttf")
+const LOGO_FONT := preload("res://fonts/RubikPixels-Regular.ttf")
 ## Jersey 15 est plus petite que l'ancienne police à taille égale : les tailles de texte passent par size().
 const FONT_SCALE := 1.36
 const TEXT := Color(0.92, 0.92, 0.9)
@@ -28,11 +30,18 @@ static func label(parent: Control, text: String, font_size := 13, color := TEXT)
 	return l
 
 
-## Titre en Rubik Pixels (taille telle quelle).
+## Titre en Science Gothic (taille telle quelle).
 static func title(parent: Control, text: String, font_size: int, color := ACCENT) -> Label:
 	var l := label(parent, text, font_size, color)
 	l.add_theme_font_override("font", TITLE_FONT)
 	l.add_theme_font_size_override("font_size", font_size)
+	return l
+
+
+## « GRUVALT » ou argent du grand écran, en Rubik Pixels (taille telle quelle).
+static func logo(parent: Control, text: String, font_size: int, color := ACCENT) -> Label:
+	var l := title(parent, text, font_size, color)
+	l.add_theme_font_override("font", LOGO_FONT)
 	backed(l, font_size, color.darkened(0.45), color.darkened(0.85))
 	return l
 

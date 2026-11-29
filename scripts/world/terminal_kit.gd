@@ -47,13 +47,12 @@ static func box(bg := PANEL, edge := EDGE) -> StyleBoxFlat:
 	return s
 
 
-## Titre en Rubik Pixels, sur fond blanc : lisible sur l'écran bleu.
+## Titre en Science Gothic.
 static func title(t: Terminal, text: String, parent: Control = null, px := 12) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_override("font", UiKit.TITLE_FONT)
 	l.add_theme_font_size_override("font_size", px)
-	UiKit.backed(l, px, Color.WHITE)
 	(parent if parent else t.content).add_child(l)
 	return l
 

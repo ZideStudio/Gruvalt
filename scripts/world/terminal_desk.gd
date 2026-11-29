@@ -60,7 +60,7 @@ static func _engrave(t: Terminal, at: Vector3) -> void:
 	for k in 2:
 		var l := Label3D.new()
 		l.text = "GRUVALT"
-		l.font = UiKit.TITLE_FONT
+		l.font = UiKit.LOGO_FONT
 		l.font_size = 64
 		l.pixel_size = 0.0028
 		l.outline_size = 0

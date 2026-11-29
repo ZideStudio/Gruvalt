@@ -101,7 +101,7 @@ func build(world: MineFloor) -> void:
 	desk.rotation.x = 0.25  # penché vers l'arrière
 	var brand := Label3D.new()
 	brand.text = "GRUVALT"
-	brand.font = UiKit.TITLE_FONT
+	brand.font = UiKit.LOGO_FONT
 	brand.font_size = 96
 	brand.pixel_size = 0.004
 	brand.modulate = Color(0.9, 0.72, 0.3)

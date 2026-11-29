@@ -1,6 +1,6 @@
 class_name BoardAlert
 extends RefCounted
-## Page d'alerte du grand écran (Board), pendant un boss ou un événement : un texte énorme en Rubik Pixels, centré sur
+## Page d'alerte du grand écran (Board), pendant un boss ou un événement : un texte énorme en Science Gothic, centré sur
 ## tout l'écran, fond et texte aux couleurs de b.alert (BossEvent les alterne). Sous-titre facultatif, en Jersey, en
 ## dessous. À la place du texte, des mots de couleurs différentes, ou des icônes (événement « répète les mouvements »).
 
@@ -64,8 +64,6 @@ static func paint(b: Board) -> void:
 		b.alert_label.set_meta("long", long)
 		b.alert_label.text = b.alert.text
 		b.alert_label.add_theme_font_size_override("font_size", fit(b.alert.text, room))
-	# Couleurs qui peuvent changer sans le texte (clignotement) : le fond des lettres suit.
-	UiKit.backed(b.alert_label, b.alert_label.get_theme_font_size("font_size"), b.alert.fg.darkened(0.45), b.alert.fg.darkened(0.85))
 
 
 ## Mots colorés un à un ([texte, couleur], ou [icône, couleur, true, légende] : une Icon de ce nom, sa légende
@@ -113,7 +111,6 @@ static func _words(b: Board, words: Array, room: Vector2) -> void:
 				l.add_theme_font_override("font", UiKit.TITLE_FONT)
 				l.add_theme_font_size_override("font_size", px)
 				row.add_child(l)
-	var size: int = b.alert_words.get_meta("size")
 	var at := 0
 	for row in b.alert_words.get_children():
 		for l in row.get_children():
@@ -130,10 +127,9 @@ static func _words(b: Board, words: Array, room: Vector2) -> void:
 					UiKit.backed(note, note.get_theme_font_size("font_size"), c.darkened(0.45), c.darkened(0.85))
 				continue
 			l.add_theme_color_override("font_color", c)
-			UiKit.backed(l, size, c.darkened(0.45), c.darkened(0.85))
 
 
-## Plus grande taille de police (Rubik Pixels) où le texte tient dans la boîte room.
+## Plus grande taille de police des titres où le texte tient dans la boîte room.
 static func fit(text: String, room: Vector2) -> int:
 	var font := UiKit.TITLE_FONT
 	var size := 360

@@ -20,7 +20,7 @@ static func build(b: Board, parent: Control) -> void:
 	center.alignment = BoxContainer.ALIGNMENT_CENTER
 	center.add_theme_constant_override("separation", 24)
 	column.add_child(center)
-	b.money_label = UiKit.title(center, UiKit.money(b.rival.get("money", GameState.money)), 120)
+	b.money_label = UiKit.logo(center, UiKit.money(b.rival.get("money", GameState.money)), 120)
 	UiKit.icon(center, "bill", 120)
 	_vspace(column)
 	b.stocks = HBoxContainer.new()

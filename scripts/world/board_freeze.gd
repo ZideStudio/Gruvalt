@@ -62,6 +62,9 @@ func _texts() -> void:
 	var left := (size.x - side) / 2.0
 	var watching := ev.step == FreezeEvent.Step.CAUGHT or (ev.view > 0.5 and ev.step != FreezeEvent.Step.BACK)
 	var big := roundi(size.y * 0.36)
+	var wide := UiKit.TITLE_FONT.get_string_size(ev.word, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+	if wide > left * 0.94:  # « SOLEIL ! » : réduit pour tenir à gauche du boss
+		big = floori(big * left * 0.94 / wide)
 	var word_color := RED if watching or ev.word == tr("EVENT_FREEZE_SUN") else Color.WHITE
 	_ink.draw_string(UiKit.TITLE_FONT, Vector2(0, size.y / 2.0 + big * 0.35), ev.word, HORIZONTAL_ALIGNMENT_CENTER,
 		left, big, word_color)
