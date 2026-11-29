@@ -174,7 +174,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("tool_3"):
 		equip_slot(2)
 	elif e.is_action_pressed("alt") and tool == Tool.BUCKET:
-		bucket.pour()
+		var nub: Fragment = target as Fragment if is_instance_valid(target) else null
+		bucket.scoop(nub, true)  # maintenu : voir _physics_process
 	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		_scroll(1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
 
@@ -198,11 +199,7 @@ func _use(from_press := false) -> void:
 	# Pépite visée : l'action principale la ramasse aussi (pas avec l'aspirateur, qui expulse ; avec la pioche, seulement
 	# la pépite touchée par le rayon, pas celle qu'aide à viser la détection, pour ne pas voler les coups aux blocs).
 	var nub: Fragment = target as Fragment if is_instance_valid(target) else null  # le bloc visé a pu être cassé
-	if nub and tool == Tool.BUCKET:  # au seau (maintenu : voir _physics_process)
-		if from_press:
-			bucket.scoop(nub, true)
-		return
-	if from_press and nub and tool != Tool.VACUUM and (tool == Tool.NONE or not held.is_empty() \
+	if from_press and nub and not tool in [Tool.VACUUM, Tool.BUCKET] and (tool == Tool.NONE or not held.is_empty() \
 			or _ray(1 | Fragment.LAYER | Roombot.LAYER).get("collider") == nub) and Gloves.collect(self, nub):
 		return
 	var hit := _ray(1 | TARGETS | Roombot.LAYER)
@@ -216,6 +213,10 @@ func _use(from_press := false) -> void:
 			Gloves.throw(self)
 		return
 	if c == null and from_press and PlayerUse.activate(self, PlayerUse.far_screen(self), "hit"):  # grand écran, de loin
+		return
+	if tool == Tool.BUCKET:  # le seau ramasse à l'action secondaire, se vide à la principale
+		if from_press:
+			bucket.pour()
 		return
 	# Pioche : le bloc visé (ou ce qui se frappe), sinon un coup dans le vent (Pickaxe.attack).
 	if tool == Tool.PICKAXE and cooldown <= 0.0 and pick.attack(hit, swing_cooldown()):
@@ -334,7 +335,7 @@ func _physics_process(delta: float) -> void:
 				vac.expel()
 		elif tool == Tool.PICKAXE and held.is_empty() and Input.is_action_pressed("hit"):
 			_use()
-		elif tool == Tool.BUCKET and (Input.is_action_pressed("hit") or Input.is_action_pressed("grab")):
+		elif tool == Tool.BUCKET and (Input.is_action_pressed("alt") or Input.is_action_pressed("grab")):
 			bucket.hold(delta)
 		# E maintenu : les gants continuent de ramasser ce qu'on vise, toutes les 0,15 s.
 		if Input.is_action_pressed("grab") and tool != Tool.BUCKET:

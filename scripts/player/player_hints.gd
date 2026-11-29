@@ -13,7 +13,7 @@ static func for_target(p: Player, c: Object) -> String:
 	if not p.held.is_empty() and not PlayerUse.usable(c) and not (c is Fragment and p.held.size() < int(GameState.value("grab"))):
 		return click + p.tr("THROW") + "   " + use + p.tr("DROP")
 	if c is Fragment and p.tool == Player.Tool.BUCKET:
-		return p.tr("BUCKET_FULL") if p.bucket.full() else _hold(p, "hit") + p.tr("SCOOP_UP")
+		return p.tr("BUCKET_FULL") if p.bucket.full() else _hold(p, "alt") + p.tr("SCOOP_UP")
 	if c is Fragment:
 		return _hold(p, "alt") + p.tr("SUCK_UP") if p.tool == Player.Tool.VACUUM else use + p.tr("PICK_UP")
 	if c.has_method("hovering"):
@@ -23,7 +23,7 @@ static func for_target(p: Player, c: Object) -> String:
 		if p.tool == Player.Tool.VACUUM and GameState.bag_count() > 0:
 			return _hold(p, "hit") + p.tr("SELL_NUGGETS" if sell else "STORE_NUGGETS")
 		if p.tool == Player.Tool.BUCKET and GameState.bucket_count() > 0:
-			return "[%s]  " % Settings.key_label("alt") + p.tr("POUR_BUCKET")
+			return click + p.tr("POUR_BUCKET")
 		return p.tr("BRING_TO_SELL" if sell else "BRING_TO_STORE")
 	# Objet qui donne sa propre aide : au clic s'il se clique, sans touche s'il est inutilisable.
 	if c.has_method("hint"):

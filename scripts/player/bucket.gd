@@ -131,7 +131,7 @@ func full() -> bool:
 	return GameState.bucket_count() >= GameState.bucket_capacity()
 
 
-## Action principale ou E maintenus (Player) : un coup de seau toutes les bucket_scoop secondes, sur ce qui est visé.
+## Action secondaire ou E maintenus (Player) : un coup de seau toutes les bucket_scoop secondes, sur ce qui est visé.
 func hold(delta: float) -> void:
 	var frame := Engine.get_physics_frames()
 	_hold = _hold + delta if frame - _held_at <= 1 else 0.0  # le premier coup part à l'appui (scoop)
@@ -165,7 +165,7 @@ func scoop(c: Object, press := false) -> void:
 	_tween.tween_property(self, "rotation", LOOK, 0.14)
 
 
-## Action secondaire (ou E sans pépite visée) : le seau se renverse, puis les pépites en tombent une à une.
+## Action principale (ou E sans pépite visée) : le seau se renverse, puis les pépites en tombent une à une.
 func pour() -> void:
 	if _pouring or GameState.bucket_count() == 0:
 		return
