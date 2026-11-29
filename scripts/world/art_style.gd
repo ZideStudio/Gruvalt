@@ -8,7 +8,7 @@ extends RefCounted
 ## 1 carrelage, 2 tissu, 3 métal, 4 tôle larmée), côté des carreaux (m), stries de planches, taches, coulures verticales,
 ## trous de banche (espacement en m, 0 = aucun), mousse sur les faces tournées vers le haut, métal (metallic,
 ## roughness, rouille), world = motif fixé au monde (false pour ce qui bouge, comme les blocs qui tombent), et veins =
-## roche des blocs (éclat selon le minerai, franges entre voisins : rock_shade, Blocks.blend).
+## roche des blocs (RockShader : en pixels, éclat selon le minerai, franges entre voisins : rock_shade, RockFringes).
 const DEFAULTS := {
 	"tint": null, "pattern": 0, "tile": 0.5, "grain": 0.0, "grime": 0.5, "drips": 0.0, "holes": 0.0, "moss": 0.0,
 	"metallic": 0.0, "roughness": 0.92, "rust": 0.0, "world": true, "veins": false,
@@ -43,8 +43,11 @@ const QUALITY := [
 ]
 
 ## Éclat de la roche des blocs, du minerai le plus commun au plus rare (facteurs de la teinte « rock », en sRGB) :
-## un bloc est d'autant plus sombre que son minerai est rare, sans tourner au noir.
-const ROCK_SHADE := Vector2(1.1, 0.7)
+## un bloc fonce légèrement avec la rareté de son minerai : un détail discret.
+const ROCK_SHADE := Vector2(1.03, 0.93)
+## Pixels par côté d'un bloc : sa roche (taches, stries, franges vers les voisins) est faite de carrés, comme le reste de
+## la DA (RockShader).
+const ROCK_PIXELS := 16.0
 
 static var _shaders := {}  # variantes de la surface (sombre, roche des blocs, trous) -> Shader
 static var _focus := false  # vue cadrée sur un écran
@@ -62,6 +65,7 @@ static func surface(kind: String, c: Color, vertex: bool, dark := false) -> Shad
 	m.set_shader_parameter("use_vertex", vertex)
 	if s.veins:
 		m.set_shader_parameter("half_cell", MineFloor.CELL / 2)
+		m.set_shader_parameter("pixels", ROCK_PIXELS)
 	m.set_shader_parameter("tint", c if s.tint == null else s.tint)
 	m.set_shader_parameter("world_space", s.world)
 	for p in ["pattern", "tile", "grain", "grime", "drips", "holes", "moss", "metallic", "roughness", "rust"]:
@@ -76,10 +80,9 @@ static func _variant(dark: bool, veins: bool) -> Shader:
 		var head := "shader_type spatial;"
 		if dark:
 			head += "\nrender_mode ambient_light_disabled;"
-		if veins:
-			head += "\n#define VEINS"
+		var code := ArtShaders.SURFACE.replace("shader_type spatial;", head)
 		var sh := Shader.new()
-		sh.code = ArtShaders.SURFACE.replace("shader_type spatial;", head)
+		sh.code = RockShader.inject(code) if veins else code
 		_shaders[key] = sh
 	return _shaders[key]
 

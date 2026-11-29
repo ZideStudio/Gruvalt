@@ -3,11 +3,9 @@ extends RefCounted
 ## Grille de blocs d'un étage : données (BlockField) + affichage, coups et casse. Chaque cellule porte un bloc, plus
 ## un second par-dessus sur les cellules « top » de l'étage (balance.json), et un troisième sur les « high » ; ceux du
 ## dessus retombent quand on casse le bloc qui les porte. Largage, chutes, pépites écrasées et joueur repoussé : BlockFall. Un bloc est un cube de roche
-## entier d'un seul matériau, d'où dépassent ses pépites ; sa roche, d'autant plus sombre que le minerai est rare,
-## déborde en franges sur ses voisins (blend). Sur un étage de boss, la grille ne sert qu'à l'événement « remplissez
+## entier d'un seul matériau, d'où dépassent ses pépites ; sa roche, qui fonce légèrement avec la rareté du minerai,
+## déborde en franges sur ses voisins (blend : RockFringes). Sur un étage de boss, la grille ne sert qu'à l'événement « remplissez
 ## l'ascenseur », aux réglages de l'étage du dessous (spec), sans largage de remplacement.
-
-const FADE := 0.3  # fondu des franges quand un voisin arrive, casse ou retombe (s)
 
 static var _nub_mat: StandardMaterial3D
 
@@ -15,6 +13,7 @@ var w: MineFloor
 var spec := 0  # étage dont la grille suit les réglages (couche du dessus, minerais)
 var field: BlockField
 var fall: BlockFall
+var fringes: RockFringes  # franges de la roche entre voisins
 var views := []  # cellule -> Array de StaticBody3D, du sol vers le haut (null une fois détruit)
 var top: Array  # cellules à deux blocs
 var high: Array  # cellules à trois blocs
@@ -32,6 +31,8 @@ func _init(world: MineFloor, n: int, spec_floor: int) -> void:
 	high = Economy.high_cells(spec)
 	fall = BlockFall.new(self)  # un nœud de l'étage : pas de cycle de références avec la grille
 	w.level.add_child(fall)
+	fringes = RockFringes.new(self)  # de même
+	w.level.add_child(fringes)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE * n * MineFloor.CELL
 	var sm := StandardMaterial3D.new()
@@ -72,7 +73,8 @@ func drop(cells: Array, heights := {}) -> void:
 	if cells.is_empty():
 		return
 	if cells.size() == field.cells.size():
-		veins = Vector3(w.rng.randf(), w.rng.randf(), w.rng.randf()) * 50.0  # des franges neuves à chaque dalle
+		# Des franges neuves à chaque dalle ; en 64es de mètre, des repères exacts : deux voisins lisent les mêmes colonnes.
+		veins = Vector3(w.rng.randi_range(0, 3200), w.rng.randi_range(0, 3200), w.rng.randi_range(0, 3200)) / 64.0
 	var bodies := []
 	for i in cells:
 		field.cells[i] = []
@@ -84,8 +86,8 @@ func drop(cells: Array, heights := {}) -> void:
 			field.cells[i].append({"mat": loot[0][0], "loot": loot, "hits": 0})
 			views[i].append(body)
 			bodies.append(body)
+	fall.from_extractor(bodies, cells)  # en chute : leurs franges attendent qu'ils soient posés
 	blend()
-	fall.from_extractor(bodies, cells)
 
 
 ## Bloc de roche grise, toujours entier, d'un seul matériau : de petits carrés de ce matériau dépassent de ses
@@ -102,7 +104,7 @@ func _block_body(i: int, s: int, n: int) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.set_meta("cell", i)
 	body.set_meta("sub", s)
-	for key in ["loot", "rock", "shade"]:
+	for key in ["loot", "rock", "shade", "tex"]:
 		body.set_meta(key, vis.get_meta(key))
 	body.add_child(vis)
 	body.add_child(col_shape)
@@ -113,7 +115,7 @@ func _block_body(i: int, s: int, n: int) -> StaticBody3D:
 
 ## Visuel d'un bloc de matériau m (côté MineFloor.CELL) : cube de roche et pépites qui dépassent des faces données
 ## (0 à 5 : -x, +x, -y, +y, -z, +z). Métadonnées : « loot » ([matériau, position locale]), « rock » (le cube),
-## « shade » (éclat de sa roche). Aussi les blocs fixes de FreezeEvent.
+## « shade » (éclat de sa roche), « tex » (numéro de sa texture). Aussi les blocs fixes de FreezeEvent.
 static func model(w: MineFloor, m: String, faces: Array) -> Node3D:
 	var size := MineFloor.CELL
 	var nub := MineFloor.NUB
@@ -133,9 +135,10 @@ static func model(w: MineFloor, m: String, faces: Array) -> Node3D:
 	var base := MeshInstance3D.new()
 	base.mesh = w.cube(size)
 	base.material_override = w.surface("rock", MineFloor.GREY)
-	# Texture décalée au hasard : la roche ne montre jamais deux fois la même face ; le cube reste dans le repère de
-	# la grille, celui des franges (blend).
-	base.set_instance_shader_parameter("seed", Vector3(w.rng.randf(), w.rng.randf(), w.rng.randf()) * 50.0)
+	# Texture tirée au hasard, par son numéro (RockShader) : la roche ne montre jamais deux fois la même face, et ses
+	# voisins la prolongent chez eux (franges, blend) ; le cube reste dans le repère de la grille, celui des franges.
+	var tex := w.rng.randi_range(0, RockFringes.TEXTURES - 1)
+	base.set_instance_shader_parameter("ident", float(tex))
 	base.set_instance_shader_parameter("tone", shade)
 	vis.add_child(base)
 	var mm := MultiMesh.new()
@@ -159,6 +162,7 @@ static func model(w: MineFloor, m: String, faces: Array) -> Node3D:
 	vis.set_meta("loot", loot)
 	vis.set_meta("rock", base)
 	vis.set_meta("shade", shade)
+	vis.set_meta("tex", tex)
 	return vis
 
 
@@ -211,55 +215,9 @@ func _break(i: int, s: int, body: Node3D, loot: Array) -> void:
 		_on_cell_emptied(i)
 
 
-## Éclat de chaque bloc (rareté de son minerai) qui déborde sur ses voisins, le sombre sur le clair et le clair sur
-## le sombre (ArtShaders, VEINS). À refaire dès que la grille change ; un bloc déjà posé y passe en fondu.
+## Franges de la roche entre voisins (RockFringes) : à refaire dès que la grille change et quand un bloc se pose.
 func blend() -> void:
-	var n := field.size
-	for i in views.size():
-		if views[i] is not Array:
-			continue
-		for s in views[i].size():
-			var body: Node3D = views[i][s]
-			if body == null:
-				continue
-			var x := i % n
-			# Voisins des côtés +x, +y, +z, puis -x, -y, -z.
-			var near := [_at(i + 1, s) if x < n - 1 else null, _at(i, s + 1), _at(i + n, s),
-				_at(i - 1, s) if x > 0 else null, _at(i, s - 1), _at(i - n, s)]
-			var own: float = body.get_meta("shade")
-			var up := Vector3.ZERO
-			var down := Vector3.ZERO
-			for k in 3:
-				up[k] = near[k].get_meta("shade") - own if near[k] else 0.0
-				down[k] = near[k + 3].get_meta("shade") - own if near[k + 3] else 0.0
-			var rock: MeshInstance3D = body.get_meta("rock")
-			rock.set_instance_shader_parameter("anchor", cell_center(i) + Vector3.UP * (s + 0.5) * MineFloor.CELL + veins)
-			_fade(rock, up, down)
-
-
-## Bloc encore debout dans la cellule i, couche s (null hors de la grille ou s'il n'y en a pas).
-func _at(i: int, s: int) -> Node3D:
-	if i < 0 or i >= views.size() or views[i] is not Array or s < 0 or s >= views[i].size():
-		return null
-	return views[i][s]
-
-
-## Franges d'un bloc vers ses voisins (écarts d'éclat, côtés + et -) : d'emblée pour un bloc neuf, en fondu sinon.
-func _fade(rock: MeshInstance3D, up: Vector3, down: Vector3) -> void:
-	var from: Array = rock.get_meta("bleed", [up, down])
-	var step := func(k: float) -> void:
-		var now := [from[0].lerp(up, k), from[1].lerp(down, k)]
-		rock.set_meta("bleed", now)
-		rock.set_instance_shader_parameter("bleed_pos", now[0])
-		rock.set_instance_shader_parameter("bleed_neg", now[1])
-	if rock.has_meta("fade"):
-		(rock.get_meta("fade") as Tween).kill()
-	if from[0] == up and from[1] == down:
-		step.call(1.0)
-		return
-	var t := rock.create_tween()
-	t.tween_method(step, 0.0, 1.0, FADE)
-	rock.set_meta("fade", t)
+	fringes.blend()
 
 
 func _on_cell_emptied(i: int) -> void:

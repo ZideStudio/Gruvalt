@@ -40,14 +40,15 @@ func from_extractor(bodies: Array, cells: Array) -> void:
 	_struck = false
 	set_physics_process(true)
 	for body in bodies:
+		airborne(body, 1)
 		var y: float = body.position.y
 		body.position.y += Extractor.MOUTH_Y + 0.05
 		body.create_tween().tween_property(body, "position:y", y, Extractor.FALL).set_delay(Extractor.OPEN) \
 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	w._after(Extractor.OPEN + Extractor.FALL, _landed.bind(cells))
+	w._after(Extractor.OPEN + Extractor.FALL, _landed.bind(cells, bodies))
 
 
-func _landed(cells: Array) -> void:
+func _landed(cells: Array, bodies: Array) -> void:
 	var w := b.w
 	var sm: StandardMaterial3D = b.shadow.material_override
 	sm.albedo_color.a = 0.0
@@ -63,17 +64,21 @@ func _landed(cells: Array) -> void:
 		w.dust(w.level.to_global(c + Vector3.UP * 0.1), Color(0.5, 0.5, 0.5))
 		crush(c + Vector3.UP * h / 2, Vector3(0.5, h / 2, 0.5) * MineFloor.CELL, fresh)
 		_eject(c, h)
+	for body in bodies:
+		airborne(body, -1)
+	b.blend()
 
 
 ## Le bloc du dessus de la cellule i (déjà rangé à la place du bloc cassé) retombe d'une case.
 func settle(i: int, body: Node3D) -> void:
+	airborne(body, 1)
 	var t := body.create_tween()
 	t.tween_property(body, "position:y", body.position.y - MineFloor.CELL, SETTLE).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.tween_callback(_settled.bind(i, int(body.get_meta("sub"))))
+	t.tween_callback(_settled.bind(i, int(body.get_meta("sub")), body))
 
 
 ## Posé à la hauteur s de sa pile (0 : au sol) : les pépites de sa nouvelle place sont écrasées.
-func _settled(i: int, s: int) -> void:
+func _settled(i: int, s: int, body: Node3D) -> void:
 	var w := b.w
 	var c := b.cell_center(i) + Vector3.UP * s * MineFloor.CELL
 	w.dust(w.level.to_global(c + Vector3.UP * 0.1), MineFloor.GREY)
@@ -81,6 +86,14 @@ func _settled(i: int, s: int) -> void:
 	_eject(c, MineFloor.CELL)
 	if w.player.global_position.distance_to(w.level.to_global(c)) < 4.0:
 		w.player.shake(0.2)
+	airborne(body, -1)
+	b.blend()
+
+
+## Bloc qui tombe (n = 1) ou se pose (n = -1) : ses franges attendent qu'il soit posé (RockFringes).
+static func airborne(body, n: int) -> void:
+	if is_instance_valid(body):
+		body.set_meta("airborne", int(body.get_meta("airborne", 0)) + n)
 
 
 ## Pépites dans la boîte (centre en coordonnées de l'étage, demi-tailles) : écrasées, elles traversent tout un

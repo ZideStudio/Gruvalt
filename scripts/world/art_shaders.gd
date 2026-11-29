@@ -1,6 +1,6 @@
 class_name ArtShaders
 extends RefCounted
-## Sources des shaders de la DA (ArtStyle) : surface procédurale (béton, carrelage, tissu, métal, tôle ; roche des blocs avec VEINS) et post-traitement plein écran (vignette, aberration, grain).
+## Sources des shaders de la DA (ArtStyle) : surface procédurale (béton, carrelage, tissu, métal, tôle ; roche des blocs : RockShader, à ses repères « // @rock_… ») et post-traitement plein écran (vignette, aberration, grain).
 
 const SURFACE := """
 shader_type spatial;
@@ -21,16 +21,7 @@ uniform float rust = 0.0;
 uniform float joints = 1.0;  // force des joints du carrelage (0 en graphismes moyens)
 uniform vec3 rust_color : source_color = vec3(0.36, 0.17, 0.07);
 uniform vec3 moss_color : source_color = vec3(0.24, 0.3, 0.1);
-#ifdef VEINS
-// Roche des blocs (Blocks.blend) : facteurs linéaires de la teinte, le sien et l'écart avec chaque voisin.
-uniform float half_cell = 0.5;  // demi-côté d'un bloc (m)
-instance uniform float tone = 1.0;  // éclat de la roche, selon la rareté de son minerai
-instance uniform vec3 bleed_pos;  // éclat du voisin moins le sien, côtés +x, +y, +z (0 : pas de voisin)
-instance uniform vec3 bleed_neg;  // ... côtés -x, -y, -z
-instance uniform vec3 anchor;  // place du bloc dans la grille : repère commun aux franges de deux voisins
-instance uniform vec3 seed;  // décalage de la texture, propre au bloc
-varying vec3 lp;
-#endif
+// @rock_uniforms
 
 varying vec3 pos;
 varying vec3 nrm;
@@ -70,28 +61,7 @@ float line(float v, float step) {
 	return (joint_sum(x + 0.5 * w) - joint_sum(x - 0.5 * w)) * JOINT / w * joints;
 }
 
-#ifdef VEINS
-// Éclat d'un point du bloc : le sien, et celui de chaque voisin qui déborde jusqu'à un front irrégulier. Le bruit du
-// front est pris dans le repère de la grille (at + p), de signe opposé de part et d'autre du joint : les deux blocs y
-// voient la même frange, sans couture, le foncé mordant sur le clair et le clair sur le foncé.
-float veins(vec3 p, vec3 at, float own, vec3 up, vec3 down) {
-	vec3 g = at + p;
-	float f = own;
-	float lo = own;
-	float hi = own;
-	for (int k = 0; k < 3; k++) {
-		if (up[k] == 0.0 && down[k] == 0.0) {
-			continue;
-		}
-		float n = fbm(g * 3.0 + float(k) * 19.0) - 0.5;  // écart du front au joint (m)
-		f += up[k] * smoothstep(-0.04, 0.04, p[k] - half_cell + n);
-		f += down[k] * smoothstep(-0.04, 0.04, -p[k] - half_cell - n);
-		lo = min(lo, own + min(up[k], down[k]));
-		hi = max(hi, own + max(up[k], down[k]));
-	}
-	return clamp(f, lo, hi);  // dans un coin, deux voisins ne s'additionnent pas
-}
-#endif
+// @rock_functions
 
 void vertex() {
 	if (world_space) {
@@ -101,19 +71,18 @@ void vertex() {
 		pos = VERTEX;
 		nrm = NORMAL;
 	}
-#ifdef VEINS
-	lp = VERTEX;
-	pos += seed;
-#endif
+	// @rock_vertex
 }
 
 void fragment() {
-	vec3 c = tint;
 	vec3 an = abs(nrm);
+	vec3 sp = pos;  // point de la texture
+	// @rock_pixel
+	vec3 c = tint;
 	bool vertical = an.y < 0.5;
 	// u le long de la face, v vers le haut (au sol et au plafond : x et z).
-	vec2 uv = vertical ? vec2(an.x > an.z ? pos.z : pos.x, pos.y) : pos.xz;
-	float shade = mix(0.85, 1.1, fbm(pos * 0.3));
+	vec2 uv = vertical ? vec2(an.x > an.z ? sp.z : sp.x, sp.y) : sp.xz;
+	float shade = mix(0.85, 1.1, fbm(sp * 0.3));
 	float metal = metallic;
 	float rough = roughness;
 	if (pattern == 1) {
@@ -136,7 +105,7 @@ void fragment() {
 			shade *= 0.8 + 0.3 * (1.0 - smoothstep(0.1, 0.16, length(f * vec2(0.3, 1.0))));
 		}
 		// Rouille, qui rend le métal mat.
-		float r = rust * smoothstep(0.5, 0.68, fbm(pos * 3.0 + 7.0));
+		float r = rust * smoothstep(0.5, 0.68, fbm(sp * 3.0 + 7.0));
 		c = mix(tint, rust_color, r);
 		metal *= 1.0 - r;
 		rough = mix(rough, 1.0, r);
@@ -154,19 +123,17 @@ void fragment() {
 		}
 	}
 	// Taches d'humidité et piqûres sombres.
-	shade *= 1.0 - grime * 0.6 * smoothstep(0.45, 0.8, fbm(pos * vec3(1.1, 0.3, 1.1)));
-	shade *= 1.0 - grime * 0.3 * smoothstep(0.6, 0.75, fbm(pos * 4.0 + 5.0));
+	shade *= 1.0 - grime * 0.6 * smoothstep(0.45, 0.8, fbm(sp * vec3(1.1, 0.3, 1.1)));
+	shade *= 1.0 - grime * 0.3 * smoothstep(0.6, 0.75, fbm(sp * 4.0 + 5.0));
 	c *= shade;
-	float m = moss * smoothstep(0.4, 0.9, nrm.y) * smoothstep(0.42, 0.58, fbm(pos * 1.7 + 11.0));
-	c = mix(c, moss_color * (0.7 + 0.6 * noise(pos * 25.0)), m);
+	float m = moss * smoothstep(0.4, 0.9, nrm.y) * smoothstep(0.42, 0.58, fbm(sp * 1.7 + 11.0));
+	c = mix(c, moss_color * (0.7 + 0.6 * noise(sp * 25.0)), m);
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	if (use_vertex) {
 		c *= COLOR.rgb;
 	}
-#ifdef VEINS
-	c *= veins(lp, anchor, tone, bleed_pos, bleed_neg);
-#endif
+	// @rock_fringes
 	ALBEDO = c;
 }
 
