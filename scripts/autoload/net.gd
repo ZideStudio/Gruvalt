@@ -56,6 +56,8 @@ func _ready() -> void:
 	_flatpak = LinuxSteam.relaunch()
 	if _flatpak == null:
 		_start()
+	else:
+		LinuxSteam.quiet(true)
 
 
 func _start() -> void:
@@ -89,6 +91,7 @@ func _process(delta: float) -> void:
 	if _flatpak:
 		if _flatpak.tick(delta):
 			return
+		LinuxSteam.quiet(false)
 		_start()
 		detail = _flatpak.note + ("" if detail.is_empty() else " ; " + detail)
 		_flatpak = null

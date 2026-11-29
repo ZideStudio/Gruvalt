@@ -94,6 +94,20 @@ static func confirm() -> void:
 		FileAccess.open(mark(), FileAccess.WRITE)
 
 
+## Copie d'origine effacée le temps de la relance : réduite, sans rendu ni son, pour qu'une seule copie se voie et
+## s'entende. Deux fenêtres plein écran et deux sorties audio en une seconde font planter le partage d'écran de
+## Discord Flatpak sous Wayland (PipeWire). Rendue telle quelle si la relance échoue.
+static func quiet(on: bool) -> void:
+	RenderingServer.render_loop_enabled = not on
+	if on:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
+		AudioServer.set_bus_volume_db(0, -80.0)  # pas la sourdine : le focus la recalcule (Settings._mute)
+		AudioServer.set_bus_mute(0, true)
+	else:
+		DisplayServer.window_set_mode(Settings.WINDOW_MODES[Settings.window()])
+		Settings.apply()  # volume, sourdine, images par seconde
+
+
 ## Vrai tant que la relance est en cours (le jeu relancé signalé, on se ferme) ; faux : ratée, on reste.
 func tick(delta: float) -> bool:
 	if _done:
