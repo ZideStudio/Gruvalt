@@ -41,6 +41,7 @@ var outer := []  # battants de la porte palière de l'étage courant
 var screen_floor := Label3D.new()
 var screen_entry := Label3D.new()
 var screen_level := Label3D.new()
+var arrow := LiftArrow.new()  # à gauche du numéro, pendant les trajets
 var screen_price := ScreenUI.new()  # objectif : petit écran 2D plutôt qu'un Label3D, pour le billet (ElevatorCabin)
 var price_label := Label.new()
 var is_open := false

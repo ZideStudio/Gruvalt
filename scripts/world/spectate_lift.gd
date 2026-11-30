@@ -36,6 +36,7 @@ func apply(d: Dictionary) -> void:
 		if is_instance_valid(g):
 			g.position.x = lerpf(g.get_meta("closed_x"), g.get_meta("open_x"), d.landing)
 	shaft.position.y = -d.cabin_y
+	_lift.arrow.track(d.cabin_y)
 	if d.shown != _lift._shown_floor:
 		ElevatorCabin._slide(_lift, d.shown)
 	_lift.screen_floor.text = _lift.tr("YOU_ARE_ON") % d.shown

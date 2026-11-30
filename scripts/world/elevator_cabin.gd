@@ -171,7 +171,13 @@ static func _screens(e: Elevator, w: MineFloor, dark: Material) -> void:
 	var big := w.box(e.cabin, Vector3(1.3, 0.34, 0.02), Vector3(0, 2.4, -h.z + WALL + PANEL + 0.01), dark)
 	_price(e, big)
 	var lintel := w.box(e.cabin, Vector3(0.36, 0.16, 0.02), Vector3(0, (h.y + Elevator.DOOR_H) / 2, h.z - WALL - 0.01), dark)
-	_label(lintel, e.screen_level, 34, 0.003, Color(1, 0.3, 0.2), Vector3(0, 0, -0.015), PI)
+	var led := Color(1, 0.3, 0.2)
+	_label(lintel, e.screen_level, 34, 0.003, led, Vector3(0, 0, -0.015), PI)  # décalé par la flèche, à sa gauche
+	e.arrow.modulate = led
+	e.arrow.number = e.screen_level
+	e.arrow.position = Vector3(0.115, 0.008, -0.015)
+	e.arrow.rotation.y = PI
+	lintel.add_child(e.arrow)
 	var small := w.box(e.cabin, Vector3(0.02, 0.18, 0.5), Vector3(face - 0.01, 2.02, 0), dark)
 	var green := Color(0.4, 1, 0.5)
 	_label(small, e.screen_floor, 18, 0.0025, green, Vector3(-0.015, 0.04, 0), -PI / 2)
@@ -252,9 +258,11 @@ static func _mirror(cabin: Node3D, w: MineFloor) -> void:
 		w.box(cabin, Vector3(0.03, 1.48, 0.04), Vector3(x, 1.75, s * 0.47), frame)
 
 
-## Écrans, à chaque frame : étage traversé, message ou étage courant, saisie, objectif (prix de l'étage suivant).
+## Écrans, à chaque frame : étage traversé et sens, message ou étage courant, saisie, objectif (prix de l'étage suivant).
 static func screens(e: Elevator) -> void:
 	var f := Shaft.floor_at(e.cabin.position.y)
+	if e.screen_level.visible:
+		e.arrow.track(e.cabin.position.y)
 	if f != e._shown_floor:
 		_slide(e, f)
 	e.screen_floor.text = e._message if e._message_time > 0.0 else e.tr("YOU_ARE_ON") % GameState.floor_num
