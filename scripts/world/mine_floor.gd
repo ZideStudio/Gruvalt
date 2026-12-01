@@ -70,14 +70,14 @@ func _ready() -> void:
 	player.hud = hud
 	hud.player = player  # avant son entrée : le panneau d'information et le repère s'en servent
 	add_child(hud)
+	var console := AdminConsole.new()  # console de développement (² ou F1), gardée dans les versions exportées ;
+	console.world = self  # avant la cabine et le joueur : le DLC simulé qu'elle charge décide de leurs skins
+	add_child(console)
 	add_child(elevator)  # avant le joueur : la cabine bouge avant lui à chaque frame physique
 	elevator.setup(self)
 	add_child(cams)
 	cams.setup(self)
 	add_child(player)
-	var console := AdminConsole.new()  # console de développement (² ou F1), gardée dans les versions exportées
-	console.world = self
-	add_child(console)
 	add_child(sfx)  # avant l'étage : sa construction fait déjà du bruit (largage)
 	build_level(GameState.floor_num)
 	add_child(music)  # après l'étage : elle lit la salle et le joueur

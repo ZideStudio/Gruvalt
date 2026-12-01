@@ -143,6 +143,8 @@ func slot_action(t: Tool) -> String:
 
 ## Outil en main et HUD visibles ou non (masqués en vue écran) ; l'outil choisi sort ou rentre de lui-même (ToolDeploy).
 func show_tools(on: bool) -> void:
+	if on and not deploy.on:  # retour d'une vue écran (terminal…) : l'outil ressort à son animation de déploiement
+		deploy.k = 0.0
 	deploy.on = on
 	deploy.apply()
 	hud.visible = on
