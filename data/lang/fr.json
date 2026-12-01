@@ -252,6 +252,7 @@
 	"SLOT_2": "Emplacement 2",
 	"SLOT_3": "Emplacement 3",
 	"THROW_TOOL": "Lancer l'outil",
+	"INSPECT_TOOL": "Inspecter l'outil",
 	"PICK_UP_PICKAXE": "Ramasser la pioche",
 	"PICK_UP_BUCKET": "Ramasser le seau",
 	"PICK_UP_VACUUM": "Ramasser l'aspistolet",

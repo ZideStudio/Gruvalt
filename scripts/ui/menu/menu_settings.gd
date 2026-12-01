@@ -11,7 +11,7 @@ const VOLUME := [0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.5
 const ACTIONS := {
 	"forward": "FORWARD", "back": "BACKWARD", "left": "LEFT", "right": "RIGHT",
 	"jump": "JUMP", "crouch": "CROUCH", "hit": "MAIN_ACTION", "alt": "SECONDARY_ACTION", "grab": "USE_PICK_UP",
-	"tool_1": "SLOT_1", "tool_2": "SLOT_2", "tool_3": "SLOT_3", "throw": "THROW_TOOL", "inventory": "INVENTORY", "chat": "CHAT", "toggle_hud": "TOGGLE_HUD", "fullscreen": "FULLSCREEN",
+	"tool_1": "SLOT_1", "tool_2": "SLOT_2", "tool_3": "SLOT_3", "throw": "THROW_TOOL", "inspect": "INSPECT_TOOL", "inventory": "INVENTORY", "chat": "CHAT", "toggle_hud": "TOGGLE_HUD", "fullscreen": "FULLSCREEN",
 }
 const CONFLICT := Color(1.0, 0.35, 0.3)
 const WINDOW := ["WINDOWED", "BORDERLESS_FULLSCREEN", "EXCLUSIVE_FULLSCREEN"]  # Settings.WINDOW_MODES

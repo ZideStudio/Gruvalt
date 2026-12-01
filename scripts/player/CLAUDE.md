@@ -8,7 +8,10 @@
   main de la vue qui porte les trois) : celui en main se range, le nouveau sort (`tool_swap` : [rangement, sortie] en s,
   moins d'une seconde en tout), à l'animation de déploiement de son skin (`scripts/cosmetics/CLAUDE.md`) ; un outil ne
   sert (ni coup, ni aspiration, ni seau, ni lancer) qu'une fois sorti (`steady`) ; lancé ou rendu à la forge, il quitte la
-  main d'un coup (`drop`).
+  main d'un coup (`drop`). **Inspecter** (`inspect`, Y ; `ToolInspect`, poses `InspectAnims`) : variante de l'animation
+  de déploiement portée, de la pose en main à elle-même (`tool_inspect` : [durée, fondu] en s) ; l'outil sert toujours,
+  une autre action (`ToolInspect.CANCEL`, molette), un autre outil ou un rangement l'arrêtent, Y la rejoue ; arrêt et
+  reprise glissent depuis la pose affichée.
 - **Lancer** (`throw`, A sur AZERTY, touche physique Q ; `ToolThrow`) : maintenue, la force monte (`items.throw_charge`, `throw_speed`), arc autour du
   réticule (`ThrowCharge`) ; relâchée, l'outil devient un objet du monde (`ToolItem`, `scripts/world/items/`) et le
   dernier outil choisi encore sur soi revient en main (`Player.recent`).

@@ -14,7 +14,7 @@ const DEFAULTS := {
 	"tips": [],  # astuces déjà montrées (InfoPanel.tip)
 }
 const LANG_DIR := "res://data/lang/"
-const REBINDABLE := ["forward", "back", "left", "right", "jump", "crouch", "hit", "alt", "grab", "tool_1", "tool_2", "tool_3", "throw", "inventory", "chat", "toggle_hud", "fullscreen"]
+const REBINDABLE := ["forward", "back", "left", "right", "jump", "crouch", "hit", "alt", "grab", "tool_1", "tool_2", "tool_3", "throw", "inspect", "inventory", "chat", "toggle_hud", "fullscreen"]
 ## Mode de la fenêtre, lu par Godot avant de la créer (application/config/project_settings_override) : elle
 ## s'ouvre directement en plein écran ou agrandie, sans redimensionnement visible au démarrage.
 ## Modes du menu : fenêtré, plein écran fenêtré (sans bordure, multi-fenêtres), plein écran exclusif.

@@ -15,7 +15,7 @@ const TOOLS := ["pickaxe", "bucket", "vacuum"]
 const KEYS := {
 	"forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "jump": KEY_SPACE,
 	"grab": KEY_E, "tool_1": KEY_1, "tool_2": KEY_2, "tool_3": KEY_3, "crouch": KEY_C, "toggle_hud": KEY_H, "fullscreen": KEY_F11,
-	"inventory": KEY_TAB, "chat": KEY_ENTER, "throw": KEY_Q,
+	"inventory": KEY_TAB, "chat": KEY_ENTER, "throw": KEY_Q, "inspect": KEY_Y,
 	"hit": -MOUSE_BUTTON_LEFT, "alt": -MOUSE_BUTTON_RIGHT,  # actions principale et secondaire
 	"debug_reset": KEY_F9, "console": KEY_QUOTELEFT,
 }

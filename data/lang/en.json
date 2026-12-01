@@ -252,6 +252,7 @@
 	"SLOT_2": "Slot 2",
 	"SLOT_3": "Slot 3",
 	"THROW_TOOL": "Throw tool",
+	"INSPECT_TOOL": "Inspect tool",
 	"PICK_UP_PICKAXE": "Pick up the pickaxe",
 	"PICK_UP_BUCKET": "Pick up the bucket",
 	"PICK_UP_VACUUM": "Pick up the vacugun",

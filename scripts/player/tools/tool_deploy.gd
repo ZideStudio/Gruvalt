@@ -9,6 +9,7 @@ extends Node3D
 ## Téléportation et de la Pixelisation (ToolBits), copies de l'Écho (ToolGhosts), préparés d'avance (_prepare : au
 ## lancement et au changement de skin, pas au milieu d'une sortie) ; aura (ToolAura) : néon de la Surtension, feu du
 ## skin Forgé. Skin ou animation tirés au hasard (restyle) : l'outil en main rentre comme avant, ressort au nouveau.
+## Inspection (inspect, touche Y) : variante de l'animation jouée sur l'outil en main, sans le ranger.
 
 var p: Player
 var shown := Player.Tool.NONE  # outil dans la main, peut-être en train de sortir ou de rentrer
@@ -19,6 +20,7 @@ var aura := ToolAura.new()
 var fx := Node3D.new()
 var bits := ToolBits.new()
 var ghosts := ToolGhosts.new()
+var inspect := ToolInspect.new()
 var _restyle := false  # tirage au hasard en cours : l'outil en main rentre à l'ancien skin (_old_key), puis tout se rhabille
 var _old_key := ""
 var _tools := {}  # Player.Tool -> [nœud, main dans la vue, milieu dans la vue]
@@ -32,6 +34,8 @@ func setup(player: Player) -> void:
 		var n: Node3D = _tools[t][0]
 		_tools[t].append(n.transform * ToolItem._bounds(n).get_center())
 	add_child(aura)
+	inspect.d = self
+	add_child(inspect)
 	p.cam.add_child(fx)
 	fx.add_child(bits)
 	fx.add_child(ghosts)
@@ -77,6 +81,7 @@ func restyle(change: Callable) -> bool:
 
 func _process(delta: float) -> void:
 	var swap: Array = Economy.data.tool_swap
+	inspect.step(delta)
 	if shown != p.tool or _restyle:
 		k = maxf(k - delta / float(swap[0]), 0.0)
 		if k <= 0.0:
@@ -106,10 +111,10 @@ func apply() -> void:
 		bits.clear()
 		ghosts.clear()
 		return
-	var q := DeployAnims.pose(anim, k, shown != p.tool or _restyle)
+	var q := inspect.pose(DeployAnims.pose(anim, k, shown != p.tool or _restyle))
 	var c: Vector3 = _tools[shown][2 if q.get("center", false) else 1]
 	var tool: Node3D = _tools[shown][0]
-	transform = DeployAnims.hand(q, c)
+	transform = inspect.smooth(DeployAnims.hand(q, c))
 	visible = q.shown
 	var key := _old_key if _restyle else _key(shown)
 	var glow := "neon" if anim == "surge" else ("fire" if key.get_slice(":", 1) == "forge" else "")
