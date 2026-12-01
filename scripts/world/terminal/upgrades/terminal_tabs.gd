@@ -132,7 +132,7 @@ static func _switch(t: Terminal, line: String, labels: Array, pick: Callable, ch
 	TerminalKit.line(t, t.tr(line))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
-	t.content.add_child(row)
+	t.body.add_child(row)
 	var group := ButtonGroup.new()
 	for k in labels.size():
 		var b := Button.new()

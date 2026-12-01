@@ -1,7 +1,8 @@
 class_name TerminalKit
 extends RefCounted
 ## Briques des pages du terminal (Terminal) : lignes de texte, bloc d'état, titre, bouton d'achat au prix rougi s'il
-## manque quelque chose, grandes cases (accueil, registre), pagination, texte brouillé de ce qui n'est pas trouvé.
+## manque quelque chose, grandes cases (accueil, registre), listes qui
+## défilent (et leur défilement retenu), texte brouillé de ce qui n'est pas trouvé.
 
 const LOCKED := Color(0.45, 0.45, 0.5)
 ## Couleurs de l'écran, selon le skin de la salle (SkinPalettes.SCREENS) : posées par use() avant chaque page.
@@ -25,7 +26,7 @@ static func use(skin: String) -> void:
 
 ## Ligne de texte (dans content, ou parent) ; « {bill} » et « {ore:m} » y deviennent des icônes (rich).
 static func line(t: Terminal, text: String, parent: Control = null) -> Control:
-	parent = parent if parent else t.content
+	parent = parent if parent else t.body
 	if "{" in text:
 		return UiKit.rich(parent, text, Terminal.ICON)
 	var l := Label.new()
@@ -40,7 +41,7 @@ static func state(t: Terminal, text: String) -> void:
 		var panel := PanelContainer.new()
 		panel.add_theme_stylebox_override("panel", box())
 		panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN  # aussi large que son texte
-		t.content.add_child(panel)
+		t.body.add_child(panel)
 		t.state_box = VBoxContainer.new()
 		t.state_box.add_theme_constant_override("separation", 0)
 		panel.add_child(t.state_box)
@@ -67,7 +68,7 @@ static func title(t: Terminal, text: String, parent: Control = null, px := 12) -
 	l.text = text
 	l.add_theme_font_override("font", UiKit.TITLE_FONT)
 	l.add_theme_font_size_override("font_size", px)
-	(parent if parent else t.content).add_child(l)
+	(parent if parent else t.body).add_child(l)
 	return l
 
 
@@ -79,7 +80,7 @@ static func button(t: Terminal, parts: Array, fn: Callable, can: Callable, paren
 	b.pressed.connect(fn)
 	b.set_meta("can", can)
 	b.disabled = not can.call()
-	(parent if parent else t.content).add_child(b)
+	(parent if parent else t.body).add_child(b)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 3)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -151,31 +152,6 @@ static func tile(t: Terminal, parent: Control, kind: String, name: String, sub: 
 	return b
 
 
-## Pagination : ◄ « page / pages » ► ; fn reçoit la nouvelle page ; la molette aussi tourne les pages. Rien s'il
-## n'y a qu'une page.
-static func pager(t: Terminal, parent: Control, page: int, pages: int, fn: Callable) -> void:
-	if pages <= 1:
-		return
-	t.wheel = func(step: int) -> void:
-		if page + step >= 0 and page + step < pages:
-			fn.call(page + step)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 6)
-	parent.add_child(row)
-	for side in [-1, 1]:
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(22, 16)
-		b.disabled = page + side < 0 or page + side >= pages
-		b.pressed.connect(fn.bind(page + side))
-		var i := Icon.new("left" if side < 0 else "right")
-		b.add_child(i)
-		i.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		row.add_child(b)
-		if side < 0:
-			line(t, "%d / %d" % [page + 1, pages], row)
-
-
 ## Colonne qui défile (barre fine à droite, molette en vue écran) ; la renvoie pour qu'on la remplisse.
 static func scroller(parent: Control, separation := 1) -> VBoxContainer:
 	var sc := ScrollContainer.new()
@@ -188,3 +164,36 @@ static func scroller(parent: Control, separation := 1) -> VBoxContainer:
 	col.add_theme_constant_override("separation", separation)
 	sc.add_child(col)
 	return col
+
+
+## Retient le défilement de la liste col (scroller) sous key, dans Terminal.scrolls : rendu quand la page se refait
+## (argent, mission qui avance), oublié en changeant de page (Terminal.go). show : contrôle à montrer, centré à la
+## première ouverture, sinon rendu visible sans bouger la liste s'il l'est déjà.
+static func keep(t: Terminal, col: Control, key: String, show: Control = null) -> void:
+	var ref: WeakRef = weakref(col.get_parent())  # la page a pu être refaite entre-temps
+	col.get_tree().create_timer(0.0).timeout.connect(func() -> void:  # une fois la page mise en page
+		var sc: ScrollContainer = ref.get_ref()
+		if not sc:
+			return
+		if t.scrolls.has(key):
+			sc.scroll_vertical = int(t.scrolls[key])
+			if show:
+				sc.ensure_control_visible(show)
+		elif show:
+			var at := show.global_position.y - col.global_position.y
+			sc.scroll_vertical = int(at - (sc.size.y - show.size.y) / 2.0)
+		t.scrolls[key] = sc.scroll_vertical
+		sc.get_v_scroll_bar().value_changed.connect(func(v: float) -> void: t.scrolls[key] = v))
+
+
+## Thème de l'écran aux couleurs du skin de la salle : barres de défilement fines, aux couleurs.
+static func theme(skin: String) -> Theme:
+	var p := SkinPalettes.screen(skin)
+	var th := ScreenUI.make_theme(10, p.button, p.line, p.text)
+	for part in ["scroll", "grabber", "grabber_highlight", "grabber_pressed"]:
+		var s := box(Color(p.line, 0.12) if part == "scroll" else Color(p.line, 0.7 if part == "grabber" else 1.0), Color(0, 0, 0, 0))
+		for side in ["left", "right", "top", "bottom"]:
+			s.set("content_margin_" + side, 2)
+		th.set_stylebox(part, "VScrollBar", s)
+		th.set_stylebox(part, "HScrollBar", s)
+	return th

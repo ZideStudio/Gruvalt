@@ -12,8 +12,6 @@ const TAB_TEXT := 8  # taille du nom des onglets
 const SECTIONS := ["standard", "seasonal"]
 const COLUMNS := 5
 
-static var _kept := ["", 0.0]  # [onglet, défilement] : gardé quand la page se refait sur le même onglet (un skin
-# équipé), oublié en changeant d'onglet ou en rouvrant la page
 
 
 static func is_open(slot: String) -> bool:
@@ -22,9 +20,7 @@ static func is_open(slot: String) -> bool:
 
 static func build(t: Terminal) -> void:
 	var slot := t.sub if t.sub in NAMES and is_open(t.sub) else "room"
-	if t.sub != slot:  # page rouverte (Terminal.go) : en haut ; l'onglet retenu pour les prochaines mises à jour
-		_kept = ["", 0.0]
-		t.sub = slot
+	t.sub = slot  # l'onglet retenu pour les prochaines mises à jour (un skin équipé)
 	t.tail = t.tr(NAMES[slot]).to_upper()
 	var mine := Cosmetics.news_keys().filter(func(k): return k.begins_with(slot + ":") or k.begins_with(slot + "_deploy:"))
 	for k in mine:
@@ -36,13 +32,7 @@ static func build(t: Terminal) -> void:
 	for id in _order():
 		_tab(t, row, id, id == slot, pend.any(func(k): return k.begins_with("cos:%s:" % id) or k.begins_with("cos:%s_deploy:" % id)))
 	var col := TerminalKit.scroller(t.content, 4)
-	var bar: WeakRef = weakref((col.get_parent() as ScrollContainer).get_v_scroll_bar())  # la page a pu être refaite entre-temps
-	var at: float = _kept[1] if _kept[0] == slot else 0.0
-	col.get_tree().create_timer(0.0).timeout.connect(func() -> void:  # une fois la page mise en page
-		var b: ScrollBar = bar.get_ref()
-		if b:
-			b.value = at
-			b.value_changed.connect(func(v: float) -> void: _kept = [slot, v]))
+	TerminalKit.keep(t, col, "cos:" + slot)  # gardé quand la page se refait (un skin équipé)
 	var anims := Cosmetics.deploy(slot)
 	if not anims.is_empty():
 		TerminalKit.title(t, t.tr("COS_SKINS").to_upper(), col, 10)
@@ -75,7 +65,7 @@ static func _tab(t: Terminal, row: Control, id: String, on: bool, dot: bool) -> 
 	b.modulate = Color(1, 1, 1, 1.0 if on else 0.6) if open else Color(0.45, 0.45, 0.5)
 	b.pressed.connect(func() -> void:
 		t.sub = id
-		_kept = ["", 0.0]  # nouvel onglet : en haut
+		t.scrolls.erase("cos:" + id)  # nouvel onglet : en haut
 		t.news.leave()
 		t._queue(2))
 	row.add_child(b)

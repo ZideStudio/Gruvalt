@@ -8,7 +8,6 @@ extends MeshInstance3D
 
 signal focus_changed(on: bool)
 
-const PAN := 1.5  # glissé du trackpad qui vaut un cran de molette
 const SHADER := """
 shader_type spatial;
 render_mode unshaded, fog_disabled;  // un écran émet sa lumière : la brume ne le délave pas en gris
@@ -36,11 +35,9 @@ var curve := 0.0  # rayon de courbure (m), 0 = plat
 var focused := false
 var focus_size := Vector2.ZERO  # zone centrale (m) cadrée exactement en vue écran ; nulle = tout l'écran, avec marge
 var key_handler := Callable()  # en focus : reçoit touches et clics d'abord (hors molette) ; true s'il les garde
-var wheel_handler := Callable()  # en focus : reçoit la molette (true vers le bas) avant l'interface ; true s'il la garde
 var _player: Player
 var _hovered: BaseButton  # bouton actif sous le curseur : un son quand il change, un autre au clic
 var _uv := Vector2(-1, -1)
-var _panned := 0.0  # glissé du trackpad pas encore compté en cran de molette (_pan)
 var _cam_rest: Transform3D  # pose de la caméra dans le joueur, à retrouver en sortant
 var _cam_view: Transform3D  # pose devant l'écran, dans le monde : le corps peut encore bouger (saut, élan)
 var _blend := 0.0  # 0 : vue du joueur, 1 : cadrée devant l'écran ; appliqué à chaque image tant qu'il n'est pas nul
@@ -190,22 +187,27 @@ func cursor() -> Vector2:
 
 
 func _button() -> BaseButton:
-	if not _inside():
-		return null
-	var p := _uv * Vector2(vp.size)
-	for b in root.find_children("*", "BaseButton", true, false):
-		if b.is_visible_in_tree() and not b.disabled and b.get_global_rect().has_point(p):
-			return b
-	return null
+	var b := _under()
+	return b if b and not b.disabled else null
 
 
 ## Vrai si le curseur est sur un bouton désactivé.
 func _disabled_under() -> bool:
-	var p := _uv * Vector2(vp.size)
-	for b in root.find_children("*", "BaseButton", true, false):
-		if b.is_visible_in_tree() and b.disabled and b.get_global_rect().has_point(p):
-			return true
-	return false
+	var b := _under()
+	return b != null and b.disabled
+
+
+## Bouton sous le curseur, tel que l'interface le voit (listes découpées comprises : une ligne cachée sous l'en-tête
+## n'y est pas) : le contrôle survolé ou son premier parent bouton.
+func _under() -> BaseButton:
+	if not _inside():
+		return null
+	var c: Node = vp.gui_get_hovered_control()
+	while c and c != root:
+		if c is BaseButton:
+			return c
+		c = c.get_parent()
+	return null
 
 
 func _hover_sound() -> void:
@@ -279,18 +281,11 @@ func _process(_delta: float) -> void:
 		set_process(false)
 
 
-## Glissé à deux doigts : la liste sous le curseur le prend tel quel (ScrollContainer) ; ailleurs, chaque PAN de
-## glissé vaut un cran de molette pour wheel_handler (page suivante…).
+## Glissé à deux doigts : la liste sous le curseur le prend tel quel (ScrollContainer).
 func _pan(e: InputEventPanGesture) -> void:
-	_panned += e.delta.y
-	var kept := false
-	if absf(_panned) >= PAN:
-		kept = wheel_handler.is_valid() and wheel_handler.call(_panned > 0.0)
-		_panned = 0.0
-	if not kept:
-		var ev: InputEventPanGesture = e.duplicate()
-		ev.position = _uv * Vector2(vp.size)
-		vp.push_input(ev)
+	var ev: InputEventPanGesture = e.duplicate()
+	ev.position = _uv * Vector2(vp.size)
+	vp.push_input(ev)
 	get_viewport().set_input_as_handled()
 
 
@@ -308,10 +303,8 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventMouse:
 		var cam := _player.cam
 		_uv = uv_from_ray(cam.project_ray_origin(e.position), cam.project_ray_normal(e.position))
-		var wheel: bool = e is InputEventMouseButton and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]
-		if wheel and wheel_handler.is_valid() and (not e.pressed or wheel_handler.call(e.button_index == MOUSE_BUTTON_WHEEL_DOWN)):
-			get_viewport().set_input_as_handled()  # gardée (page suivante…) ; son relâchement aussi
-			return
+		# La molette passe entière, appui et relâchement : un appui seul laisserait l'interface fixée sur le contrôle
+		# visé (focus souris de Godot), sourde à tout autre clic.
 		var ev: InputEventMouse = e.duplicate()
 		ev.position = _uv * Vector2(vp.size)
 		ev.global_position = ev.position

@@ -2,9 +2,11 @@ class_name TerminalNav
 extends RefCounted
 ## Barre du haut du terminal (Terminal) : flèche de retour, puis le fil d'Ariane de la page (GRUVALT-OS › REGISTRE ›
 ## PÉPITES › CUIVRE), chaque niveau parent cliquable pour y remonter ; l'argent, puis le bouton rouge qui quitte le
-## terminal (TerminalView), à droite. La flèche porte une pastille
+## terminal (TerminalView), à droite, qui se remplit pendant qu'Échap est tenu. La flèche porte une pastille
 ## s'il reste une notification ailleurs (tout ce que la page montre est déjà vu) : elle invite à revenir en arrière.
+## Barre du bas (foot) : la description de ce que vise le curseur, puis, à l'accueil, « Tout marquer comme lu ».
 
+const FILL := Color(1, 0.6, 0.55, 0.55)  # remplissage du bouton rouge, Échap tenu
 
 
 static func build(t: Terminal) -> void:
@@ -50,6 +52,7 @@ static func build(t: Terminal) -> void:
 	t.bar.add_child(t.money)
 	UiKit.rich(t.bar, "{bill}", Terminal.ICON)
 	var quit := Button.new()
+	t.quit = quit
 	quit.custom_minimum_size = Vector2(24, 18)
 	quit.add_theme_stylebox_override("normal", TerminalKit.box(Color(0.45, 0.06, 0.05), Color(1, 0.45, 0.4)))
 	quit.add_theme_stylebox_override("hover", TerminalKit.box(Color(0.7, 0.1, 0.08), Color(1, 0.6, 0.55)))
@@ -57,11 +60,54 @@ static func build(t: Terminal) -> void:
 	quit.pressed.connect(func() -> void:
 		if t.view:
 			t.view.leave(true))  # vue rendue au joueur, terminal éteint
+	var fill := ColorRect.new()
+	fill.name = "Fill"
+	fill.color = FILL
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fill.position = Vector2(1, 1)
+	fill.size = Vector2(0, quit.custom_minimum_size.y - 2)
+	quit.add_child(fill)
 	var door := Icon.new("exit")
 	quit.add_child(door)
 	door.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	t.bar.add_child(quit)
 	t.describe(quit, t.tr("TERM_EXIT"))
+
+
+## Part d'Échap tenue (0 à 1) : le bouton rouge se remplit de gauche à droite.
+static func hold(t: Terminal, k: float) -> void:
+	if not is_instance_valid(t.quit):
+		return
+	var fill: ColorRect = t.quit.get_node("Fill")
+	fill.size = Vector2((t.quit.size.x - 2) * k, t.quit.size.y - 2)
+
+
+## Barre du bas : après la description, « Tout marquer comme lu » à l'accueil s'il reste des nouveautés.
+static func foot(t: Terminal) -> void:
+	for c in t.foot.get_children():
+		if c != t.desc:
+			c.free()
+	if not t.path.is_empty() or TerminalNews.pending().is_empty():
+		return
+	var ack := Button.new()  # pas plus haut que la barre : elle ne bouge pas quand il s'en va
+	ack.text = " %s " % t.tr("ACK_ALL")
+	ack.add_theme_font_size_override("font_size", UiKit.size(8))
+	var s := TerminalKit.box(TerminalKit.BUTTON)
+	s.content_margin_top = 0
+	s.content_margin_bottom = 0
+	for state in ["normal", "hover", "pressed"]:
+		var st: StyleBoxFlat = s.duplicate()
+		if state != "normal":
+			st.bg_color = TerminalKit.BUTTON.lightened(0.3)
+		ack.add_theme_stylebox_override(state, st)
+	ack.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ack.pressed.connect(func() -> void:
+		TerminalNews.ack_all()
+		t.world.sfx.ui("upgrade", -14.0)
+		t.refresh_alert()
+		t._queue(2))
+	t.foot.add_child(ack)
+	t.describe(ack, t.tr("ACK_ALL_DESC"))
 
 
 ## Nom du niveau i du chemin.

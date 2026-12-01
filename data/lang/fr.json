@@ -610,6 +610,7 @@
 	"USE_TERMINAL": "Utiliser le terminal",
 	"TERMINAL_NO_POWER": "Hors tension",
 	"TERM_EXIT": "QUITTER LE TERMINAL",
+	"TERM_HOLD_ESC": "Maintenir Échap : quitter le terminal",
 	"NUB_PER_FACE": "%d par face",
 	"ORE_FLOOR": "Étage %d : %s",
 	"PRISON_FLOORS": "Étages",

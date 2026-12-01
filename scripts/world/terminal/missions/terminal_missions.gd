@@ -2,11 +2,11 @@ class_name TerminalMissions
 extends RefCounted
 ## Page Missions du terminal (débloquée au -4 de la phase 1) : deux sous-onglets, Contrats et Missions globales (les
 ## faits d'armes de Missions ; ouvertes d'abord s'il n'y a aucun contrat),
-## en lignes paginées : étoile de suivi (pleine une fois épinglée, MAX au plus, sur le grand écran : BoardMissions),
-## icône, intitulé, jauge, récompense ; « RÉCLAMER » une fois finie. Un fait d'armes pas encore ouvert : intitulé
-## brouillé. En bas : les étoiles déjà prises (★ X/3) et la pagination.
+## épinglées en tête, puis triées de la plus avancée à la moins avancée, puis de la plus simple (récompense la plus basse), en une liste qui
+## défile (position gardée quand la page se refait) : étoile de suivi (pleine une fois épinglée, MAX au plus, sur le
+## grand écran : BoardMissions), icône, intitulé, jauge, récompense ; « RÉCLAMER » une fois finie. Un fait d'armes pas encore ouvert : intitulé
+## brouillé. En bas : les étoiles déjà prises (★ X/3).
 
-const ROWS := 6
 const ICONS := {"break": "pickaxe", "break_ore": "pickaxe", "sell_ore": "collector", "store_ore": "crate", "earn": "bill",
 	"clear": "cube", "event": "target", "spin": "slot", "roombot": "roombot", "scoop": "bucket", "buy": "upgrade",
 	"jackpot": "slot", "boss_fast": "speed", "ride": "roombot", "trick": "throw", "full": "vacuum", "props": "gear",
@@ -28,14 +28,13 @@ static func build(t: Terminal) -> void:
 		b.modulate = Color.WHITE if f == feats else Color(1, 1, 1, 0.6)
 		b.pressed.connect(func() -> void:
 			t.sub = "feats" if f else "contracts"
-			t.page = 0
 			t.news.leave()
 			t._queue(2))
 		top.add_child(b)
 		if f != feats and all.any(func(m): return m.feat == f and "mission:%d" % int(m.id) in pend):
 			NotifDot.on(b)
 	var list := all.filter(func(m): return m.feat == feats)
-	list.sort_custom(func(a, b): return _rank(a) < _rank(b))
+	list.sort_custom(_before)
 	var rows := []  # [mission ou {} (fait d'armes fermé), clé]
 	for m in list:
 		rows.append([m, ""])
@@ -43,15 +42,11 @@ static func build(t: Terminal) -> void:
 		for id in Missions.cfg().feats:
 			if Missions.teased(GameState.journal, id):
 				rows.append([{}, id])
-	var pages := maxi(1, ceili(rows.size() / float(ROWS)))
-	t.page = clampi(t.page, 0, pages - 1)
-	var box := VBoxContainer.new()
-	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 2)
-	t.content.add_child(box)
+	var box := TerminalKit.scroller(t.content, 2)
+	TerminalKit.keep(t, box, "missions:%s" % feats)
 	if rows.is_empty():
 		UiKit.label(box, t.tr("NO_MISSIONS"), 10, TerminalKit.DIM)
-	for r in rows.slice(t.page * ROWS, (t.page + 1) * ROWS):
+	for r in rows:
 		if r[0].is_empty():
 			_locked(t, box, r[1])
 		else:
@@ -61,17 +56,28 @@ static func build(t: Terminal) -> void:
 	var stars := Missions.pinned().size()
 	TerminalKit.line(t, "%s %d/%d" % [t.tr("PINNED"), stars, int(Missions.cfg().pins)], foot).modulate = TerminalKit.DIM.lightened(0.3)
 	UiKit.icon(foot, "star_full", 12)
-	UiKit.spacer(foot)
-	TerminalKit.pager(t, foot, t.page, pages, func(p: int) -> void:
-		t.page = p
-		t._queue(2))
 
 
-## À réclamer d'abord, puis épinglées, puis les plus avancées.
-static func _rank(m: Dictionary) -> float:
-	if Missions.done(m):
-		return -2.0
-	return (-1.0 if m.pin else 0.0) - float(m.n) / maxf(1.0, float(m.goal)) * 0.5
+## Les épinglées en tête ; puis les plus avancées (à réclamer d'abord) ; à avancée égale, la plus simple (récompense
+## la plus basse).
+static func _before(a: Dictionary, b: Dictionary) -> bool:
+	if bool(a.pin) != bool(b.pin):
+		return a.pin
+	var pa := _progress(a)
+	var pb := _progress(b)
+	if not is_equal_approx(pa, pb):
+		return pa > pb
+	return _worth(a) < _worth(b)
+
+
+static func _progress(m: Dictionary) -> float:
+	return clampf(float(m.n) / maxf(1.0, float(m.goal)), 0.0, 1.0)
+
+
+## Valeur de la récompense : l'argent, plus les pépites au prix de l'étage le plus profond atteint.
+static func _worth(m: Dictionary) -> float:
+	var r := Missions.reward(m)
+	return r.money + (r.count * Economy.fragment_value(r.ore, GameState.max_floor) if r.count > 0 else 0.0)
 
 
 static func _locked(t: Terminal, box: Control, id: String) -> void:

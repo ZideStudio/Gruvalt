@@ -32,6 +32,24 @@ static func build(t: Terminal, w: MineFloor) -> void:
 	_keyboard(t, w, Vector3(-0.02, 0.86, front + 0.13))
 
 
+## Tête qui porte l'écran, au fond de la niche, à peine penchée en arrière. La niche reste ouverte : le bouton dépasse
+## de la tête et reste visable.
+static func head(t: Terminal, w: MineFloor) -> Node3D:
+	var h := Node3D.new()
+	h.position = HEAD_AT
+	h.rotation.x = -0.1
+	t.add_child(h)
+	var at := Vector3(0, Terminal.HEAD.y / 2, 0)
+	Kiosk.mesh(h, Terminal.HEAD, at, w.material(Color(0.16, 0.16, 0.18)))
+	var shape := BoxShape3D.new()
+	shape.size = Terminal.HEAD
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	col.transform = h.transform * Transform3D(Basis(), at)
+	t.add_child(col)
+	return h
+
+
 ## Conduite droite de a à b, coude arrondi au départ.
 static func _pipe(parent: Node3D, w: MineFloor, a: Vector3, b: Vector3) -> void:
 	var cm := CylinderMesh.new()

@@ -17,7 +17,7 @@ static func add(t: Terminal, key: String, title: String, lvl: int, top: int, fx:
 		price := [], fn := Callable(), can := Callable(), locked := false, badge := "") -> void:
 	var row := HBoxContainer.new()
 	row.custom_minimum_size.y = 24
-	t.content.add_child(row)
+	t.body.add_child(row)
 	t.describe(row, desc)
 	var pic := UiKit.icon(row, TerminalTabs.PICTOS.get(key, "gear"), 18)
 	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -59,11 +59,11 @@ static func add(t: Terminal, key: String, title: String, lvl: int, top: int, fx:
 ## « MAX » de celle du plus large.
 static func align(t: Terminal) -> void:
 	var widths := {"fx": 0.0, "price": PRICE_W}
-	for row in t.content.get_children():
+	for row in t.body.get_children():
 		for col in widths:
 			if row.has_meta(col):
 				widths[col] = maxf(widths[col], row.get_meta(col).get_combined_minimum_size().x)
-	for row in t.content.get_children():
+	for row in t.body.get_children():
 		for col in widths:
 			if row.has_meta(col):
 				row.get_meta(col).custom_minimum_size.x = widths[col]

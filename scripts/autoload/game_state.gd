@@ -45,6 +45,7 @@ var prisoner := 0  # numéro du prisonnier (le joueur), tiré à la création de
 var intro := false  # nouvelle partie : du départ dans la cabine close jusqu'à l'entrée dans la salle (Tutorial)
 var stone_blocks := 0  # premiers blocs d'une nouvelle partie, toujours de pierre (Blocks), qu'il reste à tirer
 var tutorial := 0  # étape du tutoriel en cours (Tutorial.STEPS) ; au-delà de la dernière, il est fini
+var guide := ""  # dernière fiche lue aux Tutoriels du terminal (TerminalGuide) : la page s'y rouvre
 var current := 1  # emplacement de sauvegarde en cours
 var _frozen := false  # aucun emplacement lisible par cette version (tous plus récents) : la partie n'est jamais écrite
 var pull_storage := false  # puissance d'aspiration du collecteur donnée au collecteur de stockage (switch du terminal)
@@ -123,6 +124,7 @@ func reset() -> void:
 	prisoner = randi_range(1, int(Economy.data.prisoners))
 	intro = true
 	tutorial = 0
+	guide = ""
 	stone_blocks = int(Economy.data.tutorial_stone)
 	TerminalNews.ack_existing()  # ce qui est ouvert d'emblée n'a rien de nouveau
 	save_game()
@@ -397,7 +399,7 @@ func _remove(d: Dictionary, m: String) -> float:
 func save_game() -> void:
 	if _frozen:
 		return
-	_write_save(save_path(current), {SaveMigrations.KEY: SaveMigrations.CURRENT, "name": save_name, "phase": phase, "comeback": comeback, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "stone": stone_blocks, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot, "tools": tools, "carried": carried, "forge": forge_stage, "pull_storage": pull_storage, "roombots_off": roombots_off, "journal": journal.to_dict()})
+	_write_save(save_path(current), {SaveMigrations.KEY: SaveMigrations.CURRENT, "name": save_name, "phase": phase, "comeback": comeback, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "guide": guide, "stone": stone_blocks, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot, "tools": tools, "carried": carried, "forge": forge_stage, "pull_storage": pull_storage, "roombots_off": roombots_off, "journal": journal.to_dict()})
 
 
 ## Charge l'emplacement en cours ; vide ou illisible, une nouvelle partie y commence.
@@ -424,6 +426,7 @@ func load_game() -> void:
 		prisoner = randi_range(1, int(Economy.data.prisoners))
 	intro = d.get("intro", false)
 	tutorial = int(d.get("tutorial", 1000))  # ancienne sauvegarde : tutoriel fini
+	guide = str(d.get("guide", ""))
 	stone_blocks = int(d.get("stone", 0))
 	money = d.get("money", 0.0)
 	phase = int(d.get("phase", 1))

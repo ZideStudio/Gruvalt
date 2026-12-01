@@ -2,11 +2,10 @@ class_name TerminalPrison
 extends RefCounted
 ## Registre › Prison (Terminal), phase en cours seulement, en deux onglets. Étages : à gauche, la tour de la prison,
 ## du 0 en haut au plus profond en bas, chaque étage surmonté de son étage de maintenance (deux fois plus haut
-## au-dessus d'un boss découvert), par fenêtre de WINDOW étages (▲▼) ; à droite, la fiche de l'étage choisi (par défaut
+## au-dessus d'un boss découvert), qui défile (l'étage choisi centré à l'ouverture, la position gardée ensuite) ; à droite, la fiche de l'étage choisi (par défaut
 ## celui où l'on est) : grille, minerais, épreuves, boss, prix, déblocages, nos chiffres. Pas encore découvert :
 ## « informations non récoltées », boss compris. Général : nos totaux de toute la partie (Journal).
 
-const WINDOW := 8  # étages visibles dans la tour
 const BLOCK := Vector2(64, 14)
 const MAINT := 3.0  # hauteur d'un étage de maintenance (px), deux fois plus au-dessus d'un boss
 const BOSS_EDGE := Color(1, 0.35, 0.3)
@@ -38,7 +37,7 @@ static func build(t: Terminal) -> void:
 		b.pressed.connect(func() -> void:
 			t.sub = "general" if g else ""
 			t.path = ["registry", "prison"]  # Étages : retour à l'étage où l'on est
-			t.page = 0
+			t.scrolls.erase("tower")
 			t._queue(2))
 		top.add_child(b)
 		if not g and general and TerminalNews.any(["floor:"]):
@@ -60,28 +59,20 @@ static func build(t: Terminal) -> void:
 	TerminalPrisonFacts.build(t, TerminalKit.scroller(row), p, f)  # fiche qui défile si elle est longue
 
 
-## Tour de la phase p, fenêtre centrée sur l'étage choisi f (décalée par t.page).
+## Tour de la phase p, qui défile ; l'étage choisi f centré à l'ouverture.
 static func _tower(t: Terminal, row: Control, p: int, f: int) -> void:
 	var floors: Array = FloorFacts.floors_of(p).duplicate()
 	floors.reverse()
 	floors.push_front(0)  # le 0, au-dessus du dernier étage
-	var at := maxi(0, floors.find(f))
-	var most := maxi(0, floors.size() - WINDOW)
-	var start := clampi(at - WINDOW / 2 + t.page * (WINDOW - 1), 0, most)
-	t.wheel = func(step: int) -> void:  # molette hors de la fiche : la tour défile
-		if (step < 0 and start > 0) or (step > 0 and start < most):
-			t.page += step
-			t._queue(2)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 1)
-	col.custom_minimum_size.x = BLOCK.x + 14
-	row.add_child(col)
-	_arrow(t, col, "up", start > 0, -1)
+	var col := TerminalKit.scroller(row)
+	var sc := col.get_parent() as ScrollContainer
+	sc.size_flags_horizontal = Control.SIZE_FILL
+	sc.custom_minimum_size.x = BLOCK.x + 32  # la flèche « vous êtes ici » et la barre de défilement comprises
+	var chosen: Control
 	var boss := []
 	Economy.within(p, func(): boss.append_array(floors.filter(func(g): return g != 0 and Economy.is_boss(g))))
 	boss = boss.filter(func(g): return FloorFacts.is_discovered(p, g))  # un boss ne se devine pas avant d'y être
-	for i in range(start, mini(start + WINDOW, floors.size())):
-		var g: int = floors[i]
+	for g in floors:
 		if g != 0:  # étage de maintenance au-dessus de chaque étage de mine
 			var m := ColorRect.new()
 			m.color = Color(0.25, 0.3, 0.42)
@@ -89,23 +80,11 @@ static func _tower(t: Terminal, row: Control, p: int, f: int) -> void:
 			m.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			col.add_child(m)
 			t.describe(m, t.tr("MAINTENANCE_FLOOR"))
-		col.add_child(_block(t, p, g, g == f, g in boss))
-	UiKit.spacer(col).size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_arrow(t, col, "down", start < most, 1)
-
-
-static func _arrow(t: Terminal, col: Control, kind: String, on: bool, step: int) -> void:
-	var b := Button.new()
-	b.custom_minimum_size = Vector2(BLOCK.x, 12)
-	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	b.disabled = not on
-	b.pressed.connect(func() -> void:
-		t.page += step
-		t._queue(2))
-	var i := Icon.new(kind)
-	b.add_child(i)
-	i.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	col.add_child(b)
+		var b := _block(t, p, g, g == f, g in boss)
+		col.add_child(b)
+		if g == f:
+			chosen = b
+	TerminalKit.keep(t, col, "tower", chosen)
 
 
 ## Bloc d'un étage : son numéro ; choisi, plus clair ; boss, liseré rouge ; pas encore découvert, éteint.
@@ -128,7 +107,11 @@ static func _block(t: Terminal, p: int, g: int, chosen: bool, boss: bool) -> But
 	b.add_theme_stylebox_override("pressed", hover)
 	if not known:
 		b.add_theme_color_override("font_color", Color(0.5, 0.55, 0.7))
-	b.pressed.connect(t.go.bind(["registry", "prison", "%d:%d" % [p, g]]))
+	b.pressed.connect(func() -> void:  # la tour reste où elle est
+		var at = t.scrolls.get("tower")
+		t.go(["registry", "prison", "%d:%d" % [p, g]])
+		if at != null:
+			t.scrolls["tower"] = at)
 	var here := p == GameState.phase and g == GameState.floor_num
 	t.describe(b, (t.tr("FLOOR_N") % g).to_upper() + (" · " + t.tr("YOU_ARE_HERE") if here else ""))
 	if here:

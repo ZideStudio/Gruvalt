@@ -2,7 +2,7 @@ class_name TerminalHome
 extends RefCounted
 ## Accueil du terminal : six grandes cases sur deux lignes (Améliorations, Prestige, Registre, Missions, Cosmétiques,
 ## Tutoriels). Une case pas encore ouverte : silhouette noire, nom brouillé, l'étage qui l'ouvre ; Prestige (SOON)
-## reste fermée pour l'instant. En bas, « Tout marquer comme lu » efface les pastilles.
+## reste fermée pour l'instant. « Tout marquer comme lu » est dans la barre du bas (TerminalNav.foot).
 
 const PAGES := ["upgrades", "prestige", "registry", "missions", "cosmetics", "guide"]
 const ICONS := {"upgrades": "upgrade", "prestige": "prestige", "registry": "records", "missions": "missions",
@@ -33,20 +33,6 @@ static func build(t: Terminal) -> void:
 		var dot := open and pend.any(func(k): return NEWS[id].any(func(p): return k.begins_with(p)))
 		t.cue.mark(id, TerminalKit.tile(t, row, ICONS[id], name, sub, open, t.go.bind([id]),
 			t.tr(NAMES[id] + "_DESC") if open else locked, dot, 40))
-	var foot := HBoxContainer.new()
-	foot.custom_minimum_size.y = 18
-	t.content.add_child(foot)
-	UiKit.spacer(foot)
-	if not pend.is_empty():
-		var ack := Button.new()
-		ack.text = " %s " % t.tr("ACK_ALL")
-		ack.pressed.connect(func() -> void:
-			TerminalNews.ack_all()
-			t.world.sfx.ui("upgrade", -14.0)
-			t.refresh_alert()
-			t._queue(2))
-		foot.add_child(ack)
-		t.describe(ack, t.tr("ACK_ALL_DESC"))
 
 
 ## Sous-titre d'une case ouverte : ce qui attend dedans.

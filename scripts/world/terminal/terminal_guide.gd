@@ -4,7 +4,9 @@ extends RefCounted
 ## liste qui défile, par sections —
 ## premiers pas (étapes du tutoriel passées), astuces (montrées une fois par joueur : Settings « tips »), épreuves déjà
 ## jouées, boss — les cartes pas encore vues grisées, au titre brouillé ; à droite, la carte choisie : son image
-## (InfoShot rendu quelques images puis figé, ou InfoArt), puis son titre et son texte, touches à jour.
+## (InfoShot rendu quelques images puis figé, ou InfoArt), puis son titre et son texte, touches à jour. Choisie par
+## défaut : la première fiche nouvelle, sinon la dernière lue (GameState.guide, sauvée : on revient rarement ici),
+## la liste ouverte sur elle.
 
 const LIST_W := 170.0
 const EVENTS := ["moves", "colors", "fill", "pressure", "targets", "dino", "rain", "freeze", "anomaly", "echo", "lasers", "flight", "gas", "stealth", "flood"]
@@ -90,8 +92,10 @@ static func build(t: Terminal) -> void:
 	var list := entries()
 	var pend := TerminalNews.pending(["guide:"])
 	var pick := t.sub
-	if pick.is_empty() or not seen(pick):  # par défaut, la première fiche nouvelle, sinon la première vue
+	if pick.is_empty() or not seen(pick):  # par défaut, la première fiche nouvelle, sinon la dernière lue, la première vue
 		var first := list.filter(func(e): return not e[1].is_empty() and "guide:" + e[1] in pend)
+		if first.is_empty() and seen(GameState.guide) and list.any(func(e): return e[1] == GameState.guide):
+			first = [["", GameState.guide]]
 		if first.is_empty():
 			first = list.filter(func(e): return not e[1].is_empty() and seen(e[1]))
 		pick = first[0][1] if not first.is_empty() else ""
@@ -125,6 +129,7 @@ static func build(t: Terminal) -> void:
 			buttons[e[1]] = b
 			b.pressed.connect(func() -> void:  # la fiche change à droite ; la liste garde sa position
 				t.sub = e[1]
+				GameState.guide = e[1]
 				for k in buttons:
 					_mark(buttons[k], k == e[1])
 				_read(t, right, e[1]))
@@ -140,6 +145,8 @@ static func build(t: Terminal) -> void:
 	if pick.is_empty():
 		return
 	_mark(buttons[pick], true)
+	TerminalKit.keep(t, names, "guide", buttons[pick])
+	GameState.guide = pick
 	_read(t, right, pick)
 
 

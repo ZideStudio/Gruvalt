@@ -20,19 +20,22 @@ var screen := ScreenUI.new()
 var bar := HBoxContainer.new()  # fil d'Ariane et argent (TerminalNav)
 var money: Label
 var desc := Label.new()  # barre du bas : description de ce que vise le réticule
+var desc_hint := false  # vue écran : la barre du bas vide rappelle Échap maintenu, très pâle
+var foot := HBoxContainer.new()  # barre du bas : la description, puis les boutons de la page (TerminalNav.foot)
 var content := VBoxContainer.new()
+var body: Control  # où les lignes de la page s'ajoutent : content, ou la liste qui défile sous les onglets
+var scrolls := {}  # défilement des listes de la page (TerminalKit.scroller), oublié en changeant de page
+var quit: Button  # bouton rouge, rempli pendant qu'Échap est tenu (hold)
 var path: Array = []  # page : [] l'accueil, ["upgrades"], ["registry", "ores", "copper"], ["guide", "BREAK"]…
 var tail := ""  # dernier niveau du fil sans page à lui (onglet d'amélioration, sous-onglet des missions)
 var tab := "glove"  # onglet des améliorations
 var sub := ""  # sous-onglet ou choix de la page (missions, ascension de la prison)
-var page := 0  # pagination de la page
 var flash := ""  # achat qui vient d'être fait : sa ligne s'illumine à la reconstruction
 var news := TerminalNews.new()
 var state_box: VBoxContainer  # bloc d'état de l'onglet, créé à sa première ligne
 var checks: Array[Control] = []  # parts de prix (argent, chaque pépite) : en rouge tant qu'il en manque
 var power: TerminalPower
 var view: TerminalView  # vue écran : caméra devant l'écran, souris, Échap
-var wheel := Callable()  # molette hors des listes qui défilent : reçoit ±1 (pagination, tour des étages)
 var glow := OmniLight3D.new()
 var cue := TerminalCue.new()  # repère de ce qu'il faut cliquer (tutoriel)
 var _described: Array[Control] = []  # lignes et cases qui portent une description
@@ -47,19 +50,12 @@ var skin := "concrete"  # skin de la salle (RoomSkin) : couleurs de l'écran (Sk
 
 func setup(w: MineFloor) -> void:
 	world = w
-	var dark := w.material(Color(0.16, 0.16, 0.18))
 	TerminalDesk.build(self, w)  # la machine : coque et niche (collisions pan par pan), clavier, gravure
-	var head := Node3D.new()
-	head.position = TerminalDesk.HEAD_AT
-	head.rotation.x = -0.1  # à peine penché en arrière, au fond de sa niche
-	add_child(head)
-	_mesh(head, HEAD, Vector3(0, HEAD.y / 2, 0), dark)
+	var head := TerminalDesk.head(self, w)
 	skin = RoomSkin.current(w)
-	# La niche reste ouverte : le bouton dépasse de la tête et reste visable.
-	_collide(HEAD, head.transform * Transform3D(Basis(), Vector3(0, HEAD.y / 2, 0)))
 	screen.position = Vector3(0, SCREEN_Y, 0.226)
 	head.add_child(screen)
-	screen.setup(RES, SCREEN, _theme(), true)
+	screen.setup(RES, SCREEN, TerminalKit.theme(skin), true)
 	power = TerminalPower.new(self, head)
 	_alert.mesh = Shapes.rounded_box(Vector3(0.03, 0.03, 0.012))
 	_alert.material_override = w.material(Color(1.0, 0.12, 0.08), true)
@@ -95,45 +91,16 @@ func setup(w: MineFloor) -> void:
 	refresh_alert()
 
 
-## Thème de l'écran aux couleurs du skin de la salle.
-func _theme() -> Theme:
-	var p := SkinPalettes.screen(skin)
-	var theme := ScreenUI.make_theme(10, p.button, p.line, p.text)
-	for part in ["scroll", "grabber", "grabber_highlight", "grabber_pressed"]:  # barre de défilement fine, aux couleurs
-		var s := TerminalKit.box(Color(p.line, 0.12) if part == "scroll" else Color(p.line, 0.7 if part == "grabber" else 1.0), Color(0, 0, 0, 0))
-		s.content_margin_left = 2
-		s.content_margin_right = 2
-		theme.set_stylebox(part, "VScrollBar", s)
-	return theme
-
-
 ## Skin de la salle changé : l'écran, sa lampe et la page reprennent ses couleurs.
 func recolor() -> void:
 	skin = RoomSkin.current(world)
 	var p := SkinPalettes.screen(skin)
-	screen.root.theme = _theme()
+	screen.root.theme = TerminalKit.theme(skin)
 	_bg.color = p.bg
 	_paper.use(skin)
 	_rule.color = Color(p.line, 0.35)
 	glow.light_color = p.glow
 	_queue(2)
-
-
-func _collide(size: Vector3, at: Transform3D) -> void:
-	var shape := BoxShape3D.new()
-	shape.size = size
-	var col := CollisionShape3D.new()
-	col.shape = shape
-	col.transform = at
-	add_child(col)
-
-
-func _mesh(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> void:
-	var mi := MeshInstance3D.new()
-	mi.mesh = Shapes.rounded_box(size)
-	mi.material_override = mat
-	mi.position = pos
-	parent.add_child(mi)
 
 
 func _build_ui() -> void:
@@ -159,8 +126,10 @@ func _build_ui() -> void:
 	_rule.custom_minimum_size.y = 1
 	column.add_child(_rule)
 	desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	desc.custom_minimum_size.y = 18  # vide, elle garde sa hauteur : le trait au-dessus ne bouge pas
-	column.add_child(desc)
+	desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.custom_minimum_size.y = 18  # vide, elle garde sa hauteur : le trait au-dessus ne bouge pas
+	foot.add_child(desc)
+	column.add_child(foot)
 	screen.root.add_child(cue)  # par-dessus la page
 	_refresh()
 	_describe_aimed()
@@ -189,8 +158,16 @@ func _describe_aimed() -> void:
 		if is_instance_valid(c) and c.is_visible_in_tree() and c.get_global_rect().has_point(p):
 			text = c.get_meta("desc")
 			break
+	desc.modulate.a = 0.2 if text.is_empty() and desc_hint else 1.0
+	if text.is_empty() and desc_hint:
+		text = tr("TERM_HOLD_ESC")
 	if desc.text != text:
 		desc.text = text
+
+
+## Part d'Échap déjà tenue (0 à 1, TerminalView) : le bouton rouge se remplit d'autant.
+func hold(k: float) -> void:
+	TerminalNav.hold(self, k)
 
 
 ## c porte la description affichée en bas de l'écran quand le réticule le survole.
@@ -233,7 +210,7 @@ func go(to: Array) -> void:
 	path = to
 	tail = ""
 	sub = ""
-	page = 0
+	scrolls.clear()
 	news.leave()
 	_queue(2)
 
@@ -296,7 +273,7 @@ func _refresh() -> void:
 		c.free()
 	state_box = null
 	tail = ""
-	wheel = Callable()
+	body = content
 	match path[0] if not path.is_empty() else "":
 		"upgrades":
 			TerminalUpgrades.build(self)
@@ -311,5 +288,6 @@ func _refresh() -> void:
 		_:
 			TerminalHome.build(self)
 	TerminalNav.build(self)
+	TerminalNav.foot(self)
 	flash = ""
 	refresh_alert()
