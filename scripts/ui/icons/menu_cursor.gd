@@ -97,17 +97,21 @@ func _draw() -> void:
 	var xf := Transform2D(TILT, Vector2.ONE * SIZE * size_k, 0.0, get_viewport().get_mouse_position())
 	xf *= Transform2D(0.0, GRIP - TIP) * Transform2D(_angle, Vector2.ZERO) * Transform2D(0.0, TIP - GRIP)
 	xf *= Transform2D(0.0, -TIP)
-	draw_pickaxe(self, xf, Color.html(Economy.pickaxe(GameState.pickaxe).color))
+	draw_pickaxe(self, xf, Color.html(Economy.pickaxe(GameState.pickaxe).color), SkinPalettes.tool("pickaxe"))
 
 
 ## Pioche dessinée manche droit (centre de la tête en 0,0, manche vers le bas), placée par xf : dessus de la tête
 ## plat et perpendiculaire au manche, bec recourbé à gauche, simple talon à droite ; pièces cernées de noir.
-static func draw_pickaxe(ci: CanvasItem, xf: Transform2D, head: Color) -> void:
+## skin : couleurs du skin (SkinPalettes.tool) : manche, poignée, œil, anneaux ; la tête garde celle du palier forgé.
+static func draw_pickaxe(ci: CanvasItem, xf: Transform2D, head: Color, skin := {}) -> void:
 	ci.draw_set_transform_matrix(xf)
-	_box(ci, HANDLE, WOOD)
-	_box(ci, HILT, WOOD.darkened(HILT_SHADE))
+	_box(ci, HANDLE, skin.get("handle", WOOD))
+	if skin.has("ring"):
+		for y in [6.0, 11.0]:
+			_box(ci, Rect2(HANDLE.position.x - 0.3, y, HANDLE.size.x + 0.6, 1.4), skin.ring)
+	_box(ci, HILT, skin.get("hilt", WOOD.darkened(HILT_SHADE)))
 	_part(ci, HEAD, head)
-	_box(ci, EYE, head.darkened(EYE_SHADE))
+	_box(ci, EYE, skin.get("eye", head.darkened(EYE_SHADE)))
 	ci.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 

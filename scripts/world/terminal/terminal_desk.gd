@@ -66,7 +66,8 @@ static func _engrave(t: Terminal, at: Vector3) -> void:
 		l.outline_size = 0
 		l.shaded = true
 		l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED  # un nom
-		l.modulate = Color(Kiosk.PAINT.lightened(0.22), 0.6) if k == 0 else Color(Kiosk.PAINT.darkened(0.6), 0.8)
+		var paint: Color = RoomSkin.kiosk(t.world)[0]
+		l.modulate = Color(paint.lightened(0.22), 0.6) if k == 0 else Color(paint.darkened(0.6), 0.8)
 		l.position = at + (Vector3(0, -0.003, 0.001) if k == 0 else Vector3(0, 0, 0.002))
 		t.add_child(l)
 

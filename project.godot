@@ -27,6 +27,7 @@ config/icon="res://logo/gruvalt_icon.png"
 Economy="*res://scripts/autoload/economy.gd"
 GameState="*res://scripts/autoload/game_state.gd"
 Settings="*res://scripts/autoload/settings.gd"
+Cosmetics="*res://scripts/autoload/cosmetics.gd"
 DiscordPresence="*res://scripts/autoload/discord_presence.gd"
 Net="*res://scripts/autoload/net.gd"
 

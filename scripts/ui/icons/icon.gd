@@ -3,7 +3,7 @@ extends Control
 ## Icône dessinée en code, sans image : "glove", "bag", "pickaxe", "bucket", "vacuum", "collector", "extractor", "slot", "bill", "gear",
 ## "power" (quitter), "crate" (stockage), "left" / "right" / "up" / "down" (flèches, de la couleur color), "cube" (de la
 ## couleur color), "lock", "exit" (sortie, rouge) ; terminal : "upgrade", "records", "missions", "guide", "prestige" (couronne),
-## "cosmetics" (palette), "star" / "star_full" (suivi),
+## "cosmetics" (palette), "room" / "elevator" (onglets des cosmétiques), "star" / "star_full" (suivi),
 ## "jump" / "crouch" (bonshommes de l'épreuve des mouvements, de la couleur color, cernés de sombre) ;
 ## pictos des achats du terminal : "target", "speed", "suction", "range", "throw", "flame". Dessinée pour une boîte de
 ## 34 px, mise à l'échelle de la taille du contrôle.
@@ -12,6 +12,7 @@ const AIR := Color(0.6, 0.85, 1)  # souffle des pictos de l'aspirateur
 
 var kind := "pickaxe"
 var color := Color.WHITE
+var skin := ""  # outils : skin dessiné (Cosmetics), celui porté si vide
 var _k := 1.0
 var _o := Vector2.ZERO
 
@@ -20,6 +21,8 @@ func _init(k := "pickaxe", c := Color.WHITE) -> void:
 	kind = k
 	if k == "pickaxe":
 		add_to_group("pickaxe_icons")  # redessinée quand la pioche change (Pickaxe.refresh)
+	if k in SkinPalettes.TOOLS:
+		add_to_group("skin_icons")  # redessinée quand le skin porté change
 	color = c
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -71,25 +74,28 @@ func _draw() -> void:
 		"pickaxe":
 			# Même dessin que le curseur du menu, centré et agrandi.
 			MenuCursor.draw_pickaxe(self, Transform2D(MenuCursor.TILT, Vector2.ONE * _k * 1.33, 0.0, _o)
-				* Transform2D(0.0, -MenuCursor.CENTER), Color.html(Economy.pickaxe(GameState.pickaxe).color))  # tête de la pioche forgée
+				* Transform2D(0.0, -MenuCursor.CENTER), Color.html(Economy.pickaxe(GameState.pickaxe).color),  # tête de la pioche forgée
+				SkinPalettes.tool("pickaxe", skin))
 		"bucket":
 			# Comme en main : seau blanc évasé, bord roulé, nervure, anse d'acier, pépites qui dépassent.
-			var white := Color(0.93, 0.93, 0.9)
+			var p := SkinPalettes.tool("bucket", skin)
+			var white := SkinPalettes.part(p, "bucket", "body")
 			_line([Vector2(-11, -6), Vector2(-9, -12), Vector2(-4, -15), Vector2(4, -15), Vector2(9, -12), Vector2(11, -6)],
-				Color(0.62, 0.64, 0.67), 1.5)
+				SkinPalettes.part(p, "bucket", "steel"), 1.5)
 			for nug in [[-8, -10, Color(0.76, 0.42, 0.22)], [-3, -11, Color(0.6, 0.6, 0.6)], [2, -10, Color(0.66, 0.69, 0.72)]]:
 				_rect(nug[0], nug[1], 5, 5, nug[2])
 			_poly([Vector2(-12, -6), Vector2(12, -6), Vector2(9, 13), Vector2(-9, 13)], white)
-			_rect(-13, -8, 26, 3, white.darkened(0.08))
-			_rect(-10.5, 4, 21, 1.5, white.darkened(0.2))
+			_rect(-13, -8, 26, 3, white.darkened(0.08) if not p.has("glow") else SkinPalettes.part(p, "bucket", "steel"))
+			_rect(-10.5, 4, 21, 1.5, white.darkened(0.2) if not p.has("glow") else SkinPalettes.part(p, "bucket", "grip"))
 		"vacuum":
 			# Comme en main : corps ardoise à bande orange, réservoir vitré plein de pépites, buse évasée.
-			var slate := Color(0.24, 0.27, 0.31)
-			var brass := Color(0.85, 0.66, 0.32)
-			var metal := Color(0.72, 0.75, 0.78)
+			var p := SkinPalettes.tool("vacuum", skin)
+			var slate := SkinPalettes.part(p, "vacuum", "slate").lightened(0.06)
+			var brass := SkinPalettes.part(p, "vacuum", "brass")
+			var metal := SkinPalettes.part(p, "vacuum", "metal")
 			_poly([Vector2(-11, 4), Vector2(-6, 4), Vector2(-8, 13), Vector2(-13, 13)], slate.darkened(0.3))
 			_poly([Vector2(-16, -4), Vector2(2, -4), Vector2(4, 5), Vector2(-14, 5)], slate)
-			_rect(-16, -1, 18, 3, Color(0.95, 0.55, 0.12))
+			_rect(-16, -1, 18, 3, SkinPalettes.part(p, "vacuum", "band"))
 			_rect(-13, -12, 13, 7, Color(0.6, 0.85, 0.95, 0.45))
 			for nug in [[-11, -9, Color(0.76, 0.42, 0.22)], [-7.5, -10, Color(0.6, 0.6, 0.6)], [-4, -8.5, Color(0.66, 0.69, 0.72)]]:
 				_rect(nug[0], nug[1], 3, 3, nug[2])
@@ -104,15 +110,18 @@ func _draw() -> void:
 			_rect(-3, -16, 6, 9, brick)
 			_rect(-13, -8, 26, 22, brick)
 			_rect(-8, 0, 16, 9, Color(0.02, 0.02, 0.025))
+		"cosmetics", "room", "elevator":  # cosmétiques : tracé propre, à part
+			IconCosmetics.draw(self, kind)
 		"roombot":  # robot rond : coque, verre et ses pépites, couvercle orange, antenne au voyant vert
-			var shell := Color(0.72, 0.72, 0.75)
+			var p := SkinPalettes.tool("roombot", skin)
+			var shell := SkinPalettes.part(p, "roombot", "shell")
 			_rect(-14, 2, 28, 9, shell)
-			_rect(-15, 6, 30, 3, Color(0.15, 0.15, 0.17))
+			_rect(-15, 6, 30, 3, SkinPalettes.part(p, "roombot", "dark") if p.has("glow") else Color(0.15, 0.15, 0.17))
 			_rect(-9, -5, 18, 7, Color(0.6, 0.85, 1.0, 0.6))
 			for k in 4:
 				_rect(-6 + k * 3.2, -1 - (k % 2) * 1.5, 2, 2, [Color(0.9, 0.7, 0.2), Color(0.3, 0.5, 0.9), Color(0.8, 0.4, 0.2), Color(0.5, 0.85, 0.4)][k])
-			_rect(-10, -7.5, 20, 3, Color(0.95, 0.45, 0.1))
-			_line([Vector2(5, -7.5), Vector2(8, -14)], shell, 1.5)
+			_rect(-10, -7.5, 20, 3, SkinPalettes.part(p, "roombot", "lid"))
+			_line([Vector2(5, -7.5), Vector2(8, -14)], shell.lightened(0.3) if p.has("glow") else shell, 1.5)
 			draw_circle(_o + Vector2(8, -15) * _k, 2.4 * _k, Color(0.3, 1, 0.4))
 		"jump":  # mains en l'air, traits sous les pieds
 			_figure([[Vector2(0, -5), Vector2(0, 4)], [Vector2(-6, -13), Vector2(0, -3), Vector2(6, -13)],
@@ -227,16 +236,6 @@ func _draw() -> void:
 			draw_circle(_o + Vector2(0, 11) * _k, 2.2 * _k, Color(0.85, 0.15, 0.2))
 			for x in [-8.0, 8.0]:
 				draw_circle(_o + Vector2(x, 11) * _k, 1.6 * _k, Color(0.25, 0.55, 1.0))
-		"cosmetics":  # palette de peintre : godets de couleur, trou du pouce, pinceau
-			_poly([Vector2(-15, 2), Vector2(-12, -9), Vector2(-2, -14), Vector2(10, -12), Vector2(15, -4), Vector2(13, 6),
-				Vector2(5, 8), Vector2(2, 13), Vector2(-7, 14), Vector2(-14, 10)], Color(0.78, 0.6, 0.4))
-			draw_circle(_o + Vector2(-3, 7) * _k, 2.6 * _k, Color(0.12, 0.12, 0.14))
-			var dabs := [[Vector2(-9, -3), Color(0.9, 0.2, 0.2)], [Vector2(-4, -9), Color(1.0, 0.8, 0.2)],
-				[Vector2(4, -9), Color(0.3, 0.8, 0.35)], [Vector2(9, -3), Color(0.3, 0.55, 1.0)]]
-			for d in dabs:
-				draw_circle(_o + d[0] * _k, 2.8 * _k, d[1])
-			_line([Vector2(16, -15), Vector2(6, 3)], Color(0.55, 0.35, 0.2), 2.4)
-			_line([Vector2(6, 3), Vector2(4, 7)], Color(0.85, 0.3, 0.6), 3.4)
 		"star", "star_full":  # étoile de suivi : creuse, ou pleine
 			var pts := []
 			for k in 10:

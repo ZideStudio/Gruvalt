@@ -57,6 +57,7 @@ func setup(world: MineFloor, nug_mat: Material) -> void:
 		arm.rotation.y = k * TAU / 3
 		arm.position = Basis(Vector3.UP, k * TAU / 3) * Vector3(0.1, 0, 0)
 	w.look.detail(brush, 2)
+	SkinPalettes.tag(w, self, "roombot", {w.material(SHELL): "shell", w.material(DARK): "dark", w.material(LID): "lid"})
 	light(false, true, 0.0)
 
 

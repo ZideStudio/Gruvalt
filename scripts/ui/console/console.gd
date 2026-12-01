@@ -7,7 +7,7 @@ extends CanvasLayer
 ## versions exportées n'y ont pas accès ; ² et F1 restent alors sans effet. Le code tapé est retenu (DEV_FILE) : la
 ## console reste ouverte d'une session à l'autre, jusqu'à logout.
 
-const COMMANDS := "money [n] · give <minerai> [n] [s|e] · floor [auto] <étage> [phase : 1, 2, 3] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino|rain|freeze|anomaly|echo|lasers|flight|gas|stealth|flood] [niveau] · event group · skipevent · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>] · logout"
+const COMMANDS := "money [n] · give <minerai> [n] [s|e] · floor [auto] <étage> [phase : 1, 2, 3] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino|rain|freeze|anomaly|echo|lasers|flight|gas|stealth|flood] [niveau] · event group · skipevent · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>] · " + ConsoleSkins.HELP + " · logout"
 ## SHA-256 du code de l'ascenseur : seule son empreinte est dans le jeu exporté.
 const CODE := "41c8fa7d060badc5618a28326dc00cf07e1ce22a79a94a1fed94f271d3127447"
 ## Code retenu, chiffré comme les sauvegardes : on garde le code lui-même (vérifié par CODE), pas un simple drapeau, pour
@@ -27,9 +27,11 @@ var _last := ""  # dernière commande validée
 
 func _ready() -> void:
 	_live = self
+	var d = GameState._read_save(DEV_FILE)
 	if not unlocked:
-		var d = GameState._read_save(DEV_FILE)
 		unlocked = d is Dictionary and str(d.get("code", "")).sha256_text() == CODE
+	if unlocked and d is Dictionary:
+		ConsoleSkins.load_dev(d)  # saison et DLC forcés
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS  # utilisable depuis le menu, partie en pause
 	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -200,8 +202,11 @@ func _command(args: PackedStringArray) -> void:
 		"logout":  # mode dev quitté : code oublié, ², F1 et F9 sans effet jusqu'au prochain code
 			unlocked = false
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(DEV_FILE))
+			ConsoleSkins.load_dev({})
+			world.season_check(true)
 		_:
-			_print("Commande inconnue : " + args[0])
+			if not ConsoleSkins.run(self, args):
+				_print("Commande inconnue : " + args[0])
 
 
 ## net [host|open|close|invite [nom]|join|leave|ping|say <texte>] : le groupe (multijoueur) sans son menu.

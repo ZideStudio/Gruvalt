@@ -62,6 +62,7 @@ var _shapes := {}
 func _ready() -> void:
 	add_child(LoadingScreen.new())  # le monde reste en pause derrière le logo le temps du chargement
 	Settings.changed.connect(look.refresh)
+	Cosmetics.changed.connect(_on_skins)
 	rng.randomize()
 	ArtStyle.build_environment(self)
 	CelShading.outlines(self)
@@ -106,6 +107,27 @@ func restart() -> void:
 		player.empty_hands()
 	elevator.build_shaft()  # la phase a pu changer, et la hauteur de la gaine avec
 	build_level(GameState.floor_num)
+
+
+## Skin porté changé (terminal, console) : salle et outils rhabillés sur place.
+func _on_skins() -> void:
+	RoomSkin.refresh(self)
+	CabinSkin.refresh(elevator)
+	player.reskin()
+	get_tree().call_group("skin_icons", "queue_redraw")
+
+
+## Saison du jour (ou forcée, console) : à son entrée, son skin de salle se porte (Cosmetics) et sa carte s'affiche ;
+## live : salle et outils se rhabillent tout de suite.
+func season_check(live: bool) -> void:
+	var k := Cosmetics.check_season()
+	if k == 2:
+		hud.info.push(InfoPanel.card(tr("TIP_SEASON_" + Cosmetics.season.to_upper()), tr("TIP_SEASON_TEXT"),
+			SkinArt.new("room", Cosmetics.season), 12.0, true))
+	if k > 0 and not live:  # la salle va se construire à ses couleurs ; la cabine, elle, reste : on la rhabille
+		CabinSkin.refresh(elevator)
+	if live:
+		Cosmetics.changed.emit()
 
 
 ## Bouton d'appel de la porte palière : orange allumé, ou éteint (ascenseur hors tension pendant un boss).
@@ -200,6 +222,7 @@ func build_level(f: int, keep := false) -> void:
 			fr.deactivate()
 	level_floor = f
 	rig = {}
+	season_check(false)
 	outdoors = null
 	roombots = null
 	items = null
@@ -232,6 +255,7 @@ func build_level(f: int, keep := false) -> void:
 	collector = RoomBuilder.stations(self, r)
 	roombots = Roombots.build(self, marks, r)  # éteints sur un boss tant qu'il n'est pas battu
 	items = Items.build(self, marks)
+	RoomSkin.apply(self, f, r)  # décor du skin de la salle (saison, DLC)
 	Neighbors.build(self, n, r)
 	if not keep:
 		GameState.leave_kicked()  # étage changé sans l'ascenseur (console, sauvegarde)

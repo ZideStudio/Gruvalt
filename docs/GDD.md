@@ -28,6 +28,7 @@
 - **Fin et Cercles** : cinématique et générique au 0 ; retour au -13 dans le Cercle suivant (9 au total, 3–5 à la sortie), un modificateur par Cercle, des Âmes pour l'arbre de talents (Force, Avidité, Automatisation, Chance). Vraie fin : battre Gruvalt et devenir **Gruvalt II**.
 - **Asynchrone Steam** : classements (temps et compteurs en int32), étage des amis dans l'ascenseur, Rich Presence, succès, Steam Cloud. Coop P2P après la sortie.
 - **DA** : look PSX par le code (basse résolution, textures 32–64 px sans filtrage, vertex snapping, brouillard). Blockbench, Pixelorama, packs CC0 (Kenney, Quaternius, KayKit, ambientCG), jsfxr. Budget prioritaire : la capsule Steam. L'usage d'IA générative se déclare à Steam.
+- **Cosmétiques** : skins de la salle, de l'ascenseur et des outils (terminal). Saisons gagnées en jouant pendant leur période (Noël, Nouvel An, Pâques, Halloween), portées d'elles-mêmes le temps de la saison ; pack DLC payant « Néon » (Steam, plus tard).
 
 ## Steam : l'essentiel
 - Compte Steamworks gratuit, ouvert au **nom légal** (Sole Proprietorship) ; « Zide Studio » = nom affiché comme développeur et éditeur + Creator Homepage (à confirmer avec le support).

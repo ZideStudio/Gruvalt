@@ -1,8 +1,8 @@
 class_name TerminalHome
 extends RefCounted
 ## Accueil du terminal : six grandes cases sur deux lignes (Améliorations, Prestige, Registre, Missions, Cosmétiques,
-## Tutoriels). Une case pas encore ouverte : silhouette noire, nom brouillé, l'étage qui l'ouvre ; Prestige et
-## Cosmétiques (SOON) restent fermées pour l'instant. En bas, « Tout marquer comme lu » efface les pastilles.
+## Tutoriels). Une case pas encore ouverte : silhouette noire, nom brouillé, l'étage qui l'ouvre ; Prestige (SOON)
+## reste fermée pour l'instant. En bas, « Tout marquer comme lu » efface les pastilles.
 
 const PAGES := ["upgrades", "prestige", "registry", "missions", "cosmetics", "guide"]
 const ICONS := {"upgrades": "upgrade", "prestige": "prestige", "registry": "records", "missions": "missions",
@@ -10,10 +10,10 @@ const ICONS := {"upgrades": "upgrade", "prestige": "prestige", "registry": "reco
 const NAMES := {"upgrades": "TERM_UPGRADES", "prestige": "TERM_PRESTIGE", "registry": "TERM_REGISTRY",
 	"missions": "TERM_MISSIONS", "cosmetics": "TERM_COSMETICS", "guide": "TERM_GUIDE"}
 ## Cases à venir : pas encore de page, jamais ouvertes.
-const SOON := ["prestige", "cosmetics"]
+const SOON := ["prestige"]
 ## Notifications rangées sous chaque case.
 const NEWS := {"upgrades": ["up:", "cap:"], "registry": ["page:registry", "ore:", "floor:"],
-	"missions": ["page:missions", "mission:"], "guide": ["guide:"]}
+	"missions": ["page:missions", "mission:"], "cosmetics": ["cos:"], "guide": ["guide:"]}
 
 
 static func build(t: Terminal) -> void:
@@ -59,4 +59,7 @@ static func _sub(t: Terminal, id: String) -> String:
 			return t.tr("MISSIONS_TO_CLAIM") % claim if claim > 0 else t.tr("MISSIONS_OPEN") % GameState.journal.missions.size()
 		"guide":
 			return t.tr("GUIDE_COUNT") % TerminalGuide.seen_count()
+		"cosmetics":
+			var all: int = Cosmetics.slots().reduce(func(n, s): return n + Cosmetics.skins(s).size(), 0)
+			return t.tr("COS_COUNT") % [Cosmetics.news_keys().size() + Cosmetics.slots().size(), all]
 	return ""

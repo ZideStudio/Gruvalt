@@ -43,7 +43,8 @@ func build(player: Player) -> void:
 	var white := w.material(Color(0.93, 0.93, 0.9))
 	var steel := w.material(Color(0.6, 0.62, 0.65))
 	_cone(TOP, BOTTOM, H, 0.0, white, false)  # paroi, ouverte en haut
-	_cone(TOP - 0.006, BOTTOM - 0.006, H - 0.006, 0.003, w.material(Color(0.78, 0.78, 0.76)), true)  # dedans, à l'ombre
+	var inner := w.material(Color(0.78, 0.78, 0.76))
+	_cone(TOP - 0.006, BOTTOM - 0.006, H - 0.006, 0.003, inner, true)  # dedans, à l'ombre
 	_ring(TOP - 0.001, 0.012, H / 2, white)  # bord roulé, par-dessus les deux parois
 	_ring(lerpf(BOTTOM, TOP, 0.25) + 0.004, 0.004, -H / 4, white)  # nervure
 	# Anse : un fil d'acier d'une oreille à l'autre, retombée vers l'arrière : elle ne cache pas le tas.
@@ -65,7 +66,8 @@ func build(player: Player) -> void:
 		seg.rotation.z = a  # l'axe du tronçon suit l'arc
 		seg.material_override = steel
 		bail.add_child(seg)
-	var grip := _part(_tube(0.008, 0.045), Vector3(0, r, 0), w.material(Color(0.16, 0.17, 0.19)), bail)
+	var grip_mat := w.material(Color(0.16, 0.17, 0.19))
+	var grip := _part(_tube(0.008, 0.045), Vector3(0, r, 0), grip_mat, bail)
 	grip.rotation.z = PI / 2
 	for k in 3:  # côté tourné vers le joueur, le seau penché
 		_leds.append(_part(Shapes.rounded_box(Vector3(0.006, 0.004, 0.003)), Vector3((k - 1) * 0.011, r, 0.0085), null, bail))
@@ -80,6 +82,7 @@ func build(player: Player) -> void:
 			var nug := _part(w.cube(0.028), at + Vector3(randf_range(-0.004, 0.004), randf_range(-0.003, 0.003), 0), null, self)
 			nug.rotation = Vector3(randf(), randf(), randf()) * TAU
 			_nugs.append(nug)
+	SkinPalettes.tag(w, self, "bucket", {white: "body", steel: "steel", inner: "inner", grip_mat: "grip"})
 	set_process(false)
 	visibility_changed.connect(_on_visibility)
 	GameState.items_changed.connect(_fill)

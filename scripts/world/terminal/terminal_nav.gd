@@ -5,7 +5,6 @@ extends RefCounted
 ## terminal (TerminalView), à droite. La flèche porte une pastille
 ## s'il reste une notification ailleurs (tout ce que la page montre est déjà vu) : elle invite à revenir en arrière.
 
-const SEP := Color(0.6, 0.8, 1, 0.5)
 
 
 static func build(t: Terminal) -> void:
@@ -31,7 +30,7 @@ static func build(t: Terminal) -> void:
 	var current := names.size() - 1 if t.tail.is_empty() else names.size() - 2
 	for i in names.size():
 		if i > 0:
-			UiKit.label(t.bar, "›", 10, SEP)
+			UiKit.label(t.bar, "›", 10, TerminalKit.EDGE)
 		if i < current:  # niveau parent : on y remonte
 			var b := Button.new()
 			b.text = names[i]

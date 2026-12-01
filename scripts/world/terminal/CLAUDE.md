@@ -1,6 +1,6 @@
 # Terminal
 
-- **Terminal** (GRUVALT-OS) : accueil à 6 cases (3 × 2), Améliorations (les onglets d'achat), Prestige et Cosmétiques (à venir : fermées, nom brouillé), Registre (débloqué au -9 : Pépites, Prison), Missions
+- **Terminal** (GRUVALT-OS) : accueil à 6 cases (3 × 2), Améliorations (les onglets d'achat), Prestige (à venir : fermée, nom brouillé), Cosmétiques (voir ce mot), Registre (débloqué au -9 : Pépites, Prison), Missions
   (débloquées au -4), Tutoriels (toujours, liste et fiche sur une page) ; écran 16:9. S'en servir (clic ou E) l'allume et cadre la vue
   devant lui (`TerminalView`) : petite pioche pour curseur, action secondaire = retour, molette = liste qui défile ou page suivante
   (`Terminal.wheel`) ; Échap : page précédente, et à l'accueil (ou le joueur emporté, Roombot) vue rendue au joueur, écran allumé ; le bouton rouge : pareil, terminal

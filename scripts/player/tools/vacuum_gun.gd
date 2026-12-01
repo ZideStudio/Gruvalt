@@ -42,8 +42,10 @@ func build(player: Player) -> void:
 	var brass := w.material(Color(0.8, 0.62, 0.3))
 	var metal := w.material(Color(0.68, 0.7, 0.73))
 	_box(Vector3(0.13, 0.12, 0.26), Vector3(0, 0, 0.02), slate)
-	_box(Vector3(0.136, 0.03, 0.2), Vector3(0, 0.03, 0.02), w.material(Color(0.95, 0.55, 0.12)))
-	_box(Vector3(0.05, 0.13, 0.06), Vector3(0, -0.09, 0.09), w.material(Color(0.12, 0.13, 0.15)))  # poignée
+	var band := w.material(Color(0.95, 0.55, 0.12))
+	var grip := w.material(Color(0.12, 0.13, 0.15))
+	_box(Vector3(0.136, 0.03, 0.2), Vector3(0, 0.03, 0.02), band)
+	_box(Vector3(0.05, 0.13, 0.06), Vector3(0, -0.09, 0.09), grip)  # poignée
 	# Réservoir vitré sur le dos, fermé par deux bagues de laiton.
 	var glass := StandardMaterial3D.new()
 	glass.albedo_color = Color(0.7, 0.9, 1.0, 0.25)
@@ -84,6 +86,7 @@ func build(player: Player) -> void:
 		g.position = Vector3(-0.069, 0.03, 0.1 - i * 0.032)  # bande orange : y 0,015 à 0,045, z −0,08 à 0,12
 		add_child(g)
 		gauge.append(g)
+	SkinPalettes.tag(w, self, "vacuum", {slate: "slate", brass: "brass", metal: "metal", band: "band", grip: "grip"})
 	_sounds()
 	GameState.items_changed.connect(_fill_tank)
 	GameState.money_changed.connect(_fill_tank)  # un achat peut agrandir l'inventaire

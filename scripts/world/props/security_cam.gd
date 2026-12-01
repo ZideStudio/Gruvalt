@@ -44,6 +44,12 @@ func setup(w: MineFloor, plate := true, back := 0.0) -> void:
 	_turn(REST, 0.0, 0.0)
 
 
+## Accessoire posé sur la tête (bonnet du skin de Noël : RoomSkin), retiré quand le skin change.
+func wear(n: Node3D) -> void:
+	n.add_to_group(RoomSkin.EXTRA)
+	_tilt.add_child(n)
+
+
 ## Allumée : la tête vise target (position globale), dans ses butées.
 func follow(target: Vector3, delta: float) -> void:
 	if not on:

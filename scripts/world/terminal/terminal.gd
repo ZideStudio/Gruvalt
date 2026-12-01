@@ -39,6 +39,9 @@ var _described: Array[Control] = []  # lignes et cases qui portent une descripti
 var _pending := 0  # 1 : états des boutons à revoir ; 2 : toute la page à reconstruire
 var _alert := MeshInstance3D.new()  # voyant rouge : il reste une nouveauté
 var _blink: Tween
+var _bg := ColorRect.new()
+var _rule := ColorRect.new()
+var skin := "concrete"  # skin de la salle (RoomSkin) : couleurs de l'écran (SkinPalettes.SCREENS)
 
 
 func setup(w: MineFloor) -> void:
@@ -50,24 +53,19 @@ func setup(w: MineFloor) -> void:
 	head.rotation.x = -0.1  # à peine penché en arrière, au fond de sa niche
 	add_child(head)
 	_mesh(head, HEAD, Vector3(0, HEAD.y / 2, 0), dark)
+	skin = RoomSkin.current(w)
 	# La niche reste ouverte : le bouton dépasse de la tête et reste visable.
 	_collide(HEAD, head.transform * Transform3D(Basis(), Vector3(0, HEAD.y / 2, 0)))
 	screen.position = Vector3(0, SCREEN_Y, 0.226)
 	head.add_child(screen)
-	var theme := ScreenUI.make_theme(10, Color(0.08, 0.2, 0.62), Color(0.6, 0.8, 1), Color(0.85, 0.92, 1))
-	for part in ["scroll", "grabber", "grabber_highlight", "grabber_pressed"]:  # barre de défilement fine, aux couleurs
-		var s := TerminalKit.box(Color(0.6, 0.8, 1, 0.12) if part == "scroll" else Color(0.6, 0.8, 1, 0.7 if part == "grabber" else 1.0), Color(0, 0, 0, 0))
-		s.content_margin_left = 2
-		s.content_margin_right = 2
-		theme.set_stylebox(part, "VScrollBar", s)
-	screen.setup(RES, SCREEN, theme, true)
+	screen.setup(RES, SCREEN, _theme(), true)
 	power = TerminalPower.new(self, head)
 	_alert.mesh = Shapes.rounded_box(Vector3(0.03, 0.03, 0.012))
 	_alert.material_override = w.material(Color(1.0, 0.12, 0.08), true)
 	_alert.position = Vector3(-SCREEN.x / 2 - 0.04, SCREEN_Y + SCREEN.y / 2 - 0.03, 0.226)
 	_alert.visible = false
 	head.add_child(_alert)
-	glow.light_color = Color(0.3, 0.5, 1.0)
+	glow.light_color = SkinPalettes.screen(skin).glow
 	glow.light_energy = 0.7
 	glow.omni_range = 2.5
 	glow.position = Vector3(0, SCREEN_Y, 0.6)
@@ -89,10 +87,34 @@ func setup(w: MineFloor) -> void:
 	tick.timeout.connect(_announce)
 	add_child(tick)
 	Settings.changed.connect(_queue.bind(2))
+	Cosmetics.changed.connect(_queue.bind(2))
 	GameState.money_changed.connect(_queue.bind(1))
 	GameState.items_changed.connect(func(): _queue(2 if path == ["upgrades"] and tab in TerminalUpgrades.SHOWS_ITEMS else 0))
 	GameState.journal.changed.connect(_on_journal)
 	refresh_alert()
+
+
+## Thème de l'écran aux couleurs du skin de la salle.
+func _theme() -> Theme:
+	var p := SkinPalettes.screen(skin)
+	var theme := ScreenUI.make_theme(10, p.button, p.line, p.text)
+	for part in ["scroll", "grabber", "grabber_highlight", "grabber_pressed"]:  # barre de défilement fine, aux couleurs
+		var s := TerminalKit.box(Color(p.line, 0.12) if part == "scroll" else Color(p.line, 0.7 if part == "grabber" else 1.0), Color(0, 0, 0, 0))
+		s.content_margin_left = 2
+		s.content_margin_right = 2
+		theme.set_stylebox(part, "VScrollBar", s)
+	return theme
+
+
+## Skin de la salle changé : l'écran, sa lampe et la page reprennent ses couleurs.
+func recolor() -> void:
+	skin = RoomSkin.current(world)
+	var p := SkinPalettes.screen(skin)
+	screen.root.theme = _theme()
+	_bg.color = p.bg
+	_rule.color = Color(p.line, 0.35)
+	glow.light_color = p.glow
+	_queue(2)
 
 
 func _collide(size: Vector3, at: Transform3D) -> void:
@@ -113,10 +135,9 @@ func _mesh(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> void:
 
 
 func _build_ui() -> void:
-	var bg := ColorRect.new()
-	bg.color = Color(0.02, 0.08, 0.36)
-	screen.root.add_child(bg)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_bg.color = SkinPalettes.screen(skin).bg
+	screen.root.add_child(_bg)
+	_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 8)
@@ -129,10 +150,9 @@ func _build_ui() -> void:
 	column.add_child(bar)
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL  # la description reste en bas
 	column.add_child(content)
-	var rule := ColorRect.new()
-	rule.color = Color(0.6, 0.8, 1, 0.35)
-	rule.custom_minimum_size.y = 1
-	column.add_child(rule)
+	_rule.color = Color(SkinPalettes.screen(skin).line, 0.35)
+	_rule.custom_minimum_size.y = 1
+	column.add_child(_rule)
 	desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	desc.custom_minimum_size.y = 18  # vide, elle garde sa hauteur : le trait au-dessus ne bouge pas
 	column.add_child(desc)
@@ -266,6 +286,7 @@ func _refresh() -> void:
 		path = []
 	_described.clear()
 	checks.clear()
+	TerminalKit.use(skin)
 	for c in content.get_children():
 		c.free()
 	state_box = null
@@ -280,6 +301,8 @@ func _refresh() -> void:
 			TerminalMissions.build(self)
 		"guide":
 			TerminalGuide.build(self)
+		"cosmetics":
+			TerminalCosmetics.build(self)
 		_:
 			TerminalHome.build(self)
 	TerminalNav.build(self)

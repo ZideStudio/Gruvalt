@@ -83,6 +83,15 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## Skin porté changé (Cosmetics) : pioche, seau, aspirateur et Roombots rhabillés.
+func reskin() -> void:
+	pick.refresh()
+	SkinPalettes.dress(world, bucket, "bucket")
+	SkinPalettes.dress(world, vac, "vacuum")
+	if is_instance_valid(world.roombots):
+		world.roombots.reskin()
+
+
 ## Équipe l'outil, ou le range s'il est déjà en main ; seulement un outil qu'on a sur soi (GameState.carried).
 func equip(t: Tool) -> void:
 	if not t in unlocked_tools():

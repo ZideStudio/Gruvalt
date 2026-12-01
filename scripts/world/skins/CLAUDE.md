@@ -1,0 +1,1 @@
+@../../cosmetics/CLAUDE.md

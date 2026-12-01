@@ -50,7 +50,10 @@ func setup(w: MineFloor) -> void:
 func _build_mouth(w: MineFloor) -> void:
 	head.position.y = MOUTH_Y
 	add_child(head)
-	Kiosk.frame(head, Vector2.ZERO, MOUTH + Vector2(0.01, 0.01), 0.035, w.material(Kiosk.TRIM))
+	Kiosk.frame(head, Vector2.ZERO, MOUTH + Vector2(0.01, 0.01), 0.035, RoomSkin.trim(w))
+	for n in head.get_children():
+		if n is MeshInstance3D:
+			n.set_meta("skin_trim", true)  # RoomSkin.refresh le recolore
 	var dot := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 0.022

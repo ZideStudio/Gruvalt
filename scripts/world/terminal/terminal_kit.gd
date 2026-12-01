@@ -3,10 +3,24 @@ extends RefCounted
 ## Briques des pages du terminal (Terminal) : lignes de texte, bloc d'état, titre, bouton d'achat au prix rougi s'il
 ## manque quelque chose, grandes cases (accueil, registre), pagination, texte brouillé de ce qui n'est pas trouvé.
 
-const PANEL := Color(0.01, 0.04, 0.22)
-const EDGE := Color(0.6, 0.8, 1, 0.5)
-const DIM := Color(0.6, 0.75, 1, 0.55)
 const LOCKED := Color(0.45, 0.45, 0.5)
+## Couleurs de l'écran, selon le skin de la salle (SkinPalettes.SCREENS) : posées par use() avant chaque page.
+static var PANEL := Color(0.01, 0.04, 0.22)
+static var EDGE := Color(0.6, 0.8, 1, 0.5)
+static var DIM := Color(0.6, 0.75, 1, 0.55)
+static var LINE := Color(0.6, 0.8, 1)
+static var BUTTON := Color(0.08, 0.2, 0.62)
+static var TEXT := Color(0.85, 0.92, 1)
+
+
+static func use(skin: String) -> void:
+	var p := SkinPalettes.screen(skin)
+	PANEL = p.panel
+	LINE = p.line
+	EDGE = Color(p.line, 0.5)
+	DIM = Color(p.text.lerp(p.line, 0.5), 0.55)
+	BUTTON = p.button
+	TEXT = p.text
 
 
 ## Ligne de texte (dans content, ou parent) ; « {bill} » et « {ore:m} » y deviennent des icônes (rich).
@@ -34,10 +48,10 @@ static func state(t: Terminal, text: String) -> void:
 
 
 ## Cadre sombre au liseré clair des blocs du terminal.
-static func box(bg := PANEL, edge := EDGE) -> StyleBoxFlat:
+static func box(bg = null, edge = null) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
-	s.bg_color = bg
-	s.border_color = edge
+	s.bg_color = bg if bg != null else PANEL
+	s.border_color = edge if edge != null else EDGE
 	s.set_border_width_all(1)
 	s.set_corner_radius_all(3)
 	s.content_margin_left = 6

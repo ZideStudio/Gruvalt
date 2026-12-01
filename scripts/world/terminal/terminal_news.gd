@@ -3,7 +3,7 @@ extends RefCounted
 ## Notifications du terminal : ce qui s'est ouvert, a été trouvé ou relevé depuis la dernière visite de sa page. Une
 ## clé est nouvelle tant que sa valeur courante dépasse celle déjà vue (Journal.seen) : onglet ouvert (up:, page:),
 ## plafond d'amélioration relevé (cap:), pépite trouvée (ore:), étage découvert (floor:), mission arrivée (1) ou finie
-## (2) (mission:), fiche d'épreuve ou de boss à lire aux Tutoriels (guide:). La page qui l'affiche la marque vue ;
+## (2) (mission:), skin gagné (cos:), fiche d'épreuve ou de boss à lire aux Tutoriels (guide:). La page qui l'affiche la marque vue ;
 ## sa pastille y reste tant qu'on ne quitte pas la page (shown).
 ## Chaque nouvelle clé sonne une fois (Journal.seen sous « heard: »), près du terminal.
 
@@ -36,6 +36,8 @@ static func current() -> Dictionary:
 		out["page:missions"] = 1
 		for m in j.missions:
 			out["mission:%d" % int(m.id)] = 2 if Missions.done(m) else 1
+	for k in Cosmetics.news_keys():  # skins gagnés (saison) ou obtenus (DLC)
+		out["cos:" + k] = 1
 	return out
 
 

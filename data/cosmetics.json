@@ -1,0 +1,32 @@
+{
+	"dlc_app": 0,
+	"seasons": {
+		"christmas": { "from": "12-23", "to": "12-31" },
+		"newyear": { "from": "01-01", "to": "01-08" },
+		"easter": { "easter": [-6, 1] },
+		"halloween": { "from": "10-25", "to": "11-01" }
+	},
+	"slots": ["room", "elevator", "pickaxe", "bucket", "vacuum", "roombot"],
+	"skins": {
+		"room": [
+			{ "id": "concrete" },
+			{ "id": "neon", "dlc": true },
+			{ "id": "christmas", "season": "christmas" },
+			{ "id": "newyear", "season": "newyear" },
+			{ "id": "easter", "season": "easter" },
+			{ "id": "halloween", "season": "halloween" }
+		],
+		"elevator": [
+			{ "id": "stock" },
+			{ "id": "neon", "dlc": true },
+			{ "id": "christmas", "season": "christmas" },
+			{ "id": "newyear", "season": "newyear" },
+			{ "id": "easter", "season": "easter" },
+			{ "id": "halloween", "season": "halloween" }
+		],
+		"pickaxe": [{ "id": "stock" }, { "id": "neon", "dlc": true }],
+		"bucket": [{ "id": "stock" }, { "id": "neon", "dlc": true }],
+		"vacuum": [{ "id": "stock" }, { "id": "neon", "dlc": true }],
+		"roombot": [{ "id": "stock" }, { "id": "neon", "dlc": true }]
+	}
+}

@@ -50,7 +50,7 @@ static func build(w: MineFloor, r: float) -> void:
 ## dedans), socle en retrait. collide : collisions pan par pan (la niche reste ouverte : on vise ce qu'elle abrite) ;
 ## sinon une seule boîte pleine, à ajouter par l'appelant (box).
 static func shell(body: Node3D, w: MineFloor, size: Vector2, at: Vector2, hole: Vector2, deep: float, collide: bool) -> void:
-	var paint := w.surface("iron", PAINT)
+	var paint := w.surface("iron", RoomSkin.kiosk(w)[0])  # skin de la salle
 	var half := size.x / 2
 	var x0 := at.x - hole.x / 2
 	var x1 := at.x + hole.x / 2
@@ -65,7 +65,9 @@ static func shell(body: Node3D, w: MineFloor, size: Vector2, at: Vector2, hole: 
 		[Vector3(size.x - 0.05, PLINTH, D - 0.07), Vector3(0, PLINTH / 2, -0.01), w.material(METAL)],
 	]
 	for p in pieces:
-		mesh(body, p[0], p[1], p[2])
+		var mi := mesh(body, p[0], p[1], p[2])
+		if p[2] == paint:
+			mi.set_meta("skin_paint", true)  # RoomSkin.refresh la repeint
 		if collide:
 			box(body, p[0], p[1])
 	var len := deep / 2

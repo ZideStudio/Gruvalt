@@ -111,7 +111,7 @@ func _lift() -> void:
 	_light(true)
 	world.sfx.at("flap_open", hinge.global_position, -8.0, 0.05)
 	hinge.create_tween().tween_property(hinge, "rotation:x", -1.5, OPEN).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	world.dust(to_global(Vector3(0, CHUTE_Y, FRONT + HOOD + 0.05)), Kiosk.PAINT.lightened(0.4))
+	world.dust(to_global(Vector3(0, CHUTE_Y, FRONT + HOOD + 0.05)), (RoomSkin.kiosk(world)[0] as Color).lightened(0.4))
 
 
 func _process(delta: float) -> void:

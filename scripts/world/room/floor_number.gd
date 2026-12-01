@@ -19,7 +19,7 @@ static func paint(w: MineFloor, f: int, r: float) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "FloorNumber"  # AnomalyDecor : un faux numéro
 	mi.mesh = _mesh(str(f))
-	mi.material_override = w.surface("boss_paint", WHITE) if Economy.is_boss(f) else w.surface("paint", _tone(GREY))
+	mi.material_override = w.surface("boss_paint", WHITE) if Economy.is_boss(f) else w.surface(RoomSkin.prefix(w, f) + "paint", tone(GREY))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position.z = -r + LIFT
 	w.level.add_child(mi)
@@ -72,7 +72,7 @@ static func _bounds(verts: PackedVector3Array) -> AABB:
 
 ## Teinte opaque qui rend la peinture à OPACITY sur le béton du mur : même motif, donc mélange des teintes (en
 ## linéaire, comme un vrai fondu) ; pas de transparence à trier ni à payer.
-static func _tone(c: Color) -> Color:
+static func tone(c: Color) -> Color:
 	var wall: Color = ArtStyle.SURFACES.wall.tint
 	return wall.srgb_to_linear().lerp(c.srgb_to_linear(), OPACITY).linear_to_srgb()
 

@@ -70,7 +70,7 @@ static func _detail(t: Terminal, id: String) -> void:
 	frame.add_child(NuggetView.make(t.world, id))
 	var col := TerminalKit.scroller(row, 3)  # la liste des étages peut être longue : elle défile
 	TerminalKit.title(t, name(t, id).replace("\n", " ").to_upper(), col)
-	UiKit.flow(col, t.tr("ORE_DESC_" + id.to_upper()), 9, Color(0.85, 0.92, 1))
+	UiKit.flow(col, t.tr("ORE_DESC_" + id.to_upper()), 9, TerminalKit.TEXT)
 	match id:
 		"red":
 			TerminalKit.line(t, t.tr("ORE_UNSELLABLE"), col)

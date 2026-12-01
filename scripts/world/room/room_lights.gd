@@ -1,7 +1,7 @@
 class_name RoomLights
 extends RefCounted
 ## Éclairage de notre salle, noté dans w.rig : bandeaux du plafond et leurs lampes (lampe d'ensemble comprise),
-## croix du balisage au sol, projecteurs de la grille (GridSpots). L'alerte du boss le colore (paint, sauf la
+## croix du balisage au sol, projecteurs de la grille (GridSpots), ce qui luit dans le décor du skin (decor : RoomSkin). L'alerte du boss le colore (paint, sauf la
 ## grille : grid), un événement l'éteint (power) ou n'en laisse que le plafond, atténué (ceiling) ; une nouvelle partie
 ## la relance par à-coups (ignite ; un boss, à ses couleurs). Les couleurs d'origine
 ## sont celles du moment de sa création : un événement pendant un boss rallume aux couleurs du boss.
@@ -49,6 +49,14 @@ func paint(c: Variant) -> void:
 ## Éteint tout (les lampes cachées ne comptent plus dans l'éclairage), ou rallume aux couleurs d'origine.
 func power(on: bool) -> void:
 	var rig := w.rig
+	rig.decor_on = on
+	for d in rig.get("decor", []):
+		if not is_instance_valid(d):
+			continue
+		if d is Light3D:
+			d.visible = on
+		else:
+			d.emission_enabled = on
 	if on:
 		paint(null)
 	if rig.has("strip"):

@@ -51,6 +51,8 @@ var moving := false
 var light_on := true
 var powered := true  # hors tension pendant un boss
 var glow := 0.0  # lampe de la cabine hors tension (événement « remplissez l'ascenseur »)
+var decor: Array = []  # ce qui luit dans le décor du skin de la cabine (CabinSkin) : éteint avec sa lampe
+var decor_lit := true
 var held_open := false  # portes tenues ouvertes, même hors tension (événement « remplis l'ascenseur »)
 var locked := false  # nouvelle partie (Tutorial) : boutons sans effet tant que le joueur n'a pas appris à bouger
 var entry := ""
@@ -377,4 +379,8 @@ func _process(delta: float) -> void:
 	fixture_mat.albedo_color = lamp.light_color.darkened(0.5)
 	fixture_mat.emission = lamp.light_color
 	fixture_mat.emission_energy_multiplier = lamp.light_energy * 2.5
+	if decor_lit != (powered and light_on):
+		decor_lit = powered and light_on
+		for m in decor:
+			m.emission_enabled = decor_lit
 	ElevatorCabin.screens(self)

@@ -172,4 +172,4 @@ static func _read(t: Terminal, right: Control, id: String) -> void:
 		UiKit.icon(frame, "guide", 48).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var col := TerminalKit.scroller(right, 3)
 	UiKit.rich(col, c.title, Terminal.ICON)
-	UiKit.flow(col, c.text, 9, Color(0.85, 0.92, 1))
+	UiKit.flow(col, c.text, 9, TerminalKit.TEXT)

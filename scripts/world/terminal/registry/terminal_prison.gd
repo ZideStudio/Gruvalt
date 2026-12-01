@@ -115,7 +115,7 @@ static func _block(t: Terminal, p: int, g: int, chosen: bool, boss: bool) -> But
 	b.custom_minimum_size = BLOCK
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	b.text = str(g)
-	var base := Color(0.08, 0.2, 0.62) if known else Color(0.03, 0.06, 0.18)
+	var base := TerminalKit.BUTTON if known else Color(0.03, 0.06, 0.18)
 	if chosen:
 		base = base.lightened(0.35)
 	var s := TerminalKit.box(base, BOSS_EDGE if boss else TerminalKit.EDGE)

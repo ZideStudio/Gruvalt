@@ -36,13 +36,13 @@ func build(world: MineFloor) -> void:
 	w = world
 	position = AT
 	rotation = POSE[0]
-	_model = model(w, _color())
+	_model = model(w, _color(), Cosmetics.worn("pickaxe"))
 	add_child(_model)
 
 
-## Tête à la couleur de la pioche forgée (achat au terminal, console).
+## Tête à la couleur de la pioche forgée (achat au terminal, console), le reste au skin porté (Cosmetics).
 func refresh() -> void:
-	paint(w, _model, _color())
+	paint(w, _model, _color(), Cosmetics.worn("pickaxe"))
 	if is_inside_tree():  # icônes de la pioche : même tête
 		get_tree().call_group("pickaxe_icons", "queue_redraw")
 
@@ -118,27 +118,42 @@ func _land() -> void:
 		f.call()
 
 
-## Pioche complète, pivot dans la main : la nôtre, et celle des autres en vue spectateur (tête d'acier).
-static func model(world: MineFloor, head: Color) -> Node3D:
+## Pioche complète, pivot dans la main : la nôtre, et celle des autres en vue spectateur (tête d'acier, d'origine).
+static func model(world: MineFloor, head: Color, skin := "stock") -> Node3D:
 	var n := Node3D.new()
 	n.rotation = TURN
 	var handle := MenuCursor.HANDLE.grow_side(SIDE_BOTTOM, -1.0)  # finit dans la poignée : pas de faces confondues
-	_piece(n, handle, handle.size.x * U * THIN, THIN, world.material(MenuCursor.WOOD))
+	_piece(n, handle, handle.size.x * U * THIN, THIN, null).name = "Handle"
 	var hilt := MenuCursor.HILT
-	_piece(n, hilt, hilt.size.x * U * THIN, THIN, world.material(MenuCursor.WOOD.darkened(MenuCursor.HILT_SHADE)))
+	_piece(n, hilt, hilt.size.x * U * THIN, THIN, null).name = "Hilt"
 	var fer := MeshInstance3D.new()
 	fer.name = "Head"
 	fer.mesh = _head_mesh()
 	n.add_child(fer)
 	_piece(n, MenuCursor.EYE, EYE_DEPTH, 1.0, null).name = "Eye"
-	paint(world, n, head)
+	paint(world, n, head, skin)
 	return n
 
 
-## Fer et œil à la couleur de la tête.
-static func paint(world: MineFloor, n: Node3D, head: Color) -> void:
+## Fer et œil à la couleur de la tête ; manche, poignée (et œil, anneaux) aux couleurs du skin (SkinPalettes).
+static func paint(world: MineFloor, n: Node3D, head: Color, skin := "stock") -> void:
+	var p := SkinPalettes.tool("pickaxe", skin)
 	(n.get_node("Head") as MeshInstance3D).material_override = world.material(head)
-	(n.get_node("Eye") as MeshInstance3D).material_override = world.material(head.darkened(MenuCursor.EYE_SHADE))
+	(n.get_node("Eye") as MeshInstance3D).material_override = SkinPalettes.material(world, p, "pickaxe", "eye") \
+		if p.has("eye") else world.material(head.darkened(MenuCursor.EYE_SHADE))
+	(n.get_node("Handle") as MeshInstance3D).material_override = SkinPalettes.material(world, p, "pickaxe", "handle")
+	(n.get_node("Hilt") as MeshInstance3D).material_override = SkinPalettes.material(world, p, "pickaxe", "hilt")
+	var old := n.get_node_or_null("Rings")
+	if old:
+		old.free()
+	if p.has("ring"):  # anneaux autour du manche (Néon)
+		var rings := Node3D.new()
+		rings.name = "Rings"
+		n.add_child(rings)
+		var h := MenuCursor.HANDLE
+		for y in [6.0, 11.0]:
+			var r := Rect2(h.position.x - 0.3, y, h.size.x + 0.6, 1.4)
+			_piece(rings, r, r.size.x * U * THIN, THIN, SkinPalettes.material(world, p, "pickaxe", "ring"))
 
 
 ## Pavé arrondi d'une pièce du dessin (rectangle r), épais de « across » en travers ; thin affine sa largeur.

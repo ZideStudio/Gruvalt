@@ -25,14 +25,14 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant. Rendu touché (shader
 (`scripts/net/`, `SafeText`, `Seating`) : `$G --headless --path . --script tools/net_fuzz.gd --quit-after 5 2>&1 | grep -iE "error|failed|échec"`.
 
 ## Dossiers
-- `scripts/autoload/` : `Economy`, `GameState`, `Settings`, `DiscordPresence`, `Net` (chemins dans `project.godot`).
-- `scripts/core/` : données pures, sans nœuds. `scripts/net/` : multijoueur.
+- `scripts/autoload/` : `Economy`, `GameState`, `Settings`, `Cosmetics`, `DiscordPresence`, `Net` (chemins dans `project.godot`).
+- `scripts/core/` : données pures, sans nœuds. `scripts/net/` : multijoueur. `scripts/cosmetics/` : saisons, palettes des skins.
 - `scripts/world/` : `mine_floor.gd` (`MineFloor`, racine du jeu, chemin dans `scenes/main.tscn`) ; un sous-dossier par
   domaine : `render/`, `room/`, `blocks/`, `elevator/`, `surface/`, `boss/`, `events/` (+ un par épreuve), `board/`,
-  `terminal/`, `kiosk/`, `roombots/`, `slots/`, `props/`, `audio/`, `neighbors/`, `tutorial/`, `items/`.
+  `terminal/`, `kiosk/`, `roombots/`, `slots/`, `props/`, `audio/`, `neighbors/`, `tutorial/`, `items/`, `skins/`.
 - `scripts/player/` (+ `tools/` : pioche, seau, aspistolet, gants). `scripts/ui/` : `hud/`, `info/`, `menu/`, `console/`,
   `icons/`, `event_art/`.
-- `data/` (JSON : équilibrage, langues, partitions), `sounds/`, `fonts/` (les trois seules polices, licences
+- `data/` (JSON : équilibrage, langues, partitions, cosmétiques), `sounds/`, `fonts/` (les trois seules polices, licences
   OFL), `logo/`, `tools/` (simulation d'équilibrage, synthèse des sons, fuzz réseau).
 - `addons/godotsteam/` : GodotSteam 4.24 (GDExtension) ; son greffon « Updater » reste désactivé (il téléchargerait des binaires seul).
 
@@ -42,7 +42,7 @@ Pépite `Fragment` · bloc `Blocks` · collecteur (bouche d'aspiration qui vend)
 `Pickaxe` · gants `Gloves` · outil posé au sol `ToolItem`, `Items` · grand écran `Board` · terminal (GRUVALT-OS) `Terminal` · ascenseur, cabine `Elevator` ·
 extracteur `Extractor` · événement, épreuve `Events`, `RoomEvent` · boss `BossEvent` · le 0 `Surface` · Ascension (textes
 affichés) = `phase` (code) · groupe (multijoueur) `Net` · salles voisines `Neighbors` · Roombot `Roombots` · missions
-`Missions` · registre `TerminalRegistry` · tutoriel `Tutorial`.
+`Missions` · registre `TerminalRegistry` · cosmétiques `Cosmetics` · tutoriel `Tutorial`.
 
 ## Règles de code
 - **Scènes construites en code** : `scenes/main.tscn` ne contient que la racine. Ni `.tscn` ni `.tres` de plus, ni asset

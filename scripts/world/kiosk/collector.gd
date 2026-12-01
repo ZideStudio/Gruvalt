@@ -15,9 +15,6 @@ const RECESS := 0.55  # profondeur de la gueule
 const LIFT := 0.3  # de loin, les pépites visent d'autant plus haut (par mètre, 3 m au plus) : elles passent au-dessus des blocs
 const SLIP := 20  # frames physiques freinée contre le collecteur avant de le traverser
 
-static var _brick: StandardMaterial3D
-static var _brick_tex: ImageTexture
-
 var world: MineFloor
 var chimney_mat: Material
 var suck: Area3D
@@ -41,9 +38,8 @@ func _build() -> void:
 	for c in get_children():
 		c.free()
 	_k = GameState.value("collector_size")
-	var brick := _brick_material()
-	brick.albedo_texture = _brick_tex
-	var iron := world.material(Color(0.12, 0.12, 0.13))
+	var brick := CollectorSkins.bricks(world)  # briques et cerclages du skin de la salle
+	var iron := CollectorSkins.iron(world)
 	var front := D - RECESS / 2
 	var top := 0.45 + MOUTH.y
 	_piece(Vector3(W, H, D - RECESS), Vector3(0, H / 2, (D - RECESS) / 2), brick)
@@ -88,6 +84,13 @@ func _build() -> void:
 	draft.position = Vector3(0, 0.45 + MOUTH.y / 2, D + 0.7) * _k
 	add_child(draft)
 	world.look.detail(draft, 2)
+	CollectorSkins.dress(self)
+
+
+## Skin de la salle changé : reconstruit à ses couleurs.
+func rebuild() -> void:
+	_build()
+	_draft.emitting = powered
 
 
 ## Zone qui détecte les pépites (dimensions avant mise à l'échelle).
@@ -219,30 +222,6 @@ func _piece(size: Vector3, pos: Vector3, mat: Material, collide := true) -> Mesh
 		add_child(col)
 	return mi
 
-
-## Briques pixel-art générées (64×64, filtrage au plus proche), plaquées en triplanaire.
-static func _brick_material() -> StandardMaterial3D:
-	if _brick:
-		return _brick
-	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	for row in 8:
-		var shift := 8 if row % 2 == 1 else 0
-		for b in 5:
-			var c := Color(0.11, 0.105, 0.1).lightened(rng.randf() * 0.08)
-			for y in 8:
-				for x in 16:
-					var px := (b * 16 + x - shift + 64) % 64
-					var mortar := y == 7 or x == 15
-					img.set_pixel(px, row * 8 + y, Color(0.24, 0.22, 0.2) if mortar else c.darkened(rng.randf() * 0.1))
-	_brick = StandardMaterial3D.new()
-	_brick_tex = ImageTexture.create_from_image(img)
-	_brick.albedo_texture = _brick_tex
-	_brick.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_brick.uv1_triplanar = true
-	_brick.uv1_scale = Vector3.ONE * 1.5
-	return _brick
 
 
 func _on_body_entered(body: Node3D) -> void:

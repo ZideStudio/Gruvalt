@@ -29,6 +29,11 @@ const SURFACES := {
 	"boss_ceiling": {"tint": Color(0.24, 0.24, 0.25), "grime": 0.4, "mottle": 0.6, "pixel": true, "speckle": 0.03},
 	"boss_paint": {"grime": 0.0, "mottle": 0.0},  # numéro peint d'un étage de boss (FloorNumber) : blanc propre
 	"boss_floor": {"tint": Color(0.36, 0.36, 0.37), "pattern": 1, "tile": 1.0, "grime": 0.22, "mottle": 0.6, "roughness": 0.45, "pixel": true, "speckle": 0.03},
+	# Skin Néon (RoomSkin) : la même salle claire, propre : peu de taches et de coulures, trous de banche et carrelage gardés.
+	"neon_wall": {"tint": Color(0.53, 0.5, 0.5), "grime": 0.12, "drips": 0.08, "holes": 1.8, "mottle": 0.35, "pixel": true, "speckle": 0.03},
+	"neon_paint": {"grime": 0.12, "drips": 0.08, "holes": 1.8, "mottle": 0.35, "pixel": true, "speckle": 0.03},
+	"neon_ceiling": {"tint": Color(0.45, 0.43, 0.43), "grime": 0.15, "mottle": 0.35, "pixel": true, "speckle": 0.03},
+	"neon_floor": {"tint": Color(0.49, 0.46, 0.46), "pattern": 1, "tile": 1.0, "grime": 0.1, "mottle": 0.35, "roughness": 0.6, "pixel": true, "speckle": 0.03},
 	"rock": {"tint": Color(0.45, 0.41, 0.37), "grain": 0.1, "grime": 0.9, "world": false, "veins": true},
 	"fabric": {"pattern": 2, "grime": 0.5, "roughness": 1.0},
 	"carpet": {"pattern": 2, "grime": 0.25, "roughness": 1.0},  # tapis d'honneur (Carpet)

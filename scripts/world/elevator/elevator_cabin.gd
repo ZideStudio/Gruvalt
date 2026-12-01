@@ -68,6 +68,7 @@ static func build(e: Elevator, w: MineFloor) -> void:
 	fuses.rotation.z = 0.02
 	cabin.add_child(fuses)
 	fuses.setup(w)
+	CabinSkin.apply(e, w)  # décor du skin de l'ascenseur
 
 
 ## Une paroi : plinthe, trois panneaux de teinte un peu différente séparés par des joints, rivets aux coins,

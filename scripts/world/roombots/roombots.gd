@@ -30,6 +30,13 @@ var _homing: Array = []  # pépites vidées : [Fragment, temps écoulé]
 var queue: Array = []  # file au collecteur : le premier se vide (ou se vide déjà), les autres attendent derrière lui
 
 
+## Skin porté changé (Cosmetics) : toute la flotte se rhabille.
+func reskin() -> void:
+	for b in bots:
+		if is_instance_valid(b):
+			SkinPalettes.dress(b.model.w, b.model, "roombot")
+
+
 static func build(w: MineFloor, n: int, r: float) -> Roombots:
 	var fleet := Roombots.new()
 	fleet.w = w
