@@ -2,7 +2,7 @@
 
 - **Terminal** (GRUVALT-OS) : accueil à 6 cases (3 × 2), Améliorations (les onglets d'achat), Prestige (à venir : fermée, nom brouillé), Cosmétiques (voir ce mot), Registre (débloqué au -9 : Pépites, Prison), Missions
   (débloquées au -4), Tutoriels (toujours, liste et fiche sur une page) ; écran 16:9. S'en servir (clic ou E) l'allume et cadre la vue
-  devant lui (`TerminalView`) : petite pioche pour curseur, action secondaire = retour, molette = liste qui défile ou page suivante
+  devant lui (`TerminalView`) : petite pioche pour curseur, action secondaire = retour, molette (ou glissé à deux doigts du trackpad : `ScreenUI._pan`) = liste qui défile ou page suivante
   (`Terminal.wheel`) ; Échap : page précédente, et à l'accueil (ou le joueur emporté, Roombot) vue rendue au joueur, écran allumé ; le bouton rouge : pareil, terminal
   éteint, accueil au retour. Seul le panneau
   d'information du HUD reste (`Hud.screen_view`). Ce qui n'est pas encore trouvé : silhouette noire, texte brouillé (`Scramble`).

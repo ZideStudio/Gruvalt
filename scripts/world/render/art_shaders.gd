@@ -65,12 +65,12 @@ float line(float v, float step) {
 }
 
 // Valeur s (0 à 1) d'un motif en pixels, ramenée à n paliers francs, le bord tramé d'un pixel à l'autre : des
-// taches de pixel art, sans dégradé. Lisse sans pixels.
-float steps(float s, float n, vec3 p) {
+// taches de pixel art, sans dégradé. Lisse sans pixels, et de loin (far : voir fragment).
+float steps(float s, float n, vec3 p, float far) {
 	if (pixel_size <= 0.0) {
 		return s;
 	}
-	return clamp(floor(s * n + 0.05 + 0.9 * hash(p * 3.17 + 1.3)) / n, 0.0, 1.0);
+	return mix(clamp(floor(s * n + 0.05 + 0.9 * hash(p * 3.17 + 1.3)) / n, 0.0, 1.0), s, far);
 }
 
 // @rock_functions
@@ -88,19 +88,24 @@ void vertex() {
 
 void fragment() {
 	vec3 an = abs(nrm);
+	// Taille d'un point de l'écran sur la surface (m). De loin, il couvre plusieurs pixels de la texture mais n'en prend
+	// qu'un, qui change au moindre pas : le motif fourmille. Les détails d'un pixel s'y fondent dans leur moyenne (far,
+	// 0 de près, 1 dès qu'un pixel de texture tient dans un point) ; de même les motifs fins (hi_*).
+	float foot = length(fwidth(pos));
+	float far = pixel_size > 0.0 ? smoothstep(0.4, 1.0, foot / pixel_size) : 0.0;
 	vec3 sp = pos;  // point de la texture
 	if (pixel_size > 0.0) {
 		// Centre du pixel, pris juste sous la face (sinon elle tomberait entre deux couches) : tout le motif, taches
 		// comprises, est fait de carrés calés sur le monde.
-		sp = (floor((pos - nrm * 0.5 * pixel_size) / pixel_size) + 0.5) * pixel_size;
+		sp = mix((floor((pos - nrm * 0.5 * pixel_size) / pixel_size) + 0.5) * pixel_size, pos, far);
 	}
 	// @rock_pixel
 	vec3 c = tint;
 	bool vertical = an.y < 0.5;
 	// u le long de la face, v vers le haut (au sol et au plafond : x et z).
 	vec2 uv = vertical ? vec2(an.x > an.z ? sp.z : sp.x, sp.y) : sp.xz;
-	float shade = mix(1.0 - 0.15 * mottle, 1.0 + 0.1 * mottle, steps(fbm(sp * 0.3), 4.0, sp));
-	shade *= 1.0 + speckle * (hash(sp * 7.31 + 2.0) - 0.5);
+	float shade = mix(1.0 - 0.15 * mottle, 1.0 + 0.1 * mottle, steps(fbm(sp * 0.3), 4.0, sp, far));
+	shade *= 1.0 + speckle * (1.0 - far) * (hash(sp * 7.31 + 2.0) - 0.5);
 	float metal = metallic;
 	float rough = roughness;
 	if (pattern == 1) {
@@ -109,24 +114,25 @@ void fragment() {
 		if (pixel_size > 0.0) {
 			// Joint d'un pixel de large, la première rangée de chaque carreau.
 			vec2 f = fract(uv / tile);
-			shade *= 1.0 - 0.35 * joints * float(min(f.x, f.y) < pixel_size / tile);
+			shade *= 1.0 - 0.35 * joints * mix(float(min(f.x, f.y) < pixel_size / tile), 2.0 * pixel_size / tile, far);
 		} else {
 			shade *= 1.0 - 0.55 * max(line(uv.x, tile), line(uv.y, tile));
 		}
 	} else if (pattern == 2) {
 		// Tissu : trame croisée discrète.
-		shade *= 0.94 + 0.06 * (noise(vec3(uv.x * 160.0, uv.y * 5.0, 1.0)) + noise(vec3(uv.x * 5.0, uv.y * 160.0, 2.0)) - 1.0);
+		float hi_cloth = smoothstep(0.002, 0.006, foot);
+		shade *= 0.94 + 0.06 * (1.0 - hi_cloth) * (noise(vec3(uv.x * 160.0, uv.y * 5.0, 1.0)) + noise(vec3(uv.x * 5.0, uv.y * 160.0, 2.0)) - 1.0);
 	} else if (pattern >= 3) {
 		if (pattern == 3) {
 			// Métal brossé.
-			shade *= 0.92 + 0.08 * noise(vec3(uv.x * 2.0, uv.y * 220.0, 4.0));
+			shade *= 0.92 + 0.08 * mix(noise(vec3(uv.x * 2.0, uv.y * 220.0, 4.0)), 0.5, smoothstep(0.0015, 0.005, foot));
 		} else {
 			// Tôle larmée : reliefs allongés, orientés en alternance à ±45°.
 			vec2 cell = uv / 0.05;
 			vec2 f = fract(cell) - 0.5;
 			float a = mod(floor(cell.x) + floor(cell.y), 2.0) < 1.0 ? 0.785 : -0.785;
 			f = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * f;
-			shade *= 0.8 + 0.3 * (1.0 - smoothstep(0.1, 0.16, length(f * vec2(0.3, 1.0))));
+			shade *= mix(0.8 + 0.3 * (1.0 - smoothstep(0.1, 0.16, length(f * vec2(0.3, 1.0)))), 0.86, smoothstep(0.01, 0.025, foot));
 		}
 		// Rouille, qui rend le métal mat.
 		float r = rust * smoothstep(0.5, 0.68, fbm(sp * 3.0 + 7.0));
@@ -139,20 +145,20 @@ void fragment() {
 	}
 	// Stries de planches (roche), coulures sous les arêtes, trous de banche. En pixels (salle), taches plus rares : seuils relevés.
 	float rare = pixel_size > 0.0 ? 1.0 : 0.0;
-	shade *= 1.0 - grain * 0.5 * noise(vec3(uv.x * 70.0, uv.y * 1.5, 3.7));
+	shade *= 1.0 - grain * 0.5 * mix(noise(vec3(uv.x * 70.0, uv.y * 1.5, 3.7)), 0.5, smoothstep(0.004, 0.012, foot));
 	if (vertical) {
-		shade *= 1.0 - drips * 0.45 * steps(smoothstep(0.5 + 0.12 * rare, 0.8 + 0.06 * rare, fbm(vec3(uv.x * 6.0, uv.y * 0.12, 9.0))), 2.0, sp + 3.0);
+		shade *= 1.0 - drips * 0.45 * steps(smoothstep(0.5 + 0.12 * rare, 0.8 + 0.06 * rare, fbm(vec3(uv.x * 6.0, uv.y * 0.12, 9.0))), 2.0, sp + 3.0, far);
 		if (holes > 0.0) {
 			float d = length((fract(uv / holes + 0.5) - 0.5) * holes);
-			shade *= 1.0 - (pixel_size > 0.0 ? 0.22 * float(d < pixel_size * 0.6) : 0.6 * (1.0 - smoothstep(0.015, 0.025, d)));  // en pixels : discrets
+			shade *= 1.0 - (pixel_size > 0.0 ? 0.22 * (1.0 - far) * float(d < pixel_size * 0.6) : 0.6 * (1.0 - smoothstep(0.015, 0.025, d)));  // en pixels : discrets
 		}
 	}
 	// Taches d'humidité et piqûres sombres.
-	shade *= 1.0 - grime * 0.6 * steps(smoothstep(0.45 + 0.12 * rare, 0.8 + 0.06 * rare, fbm(sp * vec3(1.1, 0.3, 1.1))), 2.0, sp + 5.0);
-	shade *= 1.0 - grime * 0.3 * steps(smoothstep(0.6 + 0.1 * rare, 0.75 + 0.07 * rare, fbm(sp * 4.0 + 5.0)), 1.0, sp + 7.0);
+	shade *= 1.0 - grime * 0.6 * steps(smoothstep(0.45 + 0.12 * rare, 0.8 + 0.06 * rare, fbm(sp * vec3(1.1, 0.3, 1.1))), 2.0, sp + 5.0, far);
+	shade *= 1.0 - grime * 0.3 * steps(smoothstep(0.6 + 0.1 * rare, 0.75 + 0.07 * rare, fbm(sp * 4.0 + 5.0)), 1.0, sp + 7.0, far);
 	c *= shade;
 	float m = moss * smoothstep(0.4, 0.9, nrm.y) * smoothstep(0.42, 0.58, fbm(sp * 1.7 + 11.0));
-	c = mix(c, moss_color * (0.7 + 0.6 * noise(sp * 25.0)), m);
+	c = mix(c, moss_color * (0.7 + 0.6 * mix(noise(sp * 25.0), 0.5, smoothstep(0.01, 0.03, foot))), m);
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	if (use_vertex) {

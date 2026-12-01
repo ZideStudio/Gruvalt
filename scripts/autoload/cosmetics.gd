@@ -3,7 +3,9 @@ extends Node
 ## gardés à part et chiffrés comme les sauvegardes (PATH) ; reset ne les efface pas. Un skin saisonnier (salle et
 ## ascenseur : un même id pour les deux) se gagne en jouant pendant sa saison (Seasons) : il s'équipe seul à son entrée,
 ## se retire seul à sa sortie (retour au skin d'avant, restore), puis reste à rééquiper à volonté. Skins DLC (cadre
-## doré) : à qui possède le DLC (console : dlc).
+## doré) : à qui possède le DLC (console : dlc). Animations de déploiement des outils (ToolDeploy) : listes à part,
+## « <outil>_deploy », à la page de l'outil. Skin gagné en jouant (unlock : [phase, étage d'un boss]) : à nous pour
+## toujours dès ce boss battu (check_unlocks).
 
 signal changed  # skin équipé, gagné ou perdu (DLC) : salle, outils et icônes se rhabillent
 
@@ -36,6 +38,16 @@ func skins(slot: String) -> Array:
 	return data.skins[slot]
 
 
+## Toutes les listes : les onglets et les animations de déploiement.
+func lists() -> Array:
+	return data.skins.keys()
+
+
+## Liste des animations de déploiement de l'outil slot ("" s'il n'en a pas).
+func deploy(slot: String) -> String:
+	return slot + "_deploy" if data.skins.has(slot + "_deploy") else ""
+
+
 func skin(slot: String, id: String) -> Dictionary:
 	for s in skins(slot):
 		if s.id == id:
@@ -58,7 +70,7 @@ func usable(slot: String, id: String) -> bool:
 	var s := skin(slot, id)
 	if s.is_empty():
 		return false
-	if s.has("season"):
+	if s.has("season") or s.has("unlock"):
 		return id in owned
 	return dlc_owned() if s.get("dlc", false) else true
 
@@ -78,7 +90,7 @@ func equip(slot: String, id: String) -> void:
 ## Skins à nous (hors ceux d'origine) : clés « onglet:skin » des notifications du terminal.
 func news_keys() -> Array:
 	var out := []
-	for slot in slots():
+	for slot in lists():
 		for s in skins(slot).slice(1):
 			if usable(slot, s.id):
 				out.append("%s:%s" % [slot, s.id])
@@ -110,6 +122,25 @@ func check_season() -> int:
 		equipped[slot] = id
 	_save()
 	return 2 if started else 1
+
+
+## Skins gagnés en jouant dont le boss est battu : gagnés (pastille au terminal). Vrai si l'un l'est.
+func check_unlocks() -> bool:
+	var got := false
+	for slot in lists():
+		for s in skins(slot):
+			if s.has("unlock") and not s.id in owned and reached(s.unlock):
+				owned.append(s.id)
+				got = true
+	if got:
+		_save()
+	return got
+
+
+## Boss de unlock ([phase, étage]) battu, ou sa phase passée.
+func reached(u: Array) -> bool:
+	var ph := int(u[0])
+	return GameState.phase > ph or (GameState.phase == ph and GameState.boss_beaten(int(u[1])))
 
 
 ## Skin de l'onglet slot pour la saison s ("" s'il n'y en a pas).

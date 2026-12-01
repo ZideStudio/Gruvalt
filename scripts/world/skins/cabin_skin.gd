@@ -70,14 +70,14 @@ static func apply(e: Elevator, w: MineFloor) -> void:
 			_pumpkin(e, w, root, Vector3(-f.x + 0.28, 0, f.y + 0.28))
 		"neon":
 			var cyan := glow(e, w, NeonRoom.CYAN, NeonRoom.GLOW)
-			var pink := glow(e, w, NeonRoom.MAGENTA, NeonRoom.GLOW)
+			var blue := glow(e, w, NeonRoom.BLUE, NeonRoom.GLOW)
 			var top := Elevator.HALF.y - 0.03
 			for sx in [-1, 1]:
 				for z in [f.y + 0.03, f.z - 0.03]:  # coins verticaux
 					_tube(root, Vector3(sx * (f.x - 0.03), top / 2, z), Vector3(0.03, top, 0.03), cyan)
-				_tube(root, Vector3(sx * (f.x - 0.03), top, (f.y + f.z) / 2), Vector3(0.03, 0.03, f.z - f.y), pink)
+				_tube(root, Vector3(sx * (f.x - 0.03), top, (f.y + f.z) / 2), Vector3(0.03, 0.03, f.z - f.y), blue)
 			for z in [f.y + 0.03, f.z - 0.03]:
-				_tube(root, Vector3(0, top, z), Vector3(f.x * 2, 0.03, 0.03), pink)
+				_tube(root, Vector3(0, top, z), Vector3(f.x * 2, 0.03, 0.03), blue)
 
 
 ## Skin de l'ascenseur changé (terminal, console, saison) : décor refait.

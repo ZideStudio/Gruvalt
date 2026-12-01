@@ -291,6 +291,7 @@ func beat_boss(f: int) -> void:
 	if f in bosses:
 		return
 	bosses.append(f)
+	Cosmetics.check_unlocks()  # skins gagnés à ce boss (Moulinet)
 	save_game()
 
 

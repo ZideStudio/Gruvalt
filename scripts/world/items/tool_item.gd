@@ -5,7 +5,8 @@ extends RigidBody3D
 ## collecteur, son modèle y file en noircissant (Engulf) et Items le rend par l'extracteur, qui le lâche au-dessus des
 ## blocs : il rebondit alors jusqu'à sortir du carré des croix (bounce_out). Ramassé au réticule (E ou action principale) :
 ## de retour dans son emplacement, en main. Modèle : celui de la main copié sans script (seau et aspistolet tels qu'ils
-## sont, contenu compris ; la pioche à la couleur de son palier), mis à sa taille au sol.
+## sont, contenu compris ; la pioche à la couleur de son palier), mis à sa taille au sol, au skin porté (Cosmetics :
+## reskin le rhabille s'il change ; l'aura de la main, ToolAura, ne suit pas).
 
 const LAYER := 64
 const LENGTH := {"pickaxe": 1.125, "bucket": 0.68, "vacuum": 0.75}  # plus grand côté au sol (m) : grossis, lisibles de loin
@@ -51,7 +52,7 @@ func _build() -> void:
 	body_entered.connect(_hit)
 	var m := _copy()
 	for n in m.find_children("*", "", true, false):  # sons et particules de la main : pas au sol
-		if n is AudioStreamPlayer3D or n is GPUParticles3D or n is CPUParticles3D or n is Light3D:
+		if n is AudioStreamPlayer3D or n is GPUParticles3D or n is CPUParticles3D or n is Light3D or n.has_meta(ToolAura.META):
 			n.get_parent().remove_child(n)
 			n.free()
 	m.transform = Transform3D.IDENTITY
@@ -75,7 +76,16 @@ func _copy() -> Node3D:
 			return w.player.bucket.duplicate(0)  # sans script ni signaux : les maillages seuls
 		"vacuum":
 			return w.player.vac.duplicate(0)
-	return Pickaxe.model(w, Color.html(Economy.pickaxe(tier).color))
+	return Pickaxe.model(w, Color.html(Economy.pickaxe(tier).color), Cosmetics.worn("pickaxe"))
+
+
+## Skin porté changé : la copie prend ses couleurs.
+func reskin() -> void:
+	var m := model.get_child(0) as Node3D
+	if kind == "pickaxe":
+		Pickaxe.paint(w, m, Color.html(Economy.pickaxe(tier).color), Cosmetics.worn("pickaxe"))
+	else:
+		SkinPalettes.dress(w, m, kind)
 
 
 ## Boîte englobante des maillages de root, dans son repère.

@@ -138,9 +138,9 @@ static func model(world: MineFloor, head: Color, skin := "stock") -> Node3D:
 ## Fer et œil à la couleur de la tête ; manche, poignée (et œil, anneaux) aux couleurs du skin (SkinPalettes).
 static func paint(world: MineFloor, n: Node3D, head: Color, skin := "stock") -> void:
 	var p := SkinPalettes.tool("pickaxe", skin)
-	(n.get_node("Head") as MeshInstance3D).material_override = world.material(head)
+	(n.get_node("Head") as MeshInstance3D).material_override = SkinPalettes.flat(world, p, head)
 	(n.get_node("Eye") as MeshInstance3D).material_override = SkinPalettes.material(world, p, "pickaxe", "eye") \
-		if p.has("eye") else world.material(head.darkened(MenuCursor.EYE_SHADE))
+		if p.has("eye") else SkinPalettes.flat(world, p, head.darkened(MenuCursor.EYE_SHADE))
 	(n.get_node("Handle") as MeshInstance3D).material_override = SkinPalettes.material(world, p, "pickaxe", "handle")
 	(n.get_node("Hilt") as MeshInstance3D).material_override = SkinPalettes.material(world, p, "pickaxe", "hilt")
 	var old := n.get_node_or_null("Rings")

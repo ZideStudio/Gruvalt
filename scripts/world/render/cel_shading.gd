@@ -34,8 +34,9 @@ void fragment() {
 	float edge = 0.0;
 	for (int k = 0; k < 4; k++) {
 		vec2 uv = SCREEN_UV + offs[k];
-		edge = max(edge, step(normal_edge, 1.0 - dot(n, texture(normal_tex, uv).xyz * 2.0 - 1.0)));
+		edge = max(edge, smoothstep(normal_edge * 0.7, normal_edge * 1.3, 1.0 - dot(n, texture(normal_tex, uv).xyz * 2.0 - 1.0)));
 	}
+	// Seuils adoucis (smoothstep) : une arête tout juste au seuil s'estompe au lieu de clignoter d'une image à l'autre.
 	// Saut de profondeur : sur un plan, 1/profondeur varie linéairement à l'écran, sa dérivée seconde est nulle.
 	// Un simple écart entre voisins encrait le sol vu de biais (accroupi, au loin, d'autant plus en rendu réduit).
 	vec2 c = (floor(FRAGCOORD.xy) + 0.5) / VIEWPORT_SIZE;
@@ -43,7 +44,7 @@ void fragment() {
 	float iz = 1.0 / d;
 	float bx = 1.0 / view_depth(c + vec2(t.x, 0.0), INV_PROJECTION_MATRIX) + 1.0 / view_depth(c - vec2(t.x, 0.0), INV_PROJECTION_MATRIX);
 	float by = 1.0 / view_depth(c + vec2(0.0, t.y), INV_PROJECTION_MATRIX) + 1.0 / view_depth(c - vec2(0.0, t.y), INV_PROJECTION_MATRIX);
-	edge = max(edge, step(depth_edge, max(abs(bx - 2.0 * iz), abs(by - 2.0 * iz)) / iz));
+	edge = max(edge, smoothstep(depth_edge * 0.6, depth_edge * 1.6, max(abs(bx - 2.0 * iz), abs(by - 2.0 * iz)) / iz));
 	// Écrit à la profondeur de la scène, testé : une vitre des salles voisines (qui écrit la sienne) le masque.
 	DEPTH = texture(depth_tex, SCREEN_UV).r * 1.001;
 	ALBEDO = ink;

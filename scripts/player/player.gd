@@ -57,6 +57,7 @@ var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var cam := Camera3D.new()
 var pick := Pickaxe.new()
 var thrower := ToolThrow.new()  # lancer l'outil en main (touche « throw »)
+var deploy := ToolDeploy.new()  # main de la vue : porte les outils, les range et les sort (animation de déploiement)
 
 
 func _ready() -> void:
@@ -68,12 +69,14 @@ func _ready() -> void:
 	cam.near = 0.05
 	cam.fov = 75
 	add_child(cam)
-	cam.add_child(pick)
+	cam.add_child(deploy)
+	deploy.add_child(pick)
 	pick.build(world)
-	cam.add_child(vac)
+	deploy.add_child(vac)
 	vac.build(self)
-	cam.add_child(bucket)
+	deploy.add_child(bucket)
 	bucket.build(self)
+	deploy.setup(self)
 	thrower.p = self
 	add_child(thrower)
 	PlayerShadow.new().setup(self)  # après les outils, dont elle reprend les gestes
@@ -90,6 +93,7 @@ func reskin() -> void:
 	SkinPalettes.dress(world, vac, "vacuum")
 	if is_instance_valid(world.roombots):
 		world.roombots.reskin()
+	deploy.reskin()
 
 
 ## Équipe l'outil, ou le range s'il est déjà en main ; seulement un outil qu'on a sur soi (GameState.carried).
@@ -103,6 +107,7 @@ func equip(t: Tool) -> void:
 ## Mains vides (nouvelle partie : le joueur prend lui-même sa pioche).
 func empty_hands() -> void:
 	tool = Tool.NONE
+	deploy.drop()
 	show_tools(not locked)
 
 
@@ -136,11 +141,10 @@ func slot_action(t: Tool) -> String:
 	return "tool_%d" % (maxi(unlocked_tools().find(t), 0) + 1)
 
 
-## Outil en main et HUD visibles ou non (masqués en vue écran).
+## Outil en main et HUD visibles ou non (masqués en vue écran) ; l'outil choisi sort ou rentre de lui-même (ToolDeploy).
 func show_tools(on: bool) -> void:
-	pick.visible = on and tool == Tool.PICKAXE
-	bucket.visible = on and tool == Tool.BUCKET
-	vac.visible = on and tool == Tool.VACUUM
+	deploy.on = on
+	deploy.apply()
 	hud.visible = on
 
 
@@ -195,7 +199,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		equip_slot(1)
 	elif e.is_action_pressed("tool_3"):
 		equip_slot(2)
-	elif e.is_action_pressed("alt") and tool == Tool.BUCKET:
+	elif e.is_action_pressed("alt") and tool == Tool.BUCKET and deploy.steady():
 		var nub: Fragment = target as Fragment if is_instance_valid(target) else null
 		bucket.scoop(nub, true)  # maintenu : voir _physics_process
 	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
@@ -235,6 +239,8 @@ func _use(from_press := false) -> void:
 			Gloves.throw(self)
 		return
 	if c == null and from_press and PlayerUse.activate(self, PlayerUse.far_screen(self), "hit"):  # grand écran, de loin
+		return
+	if not deploy.steady():  # outil en train de sortir ou de rentrer : il ne sert pas encore
 		return
 	if tool == Tool.BUCKET:  # le seau ramasse à l'action secondaire, se vide à la principale
 		if from_press:
@@ -347,7 +353,9 @@ func _physics_process(delta: float) -> void:
 	if not Input.is_action_pressed("hit"):
 		_send_hold = 0.0
 	if not locked and not is_instance_valid(grabbed) and not pointer.is_valid() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		if tool == Tool.VACUUM and Input.is_action_pressed("alt"):
+		if not deploy.steady():
+			pass  # outil en train de sortir ou de rentrer
+		elif tool == Tool.VACUUM and Input.is_action_pressed("alt"):
 			vac.suck()
 		elif tool == Tool.VACUUM and Input.is_action_pressed("hit") and held.is_empty() and not PlayerUse.usable(target):
 			_send_hold += delta

@@ -1,8 +1,10 @@
 class_name SkinCard
 extends RefCounted
 ## Carte d'un skin à la page Cosmétiques (TerminalCosmetics) : aperçu (SkinArt), nom, « ÉQUIPÉ ». Un clic équipe un skin
-## à nous. Saisonnier jamais gagné : aperçu en silhouette noire, nom brouillé. DLC pas encore à nous : cadre et nom
-## dorés, cadenas ; possédé, carte comme les autres.
+## à nous. Saisonnier jamais gagné : aperçu en silhouette noire, nom brouillé. Gagné à un boss (unlock) pas encore
+## battu : aperçu sombre, nom gris, « accréditation insuffisante » (ou, dans la bonne phase, l'étage du boss). DLC pas
+## encore à nous : cadre et nom dorés, cadenas ; possédé, carte comme les autres. Animation de déploiement : aperçu
+## jamais assombri ni masqué (cadenas en coin), joué au survol (DeployArt), même pas encore à nous.
 
 const GOLD := Color(1, 0.78, 0.25)
 const SIZE := Vector2(0, 74)
@@ -14,6 +16,9 @@ static func make(t: Terminal, parent: Control, slot: String, s: Dictionary, dot:
 	var worn := Cosmetics.worn(slot) == id
 	var dlc: bool = s.get("dlc", false) and not mine  # doré tant qu'il est à vendre
 	var hidden := s.has("season") and not mine
+	var earn: Array = s.get("unlock", [])  # [phase, étage du boss qui le donne]
+	var locked := not earn.is_empty() and not mine
+	var here := locked and GameState.phase == int(earn[0])  # bonne phase : l'étage du boss s'affiche
 	var b := Button.new()
 	b.custom_minimum_size = SIZE
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -38,18 +43,25 @@ static func make(t: Terminal, parent: Control, slot: String, s: Dictionary, dot:
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(col)
 	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var art := SkinArt.new(slot, id)
+	var anim := slot.ends_with("_deploy")
+	var art: Control = DeployArt.new(slot, id) if anim else SkinArt.new(slot, id)
 	art.custom_minimum_size = Vector2(56, 40)
 	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(art)
-	if hidden:
+	if anim:
+		b.mouse_entered.connect(art.hover.bind(true))
+		b.mouse_exited.connect(art.hover.bind(false))
+	elif hidden:
 		art.modulate = Color(0, 0, 0, 0.9)
+	elif locked:
+		art.modulate = Color(0.12, 0.12, 0.14, 0.9)
 	if dlc:
-		art.modulate = Color(0.55, 0.55, 0.6)
+		if not anim:
+			art.modulate = Color(0.55, 0.55, 0.6)
 		var lock := Icon.new("lock", GOLD)
-		lock.custom_minimum_size = Vector2(14, 14)
+		lock.custom_minimum_size = Vector2(14, 14) if not anim else Vector2(10, 10)
 		art.add_child(lock)
-		lock.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		lock.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT if anim else Control.PRESET_CENTER)
 	if dot:
 		NotifDot.on(art, 4.0)
 	var name := t.tr("SKIN_" + id.to_upper()).to_upper()
@@ -63,18 +75,25 @@ static func make(t: Terminal, parent: Control, slot: String, s: Dictionary, dot:
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if dlc:
 			l.modulate = GOLD
+		elif locked:
+			l.modulate = Color(0.55, 0.55, 0.6)
 		col.add_child(l)
 	var tag := Label.new()
 	tag.text = t.tr("COS_EQUIPPED") if worn else ("DLC" if dlc else "")
+	if locked:
+		tag.text = t.tr("COS_UNLOCK_AT") % int(earn[1]) if here else t.tr("COS_CLEARANCE")
+		tag.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tag.modulate = TerminalKit.LINE if worn else Color(GOLD, 0.8)
+	tag.modulate = TerminalKit.LINE if worn else (Color(0.62, 0.62, 0.68) if locked else Color(GOLD, 0.8))
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tag.add_theme_font_size_override("font_size", UiKit.size(8))
+	tag.add_theme_font_size_override("font_size", UiKit.size(7 if locked else 8))
 	col.add_child(tag)
 	var own := "SKIN_%s_%s_DESC" % [slot.to_upper(), id.to_upper()]  # description propre à l'onglet, s'il en a une
 	var desc := t.tr("COS_SEASON_LOCKED") if hidden else (t.tr(own) if t.tr(own) != own else t.tr("SKIN_%s_DESC" % id.to_upper()))
 	if dlc:
 		desc = t.tr("COS_DLC_LOCKED")
+	elif locked:
+		desc = t.tr("COS_UNLOCK_DESC") % int(earn[1]) if here else t.tr("COS_CLEARANCE")
 	elif mine and not worn:
 		desc += " · " + t.tr("COS_EQUIP_DESC")
 	t.describe(b, desc)

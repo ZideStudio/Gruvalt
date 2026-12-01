@@ -8,6 +8,7 @@ extends MeshInstance3D
 
 signal focus_changed(on: bool)
 
+const PAN := 1.5  # glissé du trackpad qui vaut un cran de molette
 const SHADER := """
 shader_type spatial;
 render_mode unshaded, fog_disabled;  // un écran émet sa lumière : la brume ne le délave pas en gris
@@ -39,6 +40,7 @@ var wheel_handler := Callable()  # en focus : reçoit la molette (true vers le b
 var _player: Player
 var _hovered: BaseButton  # bouton actif sous le curseur : un son quand il change, un autre au clic
 var _uv := Vector2(-1, -1)
+var _panned := 0.0  # glissé du trackpad pas encore compté en cran de molette (_pan)
 var _cam_rest: Transform3D  # pose de la caméra dans le joueur, à retrouver en sortant
 var _cam_view: Transform3D  # pose devant l'écran, dans le monde : le corps peut encore bouger (saut, élan)
 var _blend := 0.0  # 0 : vue du joueur, 1 : cadrée devant l'écran ; appliqué à chaque image tant qu'il n'est pas nul
@@ -277,6 +279,21 @@ func _process(_delta: float) -> void:
 		set_process(false)
 
 
+## Glissé à deux doigts : la liste sous le curseur le prend tel quel (ScrollContainer) ; ailleurs, chaque PAN de
+## glissé vaut un cran de molette pour wheel_handler (page suivante…).
+func _pan(e: InputEventPanGesture) -> void:
+	_panned += e.delta.y
+	var kept := false
+	if absf(_panned) >= PAN:
+		kept = wheel_handler.is_valid() and wheel_handler.call(_panned > 0.0)
+		_panned = 0.0
+	if not kept:
+		var ev: InputEventPanGesture = e.duplicate()
+		ev.position = _uv * Vector2(vp.size)
+		vp.push_input(ev)
+	get_viewport().set_input_as_handled()
+
+
 func _input(e: InputEvent) -> void:
 	if not focused:
 		return
@@ -286,6 +303,8 @@ func _input(e: InputEvent) -> void:
 	elif e.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		unfocus()
+	elif e is InputEventPanGesture:  # trackpad (macOS) : deux doigts, comme la molette
+		_pan(e)
 	elif e is InputEventMouse:
 		var cam := _player.cam
 		_uv = uv_from_ray(cam.project_ray_origin(e.position), cam.project_ray_normal(e.position))

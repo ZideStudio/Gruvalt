@@ -163,6 +163,7 @@
 	},
 	"tutorial_stone": 5,
 	"swing_cooldown": 0.35,
+	"tool_swap": [0.15, 0.4],
 	"refill_mode": "slab",
 	"slab_delay": 2.5,
 	"cell_delay": 3.0,

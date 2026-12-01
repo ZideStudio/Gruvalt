@@ -24,9 +24,12 @@
 			{ "id": "easter", "season": "easter" },
 			{ "id": "halloween", "season": "halloween" }
 		],
-		"pickaxe": [{ "id": "stock" }, { "id": "neon", "dlc": true }],
-		"bucket": [{ "id": "stock" }, { "id": "neon", "dlc": true }],
-		"vacuum": [{ "id": "stock" }, { "id": "neon", "dlc": true }],
+		"pickaxe": [{ "id": "stock" }, { "id": "neon", "dlc": true }, { "id": "pixel", "dlc": true }, { "id": "forge", "dlc": true }],
+		"bucket": [{ "id": "stock" }, { "id": "neon", "dlc": true }, { "id": "pixel", "dlc": true }, { "id": "forge", "dlc": true }],
+		"vacuum": [{ "id": "stock" }, { "id": "neon", "dlc": true }, { "id": "pixel", "dlc": true }, { "id": "forge", "dlc": true }],
+		"pickaxe_deploy": [{ "id": "rise" }, { "id": "flourish", "unlock": [2, -20] }, { "id": "flip", "dlc": true }, { "id": "teleport", "dlc": true }, { "id": "echo", "dlc": true }, { "id": "pixelate", "dlc": true }, { "id": "surge", "dlc": true }],
+		"bucket_deploy": [{ "id": "rise" }, { "id": "flourish", "unlock": [2, -20] }, { "id": "flip", "dlc": true }, { "id": "teleport", "dlc": true }, { "id": "echo", "dlc": true }, { "id": "pixelate", "dlc": true }, { "id": "surge", "dlc": true }],
+		"vacuum_deploy": [{ "id": "rise" }, { "id": "flourish", "unlock": [2, -20] }, { "id": "flip", "dlc": true }, { "id": "teleport", "dlc": true }, { "id": "echo", "dlc": true }, { "id": "pixelate", "dlc": true }, { "id": "surge", "dlc": true }],
 		"roombot": [{ "id": "stock" }, { "id": "neon", "dlc": true }]
 	}
 }

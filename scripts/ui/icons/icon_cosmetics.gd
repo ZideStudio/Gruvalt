@@ -1,7 +1,7 @@
 class_name IconCosmetics
 extends RefCounted
 ## Icônes des cosmétiques (Icon) : palette de peintre (case de l'accueil du terminal), salle et ascenseur (onglets).
-## Tracées proprement : contours courbes réguliers, coins arrondis, bords lissés (anticrénelage), traits cernés.
+## Tracés lissés (anticrénelage) : palette en disques et traits ; salle et ascenseur : coins arrondis, traits cernés.
 
 const WOOD := Color(0.8, 0.62, 0.42)
 const INK := Color(0.1, 0.09, 0.1, 0.85)  # trait qui cerne
@@ -20,32 +20,33 @@ static func draw(ic: Icon, kind: String) -> void:
 			_elevator(ic)
 
 
-## Palette : ovale régulier creusé d'une encoche arrondie, trou du pouce, quatre godets, pinceau posé en travers.
+## Palette, simple et lisse (disques et traits anticrénelés, aplats sans reflet ni ombre) : deux disques fondus en un
+## haricot bien rond, trou du pouce, quatre godets, pinceau droit en travers.
 static func _palette(ic: Icon) -> void:
-	var pts := PackedVector2Array()
-	for i in 72:
-		var a := TAU * i / 72.0
-		var dip := 0.3 * exp(-pow(wrapf(a - 0.8, -PI, PI) / 0.3, 2))  # encoche, en bas à droite
-		pts.append(_at(ic, (Vector2(cos(a) * 15.0, sin(a) * 11.5) * (1.0 - dip)).rotated(-0.12) + Vector2(-0.5, 1)))
-	ic.draw_colored_polygon(pts, WOOD)
-	_outline(ic, pts, WOOD.darkened(0.5))
-	_dot(ic, Vector2(-6, 5), 2.6, Color(0.14, 0.12, 0.12))  # trou du pouce
-	var dabs := [[Vector2(-9.5, -2), Color(0.9, 0.22, 0.22)], [Vector2(-4.5, -7), Color(1.0, 0.8, 0.22)],
-		[Vector2(2, -8), Color(0.3, 0.78, 0.38)], [Vector2(8.5, -5), Color(0.3, 0.55, 1.0)]]
-	for d in dabs:
-		_dot(ic, d[0], 2.7, d[1])
-		ic.draw_circle(_at(ic, d[0] + Vector2(-0.8, -0.9)), 0.8 * ic._k, Color(1, 1, 1, 0.55), true, -1.0, true)
-	# Pinceau : manche, virole, touffe trempée de rose, dans le même axe.
-	var top := Vector2(15.5, -14.5)
-	var dir := (Vector2(4, 6) - top).normalized()
-	_stroke(ic, top, top + dir * 14.0, 2.6, Color(0.55, 0.35, 0.2))
-	_stroke(ic, top + dir * 14.0, top + dir * 17.0, 3.0, Color(0.78, 0.8, 0.84))
-	var n := dir.orthogonal()
-	var base := top + dir * 17.5
-	var tip := PackedVector2Array([_at(ic, base + n * 1.6), _at(ic, base + dir * 3.0 + n * 1.0), _at(ic, base + dir * 5.0),
-		_at(ic, base + dir * 3.0 - n * 1.0), _at(ic, base - n * 1.6)])
-	ic.draw_colored_polygon(tip, Color(0.9, 0.35, 0.62))
-	_outline(ic, tip, Color(0.9, 0.35, 0.62).darkened(0.5))
+	for d in [[Vector2(-3, 1), 12.5], [Vector2(6.5, -3.5), 9.5]]:
+		_disc(ic, d[0], d[1], WOOD)
+	_disc(ic, Vector2(-8, 6), 2.8, Color(0.16, 0.11, 0.08))  # trou du pouce
+	for d in [[Vector2(-9, -2.5), Color(0.9, 0.22, 0.22)], [Vector2(-2.5, -6.5), Color(1.0, 0.78, 0.2)],
+			[Vector2(5, -7), Color(0.3, 0.76, 0.36)], [Vector2(10.5, -2), Color(0.28, 0.55, 1.0)]]:
+		_disc(ic, d[0], 3.0, d[1])
+	var a := Vector2(15, 15)  # pinceau, du bout du manche vers la pointe : manche, virole, touffe effilée
+	var dir := Vector2(-1, -1).normalized()
+	_bar(ic, a, a + dir * 10.5, 2.8, Color(0.5, 0.3, 0.16))
+	_bar(ic, a + dir * 10.5, a + dir * 13.5, 3.4, Color(0.8, 0.82, 0.86))
+	for i in 6:
+		_disc(ic, a + dir * (14.8 + i * 0.75), 1.9 - i * 0.3, Color(0.95, 0.4, 0.66))
+
+
+## Disque plein, bord lissé.
+static func _disc(ic: Icon, at: Vector2, radius: float, c: Color) -> void:
+	ic.draw_circle(_at(ic, at), radius * ic._k, c, true, -1.0, true)
+
+
+## Trait lissé de a à b, large de width, bouts ronds.
+static func _bar(ic: Icon, a: Vector2, b: Vector2, width: float, c: Color) -> void:
+	ic.draw_line(_at(ic, a), _at(ic, b), c, width * ic._k, true)
+	for p in [a, b]:
+		_disc(ic, p, width / 2, c)
 
 
 ## Salle vue de face, tout d'équerre : mur du fond, bandeau du plafond, deux fenêtres, sol, porte palière orange.
@@ -93,16 +94,3 @@ static func _outline(ic: Icon, pts: PackedVector2Array, c: Color) -> void:
 	var loop := pts.duplicate()
 	loop.append(pts[0])
 	ic.draw_polyline(loop, c, maxf(1.0, 0.9 * ic._k), true)
-
-
-## Disque cerné.
-static func _dot(ic: Icon, at: Vector2, radius: float, c: Color) -> void:
-	ic.draw_circle(_at(ic, at), radius * ic._k, c, true, -1.0, true)
-	ic.draw_circle(_at(ic, at), radius * ic._k, c.darkened(0.5), false, maxf(1.0, 0.7 * ic._k), true)
-
-
-## Trait épais aux bouts ronds.
-static func _stroke(ic: Icon, a: Vector2, b: Vector2, width: float, c: Color) -> void:
-	ic.draw_line(_at(ic, a), _at(ic, b), c, width * ic._k, true)
-	for p in [a, b]:
-		ic.draw_circle(_at(ic, p), width * ic._k / 2, c, true, -1.0, true)

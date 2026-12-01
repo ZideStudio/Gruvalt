@@ -114,12 +114,15 @@ func _on_skins() -> void:
 	RoomSkin.refresh(self)
 	CabinSkin.refresh(elevator)
 	player.reskin()
+	if is_instance_valid(items):
+		items.reskin()
 	get_tree().call_group("skin_icons", "queue_redraw")
 
 
 ## Saison du jour (ou forcée, console) : à son entrée, son skin de salle se porte (Cosmetics) et sa carte s'affiche ;
 ## live : salle et outils se rhabillent tout de suite.
 func season_check(live: bool) -> void:
+	Cosmetics.check_unlocks()  # skins gagnés à un boss (partie chargée, phase passée)
 	var k := Cosmetics.check_season()
 	if k == 2:
 		hud.info.push(InfoPanel.card(tr("TIP_SEASON_" + Cosmetics.season.to_upper()), tr("TIP_SEASON_TEXT"),

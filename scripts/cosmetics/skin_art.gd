@@ -2,6 +2,7 @@ class_name SkinArt
 extends Control
 ## Aperçu dessiné d'un skin (Cosmetics) : un outil, son icône à ses couleurs (Icon) ; la salle, un pan de mur et son
 ## collecteur aux couleurs du skin, avec son motif ; l'ascenseur, la cabine vue de face, portes ouvertes, et son décor.
+## Animations de déploiement : DeployArt.
 ## Dessiné pour une boîte de 48 × 34, mis à l'échelle.
 
 const WALL := Color(0.42, 0.4, 0.4)
@@ -57,6 +58,8 @@ func _burst(at: Vector2, r: float, c: Color) -> void:
 func _draw() -> void:
 	_k = minf(size.x / 48.0, size.y / 34.0)
 	_o = size / 2
+	if id == "forge" and slot in SkinPalettes.TOOLS:  # Forgé : son aura de feu, derrière l'icône
+		DeployArt.glow(self, _o, 17.0 * _k, 0.8, "fire", 0.0)
 	if slot == "elevator":
 		_cabin()
 		return
@@ -110,10 +113,10 @@ func _draw() -> void:
 			_egg(Vector2(14, 5), 3.5, Color(0.95, 0.5, 0.08))
 			_rect(13.5, 0, 1, 2, Color(0.2, 0.4, 0.1))
 		"neon":
-			_rect(-24, -16, 48, 1, NeonRoom.MAGENTA)
+			_rect(-24, -16, 48, 1, NeonRoom.BLUE)
 			_rect(-24, 8, 48, 1, NeonRoom.CYAN)
-			_rect(2, -12, 1, 17, NeonRoom.MAGENTA)
-			_rect(20, -12, 1, 17, NeonRoom.MAGENTA)
+			_rect(2, -12, 1, 17, NeonRoom.BLUE)
+			_rect(20, -12, 1, 17, NeonRoom.BLUE)
 
 
 ## Cabine vue de face : encadrement, fond clair, portes vitrées ouvertes, écran ; puis le décor du skin.
@@ -157,4 +160,4 @@ func _cabin() -> void:
 		"neon":
 			for s in [-1, 1]:
 				_rect(s * 13 - (1 if s > 0 else 0), -14, 1, 28, NeonRoom.CYAN)
-			_rect(-13, -14, 26, 1, NeonRoom.MAGENTA)
+			_rect(-13, -14, 26, 1, NeonRoom.BLUE)

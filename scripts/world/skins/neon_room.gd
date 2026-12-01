@@ -1,23 +1,23 @@
 class_name NeonRoom
 extends RefCounted
-## Salle du DLC Néon (RoomSkin) : la salle garde son béton clair ; tubes pastel, cyan au pied des murs, roses sous le
+## Salle du DLC Néon (RoomSkin) : la salle garde son béton clair ; tubes pastel, cyan au pied des murs, bleus sous le
 ## plafond, cadres de tubes autour de la porte palière, des fenêtres et du grand écran, d'une lueur douce (rien qui
 ## éblouisse). Collecteur, borne et terminal : CollectorSkins, SkinPalettes.
 
 const CYAN := Color(0.5, 0.92, 1)
-const MAGENTA := Color(1, 0.55, 0.85)
+const BLUE := Color(0.42, 0.6, 1)  # pas de rose : il vire au violet sous le bloom
 const TUBE := 0.04
 const GLOW := 0.7  # intensité des tubes
 
 
 static func build(w: MineFloor, root: Node3D, r: float) -> void:
 	var cyan := RoomSkin.glow(w, CYAN, GLOW)
-	var magenta := RoomSkin.glow(w, MAGENTA, GLOW)
+	var blue := RoomSkin.glow(w, BLUE, GLOW)
 	var hw := Elevator.LANDING_W / 2 + 0.12
 	for side in [-1, 1]:
 		_tube(root, Vector3(side * (r - 0.04), 0.12, 0), Vector3(TUBE, TUBE, r * 2 - 0.2), cyan)
-		_tube(root, Vector3(side * (r - 0.04), MineFloor.HEIGHT - 0.25, 0), Vector3(TUBE, TUBE, r * 2 - 0.2), magenta)
-		_tube(root, Vector3(0, MineFloor.HEIGHT - 0.25, side * (r - 0.04)), Vector3(r * 2 - 0.2, TUBE, TUBE), magenta)
+		_tube(root, Vector3(side * (r - 0.04), MineFloor.HEIGHT - 0.25, 0), Vector3(TUBE, TUBE, r * 2 - 0.2), blue)
+		_tube(root, Vector3(0, MineFloor.HEIGHT - 0.25, side * (r - 0.04)), Vector3(r * 2 - 0.2, TUBE, TUBE), blue)
 		_tube(root, Vector3(side * (r + hw) / 2, 0.12, -r + 0.04), Vector3(r - hw, TUBE, TUBE), cyan)  # de part et d'autre de la porte
 	_tube(root, Vector3(0, 0.12, r - 0.04), Vector3(r * 2 - 0.2, TUBE, TUBE), cyan)
 	_frame(root, Vector3(0, Elevator.DOOR_H / 2, -r + 0.06), Vector2(hw * 2, Elevator.DOOR_H + 0.12), 0.0, cyan)
@@ -25,7 +25,7 @@ static func build(w: MineFloor, root: Node3D, r: float) -> void:
 	for x in [-1, 1]:
 		for z in [-1, 1]:
 			_frame(root, Vector3(x * (r - 0.06), RoomBuilder.WINDOW_Y, z * (RoomBuilder.WINDOW_GAP + span / 2)),
-				Vector2(span + 0.3, 1.3), PI / 2, magenta)
+				Vector2(span + 0.3, 1.3), PI / 2, blue)
 	var screen := Board.fit(r)
 	_frame(root, Vector3(0, Board.BOTTOM + screen.y / 2, r - 0.06), screen + Vector2(Board.BEZEL * 2 + 0.5, Board.BEZEL * 2 + 0.5), 0.0, cyan)
 

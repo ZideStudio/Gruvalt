@@ -28,7 +28,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _can() -> bool:
-	return p.tool != Player.Tool.NONE and not p.locked and not p.menu_open and not is_instance_valid(p.grabbed) \
+	return p.tool != Player.Tool.NONE and p.deploy.steady() and not p.locked and not p.menu_open and not is_instance_valid(p.grabbed) \
 		and not p.pointer.is_valid() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and is_instance_valid(p.world.items)
 
 
@@ -66,6 +66,7 @@ func _next() -> void:
 	if pick.is_empty():
 		pick = left
 	p.tool = Player.Tool.NONE
+	p.deploy.drop()  # l'outil lancé quitte la main d'un coup
 	if pick.is_empty():
 		p.empty_hands()
 	else:

@@ -60,6 +60,6 @@ static func _sub(t: Terminal, id: String) -> String:
 		"guide":
 			return t.tr("GUIDE_COUNT") % TerminalGuide.seen_count()
 		"cosmetics":
-			var all: int = Cosmetics.slots().reduce(func(n, s): return n + Cosmetics.skins(s).size(), 0)
-			return t.tr("COS_COUNT") % [Cosmetics.news_keys().size() + Cosmetics.slots().size(), all]
+			var all: int = Cosmetics.lists().reduce(func(n, s): return n + Cosmetics.skins(s).size(), 0)
+			return t.tr("COS_COUNT") % [Cosmetics.news_keys().size() + Cosmetics.lists().size(), all]
 	return ""

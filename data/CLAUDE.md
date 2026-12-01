@@ -1,6 +1,6 @@
 # Données et équilibrage
 
-- `balance.json` (toutes les valeurs d'équilibrage), `lang/<code>.json` (une langue par fichier, `"_language"` : son nom dans la liste des paramètres ; chaque clé d'`en.json` traduite dans les autres), `piano_songs.json` (partitions d'Écho et de ses versions électro), `cosmetics.json` (saisons et leurs périodes, skins de chaque onglet : `season`, `dlc`), `dev_states.json` et `music_levels.json` (écrits par `tools/`, voir `tools/CLAUDE.md`).
+- `balance.json` (toutes les valeurs d'équilibrage), `lang/<code>.json` (une langue par fichier, `"_language"` : son nom dans la liste des paramètres ; chaque clé d'`en.json` traduite dans les autres), `piano_songs.json` (partitions d'Écho et de ses versions électro), `cosmetics.json` (saisons et leurs périodes, skins de chaque onglet : `season`, `dlc` ; animations de déploiement des outils : `<outil>_deploy`), `dev_states.json` et `music_levels.json` (écrits par `tools/`, voir `tools/CLAUDE.md`).
 - Export : `include_filter` (`export_presets.cfg`) emporte `data/*.json` ; tout autre fichier lu par `FileAccess` doit y être ajouté.
 - **Équilibrage dans `data/balance.json`** : jamais de chiffre de jeu en dur dans le code. Une pépite vaut la valeur de
   son matériau à tous les étages : les plus profonds paient par leurs minerais rares. Par étage (`floors`) : grille,

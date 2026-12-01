@@ -41,6 +41,7 @@ var _alert := MeshInstance3D.new()  # voyant rouge : il reste une nouveauté
 var _blink: Tween
 var _bg := ColorRect.new()
 var _rule := ColorRect.new()
+var _paper := ScreenWallpaper.new()  # fond d'écran du skin, sous la page
 var skin := "concrete"  # skin de la salle (RoomSkin) : couleurs de l'écran (SkinPalettes.SCREENS)
 
 
@@ -112,6 +113,7 @@ func recolor() -> void:
 	var p := SkinPalettes.screen(skin)
 	screen.root.theme = _theme()
 	_bg.color = p.bg
+	_paper.use(skin)
 	_rule.color = Color(p.line, 0.35)
 	glow.light_color = p.glow
 	_queue(2)
@@ -138,6 +140,9 @@ func _build_ui() -> void:
 	_bg.color = SkinPalettes.screen(skin).bg
 	screen.root.add_child(_bg)
 	_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screen.root.add_child(_paper)
+	_paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_paper.use(skin)
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 8)

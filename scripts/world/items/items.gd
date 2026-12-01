@@ -112,6 +112,13 @@ func _later() -> bool:
 	return (is_instance_valid(w.blocks) and w.blocks.refill_pending) or w.level.get_children().any(func(c): return c is Arrival)
 
 
+## Skin porté changé (Cosmetics) : les outils posés le prennent aussi.
+func reskin() -> void:
+	for it in get_children():
+		if it is ToolItem and not it.gone:
+			it.reskin()
+
+
 ## Sortie du terminal après une forge : l'ancienne pioche quitte la main (ou le sol) et vole jusqu'au stockage.
 func forge_return() -> void:
 	if GameState.forge_stage != 1:

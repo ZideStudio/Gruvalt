@@ -35,9 +35,7 @@ static func iron(w: MineFloor) -> Material:
 			return w.material(Color(0.95, 0.75, 0.3))
 		"halloween":
 			return w.material(Color(0.12, 0.2, 0.06))
-		"neon":
-			return RoomSkin.glow(w, Color(1, 0.55, 0.85), 0.7)
-	return w.material(Color(0.12, 0.12, 0.13))
+	return w.material(Color(0.12, 0.12, 0.13))  # Néon compris : seul le cadre de la gueule luit
 
 
 ## Briques 64 × 64 (filtrage au plus proche), plaquées en triplanaire.
