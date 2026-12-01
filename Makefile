@@ -6,6 +6,21 @@ GAME   := zidestudio/gruvalt
 APP_ID := $(shell sed -n 's/^initialization\/app_data\/app_id=\([0-9]*\)$$/\1/p' project.godot)
 VERSION = $(shell sed -n 's/^config\/version="\(.*\)"$$/\1/p' project.godot)
 
+# Export : make build (version à incrémenter, toutes les plateformes dans build/), make deploy (itch.io par butler),
+# make build-and-deploy.
+# - Version X.Y.Z dans application/config/version (project.godot) seulement : les préréglages la reprennent (champs vides).
+# - Windows : application/modify_resources=true, sinon l'exe garde l'icône de Godot et n'a pas de version ; icône de
+#   l'exe : application/icon = logo/gruvalt_icon.ico (16 à 256 px, tirée de gruvalt_icon.png, à régénérer si elle change).
+# - Windows x64 sur itch.io : un zip (Gruvalt-windows-x64.zip : exe, DLL de Steam, steam_appid.txt). Windows ARM64 :
+#   Gruvalt-arm64.exe seul, sans GodotSteam (pas de bibliothèque ARM), donc sans multijoueur.
+# - Jamais steam_appid.txt dans une version publiée sur Steam.
+# - steam-test (déclarée, pas encore écrite) : builds de test multijoueur à la racine (Gruvalt.app, Gruvalt.exe avec ses
+#   DLL de Steam et steam_appid.txt, ignorés par git).
+# - include_filter (export_presets.cfg) : data/*.json ; un autre fichier lu par FileAccess doit y être ajouté.
+# - logo/ : gruvalt_full_white.png = écran de démarrage (application/boot_splash, fond noir, repris par LoadingScreen),
+#   gruvalt_full.png passé en blanc ; gruvalt_icon.png = icône de la fenêtre et des exécutables (application/config/icon),
+#   le G de gruvalt_g.png sur un carré blanc arrondi.
+
 # préréglage | dossier dans build/ | fichier exporté
 PLATFORMS := \
 	"Windows|windows|Gruvalt-x64.exe" \

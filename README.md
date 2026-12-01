@@ -60,9 +60,4 @@ Ouvrir le projet dans Godot, puis F5
 
 ## Organisation du code
 
-- `scripts/autoload/` : `economy.gd` (équilibrage), `game_state.gd` (partie, sauvegarde), `settings.gd` (paramètres, langue)
-- `scripts/core/` : données pures (`block_field.gd`, `slot_odds.gd` : tirage et gains de la machine à sous, `rivals.gd` : joueurs voisins)
-- `scripts/world/` : `mine_floor.gd` (racine, étages), `room_builder.gd` (géométrie, mobilier), `look.gd` (niveau de détails), `art_style.gd` + `art_shaders.gd` (direction artistique, niveaux de graphismes), `cel_shading.gd` (contours et ombrage toon de la DA), `blocks.gd` + `block_fall.gd` + `block_damage.gd` (blocs, chutes, casse progressive), `extractor.gd` (largage au plafond), `delivery.gd` (compartiment d'acheminement), `shaft.gd` (hauteur des étages), `boss_event.gd` (alerte du boss), `floor_lights.gd` (balisage au sol), `neighbors.gd` + `window_glass.gd` (salles voisines, vitres dépolies), `fuse_box.gd` (tableau électrique), `cabin_purge.gd` (aspiration de la cabine), `save_shot.gd` (vignette de sauvegarde), `slot_machine.gd` + `slot_cabinet.gd` + `slot_lever.gd` (machine à sous), `elevator.gd`, `collector.gd`, `storage_collector.gd`, `terminal.gd` + `terminal_tabs.gd` + `terminal_power.gd`, `board.gd` + `board_frame.gd` + `board_status.gd` + `board_alert.gd` + `board_saves.gd` + `board_settings.gd` (grand écran incurvé, LED, accueil, alerte, sauvegardes, paramètres), `fragment.gd` (pépites)
-- `scripts/player/` : `player.gd`, `gloves.gd` (pépites à la main), `pickaxe.gd`, `bucket.gd` (seau en main), `vacuum_gun.gd` (aspirateur en main) · `scripts/ui/` : `hud.gd`, `console.gd`, `screen_ui.gd` (écrans 3D cliquables), `icon.gd` (icônes dessinées), `slot_symbol.gd` (symboles des rouleaux)
-- `fonts/` : Jersey 15 (textes), Science Gothic (titres) et Rubik Pixels (nom du jeu, argent du grand écran), avec leur licence OFL
-- `data/balance.json` (équilibrage), `data/lang/en.json` + `fr.json` (une langue par fichier ; clés en MAJUSCULES_SNAKE_CASE, libellés en valeur)
+Voir `AGENTS.md` (dossiers, règles de code) et le `CLAUDE.md` de chaque dossier (règles de son domaine).

@@ -1,0 +1,6 @@
+# Sons et musique
+
+- Sons joués par `w.sfx.at(id, pos)` (3D), `w.sfx.ui(id)` ou en boucle `w.sfx.loop(id, pos)` / `stop_loop`, jamais un lecteur créé à la main ; rien ne sonne en headless (pilote factice : fuites). `Sfx` : lecteurs réutilisés, 3D ou d'interface, débit plafonné ; chocs des pépites.
+- `Music` : musique de salle au hasard, morceaux de boss, fondus ; étouffée dans la cabine ; coupée par une épreuve qui n'en veut pas (`silent`) ; morceau final `epic`, joué une fois avant tout le reste ; une épreuve sans morceau reprend celui d'une autre (`ALIASES`). Gain de chaque morceau : `data/music_levels.json` (`tools/music_levels.py`, à relancer après tout ajout de musique).
+- `sounds/` : `music/` (salle, au hasard), `boss/` (décompte du boss), `event/<événement>` (musique d'un événement, en boucle ; `event/spare/` : morceaux en réserve, vide pour l'instant), `pickaxe/hit_1..5.wav` (coups dans l'ordre, à chaque bloc), bruitages à la racine (`Sfx.FILES`) ; générés par `tools/synth` : `piano/<midi>.wav` (notes d'Écho, `note_<midi>`), `synth/` (bruitages des épreuves, `synth_<nom>`), `event/echo/` (versions électro).
+- Formats : bruitages placés dans la salle en WAV mono 16 bits, sans métadonnées (sinon erreurs d'import) ; musiques en MP3, boucles courtes en WAV (MP3 : coupure au bouclage ; pas d'encodeur Vorbis).

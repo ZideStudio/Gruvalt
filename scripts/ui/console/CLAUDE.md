@@ -1,0 +1,9 @@
+# Console de debug
+
+- Debug uniquement dans `AdminConsole` (touche ² ou F1) et le raccourci F9. La console reste dans les versions
+  exportées (mode dev), fermée (², F1 et F9 sans effet) tant que le code n'a pas été tapé au clavier de l'ascenseur
+  puis OK (`Elevator.press` → `AdminConsole.unlock`, empreinte SHA-256 `CODE` ; le code tapé est retenu, chiffré, dans `user://dev.sav` : la console reste ouverte d'une session à l'autre, jusqu'à `logout`) ; ses commandes sont affichées en haut, une commande validée la referme (et le menu), flèche du
+  haut : la dernière commande. `floor <étage> [phase]` (phases 1, 2, 3) y place le joueur, dans la cabine portes
+  ouvertes, sauf le 0 : montée depuis le -1 (`floor 0 1` : la montée au 0 de la phase 1) ; `floor auto <étage> [phase]` : pareil, avec la partie du joueur
+  moyen de `balance_sim.py` à cet étage (`DevStates` : argent, améliorations, pioche, stockage ; boss d'en dessous battus ; missions remises à zéro, contrats de l'étage tirés à l'arrivée) ; `skipboss`, `skipevent` : combat ou épreuve en cours gagnés ; `logout` : mode dev quitté (code oublié) ; `tips` : astuces à revoir ; `missions [new]` : missions finies, ou nouveaux contrats ; `news` : notifications remises ; `net` : état du groupe (reste affiché),
+  `net host|open|close|invite [nom]|join|leave|ping|say <texte>`.
