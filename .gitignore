@@ -14,3 +14,7 @@
 
 # Caches de Python (tools/synth)
 __pycache__/
+
+# Musique de trailer (tools/synth/trailer) : fichiers rendus
+/trailer/*
+!/trailer/.gdignore

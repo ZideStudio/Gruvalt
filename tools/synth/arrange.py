@@ -60,6 +60,9 @@ class Part:
 
 
 class Song:
+	LEVELS = LEVELS  # pistes et leur volume, et le creux de chacune sous la grosse caisse : une version qui
+	PUMP = PUMP  # ajoute des pistes (le trailer) redéfinit les deux
+
 	def __init__(self, data: dict):
 		e = data["electro"]
 		bpm = e["bpm"]
@@ -90,7 +93,7 @@ class Song:
 			bar += p.bars
 		self.bars = bar  # le dernier accord
 		self.length = samples(self.time(self.bars * self.meter) + TAIL)
-		self.stems = {k: ([0.0] * self.length, [0.0] * self.length) for k in LEVELS}
+		self.stems = {k: ([0.0] * self.length, [0.0] * self.length) for k in self.LEVELS}
 		self.kicks = []
 
 	def time(self, beat: float) -> float:
@@ -214,12 +217,12 @@ class Song:
 			at = int(t * RATE)
 			end = min(self.length, at + span)
 			curve[at:end] = [min(c, f) for c, f in zip(curve[at:end], fall)]
-		for stem, depth in PUMP.items():
+		for stem, depth in self.PUMP.items():
 			for ch in self.stems[stem]:
 				ch[:] = [v * (1.0 - depth + depth * c) for v, c in zip(ch, curve)]
 
 	def level(self) -> None:
-		for stem, target in LEVELS.items():
+		for stem, target in self.LEVELS.items():
 			chans = self.stems[stem]
 			g = 10.0 ** (target / 20.0) / rms(chans)
 			for ch in chans:
