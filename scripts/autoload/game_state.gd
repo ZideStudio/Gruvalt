@@ -45,6 +45,7 @@ var intro := false  # nouvelle partie : du départ dans la cabine close jusqu'à
 var stone_blocks := 0  # premiers blocs d'une nouvelle partie, toujours de pierre (Blocks), qu'il reste à tirer
 var tutorial := 0  # étape du tutoriel en cours (Tutorial.STEPS) ; au-delà de la dernière, il est fini
 var current := 1  # emplacement de sauvegarde en cours
+var _frozen := false  # aucun emplacement lisible par cette version (tous plus récents) : la partie n'est jamais écrite
 var pull_storage := false  # puissance d'aspiration du collecteur donnée au collecteur de stockage (switch du terminal)
 var roombots_off := false  # Roombots arrêtés au terminal : rangés, éteints
 var tools: Array = TOOLS.duplicate()  # ordre des outils dans les emplacements (touches tool_1 à tool_3), réglé dans l'inventaire
@@ -148,19 +149,29 @@ func _load_index() -> void:
 
 ## Résumé d'un emplacement pour le menu (nom, argent, étages) ; {} s'il est vide.
 func save_info(i: int) -> Dictionary:
-	if i == current:
+	if i == current and not _frozen:
 		return {"name": save_name, "money": money, "max_floor": max_floor, "floor": floor_num, "phase": phase}
 	var d = _read_save(save_path(i))
-	return d if d is Dictionary else {}
+	if not d is Dictionary:
+		return {}
+	if SaveMigrations.too_new(d):  # d'une version plus récente du jeu : affichée, jamais jouée ici
+		d.too_new = true
+	return d
 
 
 ## Joue l'emplacement i (l'actuel est d'abord sauvegardé ; un emplacement vide commence une partie). À l'appelant
 ## de reconstruire le monde (MineFloor.restart).
 func switch_save(i: int) -> void:
+	if save_info(i).get("too_new", false):
+		return
 	save_game()
 	current = i
-	FileAccess.open(INDEX_PATH, FileAccess.WRITE).store_string(JSON.stringify({"current": current}))
+	_store_index()
 	load_game()
+
+
+func _store_index() -> void:
+	FileAccess.open(INDEX_PATH, FileAccess.WRITE).store_string(JSON.stringify({"current": current}))
 
 
 ## Efface l'emplacement i ; si c'est la partie en cours, elle recommence de zéro.
@@ -169,16 +180,18 @@ func delete_save(i: int) -> void:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
 	if i == current:
+		_frozen = false
 		reset()
 
 
 func rename_save(i: int, title: String) -> void:
-	if i == current:
+	if i == current and not _frozen:
 		save_name = title
 		save_game()
 		return
 	var d := save_info(i)
 	if not d.is_empty():
+		d.erase("too_new")
 		d.name = title
 		_write_save(save_path(i), d)
 
@@ -358,15 +371,21 @@ func _remove(d: Dictionary, m: String) -> float:
 
 
 func save_game() -> void:
-	_write_save(save_path(current), {"name": save_name, "phase": phase, "comeback": comeback, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "stone": stone_blocks, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot, "tools": tools, "pull_storage": pull_storage, "roombots_off": roombots_off, "journal": journal.to_dict()})
+	if _frozen:
+		return
+	_write_save(save_path(current), {SaveMigrations.KEY: SaveMigrations.CURRENT, "name": save_name, "phase": phase, "comeback": comeback, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "stone": stone_blocks, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot, "tools": tools, "pull_storage": pull_storage, "roombots_off": roombots_off, "journal": journal.to_dict()})
 
 
 ## Charge l'emplacement en cours ; vide ou illisible, une nouvelle partie y commence.
 func load_game() -> void:
 	var d = _read_save(save_path(current))
+	if d is Dictionary and SaveMigrations.too_new(d):
+		_refuse()
+		return
 	if not d is Dictionary:
 		reset()
 		return
+	d = SaveMigrations.migrate(d)
 	# Sans nom (ancienne sauvegarde) : la date du fichier.
 	var stamp := Time.get_datetime_string_from_unix_time(FileAccess.get_modified_time(save_path(current)), true)
 	save_name = d.get("name", stamp.left(16))
@@ -413,3 +432,16 @@ func load_game() -> void:
 		journal.clear()
 		journal.adopt()
 	items_changed.emit()
+
+
+## Emplacement en cours écrit par une version plus récente du jeu : laissé intact, la partie passe au premier
+## emplacement jouable (vide ou lisible) ; s'il n'y en a aucun, une nouvelle partie qui ne s'écrit nulle part.
+func _refuse() -> void:
+	for i in range(1, SAVES + 1):
+		if i != current and not save_info(i).get("too_new", false):
+			current = i
+			_store_index()
+			load_game()
+			return
+	_frozen = true
+	reset()

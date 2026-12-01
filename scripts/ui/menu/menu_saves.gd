@@ -114,8 +114,10 @@ static func _card(m: PauseMenu, row: HBoxContainer, i: int) -> void:
 	var phase := int(info.get("phase", 1))
 	var where: String = (m.tr("SAVE_PHASE") % phase if phase > 1 else "") + m.tr("FLOOR_N") % top
 	UiKit.label(box, where + ("  (%d)" % at if at != top else ""), TEXT - 1, UiKit.DIM)
+	if info.get("too_new", false):  # sauvegarde d'une version plus récente du jeu : gardée, pas jouable ici
+		UiKit.label(box, m.tr("SAVE_TOO_NEW"), TEXT - 1, Color(1, 0.4, 0.3)).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_push(box)
-	PauseMenu.item(box, m.tr("CURRENT_GAME") if on else m.tr("PLAY"), _play.bind(m, i), TEXT + 1).disabled = on
+	PauseMenu.item(box, m.tr("CURRENT_GAME") if on else m.tr("PLAY"), _play.bind(m, i), TEXT + 1).disabled = on or info.get("too_new", false)
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", 10)
 	box.add_child(tools)

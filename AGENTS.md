@@ -64,6 +64,7 @@ affichés) = `phase` (code) · groupe (multijoueur) `Net` · salles voisines `Ne
   (facultatif : faux, l'aide sans touche) ; ou métadonnées d'un corps statique : `press`, `on_press` (Callable), `hint`,
   `out` (normale de l'effet poussoir), `on_hit` (Callable qui reçoit le point touché).
 - **Équilibrage** : jamais de chiffre de jeu en dur, tout dans `data/balance.json` (`data/CLAUDE.md`).
+- **Sauvegarde** : un champ qui change de forme ou de sens → `SaveMigrations.CURRENT` + 1 et une étape de migration.
 - **Textes** : toujours `tr("CLE")` (MAJUSCULES_SNAKE_CASE), clé dans `data/lang/en.json` et traduite dans les autres
   langues. Montants : `UiKit.money()` + `{bill}`, jamais « $ ». Polices, tailles, écrans 3D : `scripts/ui/CLAUDE.md`.
 - Contrôle qui remplit son parent : `set_anchors_and_offsets_preset()`, jamais `set_anchors_preset()`.

@@ -415,6 +415,7 @@
 	"DESC_SLOT_SPEED": "THE REELS SPIN FASTER",
 	"DESC_SLOT_BET": "BET MORE TO WIN MORE",
 	"DESC_SLOT_HEAT": "MORE SPINS BEFORE IT OVERHEATS",
+	"SAVE_TOO_NEW": "Made by a newer version of the game",
 	"SAVE_PHASE": "Ascension %d · ",
 	"EXTRACTOR": "EXTRACTOR",
 	"EXTRACTOR_REFILL": "Cell refill",
