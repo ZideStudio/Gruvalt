@@ -229,6 +229,9 @@ func build_level(f: int, keep := false) -> void:
 	outdoors = null
 	roombots = null
 	items = null
+	# Skins aléatoires : nouvelle salle (construite ci-dessous au nouveau skin, ses Roombots et outils posés aussi).
+	if player.deploy.restyle(Cosmetics.reroll.bind(Cosmetics.lists().filter(func(l): return l != "elevator"))):
+		get_tree().call_group("skin_icons", "queue_redraw")
 	if Economy.is_surface(f):  # le 0 : pas un étage de mine, on n'y arrive qu'en montant (keep)
 		level = Node3D.new()
 		level.position = Vector3(0, Shaft.floor_y(f), 0)

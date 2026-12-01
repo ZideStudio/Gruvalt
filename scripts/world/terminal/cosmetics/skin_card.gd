@@ -4,7 +4,8 @@ extends RefCounted
 ## à nous. Saisonnier jamais gagné : aperçu en silhouette noire, nom brouillé. Gagné à un boss (unlock) pas encore
 ## battu : aperçu sombre, nom gris, « accréditation insuffisante » (ou, dans la bonne phase, l'étage du boss). DLC pas
 ## encore à nous : cadre et nom dorés, cadenas ; possédé, carte comme les autres. Animation de déploiement : aperçu
-## jamais assombri ni masqué (cadenas en coin), joué au survol (DeployArt), même pas encore à nous.
+## jamais assombri ni masqué (cadenas en coin), joué au survol (DeployArt), même pas encore à nous. Étoile des favoris en
+## haut à gauche, au survol d'un skin à nous, et toujours là une fois cochée. Carte « Aléatoire » (Cosmetics.RANDOM) : un dé.
 
 const GOLD := Color(1, 0.78, 0.25)
 const SIZE := Vector2(0, 74)
@@ -13,7 +14,7 @@ const SIZE := Vector2(0, 74)
 static func make(t: Terminal, parent: Control, slot: String, s: Dictionary, dot: bool) -> Button:
 	var id: String = s.id
 	var mine := Cosmetics.usable(slot, id)
-	var worn := Cosmetics.worn(slot) == id
+	var worn := Cosmetics.chosen(slot) == id
 	var dlc: bool = s.get("dlc", false) and not mine  # doré tant qu'il est à vendre
 	var hidden := s.has("season") and not mine
 	var earn: Array = s.get("unlock", [])  # [phase, étage du boss qui le donne]
@@ -44,11 +45,12 @@ static func make(t: Terminal, parent: Control, slot: String, s: Dictionary, dot:
 	b.add_child(col)
 	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var anim := slot.ends_with("_deploy")
-	var art: Control = DeployArt.new(slot, id) if anim else SkinArt.new(slot, id)
+	var dice := id == Cosmetics.RANDOM
+	var art: Control = Icon.new("random") if dice else (DeployArt.new(slot, id) if anim else SkinArt.new(slot, id))
 	art.custom_minimum_size = Vector2(56, 40)
 	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(art)
-	if anim:
+	if anim and not dice:
 		b.mouse_entered.connect(art.hover.bind(true))
 		b.mouse_exited.connect(art.hover.bind(false))
 	elif hidden:
@@ -88,6 +90,8 @@ static func make(t: Terminal, parent: Control, slot: String, s: Dictionary, dot:
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tag.add_theme_font_size_override("font_size", UiKit.size(7 if locked else 8))
 	col.add_child(tag)
+	if mine and not dice:
+		_star(t, b, slot, id)
 	var own := "SKIN_%s_%s_DESC" % [slot.to_upper(), id.to_upper()]  # description propre à l'onglet, s'il en a une
 	var desc := t.tr("COS_SEASON_LOCKED") if hidden else (t.tr(own) if t.tr(own) != own else t.tr("SKIN_%s_DESC" % id.to_upper()))
 	if dlc:
@@ -98,3 +102,35 @@ static func make(t: Terminal, parent: Control, slot: String, s: Dictionary, dot:
 		desc += " · " + t.tr("COS_EQUIP_DESC")
 	t.describe(b, desc)
 	return b
+
+
+## Étoile des favoris : visible au survol de la carte (ou d'elle-même), ou cochée. Rien à refaire : la page reste telle quelle.
+static func _star(t: Terminal, card: Button, slot: String, id: String) -> void:
+	var b := Button.new()
+	b.flat = true
+	b.custom_minimum_size = Vector2(16, 16)
+	b.focus_mode = Control.FOCUS_NONE
+	card.add_child(b)
+	b.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	b.position = Vector2(3, 3)
+	var icon := Icon.new("star", Color(0.85, 0.9, 1))
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(icon)
+	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Effacée par sa transparence, jamais cachée : la carte perd le survol en passant sur l'étoile (qui le prend), et
+	# une étoile cachée le rendrait à la carte aussitôt, d'où un clignotement et un clic impossible.
+	var show := func(over: bool) -> void:
+		var on := Cosmetics.is_fav(slot, id)
+		icon.kind = "star_full" if on else "star"
+		icon.queue_redraw()
+		b.modulate.a = 1.0 if on or over else 0.0
+		b.set_meta("desc", t.tr("COS_UNFAV" if on else "COS_FAV"))
+	for c in [card, b]:
+		c.mouse_entered.connect(show.bind(true))
+		c.mouse_exited.connect(show.bind(false))
+	b.pressed.connect(func() -> void:
+		Cosmetics.toggle_fav(slot, id)
+		t.world.sfx.ui("click", -10.0)
+		show.call(true))
+	t.describe(b, "")
+	show.call(false)

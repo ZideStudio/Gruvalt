@@ -1,6 +1,7 @@
 class_name IconCosmetics
 extends RefCounted
-## Icônes des cosmétiques (Icon) : palette de peintre (case de l'accueil du terminal), salle et ascenseur (onglets).
+## Icônes des cosmétiques (Icon) : palette de peintre (case de l'accueil du terminal), salle et ascenseur (onglets),
+## dés (skin aléatoire).
 ## Tracés lissés (anticrénelage) : palette en disques et traits ; salle et ascenseur : coins arrondis, traits cernés.
 
 const WOOD := Color(0.8, 0.62, 0.42)
@@ -18,6 +19,8 @@ static func draw(ic: Icon, kind: String) -> void:
 			_room(ic)
 		"elevator":
 			_elevator(ic)
+		"random":
+			_dice(ic)
 
 
 ## Palette, simple et lisse (disques et traits anticrénelés, aplats sans reflet ni ombre) : deux disques fondus en un
@@ -69,6 +72,15 @@ static func _elevator(ic: Icon) -> void:
 	var arrow := PackedVector2Array([_at(ic, Vector2(0, -12.5)), _at(ic, Vector2(3.5, -9.5)), _at(ic, Vector2(-3.5, -9.5))])
 	ic.draw_colored_polygon(arrow, ORANGE)
 	_outline(ic, arrow, ORANGE.darkened(0.5))
+
+
+## Deux dés, l'un derrière l'autre : faces arrondies, points sombres (trois, puis cinq devant).
+static func _dice(ic: Icon) -> void:
+	for d in [[Vector2(0, -15), 16.0, [Vector2(3.8, -11.2), Vector2(8, -7), Vector2(12.2, -2.8)]],
+			[Vector2(-15, -5), 18.0, [Vector2(-11, -1), Vector2(-1, -1), Vector2(-6, 4), Vector2(-11, 9), Vector2(-1, 9)]]]:
+		_box(ic, Rect2(d[0], Vector2(d[1], d[1])), 3.5, Color(0.95, 0.95, 0.93))
+		for p in d[2]:
+			_disc(ic, p, 1.8, INK)
 
 
 ## Point du dessin (boîte de 34 px, centrée) dans le repère de l'icône.

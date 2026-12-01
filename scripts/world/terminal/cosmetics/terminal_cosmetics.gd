@@ -4,6 +4,8 @@ extends RefCounted
 ## GameState.tools, puis le Roombot ; icône à gauche, nom à droite, en petit pour tenir sur une ligne ; un outil qui
 ## n'apparaît pas encore aux améliorations, TerminalUpgrades.shown, reste brouillé), puis les skins de l'onglet en cartes (SkinCard) : par sections pour la salle et l'ascenseur (standard,
 ## saisonnier) ; pour un outil, ses skins puis ses animations de déploiement (Cosmetics.deploy), ou ses skins seuls.
+## Chaque liste finit par sa carte « Aléatoire » (dans la section standard pour la salle et l'ascenseur) : l'ordre des
+## skins ne bouge pas, favoris compris.
 
 const NAMES := {"room": "COS_ROOM", "elevator": "COS_ELEVATOR", "pickaxe": "PICKAXE", "bucket": "BUCKET", "vacuum": "VACUUM",
 	"roombot": "ROOMBOT"}
@@ -11,6 +13,7 @@ const ALWAYS := ["room", "elevator"]  # onglets toujours ouverts
 const TAB_TEXT := 8  # taille du nom des onglets
 const SECTIONS := ["standard", "seasonal"]
 const COLUMNS := 5
+const DICE := {"id": Cosmetics.RANDOM}  # carte « Aléatoire »
 
 
 
@@ -36,15 +39,17 @@ static func build(t: Terminal) -> void:
 	var anims := Cosmetics.deploy(slot)
 	if not anims.is_empty():
 		TerminalKit.title(t, t.tr("COS_SKINS").to_upper(), col, 10)
-		_grid(t, col, slot, Cosmetics.skins(slot))
+		_grid(t, col, slot, Cosmetics.skins(slot) + [DICE])
 		TerminalKit.title(t, t.tr("COS_DEPLOY").to_upper(), col, 10)
-		_grid(t, col, anims, Cosmetics.skins(anims))
+		_grid(t, col, anims, Cosmetics.skins(anims) + [DICE])
 		return
 	if not Cosmetics.seasonal(slot):
-		_grid(t, col, slot, Cosmetics.skins(slot))
+		_grid(t, col, slot, Cosmetics.skins(slot) + [DICE])
 		return
 	for sec in SECTIONS:
 		var list := Cosmetics.skins(slot).filter(func(s): return s.has("season") == (sec == "seasonal"))
+		if sec == "standard":
+			list.append(DICE)
 		TerminalKit.title(t, t.tr("COS_" + sec.to_upper()).to_upper(), col, 10)
 		_grid(t, col, slot, list)
 

@@ -60,6 +60,7 @@ var _keys := ""  # touches tapées depuis le dernier OK, sans la limite de l'aff
 var _message := ""
 var _message_time := 0.0
 var _close_timer := 0.0
+var _reroll := false  # skin aléatoire (Cosmetics) : nouveau tirage à la prochaine fermeture sans le joueur
 var _orange := 0.0  # clignotement orange restant (s), lors d'une panne de porte
 var _red := 0.0  # clignotement rouge restant (s) : alarme du 0, chute
 var _from_y := 0.0
@@ -128,8 +129,13 @@ func _open_intro() -> void:
 		_set_doors(1.0)
 
 
-## Porte refermée, joueur dehors : l'objectif de l'étage se dévoile.
+## Porte refermée, joueur dehors : l'objectif de l'étage se dévoile ; après un trajet, le skin aléatoire se retire sans
+## être vu changer.
 func _closed_behind() -> void:
+	if _reroll and not is_open and not _player_near():
+		_reroll = false
+		if Cosmetics.reroll(["elevator"]):
+			CabinSkin.refresh(self)
 	if not is_open and not GameState.objective_seen and not _player_near():
 		GameState.objective_seen = true
 		GameState.save_game()
@@ -306,6 +312,7 @@ func _arrive(sure := false) -> void:
 		shell.free()
 	_shells.clear()
 	world.finish_ride()
+	_reroll = true
 	_message_time = 0.0
 	riding = false
 	if world.outdoors:  # le 0 : la porte force, puis la chute

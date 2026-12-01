@@ -8,7 +8,7 @@ extends Node3D
 ## (Double salto). Effets, dans fx (frère de la main, qui suit sa pose sans se cacher avec l'outil) : cubes de la
 ## Téléportation et de la Pixelisation (ToolBits), copies de l'Écho (ToolGhosts), préparés d'avance (_prepare : au
 ## lancement et au changement de skin, pas au milieu d'une sortie) ; aura (ToolAura) : néon de la Surtension, feu du
-## skin Forgé.
+## skin Forgé. Skin ou animation tirés au hasard (restyle) : l'outil en main rentre comme avant, ressort au nouveau.
 
 var p: Player
 var shown := Player.Tool.NONE  # outil dans la main, peut-être en train de sortir ou de rentrer
@@ -19,6 +19,8 @@ var aura := ToolAura.new()
 var fx := Node3D.new()
 var bits := ToolBits.new()
 var ghosts := ToolGhosts.new()
+var _restyle := false  # tirage au hasard en cours : l'outil en main rentre à l'ancien skin (_old_key), puis tout se rhabille
+var _old_key := ""
 var _tools := {}  # Player.Tool -> [nœud, main dans la vue, milieu dans la vue]
 
 
@@ -59,11 +61,28 @@ func reskin() -> void:
 	apply()
 
 
+## change() (Cosmetics.reroll) change peut-être les skins : sans outil en main, tout se rhabille aussitôt ; sinon, si
+## le sien change, il rentre d'abord à l'ancien skin et à l'ancienne animation. Vrai si un skin a changé.
+func restyle(change: Callable) -> bool:
+	var key := "" if shown == Player.Tool.NONE else _key(shown)
+	if not change.call():
+		return false
+	if not on or k <= 0.0 or key.is_empty() or (key == _key(shown) and anim == _anim_of(shown)):
+		p.reskin()
+	else:
+		_old_key = key
+		_restyle = true
+	return true
+
+
 func _process(delta: float) -> void:
 	var swap: Array = Economy.data.tool_swap
-	if shown != p.tool:
+	if shown != p.tool or _restyle:
 		k = maxf(k - delta / float(swap[0]), 0.0)
 		if k <= 0.0:
+			if _restyle:
+				_restyle = false
+				p.reskin()
 			shown = p.tool
 			anim = _anim_of(shown)
 	elif k < 1.0:
@@ -87,12 +106,12 @@ func apply() -> void:
 		bits.clear()
 		ghosts.clear()
 		return
-	var q := DeployAnims.pose(anim, k, shown != p.tool)
+	var q := DeployAnims.pose(anim, k, shown != p.tool or _restyle)
 	var c: Vector3 = _tools[shown][2 if q.get("center", false) else 1]
 	var tool: Node3D = _tools[shown][0]
 	transform = DeployAnims.hand(q, c)
 	visible = q.shown
-	var key := _key(shown)
+	var key := _old_key if _restyle else _key(shown)
 	var glow := "neon" if anim == "surge" else ("fire" if key.get_slice(":", 1) == "forge" else "")
 	aura.follow(tool if on and not glow.is_empty() else null, c, k, glow if not glow.is_empty() else "neon")
 	fx.transform = transform

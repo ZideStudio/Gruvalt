@@ -3,7 +3,7 @@ extends Control
 ## Icône dessinée en code, sans image : "glove", "bag", "pickaxe", "bucket", "vacuum", "collector", "extractor", "slot", "bill", "gear",
 ## "power" (quitter), "crate" (stockage), "left" / "right" / "up" / "down" (flèches, de la couleur color), "cube" (de la
 ## couleur color), "lock", "exit" (sortie, rouge) ; terminal : "upgrade", "records", "missions", "guide", "prestige" (couronne),
-## "cosmetics" (palette), "room" / "elevator" (onglets des cosmétiques), "star" / "star_full" (suivi),
+## "cosmetics" (palette), "room" / "elevator" (onglets des cosmétiques), "random" (dés), "star" / "star_full" (suivi),
 ## "jump" / "crouch" (bonshommes de l'épreuve des mouvements, de la couleur color, cernés de sombre) ;
 ## pictos des achats du terminal : "target", "speed", "suction", "range", "throw", "flame". Dessinée pour une boîte de
 ## 34 px, mise à l'échelle de la taille du contrôle.
@@ -110,7 +110,7 @@ func _draw() -> void:
 			_rect(-3, -16, 6, 9, brick)
 			_rect(-13, -8, 26, 22, brick)
 			_rect(-8, 0, 16, 9, Color(0.02, 0.02, 0.025))
-		"cosmetics", "room", "elevator":  # cosmétiques : tracé propre, à part
+		"cosmetics", "room", "elevator", "random":  # cosmétiques : tracé propre, à part
 			IconCosmetics.draw(self, kind)
 		"roombot":  # robot rond : coque, verre et ses pépites, couvercle orange, antenne au voyant vert
 			var p := SkinPalettes.tool("roombot", skin)

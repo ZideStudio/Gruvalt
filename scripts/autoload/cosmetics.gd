@@ -5,17 +5,22 @@ extends Node
 ## se retire seul à sa sortie (retour au skin d'avant, restore), puis reste à rééquiper à volonté. Skins DLC (cadre
 ## doré) : à qui possède le DLC (console : dlc). Animations de déploiement des outils (ToolDeploy) : listes à part,
 ## « <outil>_deploy », à la page de l'outil. Skin gagné en jouant (unlock : [phase, étage d'un boss]) : à nous pour
-## toujours dès ce boss battu (check_unlocks).
+## toujours dès ce boss battu (check_unlocks). Aléatoire (RANDOM, choisi comme un skin) : tiré parmi les favoris s'il y en
+## a plus d'un, sinon parmi tous ceux à nous, à chaque nouvelle salle (MineFloor.build_level), et pour l'ascenseur quand
+## il se referme sans le joueur après un trajet (Elevator) : le changement ne se voit pas.
 
 signal changed  # skin équipé, gagné ou perdu (DLC) : salle, outils et icônes se rhabillent
 
 const PATH := "user://cosmetics.sav"
+const RANDOM := "random"
 
 var data := {}
 var owned: Array = []  # skins saisonniers gagnés (ids)
 var equipped := {}  # onglet -> skin choisi
 var restore := {}  # onglet -> skin d'avant la saison en cours
 var season := ""  # saison vue au dernier passage (check_season)
+var favs := {}  # onglet -> skins favoris (étoile)
+var rolled := {}  # onglet -> skin tiré, porté tant que l'onglet est en aléatoire
 var dlc_forced := false  # console : DLC possédé
 
 
@@ -28,6 +33,8 @@ func _ready() -> void:
 		var r = d.get("restore", {})
 		restore = r if r is Dictionary else {"room": str(r)}  # première version : la salle seule
 		season = str(d.get("season", ""))
+		favs = d.get("favs", {})
+		rolled = d.get("rolled", {})
 
 
 func slots() -> Array:
@@ -63,10 +70,14 @@ func stock(slot: String) -> String:
 ## Skin porté : celui choisi s'il est encore à nous (DLC perdu, fichier abîmé), sinon celui d'origine.
 func worn(slot: String) -> String:
 	var id := str(equipped.get(slot, ""))
+	if id == RANDOM:
+		id = str(rolled.get(slot, ""))
 	return id if usable(slot, id) else stock(slot)
 
 
 func usable(slot: String, id: String) -> bool:
+	if id == RANDOM:
+		return true
 	var s := skin(slot, id)
 	if s.is_empty():
 		return false
@@ -79,12 +90,61 @@ func dlc_owned() -> bool:
 	return dlc_forced  # TODO Steam : Steam.isDLCInstalled(data.dlc_app)
 
 
+## Choix de l'onglet : RANDOM, ou le skin porté.
+func chosen(slot: String) -> String:
+	return RANDOM if is_random(slot) else worn(slot)
+
+
+func is_random(slot: String) -> bool:
+	return str(equipped.get(slot, "")) == RANDOM
+
+
 func equip(slot: String, id: String) -> void:
-	if not usable(slot, id) or worn(slot) == id:
+	if not usable(slot, id) or chosen(slot) == id:
 		return
+	if id == RANDOM:
+		rolled[slot] = worn(slot)  # rien ne change sous les yeux : le premier tirage attend la prochaine salle
 	equipped[slot] = id
 	_save()
 	changed.emit()
+
+
+func is_fav(slot: String, id: String) -> bool:
+	return id in favs.get(slot, [])
+
+
+func toggle_fav(slot: String, id: String) -> void:
+	var l: Array = favs.get(slot, [])
+	if id in l:
+		l.erase(id)
+	else:
+		l.append(id)
+	favs[slot] = l
+	_save()
+
+
+## Nouveau tirage des onglets en aléatoire parmi lists : un autre skin que celui porté si possible ; sans favoris, celui
+## d'origine seulement sans le DLC. Vrai si l'un change.
+func reroll(lists: Array) -> bool:
+	var got := false
+	for slot in lists:
+		if not is_random(slot):
+			continue
+		var pool := skins(slot).map(func(s): return s.id).filter(func(id): return usable(slot, id))
+		var fav := pool.filter(func(id): return is_fav(slot, id))
+		if fav.size() > 1:
+			pool = fav
+		elif dlc_owned() and pool.size() > 1:  # DLC à nous : celui d'origine ne sort plus du tirage
+			pool.erase(stock(slot))
+		if pool.size() > 1:
+			pool.erase(worn(slot))
+		var id: String = pool.pick_random()
+		if id != worn(slot):
+			rolled[slot] = id
+			got = true
+	if got:
+		_save()
+	return got
 
 
 ## Skins à nous (hors ceux d'origine) : clés « onglet:skin » des notifications du terminal.
@@ -108,9 +168,9 @@ func check_season() -> int:
 	season = now
 	var started := false
 	for slot in slots():
-		if not old.is_empty() and worn(slot) == _skin_of(slot, old):
+		if not old.is_empty() and not is_random(slot) and worn(slot) == _skin_of(slot, old):
 			var back := str(restore.get(slot, ""))
-			equipped[slot] = back if usable(slot, back) else stock(slot)
+			equipped[slot] = back if usable(slot, back) else stock(slot)  # RANDOM compris
 		var id := _skin_of(slot, now)
 		if id.is_empty():
 			continue
@@ -118,7 +178,7 @@ func check_season() -> int:
 		if not id in owned:
 			owned.append(id)
 		if not skin(slot, worn(slot)).has("season"):
-			restore[slot] = worn(slot)
+			restore[slot] = chosen(slot)
 		equipped[slot] = id
 	_save()
 	return 2 if started else 1
@@ -163,9 +223,12 @@ func reset() -> void:
 	owned = []
 	equipped = {}
 	restore = {}
+	favs = {}
+	rolled = {}
 	season = ""
 	_save()
 
 
 func _save() -> void:
-	GameState._write_save(PATH, {"owned": owned, "equipped": equipped, "restore": restore, "season": season})
+	GameState._write_save(PATH, {"owned": owned, "equipped": equipped, "restore": restore, "season": season,
+		"favs": favs, "rolled": rolled})
