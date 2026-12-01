@@ -2,8 +2,12 @@
 
 - **Actions** : principale (`hit`, clic gauche) pour frapper, expulser, vider le seau, cliquer un écran, enfoncer un bouton (ascenseur
   compris), ramasser la pépite visée (sauf aspirateur en main) ou lancer celles qu'on tient ; secondaire (`alt`, clic droit) pour aspirer ou ramasser au seau ; E pour utiliser et ramasser. Toutes réglables (souris ou clavier).
-  Molette : outil suivant ou précédent (paramètre `scroll_tools`, activé par défaut). Les touches `tool_1` à `tool_3`
-  visent un emplacement, pas un outil : ordre dans `GameState.tools` (sauvegardé), outils débloqués toujours en tête.
+  Molette : outil suivant ou précédent (paramètre `scroll_tools`, activé par défaut). Un emplacement par outil sur soi
+  (`GameState.carried`), ordre dans `GameState.tools` (sauvegardé) ; barre et inventaire en ont autant ; les touches
+  `tool_1` à `tool_3` visent un emplacement ; un outil ramassé prend le premier libre.
+- **Lancer** (`throw`, A sur AZERTY, touche physique Q ; `ToolThrow`) : maintenue, la force monte (`items.throw_charge`, `throw_speed`), arc autour du
+  réticule (`ThrowCharge`) ; relâchée, l'outil devient un objet du monde (`ToolItem`, `scripts/world/items/`) et le
+  dernier outil choisi encore sur soi revient en main (`Player.recent`).
 - **Inventaire** : réserve fixe de l'aspirateur plus le sac à dos (onglet « sac à dos » du terminal) ; rempli et vidé
   seulement par l'aspirateur (clic gauche pour expulser ses pépites, de la buse vers le réticule ; clic droit pour
   aspirer, autant de pépites qu'il reste de place). Jauge de LED sur la bande orange de son flanc. Aspirateur faible au départ ; portée
@@ -14,7 +18,7 @@
   capacité `bucket_size`) : pépites visibles dedans, en tas bas étalé, et trois petites LED sur la poignée de l'anse (jauge comme l'aspirateur, `VacuumGun.light`). Action secondaire ou E maintenus : ramasse la pépite
   visée et ses voisines (portée des gants, un coup toutes les `bucket_scoop` s) ; action principale, ou E sans pépite
   visée : il se renverse et les pépites en tombent une à une (`bucket_pour` par seconde, moins que l'aspirateur).
-- **Pioche** : toujours en main ; la débloquer au terminal (`pick`) ouvre ses améliorations (vitesse, forge). Modèle 3D
+- **Pioche** : une seule existe ; forgée, elle sort de la livraison (`Items.forge_return`) ; la débloquer au terminal (`pick`) ouvre ses améliorations (vitesse, forge). Modèle 3D
   tiré du dessin de son icône (`MenuCursor` : `HANDLE`, `HILT`, `EYE`, contour `HEAD` tranché par `Pickaxe`). Coup
   (`Pickaxe.attack`) : recul puis abattage, il porte quand le fer arrive, geste jamais plus long que le cooldown (cadence
   inchangée) ; rien à frapper ni à utiliser au réticule : coup dans le vent, qui siffle (`whoosh`).

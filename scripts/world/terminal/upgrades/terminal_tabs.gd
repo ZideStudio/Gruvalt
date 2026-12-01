@@ -100,6 +100,10 @@ static func _forge_row(t: Terminal) -> void:
 	var m: String = Economy.materials_until(GameState.max_floor).back()
 	var fx := "{ore:%s} %d" % [m, Economy.hits_needed(m, tier)]
 	var next := Economy.pickaxe(tier + 1)
+	if GameState.forge_stage > 0:  # une forge à la fois : la pioche forgée doit d'abord sortir de la livraison
+		TerminalRow.add(t, "forge", t.tr(Economy.pickaxe(tier).name).to_upper(), tier, tiers,
+			fx + " " + t.tr("UNIT_HITS"), t.tr("DESC_FORGE"), [], Callable(), Callable(), true, "FORGE_DELIVERING")
+		return
 	if next.is_empty():
 		TerminalRow.add(t, "forge", t.tr(Economy.pickaxe(tier).name).to_upper(), tier, tiers,
 			fx + " " + t.tr("UNIT_HITS"), t.tr("FORGE_BEST"))
@@ -215,13 +219,13 @@ static func _pay(money: float, frags: Dictionary) -> void:
 
 static func _forge(t: Terminal) -> void:
 	var next := Economy.pickaxe(GameState.pickaxe + 1)
-	if next.is_empty() or not affordable(next.cost_money, next.cost_fragments):
+	if next.is_empty() or GameState.forge_stage > 0 or not affordable(next.cost_money, next.cost_fragments):
 		return
 	GameState.pickaxe += 1
+	GameState.forge_stage = 1  # l'ancienne pioche part au stockage à la sortie du terminal (Items.forge_return)
 	_pay(next.cost_money, next.cost_fragments)
 	GameState.save_game()
 	t.world.sfx.ui("upgrade", -6.0)
-	t.world.player.pick.refresh()
 	GameState.journal.record("buy")
 	t.flash = "forge"
 	t._queue(2)
@@ -259,6 +263,8 @@ static func _buy(t: Terminal, id: String) -> void:
 	Missions.arrive()  # un outil acheté ouvre ses faits d'armes
 	if id in ["bucket", "vacuum"]:
 		GameState.items_changed.emit()  # le grand écran montre désormais l'inventaire
+		if lvl == 0 and is_instance_valid(t.world.dispenser):
+			t.world.dispenser.deliver(id)  # l'outil sort de la livraison
 	GameState.save_game()
 	t.world.sfx.ui("upgrade", -6.0)
 	t.flash = id

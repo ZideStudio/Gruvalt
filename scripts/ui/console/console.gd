@@ -7,7 +7,7 @@ extends CanvasLayer
 ## versions exportées n'y ont pas accès ; ² et F1 restent alors sans effet. Le code tapé est retenu (DEV_FILE) : la
 ## console reste ouverte d'une session à l'autre, jusqu'à logout.
 
-const COMMANDS := "money [n] · floor [auto] <étage> [phase : 1, 2, 3] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino|rain|freeze|anomaly|echo|lasers|flight|gas|stealth|flood] [niveau] · event group · skipevent · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>] · logout"
+const COMMANDS := "money [n] · give <minerai> [n] [s|e] · floor [auto] <étage> [phase : 1, 2, 3] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino|rain|freeze|anomaly|echo|lasers|flight|gas|stealth|flood] [niveau] · event group · skipevent · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>] · logout"
 ## SHA-256 du code de l'ascenseur : seule son empreinte est dans le jeu exporté.
 const CODE := "41c8fa7d060badc5618a28326dc00cf07e1ce22a79a94a1fed94f271d3127447"
 ## Code retenu, chiffré comme les sauvegardes : on garde le code lui-même (vérifié par CODE), pas un simple drapeau, pour
@@ -124,6 +124,8 @@ func _command(args: PackedStringArray) -> void:
 		"money":
 			GameState.money += n if has_n else 1000.0
 			_print("Argent : %d $" % int(GameState.money))
+		"give":  # give <minerai> [n] [s|e] : au stockage, ou lâchées par l'extracteur
+			_print(DevGive.run(world, args))
 		"pick":
 			GameState.pickaxe = clampi(int(n), 0, d.pickaxes.size() - 1)
 			world.player.pick.refresh()

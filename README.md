@@ -14,6 +14,8 @@ Ouvrir le projet dans Godot, puis F5
 - ZQSD (AZERTY) / WASD (QWERTY) : se déplacer · Espace : sauter · C : s'accroupir · Souris : regarder
 - Glissade : C en courant ; sauter pendant la glissade donne un grand élan, orientable en l'air
 - 1 : équiper / ranger la pioche · 2 : le seau · 3 : l'aspistolet (l'aspirateur, « Vacugun » en anglais) · molette : passer de l'un à l'autre (désactivable dans Paramètres → Général)
+- A (AZERTY) / Q (QWERTY) : lancer l'outil en main (maintenir pour lancer plus fort : un arc se remplit autour du réticule) ; son emplacement reste vide jusqu'à ce qu'on le ramasse (E ou clic dessus). Jeté dans le Collecteur ou le stockage, ou laissé à un autre étage, il retombe de l'extracteur après le prochain largage de blocs
+- Livraison (colonne droite de la borne, repère ambre quand elle s'ouvre) : le seau, l'aspistolet, chaque Roombot et chaque pioche forgée en sortent ; forger : en quittant le terminal, l'ancienne pioche file au stockage (ses pépites y sont rendues) et la nouvelle sort
 - Pioche : clic (ou clic maintenu, même cadence) pour frapper
 - Seau (dès le -12) : clic droit ou E maintenus pour ramasser la pépite visée et ses voisines (15 pépites, plus avec ses améliorations) ; clic (ou E sans pépite visée) pour le renverser : les pépites en tombent une à une, devant le Collecteur ou le stockage
 - Pistorateur : clic droit maintenu pour aspirer dans l'inventaire (réserve fixe, plus le sac à dos une fois débloqué), clic gauche maintenu pour expulser des pépites au hasard : vers le Collecteur pour les vendre, vers le collecteur de stockage (la poubelle à côté du terminal) pour les stocker. Seul moyen de vider l'inventaire

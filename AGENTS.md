@@ -29,7 +29,7 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant. Rendu touché (shader
 - `scripts/core/` : données pures, sans nœuds. `scripts/net/` : multijoueur.
 - `scripts/world/` : `mine_floor.gd` (`MineFloor`, racine du jeu, chemin dans `scenes/main.tscn`) ; un sous-dossier par
   domaine : `render/`, `room/`, `blocks/`, `elevator/`, `surface/`, `boss/`, `events/` (+ un par épreuve), `board/`,
-  `terminal/`, `kiosk/`, `roombots/`, `slots/`, `props/`, `audio/`, `neighbors/`, `tutorial/`.
+  `terminal/`, `kiosk/`, `roombots/`, `slots/`, `props/`, `audio/`, `neighbors/`, `tutorial/`, `items/`.
 - `scripts/player/` (+ `tools/` : pioche, seau, aspistolet, gants). `scripts/ui/` : `hud/`, `info/`, `menu/`, `console/`,
   `icons/`, `event_art/`.
 - `data/` (JSON : équilibrage, langues, partitions), `sounds/`, `fonts/` (les trois seules polices, licences
@@ -39,7 +39,7 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant. Rendu touché (shader
 ## Glossaire (mot du jeu → code)
 Pépite `Fragment` · bloc `Blocks` · collecteur (bouche d'aspiration qui vend) `Collector` · stockage personnel
 `StorageCollector` · borne `Kiosk` · livraison `Dispenser` · aspistolet (aspirateur) `VacuumGun` · seau `Bucket` · pioche
-`Pickaxe` · gants `Gloves` · grand écran `Board` · terminal (GRUVALT-OS) `Terminal` · ascenseur, cabine `Elevator` ·
+`Pickaxe` · gants `Gloves` · outil posé au sol `ToolItem`, `Items` · grand écran `Board` · terminal (GRUVALT-OS) `Terminal` · ascenseur, cabine `Elevator` ·
 extracteur `Extractor` · événement, épreuve `Events`, `RoomEvent` · boss `BossEvent` · le 0 `Surface` · Ascension (textes
 affichés) = `phase` (code) · groupe (multijoueur) `Net` · salles voisines `Neighbors` · Roombot `Roombots` · missions
 `Missions` · registre `TerminalRegistry` · tutoriel `Tutorial`.
@@ -73,7 +73,7 @@ affichés) = `phase` (code) · groupe (multijoueur) `Net` · salles voisines `Ne
   le monde) ; hauteur d'un étage : `Shaft.floor_y(f)`.
 - Couches physiques : 1 monde et blocs, 2 joueur, 4 pépites (`Fragment.LAYER`), 8 cibles de pioche que rien ne heurte
   (`Player.TARGETS`), 16 Roombots (`Roombot.LAYER`, hors des `platform_floor_layers` du joueur : `RoombotRide` le porte),
-  32 tapis (`Carpet.LAYER` : seules les pépites s'y posent).
+  32 tapis (`Carpet.LAYER` : seules les pépites s'y posent), 64 outils posés (`ToolItem.LAYER`).
 - **Salles voisines** : mêmes constructeurs, `w.rival` rempli ; tout ce qui tourne (process, écran, lumières) s'y fige de lui-même.
 - **Réseau** : il ne fait que montrer les autres, rien de ce qu'il apporte ne modifie la partie locale (sauf le départ
   d'une épreuve commune) ; tout ce qui arrive passe par `Net`, jamais de décodage générique ni d'appel piloté par le

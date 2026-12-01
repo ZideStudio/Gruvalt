@@ -36,6 +36,7 @@ func setup(w: MineFloor) -> void:
 	_build_mouth(w)
 	set_powered(true)
 	mouth = _area(Vector3(MOUTH.x + 0.12, MOUTH.y + 0.14, 0.32), Vector3(0, MOUTH_Y, FRONT + 0.12))
+	mouth.collision_mask |= ToolItem.LAYER  # un outil jeté dedans est avalé, jamais attiré (lourd)
 	mouth.body_entered.connect(_on_body_entered)
 	suck = _area(Vector3(MOUTH.x + 0.5, MOUTH.y + 0.6, PULL), Vector3(0, MOUTH_Y, FRONT + PULL / 2))
 	if not w.rival.is_empty():  # salle voisine : décor
@@ -193,6 +194,13 @@ func _process(delta: float) -> void:
 
 
 func _on_body_entered(body: Node3D) -> void:
+	var it := body as ToolItem
+	if it and not it.gone:  # rendu par l'extracteur (Items)
+		it.gone = true
+		world.sfx.at("whoosh", it.global_position, -8.0, 0.1)
+		world.dust(it.global_position, Color(0.45, 0.44, 0.42))
+		_swallow.call_deferred(it)
+		return
 	var f := body as Fragment
 	if f == null or not f.active:
 		return
@@ -202,7 +210,26 @@ func _on_body_entered(body: Node3D) -> void:
 	GameState.journal.record("store", f.mat)
 	world.sfx.at("whoosh", f.global_position, -14.0, 0.1)
 	world.dust(f.global_position, Economy.color(f.mat))
-	f.call_deferred("deactivate")
+	_engulf.call_deferred(f, Economy.color(f.mat))
 	_glow = 0.25
 	head.position.y = MOUTH_Y + 0.015
 	head.create_tween().tween_property(head, "position:y", MOUTH_Y, 0.12)
+
+
+## Après les contacts : la pépite file au fond de la bouche.
+func _engulf(f: Fragment, c: Color) -> void:
+	Engulf.of(world).fragment(f, c, throat(f.global_position, false))
+
+
+func _swallow(it: ToolItem) -> void:
+	if is_instance_valid(it):
+		Engulf.of(world).item(it, throat(it.global_position, true), func(): _glow = 0.6)  # le ventilateur s'emballe
+
+
+## Chemin d'avalement (Engulf) de ce qui entre en p (global) : [entrée, fond devant le ventilateur, hauteur de
+## l'ouverture]. Un outil vise le centre ; les pépites, chacune en face d'elle.
+func throat(p: Vector3, center: bool) -> Array:
+	var l := to_local(p)
+	var x := 0.0 if center else clampf(l.x, -MOUTH.x * 0.25, MOUTH.x * 0.25)
+	var y := MOUTH_Y if center else clampf(l.y, MOUTH_Y - MOUTH.y * 0.25, MOUTH_Y + MOUTH.y * 0.25)
+	return [to_global(Vector3(x, y, FRONT)), to_global(Vector3(x, y, FRONT - DEEP + 0.08)), MOUTH.y]

@@ -2,7 +2,7 @@ class_name Roombots
 extends Node
 ## Flotte des Roombots de la salle, nœud de l'étage (ni au 0, ni dans les salles voisines) : autant de
 ## robots que l'amélioration "roombot_count" (une fois "roombot" acheté), rangés entre le terminal et le mur de
-## l'ascenseur dès l'arrivée ; chaque robot acheté ensuite tombe de l'extracteur. Elle tient les pépites qu'ils peuvent
+## l'ascenseur dès l'arrivée ; chaque robot acheté ensuite sort de la livraison (Dispenser). Elle tient les pépites qu'ils peuvent
 ## viser (au sol, dans la salle, hors des croix), leur choix selon l'intelligence, leur route autour des croix, et guide
 ## vers le collecteur les pépites qu'ils vident. Un événement, ou l'arrêt au terminal (GameState.roombots_off), les renvoie
 ## à leur place ; sur un boss pas encore battu, ils restent éteints à leur place. Une pépite hors d'atteinte est
@@ -10,7 +10,6 @@ extends Node
 
 const LIFT := 0.35  # gerbe d'un vidage avant que ses pépites filent au collecteur (s)
 const HOMING := 6.0  # au-delà (s), une pépite vidée qui n'est pas arrivée redevient libre
-const DROP_GAP := 0.9  # écart entre deux robots largués (s)
 const CLUSTER := 4.0  # côté des amas de l'intelligence 0 (m)
 const SPACE := 1.4  # distance gardée entre deux robots (m)
 const MOVED := 0.5  # une pépite abandonnée qui a bougé d'autant redevient visable (m)
@@ -29,7 +28,6 @@ var claims := {}  # pépite -> robot qui la vise (intelligence 3)
 var lost := {}  # pépites abandonnées, hors d'atteinte -> où elles étaient (xz)
 var _homing: Array = []  # pépites vidées : [Fragment, temps écoulé]
 var queue: Array = []  # file au collecteur : le premier se vide (ou se vide déjà), les autres attendent derrière lui
-var _drop_wait := 0.0
 
 
 static func build(w: MineFloor, n: int, r: float) -> Roombots:
@@ -64,6 +62,12 @@ static func wanted() -> int:
 	return int(GameState.value("roombot_count")) if GameState.level("roombot") > 0 else 0
 
 
+## Robot acheté, soufflé hors de la goulotte de la livraison (Dispenser) : il rebondit puis se met en route.
+func launch(at: Vector3, vel: Vector3) -> void:
+	if bots.size() < wanted():
+		_add().launch(at, vel)
+
+
 func _add() -> Roombot:
 	var b := Roombot.new()
 	w.level.add_child(b)
@@ -77,12 +81,9 @@ func _physics_process(delta: float) -> void:
 	if asleep:
 		targets.clear()
 		return
-	if bots.size() < wanted():  # achat : le nouveau robot tombe de l'extracteur
-		_drop_wait -= delta
-		if _drop_wait <= 0.0:
-			_drop_wait = DROP_GAP
-			w.extractor.spit()
-			_add().drop()
+	var coming := w.dispenser.count("roombot") if is_instance_valid(w.dispenser) else 0
+	if bots.size() + coming < wanted() and is_instance_valid(w.dispenser):  # achat : il sortira de la livraison
+		w.dispenser.deliver("roombot")
 	_guide(delta)
 	for k in range(queue.size() - 1, -1, -1):  # sorti de la file : vidé, rangé par un événement, éjecté
 		if queue[k].state != Roombot.State.RETURN and queue[k].state != Roombot.State.DUMP:

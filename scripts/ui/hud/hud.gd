@@ -19,6 +19,8 @@ var _bar := ToolBar.new()
 var info := InfoPanel.new()
 var marker := InfoMarker.new()
 var cue := InfoMarker.new()  # même repère, pour une épreuve ou un boss : la note à regarder, la face à frapper
+var delivery := InfoMarker.new()  # même repère, ambre : la livraison ouverte (Dispenser)
+var charge := ThrowCharge.new()  # arc de charge du lancer d'outil, autour du réticule (ToolThrow)
 var screen_view := false  # devant un écran (Terminal) : seul le panneau d'information reste
 
 
@@ -55,6 +57,7 @@ func _ready() -> void:
 	_cross.offset_bottom = 1
 	_cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_cross)
+	add_child(charge)
 	add_child(Chat.new())  # chat du groupe (multijoueur), sous le fondu au noir
 	info.world = player.world
 	add_child(info)
@@ -62,10 +65,28 @@ func _ready() -> void:
 	add_child(marker)  # repères par-dessus le panneau d'information, quand ils glissent au bord droit
 	cue.player = player
 	add_child(cue)
+	delivery.player = player
+	delivery.color = Dispenser.AMBER
+	add_child(delivery)
 	fade.color = Color(0, 0, 0, 0)
 	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fade)
+
+
+## Repère ambre sur un outil livré (Dispenser), jusqu'à ce qu'on le ramasse ou au plus time s.
+func mark_item(it: ToolItem, time: float) -> void:
+	var m := InfoMarker.new()
+	m.player = player
+	m.color = Dispenser.AMBER
+	add_child(m)
+	move_child(m, fade.get_index())  # sous le fondu au noir, comme les autres repères
+	var until := Time.get_ticks_msec() + int(time * 1000.0)
+	m.point(func() -> Variant:
+		if not is_instance_valid(it) or it.gone or Time.get_ticks_msec() > until:
+			m.queue_free()
+			return null
+		return it.global_position + Vector3.UP * 0.25)
 
 
 func _process(_delta: float) -> void:

@@ -1,8 +1,7 @@
 class_name ToolInventory
 extends CanvasLayer
 ## Inventaire des outils (touche « inventory », Tab par défaut) : fond flouté et assombri, un emplacement par outil
-## débloqué sur le même arc que la barre du HUD, chacun avec sa touche. Les outils débloqués occupent les premiers ; on les
-## réordonne à la souris : l'outil saisi suit le curseur en petit, et les emplacements montent l'ordre obtenu en
+## sur soi, sur le même arc que la barre du HUD, chacun avec sa touche ; on les réordonne à la souris : l'outil saisi suit le curseur en petit, et les emplacements montent l'ordre obtenu en
 ## direct, enregistré au relâchement (GameState.order_tools). La partie continue derrière, le joueur ne bouge plus.
 
 const FADE := 0.15
@@ -97,7 +96,7 @@ func open() -> void:
 	for i in _keys.size():
 		_keys[i].text = Settings.key_label("tool_%d" % (i + 1))
 	_order = GameState.tool_slots()
-	ToolBar.arc(_slots, _order.size(), STEP, 10.0, 0.06, 0.05)  # autant d'emplacements que d'outils débloqués
+	ToolBar.arc(_slots, _order.size(), STEP, 10.0, 0.06, 0.05)  # autant d'emplacements que d'outils sur soi
 	_drag = ""
 	_refresh()
 	visible = true
@@ -150,7 +149,7 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if e.pressed:
 			var i := _at(true)
-			if i >= 0:
+			if i >= 0 and _order[i] != "":  # un emplacement vide ne se déplace pas
 				_drag = _order[i]
 				_ghost.kind = _drag
 				_ghost.queue_redraw()

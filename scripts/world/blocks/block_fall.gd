@@ -34,7 +34,7 @@ static func _now() -> float:
 ## Les blocs (déjà construits à leur place) attendent cachés dans le caisson et tombent à l'ouverture des trappes.
 func from_extractor(bodies: Array, cells: Array) -> void:
 	var w := b.w
-	w.extractor.spit()
+	w.extractor.spit(w.items.follow() if is_instance_valid(w.items) else 0.0)  # les outils perdus suivent les blocs
 	guard_until = _now() + Extractor.OPEN + Extractor.FALL + 0.1
 	_falling = bodies
 	_struck = false
@@ -116,6 +116,14 @@ func crush(center: Vector3, half: Vector3, fresh: Array) -> void:
 			f.fling(out * randf_range(FLING.x, FLING.y) + Vector3.UP * randf_range(FLING_UP.x, FLING_UP.y), fresh)
 	if is_instance_valid(w.roombots):  # un Roombot dessous est éjecté
 		w.roombots.crush(g, half)
+	if is_instance_valid(w.items):  # un outil aussi, comme les pépites
+		w.items.crush(g, half, fresh, func(at: Vector3) -> Vector3:
+			var out := at - mid
+			out.y = 0.0
+			if out.length_squared() < 0.01:
+				out = Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
+			out = out.normalized().rotated(Vector3.UP, randf_range(-SPREAD, SPREAD))
+			return out * randf_range(FLING.x, FLING.y) * 0.5 + Vector3.UP * randf_range(FLING_UP.x, FLING_UP.y))
 
 
 ## Filet de sécurité : un joueur encore sous un bloc posé (colonne de hauteur h) est sorti par le bord le plus proche.

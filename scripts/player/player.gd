@@ -25,7 +25,13 @@ signal moved(kind: String)  ## saut ("jump") ou accroupissement ("crouch") : les
 
 var world: MineFloor
 var hud: Hud
-var tool := Tool.NONE
+var tool := Tool.NONE:
+	set(v):
+		tool = v
+		if v != Tool.NONE:  # historique des outils choisis, le plus récent en tête (ToolThrow : celui d'avant)
+			recent.erase(v)
+			recent.push_front(v)
+var recent: Array[Tool] = []
 var held: Array[Fragment] = []  # pépites portées à la main (autant que la prise des gants)
 var target: Object  # ce que vise le réticule, mis à jour à chaque frame physique
 var grabbed: Object  # levier tenu (grab) jusqu'au relâchement (release) de la touche qui l'a saisi
@@ -50,6 +56,7 @@ var _fade := SHAKE_FADE  # amortissement du tremblement en cours (par seconde)
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var cam := Camera3D.new()
 var pick := Pickaxe.new()
+var thrower := ToolThrow.new()  # lancer l'outil en main (touche « throw »)
 
 
 func _ready() -> void:
@@ -67,12 +74,16 @@ func _ready() -> void:
 	vac.build(self)
 	cam.add_child(bucket)
 	bucket.build(self)
+	thrower.p = self
+	add_child(thrower)
 	PlayerShadow.new().setup(self)  # après les outils, dont elle reprend les gestes
 	equip(Tool.PICKAXE)
+	if tool == Tool.NONE:  # pioche pas sur soi (jetée avant de quitter) : aucun outil visible en main
+		show_tools(true)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-## Équipe l'outil, ou le range s'il est déjà en main. Le seau et l'aspirateur se débloquent au terminal.
+## Équipe l'outil, ou le range s'il est déjà en main ; seulement un outil qu'on a sur soi (GameState.carried).
 func equip(t: Tool) -> void:
 	if not t in unlocked_tools():
 		return
@@ -87,17 +98,19 @@ func empty_hands() -> void:
 
 
 ## Molette (si activée dans les paramètres, souris capturée) : outil suivant vers le bas, précédent vers le haut,
-## parmi ceux débloqués et en boucle ; elle ne range jamais l'outil.
+## parmi ceux qu'on a sur soi et en boucle ; elle ne range jamais l'outil.
 func _scroll(step: int) -> void:
 	if not Settings.get_value("scroll_tools") or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	var tools := unlocked_tools()
+	if tools.is_empty():
+		return
 	var i := tools.find(tool)
 	tool = tools[posmod(i + step, tools.size())] if i >= 0 else (tools[0] if step > 0 else tools[-1])
 	show_tools(true)
 
 
-## Outils débloqués, dans l'ordre des emplacements (touches tool_1 à tool_3, réglé dans l'inventaire).
+## Outils sur soi, dans l'ordre des emplacements (touches tool_1 à tool_3, réglé dans l'inventaire).
 func unlocked_tools() -> Array:
 	return GameState.tool_slots().map(func(id): return TOOL_IDS[id])
 
@@ -109,7 +122,7 @@ func equip_slot(i: int) -> void:
 		equip(tools[i])
 
 
-## Action de l'emplacement de l'outil (pour l'aide), celle du premier s'il est verrouillé.
+## Action de l'emplacement de l'outil (pour l'aide), celle du premier s'il n'est pas sur soi.
 func slot_action(t: Tool) -> String:
 	return "tool_%d" % (maxi(unlocked_tools().find(t), 0) + 1)
 
@@ -202,7 +215,7 @@ func _use(from_press := false) -> void:
 	if from_press and nub and not tool in [Tool.VACUUM, Tool.BUCKET] and (tool == Tool.NONE or not held.is_empty() \
 			or _ray(1 | Fragment.LAYER | Roombot.LAYER).get("collider") == nub) and Gloves.collect(self, nub):
 		return
-	var hit := _ray(1 | TARGETS | Roombot.LAYER)
+	var hit := _ray(1 | TARGETS | Roombot.LAYER | ToolItem.LAYER)
 	var c: Object = hit.get("collider")
 	if PlayerUse.usable(c):  # bouton, poste, écran, levier : au clic seulement, comme E
 		if from_press:
@@ -226,10 +239,10 @@ func _use(from_press := false) -> void:
 ## Ce que vise le réticule. Avec la détection des gants, une pépite proche du rayon (jusqu'au premier obstacle)
 ## compte comme visée ; sans elle, il faut viser la pépite elle-même.
 func _aim() -> Object:
-	var hit := _ray(1 | Fragment.LAYER | Roombot.LAYER)
+	var hit := _ray(1 | Fragment.LAYER | Roombot.LAYER | ToolItem.LAYER)
 	var c: Object = hit.get("collider")
 	var assist := GameState.value("grab_assist")
-	if c is Fragment or assist <= 0.0 or held.size() >= int(GameState.value("grab")):
+	if c is Fragment or c is ToolItem or assist <= 0.0 or held.size() >= int(GameState.value("grab")):
 		return c
 	var from := cam.global_position
 	var fwd := -cam.global_basis.z

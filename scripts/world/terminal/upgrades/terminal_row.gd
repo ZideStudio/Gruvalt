@@ -14,7 +14,7 @@ const PRICE_W := 64.0  # largeur minimale de la colonne des prix (et de « MAX �
 ## déblocage (sans jauge) ; price : parts du prix (TerminalTabs.cost). Sans fn, la ligne est au maximum (locked :
 ## retenue par l'étage atteint, « VERROUILLÉ » au lieu de « MAX »).
 static func add(t: Terminal, key: String, title: String, lvl: int, top: int, fx: String, desc: String,
-		price := [], fn := Callable(), can := Callable(), locked := false) -> void:
+		price := [], fn := Callable(), can := Callable(), locked := false, badge := "") -> void:
 	var row := HBoxContainer.new()
 	row.custom_minimum_size.y = 24
 	t.content.add_child(row)
@@ -47,7 +47,7 @@ static func add(t: Terminal, key: String, title: String, lvl: int, top: int, fx:
 				fresh = p
 	if not fx.is_empty():
 		row.set_meta("fx", UiKit.rich(row, fx, Terminal.ICON))
-	row.set_meta("price", TerminalKit.button(t, price, fn, can, row) if fn.is_valid() else _max_badge(t, row, locked))
+	row.set_meta("price", TerminalKit.button(t, price, fn, can, row) if fn.is_valid() else _max_badge(t, row, locked, badge))
 	t.cue.mark("buy:" + key, row.get_meta("price"))
 	if t.news.fresh("cap:" + key):  # plafond tout juste relevé
 		NotifDot.on(pic)
@@ -69,14 +69,15 @@ static func align(t: Terminal) -> void:
 				row.get_meta(col).custom_minimum_size.x = widths[col]
 
 
-static func _max_badge(t: Terminal, row: HBoxContainer, locked := false) -> Label:
+## « MAX », cadenas (locked), ou le texte badge (clé) dans le cadre du cadenas.
+static func _max_badge(t: Terminal, row: HBoxContainer, locked := false, badge := "") -> Label:
 	var s := StyleBoxFlat.new()
 	s.bg_color = Color(0.3, 0.22, 0.06) if locked else Color(0.08, 0.4, 0.2)
 	s.border_color = Color(1, 0.8, 0.4) if locked else Color(0.5, 1, 0.6)
 	s.set_border_width_all(1)
 	s.set_corner_radius_all(3)
 	var m := Label.new()
-	m.text = t.tr("CAPPED" if locked else "MAXED")
+	m.text = t.tr(badge if not badge.is_empty() else "CAPPED" if locked else "MAXED")
 	m.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	m.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	m.custom_minimum_size.x = PRICE_W

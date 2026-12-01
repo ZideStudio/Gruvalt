@@ -66,16 +66,16 @@ func park(at: Vector2) -> void:
 	_goal = at
 
 
-## Largué par l'extracteur : caché dans le caisson le temps que les trappes s'ouvrent, puis il tombe et rebondit.
-func drop() -> void:
-	position = Vector3(0, Extractor.MOUTH_Y + 0.3, 0)
-	visible = false
-	state = State.WAIT
-	_wait = Extractor.OPEN
-	velocity = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * 1.2
+## Sorti de la livraison (Dispenser) : né réduit dans la goulotte, il grandit en vol, culbute, rebondit puis se pose.
+func launch(at: Vector3, vel: Vector3) -> void:
+	global_position = at
+	state = State.AIR
+	velocity = vel
 	_tumble(3.0)
-	_ghost = 0.35
+	_ghost = 0.3  # le temps de quitter la borne
 	collision_mask = 0
+	model.scale = Vector3.ONE * 0.3
+	model.create_tween().tween_property(model, "scale", Vector3.ONE, ToolItem.GROW).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## Un bloc lui tombe dessus : projeté hors de la grille, en culbutant.

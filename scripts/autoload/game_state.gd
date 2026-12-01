@@ -5,6 +5,7 @@ extends Node
 
 signal money_changed  ## l'argent a bougé (écrans qui l'affichent, terminal qui grise ses achats)
 signal items_changed  ## l'inventaire ou le stockage a bougé
+signal tools_changed  ## outils sur soi ou leur ordre (barre d'outils)
 signal happened(what: String)  ## faits que suit le tutoriel : "break" (bloc cassé), "sell" (vendue), "store" (stockée)
 
 const SAVES := 9
@@ -14,7 +15,7 @@ const TOOLS := ["pickaxe", "bucket", "vacuum"]
 const KEYS := {
 	"forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "jump": KEY_SPACE,
 	"grab": KEY_E, "tool_1": KEY_1, "tool_2": KEY_2, "tool_3": KEY_3, "crouch": KEY_C, "toggle_hud": KEY_H, "fullscreen": KEY_F11,
-	"inventory": KEY_TAB, "chat": KEY_ENTER,
+	"inventory": KEY_TAB, "chat": KEY_ENTER, "throw": KEY_Q,
 	"hit": -MOUSE_BUTTON_LEFT, "alt": -MOUSE_BUTTON_RIGHT,  # actions principale et secondaire
 	"debug_reset": KEY_F9, "console": KEY_QUOTELEFT,
 }
@@ -49,6 +50,10 @@ var _frozen := false  # aucun emplacement lisible par cette version (tous plus r
 var pull_storage := false  # puissance d'aspiration du collecteur donnée au collecteur de stockage (switch du terminal)
 var roombots_off := false  # Roombots arrêtés au terminal : rangés, éteints
 var tools: Array = TOOLS.duplicate()  # ordre des outils dans les emplacements (touches tool_1 à tool_3), réglé dans l'inventaire
+var carried: Array = ["pickaxe"]  # outils sur soi (dans leur emplacement) ; un outil possédé absent est au sol ou perdu (Items)
+## Forge : 1 achetée, l'ancienne pioche reste à rendre au stockage ; 2 rendue (pépites remboursées), la nouvelle reste à
+## sortir de la livraison ; 0 rien en cours.
+var forge_stage := 0
 var journal := Journal.new()  # notifications vues, trouvailles, missions, chiffres par étage
 var _autosave := Timer.new()
 
@@ -107,6 +112,9 @@ func reset() -> void:
 	kicked = 0
 	slot = {"used": 0, "until": 0.0}
 	tools = TOOLS.duplicate()
+	carried = ["pickaxe"]
+	tools_changed.emit()
+	forge_stage = 0
 	pull_storage = false
 	roombots_off = false
 	journal.clear()
@@ -245,14 +253,29 @@ func bucket_unlocked() -> bool:
 	return level("bucket") > 0
 
 
-## Outils débloqués, dans l'ordre des emplacements : les premiers sont toujours remplis.
+## Outil acheté (la pioche l'est toujours), sur soi ou non.
+func owns(t: String) -> bool:
+	return t == "pickaxe" or (t == "bucket" and bucket_unlocked()) or (t == "vacuum" and vacuum_unlocked())
+
+
+## Emplacements : les outils qu'on a sur soi, dans l'ordre de tools ; autant d'emplacements que d'outils.
 func tool_slots() -> Array:
-	return tools.filter(func(t): return t == "pickaxe" or (t == "bucket" and bucket_unlocked()) or (t == "vacuum" and vacuum_unlocked()))
+	return tools.filter(func(t): return t in carried)
 
 
-## Nouvel ordre des outils débloqués ; les autres suivent, à leur place relative.
+## Nouvel ordre des outils sur soi (inventaire) ; les absents suivent, à leur place relative.
 func order_tools(order: Array) -> void:
 	tools = order + tools.filter(func(t): return not t in order)
+	tools_changed.emit()
+
+
+## Outil ramassé (true : il prend le premier emplacement libre, après ceux qu'on a sur soi) ou lâché (false).
+func carry(t: String, on: bool) -> void:
+	carried.erase(t)
+	if on:
+		order_tools(tool_slots() + [t])
+		carried.append(t)
+	tools_changed.emit()
 
 
 func backpack_unlocked() -> bool:
@@ -373,7 +396,7 @@ func _remove(d: Dictionary, m: String) -> float:
 func save_game() -> void:
 	if _frozen:
 		return
-	_write_save(save_path(current), {SaveMigrations.KEY: SaveMigrations.CURRENT, "name": save_name, "phase": phase, "comeback": comeback, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "stone": stone_blocks, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot, "tools": tools, "pull_storage": pull_storage, "roombots_off": roombots_off, "journal": journal.to_dict()})
+	_write_save(save_path(current), {SaveMigrations.KEY: SaveMigrations.CURRENT, "name": save_name, "phase": phase, "comeback": comeback, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "stone": stone_blocks, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot, "tools": tools, "carried": carried, "forge": forge_stage, "pull_storage": pull_storage, "roombots_off": roombots_off, "journal": journal.to_dict()})
 
 
 ## Charge l'emplacement en cours ; vide ou illisible, une nouvelle partie y commence.
@@ -425,6 +448,9 @@ func load_game() -> void:
 	tools = d.get("tools", []).filter(func(t): return t in TOOLS)
 	if tools.size() != TOOLS.size():
 		tools = TOOLS.duplicate()
+	carried = d.get("carried", TOOLS).filter(func(t): return t in TOOLS and owns(t))  # ancienne sauvegarde : tout sur soi
+	forge_stage = clampi(int(d.get("forge", 0)), 0, 2)
+	tools_changed.emit()
 	var j = d.get("journal")
 	if j is Dictionary:
 		journal.from_dict(j)

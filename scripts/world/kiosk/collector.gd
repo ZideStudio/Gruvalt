@@ -1,8 +1,9 @@
 class_name Collector
 extends StaticBody3D
 ## Collecteur : bouche d'aspiration murale en briques noires. Il attire les pépites devant sa gueule (puis dans
-## une part croissante de la salle avec la puissance d'aspiration), les avale (→ argent) et on les voit remonter
-## le conduit, qui se gonfle à leur passage ; l'inventaire s'y vend en expulsant ses pépites à l'aspirateur. La taille
+## une part croissante de la salle avec la puissance d'aspiration), les avale (→ argent) : elles filent au fond de la
+## gueule en noircissant (Engulf), puis on les voit remonter le conduit, qui se gonfle à leur passage (plus large pour
+## un outil jeté dedans, avalé sans vente) ; l'inventaire s'y vend en expulsant ses pépites à l'aspirateur. La taille
 ## achetée au terminal l'agrandit tout entier : il se reconstruit alors. Origine = contre le mur, la gueule
 ## s'ouvre vers +z local. Coupé pendant un événement (set_powered) : il n'aspire ni ne vend plus rien.
 
@@ -64,6 +65,7 @@ func _build() -> void:
 	_piece(Vector3(MOUTH.x, MOUTH.y, 0.02), Vector3(0, 0.45 + MOUTH.y / 2, D - RECESS + 0.01), world.material(Color(0.01, 0.01, 0.012)), false)
 	_piece(Vector3(MOUTH.x, 0.02, RECESS), Vector3(0, 0.46, front), world.material(Color(0.02, 0.02, 0.022)), false)
 	var area := _area(Vector3(MOUTH.x, MOUTH.y, RECESS + 0.25), Vector3(0, 0.45 + MOUTH.y / 2, D - RECESS / 2 + 0.1))
+	area.collision_mask |= ToolItem.LAYER  # un outil jeté dedans est avalé, jamais attiré (lourd)
 	area.body_entered.connect(_on_body_entered)
 	# Zone d'aspiration juste en face de la gueule (pas sur les côtés), et poussière qui s'y engouffre.
 	suck = _area(Vector3(MOUTH.x, MOUTH.y + 0.2, 1.8), Vector3(0, 0.8, D + 0.8))
@@ -180,12 +182,13 @@ func _entry(p: Vector3) -> Vector3:
 	return e
 
 
-## Fait remonter n pépites dans le conduit : chacune gonfle le tuyau en passant (6 au plus à la fois).
-func pulse(n: int) -> void:
+## Fait remonter n pépites dans le conduit : chacune gonfle le tuyau en passant (6 au plus à la fois) ; wide : un
+## outil, bosse plus large et plus haute, qui monte plus lentement.
+func pulse(n: int, wide := false) -> void:
 	var top := MineFloor.HEIGHT
 	for k in mini(n, 6):
 		var bulge := MeshInstance3D.new()
-		var bm := Shapes.rounded_box(Vector3(0.62, 0.3, 0.62) * _k)
+		var bm := Shapes.rounded_box((Vector3(0.82, 0.55, 0.82) if wide else Vector3(0.62, 0.3, 0.62)) * _k)
 		bulge.mesh = bm
 		bulge.material_override = chimney_mat
 		bulge.position = Vector3(0, H, 0.35) * _k
@@ -194,7 +197,7 @@ func pulse(n: int) -> void:
 		var t := bulge.create_tween()
 		t.tween_interval(k * 0.15)
 		t.tween_property(bulge, "scale", Vector3.ONE, 0.1)
-		t.tween_property(bulge, "position:y", top - 0.2, 0.9).set_trans(Tween.TRANS_SINE)
+		t.tween_property(bulge, "position:y", top - 0.2, 1.3 if wide else 0.9).set_trans(Tween.TRANS_SINE)
 		t.tween_property(bulge, "scale", Vector3(0.8, 1, 0.8), 0.1)
 		t.tween_callback(bulge.queue_free)
 
@@ -243,6 +246,13 @@ static func _brick_material() -> StandardMaterial3D:
 
 
 func _on_body_entered(body: Node3D) -> void:
+	var it := body as ToolItem
+	if it and not it.gone and powered:  # sans vente : rendu par l'extracteur (Items)
+		it.gone = true
+		world.sfx.at("whoosh", it.global_position, -8.0, 0.1)
+		world.dust(it.global_position, Color(0.45, 0.44, 0.42))
+		_swallow.call_deferred(it)
+		return
 	var f := body as Fragment
 	if f == null or not f.active or not powered:
 		return
@@ -256,6 +266,24 @@ func _on_body_entered(body: Node3D) -> void:
 		GameState.journal.record("trick")  # expulsée à l'aspistolet (encore en vol plané), de loin
 	world.sfx.at("whoosh", f.global_position, -14.0, 0.1)
 	world.dust(f.global_position, Economy.color(f.mat))
-	f.call_deferred("deactivate")
-	pulse(1)
+	_engulf.call_deferred(f, Economy.color(f.mat))
+
+
+## Après les contacts : la pépite file au fond de la gueule, puis remonte le conduit.
+func _engulf(f: Fragment, c: Color) -> void:
+	Engulf.of(world).fragment(f, c, throat(f.global_position, false), pulse.bind(1))
+
+
+func _swallow(it: ToolItem) -> void:
+	if is_instance_valid(it):
+		Engulf.of(world).item(it, throat(it.global_position, true), pulse.bind(1, true))
+
+
+## Chemin d'avalement (Engulf) de ce qui entre en p (global) : [entrée, fond, hauteur de l'ouverture]. Un outil vise
+## le centre ; les pépites, chacune en face d'elle (sans se croiser).
+func throat(p: Vector3, center: bool) -> Array:
+	var l := to_local(p) / _k
+	var x := 0.0 if center else clampf(l.x, -MOUTH.x * 0.3, MOUTH.x * 0.3)
+	var y := 0.45 + MOUTH.y / 2 if center else clampf(l.y, 0.45 + MOUTH.y * 0.25, 0.45 + MOUTH.y * 0.75)
+	return [to_global(Vector3(x, y, D) * _k), to_global(Vector3(x, y, D - RECESS + 0.05) * _k), MOUTH.y * _k]
 

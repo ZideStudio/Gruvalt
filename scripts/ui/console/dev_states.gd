@@ -18,6 +18,9 @@ static func apply(f: int) -> String:
 	for id in s.upgrades:
 		g.upgrades[id] = int(s.upgrades[id])
 	g.pickaxe = clampi(int(s.pickaxe), 0, Economy.data.pickaxes.size() - 1)
+	g.carried = g.TOOLS.filter(g.owns)  # tous les outils achetés sur soi
+	g.forge_stage = 0
+	g.tools_changed.emit()
 	g.storage = {}
 	for m in s.storage:
 		g.storage[m] = {"n": int(s.storage[m]), "v": int(s.storage[m]) * Economy.fragment_value(m, f)}

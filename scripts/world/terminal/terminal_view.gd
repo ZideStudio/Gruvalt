@@ -64,6 +64,8 @@ func _on_focus(on: bool) -> void:
 	if on:
 		return
 	t.world.player.hud.screen_view = false
+	if is_instance_valid(t.world.items):
+		t.world.items.forge_return()  # pioche forgée : l'ancienne part au stockage
 	if _layer:
 		_layer.queue_free()
 		_layer = null

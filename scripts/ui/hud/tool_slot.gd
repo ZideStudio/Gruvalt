@@ -42,6 +42,7 @@ func _init(icon_px: float) -> void:
 		_shader.code = GLOW_SHADER
 	_mat.shader = _shader
 	_mat.set_shader_parameter("seed", randf() * 10.0)
+	icon.visible = false  # vide tant que show_tool ne lui donne pas d'outil (id "")
 	add_child(icon)
 	icon.position = Vector2((size.x - icon_px) / 2, 0)
 	icon.size = Vector2(icon_px, icon_px)

@@ -6,12 +6,13 @@ extends RefCounted
 
 ## Aide contextuelle « [touche]  action » pour ce que vise le réticule.
 static func for_target(p: Player, c: Object) -> String:
-	if c == null:
-		return ""
 	var use := "[%s]  " % Settings.key_label("grab")
 	var click := "[%s]  " % Settings.key_label("hit")
+	# Pépites en main : de quoi les lancer, où que porte le regard (rien de visé compris).
 	if not p.held.is_empty() and not PlayerUse.usable(c) and not (c is Fragment and p.held.size() < int(GameState.value("grab"))):
 		return click + p.tr("THROW") + "   " + use + p.tr("DROP")
+	if c == null:
+		return ""
 	if c is Fragment and p.tool == Player.Tool.BUCKET:
 		return p.tr("BUCKET_FULL") if p.bucket.full() else _hold(p, "alt") + p.tr("SCOOP_UP")
 	if c is Fragment:
@@ -36,6 +37,8 @@ static func for_target(p: Player, c: Object) -> String:
 	if c.has_meta("hint"):
 		return use + p.tr(c.get_meta("hint"))
 	if c.has_meta("cell"):
+		if not "pickaxe" in GameState.carried:
+			return ""
 		return click + p.tr("BREAK") if p.tool == Player.Tool.PICKAXE else "[%s]  " % Settings.key_label(p.slot_action(Player.Tool.PICKAXE)) + p.tr("EQUIP_PICKAXE")
 	return ""
 

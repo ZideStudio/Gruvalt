@@ -185,6 +185,12 @@ func spit(hold := 0.0) -> void:
 		t.tween_property(flaps[k], "rotation:z", 0.0, 0.5).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 
+## Second largage, trappes encore ouvertes (outils rendus après les blocs, Items) : une bouffée et un bip.
+func burst() -> void:
+	w.sfx.at("beep", body.global_position, -18.0)
+	_puff()
+
+
 func _puff() -> void:
 	for k in clampi(int(half), 2, 6):
 		var p := Vector3(w.rng.randf_range(-half, half), -0.1, w.rng.randf_range(-half, half)) * Vector3(0.8, 1, 0.8)

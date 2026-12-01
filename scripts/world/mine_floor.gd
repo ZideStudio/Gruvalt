@@ -39,6 +39,7 @@ var storage: StorageCollector  # collecteur de stockage de la salle, hors servic
 var terminal: Terminal  # terminal de la salle (pas des voisines)
 var dispenser: Dispenser  # zone de livraison de la borne : pépites des missions
 var roombots: Roombots  # robots ramasseurs de la salle (pas au 0 ; éteints pendant un boss)
+var items: Items  # outils posés dans la salle (pas au 0)
 var outdoors: Surface  # le 0, quand c'est l'étage construit
 var call_button: StaticBody3D  # bouton d'appel de la porte palière, éteint quand l'ascenseur est hors tension
 ## Lumières de la salle (bandeaux du plafond, balisage au sol) : RoomLights les colore (boss) ou les éteint (événement).
@@ -101,6 +102,8 @@ func _unhandled_input(e: InputEvent) -> void:
 func restart() -> void:
 	events.sync.drop()  # une épreuve commune reçue appartenait à l'autre partie
 	player.pick.refresh()
+	if not player.tool in player.unlocked_tools():  # l'outil en main n'est pas sur soi dans cette partie
+		player.empty_hands()
 	elevator.build_shaft()  # la phase a pu changer, et la hauteur de la gaine avec
 	build_level(GameState.floor_num)
 
@@ -199,6 +202,7 @@ func build_level(f: int, keep := false) -> void:
 	rig = {}
 	outdoors = null
 	roombots = null
+	items = null
 	if Economy.is_surface(f):  # le 0 : pas un étage de mine, on n'y arrive qu'en montant (keep)
 		level = Node3D.new()
 		level.position = Vector3(0, Shaft.floor_y(f), 0)
@@ -227,6 +231,7 @@ func build_level(f: int, keep := false) -> void:
 	Carpet.build(self, f, marks, r)
 	collector = RoomBuilder.stations(self, r)
 	roombots = Roombots.build(self, marks, r)  # éteints sur un boss tant qu'il n'est pas battu
+	items = Items.build(self, marks)
 	Neighbors.build(self, n, r)
 	if not keep:
 		GameState.leave_kicked()  # étage changé sans l'ascenseur (console, sauvegarde)
