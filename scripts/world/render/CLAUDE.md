@@ -15,9 +15,6 @@
     (`ArtStyle.QUALITY`, agrandie en FSR) ; graphismes « épique » par défaut. Tout rendu secondaire (SubViewport) ne se rend que s'il sert (écran éteint caché, image
     d'une carte d'information rendue quelques fois à son ouverture, puis figée) ; un suivi de contacts ou un process ne tourne que
     le temps où il sert.
-  - **Fourmillement** : de loin, les motifs d'un pixel (paliers tramés, mouchetures, joints, trous) et les motifs fins
-    se fondent dans leur moyenne (`far`, `foot` du shader de surface) ; contours aux seuils adoucis. Pas de réglage
-    d'anticrénelage : SMAA n'y changeait rien, le temporel (TAA, FSR 2) figeait le jeu sous Metal.
   - Lumières : sans ombre et `light_volumetric_fog_energy = 0` sauf raison (la brume se paie par lampe). Toute
     lampe qui porte jusqu'au-dessus du plafond prend `light_cull_mask = MineFloor.ROOM_LIGHTS`. Ombres des projecteurs
     (`GridSpots`) : floues, atlas 2048 en 32 bits (`project.godot`), qu'exigent leurs biais faibles (ombres collées aux pieds).
