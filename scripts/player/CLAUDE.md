@@ -14,6 +14,11 @@
   reprise glissent depuis la pose affichée.
 - **Écrasé** (`PlayerMovement.squash`, 0 à 1, imposé du dehors : montée express de l'ascenseur) : accroupi de force, plus
   bas qu'accroupi, sans saut.
+- **Mode cinématique** (`CineMode`, console `cine`, mode dev seulement) : la souris donne une cible que la vue
+  rattrape image par image (`_process`), marche ralentie aux départs doux ; double saut (même en l'air) : vol libre,
+  `collision_mask` à 0 (traverse tout), saut/accroupi pour monter/descendre, Maj pour aller plus vite (marche et vol), double saut pour retomber ; un vol
+  d'épreuve (`drive`) ou une arrivée par l'ascenseur (`build_level`) le coupent. Ni ombre ni tache au sol
+  (`PlayerShadow.vanish` : retirées de l'arbre).
 - **Lancer** (`throw`, A sur AZERTY, touche physique Q ; `ToolThrow`) : maintenue, la force monte (`items.throw_charge`, `throw_speed`), arc autour du
   réticule (`ThrowCharge`) ; relâchée, l'outil devient un objet du monde (`ToolItem`, `scripts/world/items/`) et le
   dernier outil choisi encore sur soi revient en main (`Player.recent`).

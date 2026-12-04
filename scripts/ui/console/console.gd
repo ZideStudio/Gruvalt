@@ -7,7 +7,7 @@ extends CanvasLayer
 ## versions exportées n'y ont pas accès ; ² et F1 restent alors sans effet. Le code tapé est retenu (DEV_FILE) : la
 ## console reste ouverte d'une session à l'autre, jusqu'à logout.
 
-const COMMANDS := "money [n] · give <minerai> [n] [s|e] · floor [auto] <étage> [phase : 1, 2, 3] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino|rain|freeze|anomaly|echo|lasers|flight|gas|stealth|flood] [niveau] · event group · skipevent · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>|spectate] · " + ConsoleSkins.HELP + " · logout"
+const COMMANDS := "money [n] · give <minerai> [n] [s|e] · floor [auto] <étage> [phase : 1, 2, 3] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino|rain|freeze|anomaly|echo|lasers|flight|gas|stealth|flood] [niveau] · event group · skipevent · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>|spectate] · " + ConsoleSkins.HELP + " · " + ConsoleCine.HELP + " · logout"
 ## SHA-256 du code de l'ascenseur : seule son empreinte est dans le jeu exporté.
 const CODE := "41c8fa7d060badc5618a28326dc00cf07e1ce22a79a94a1fed94f271d3127447"
 ## Code retenu, chiffré comme les sauvegardes : on garde le code lui-même (vérifié par CODE), pas un simple drapeau, pour
@@ -182,6 +182,8 @@ func _command(args: PackedStringArray) -> void:
 			_print("Événement gagné" if world.events.skip() else "Pas d'événement en cours")
 		"net":
 			_net(args)
+		"cine", "respawn", "burst":
+			_print(ConsoleCine.run(world, args))
 		"tips":
 			Settings.data.erase("tips")
 			Settings.save()
@@ -203,6 +205,7 @@ func _command(args: PackedStringArray) -> void:
 			_print("Notifications remises")
 		"logout":  # mode dev quitté : code oublié, ², F1 et F9 sans effet jusqu'au prochain code
 			unlocked = false
+			world.player.cine.toggle(world.player, false)
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(DEV_FILE))
 			ConsoleSkins.load_dev({})
 			world.season_check(true)

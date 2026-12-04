@@ -266,7 +266,8 @@ func build_level(f: int, keep := false) -> void:
 	if not keep:
 		elevator.place(level.position.y, outer_doors)
 		# Arrivée par l'ascenseur (position non sauvegardée), dos au fond : l'étage au-dessus de la porte est en vue.
-		player.global_position = Vector3(0, level.position.y + 0.1, Elevator.CABIN_Z - Elevator.HALF.z + 0.58)
+		player.cine.land(player)
+		player.global_position = arrival_point()
 		player.rotation = Vector3(0, PI, 0)
 		if intro:
 			level.add_child(Tutorial.new(self))  # nouvelle partie : cabine close, salle éteinte, puis objectifs
@@ -335,6 +336,11 @@ func finish_ride() -> void:
 		level.add_child(Tutorial.new(self))
 	Missions.arrive()
 	GameState.save_game()
+
+
+## Place du joueur à son arrivée par l'ascenseur, dans la cabine (aussi : console, respawn).
+func arrival_point() -> Vector3:
+	return Vector3(0, level.position.y + 0.1, Elevator.CABIN_Z - Elevator.HALF.z + 0.58)
 
 
 ## Appelle fn après sec secondes, sauf si l'étage a été reconstruit ou figé entre-temps.

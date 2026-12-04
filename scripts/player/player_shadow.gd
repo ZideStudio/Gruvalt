@@ -30,6 +30,7 @@ var _held := Player.Tool.NONE  # outil affiché à l'écran
 var _vel := Vector2.ZERO  # vitesse lissée, dans le repère du joueur (x : droite, y : arrière)
 var _air := 0.0  # temps passé sans sol (s)
 var _step := 0.0  # phase du pas
+var _decal: Decal  # tache sombre sous les pieds, portée par le joueur
 
 
 func setup(player: Player) -> void:
@@ -60,6 +61,16 @@ func setup(player: Player) -> void:
 	p.world.look.detail(self, 3)
 	set_process(visible)
 	visibility_changed.connect(func(): set_process(visible))
+
+
+## Mode cinématique : ombre et tache retirées du monde, comme si le joueur n'existait pas (hors de l'arbre : ni rendu
+## ni process, sans toucher la visibilité qu'en garde le niveau de graphismes).
+func vanish(on: bool) -> void:
+	for n: Node in [self, _decal]:
+		if on and n.get_parent():
+			p.remove_child(n)
+		elif not on and not n.get_parent():
+			p.add_child(n)
 
 
 ## Copie de l'outil affiché à l'écran : aucune s'il est rangé ou caché (vue écran).
@@ -228,4 +239,5 @@ func _blob() -> void:
 	d.lower_fade = 0.6
 	d.upper_fade = 0.05
 	d.normal_fade = 0.6
+	_decal = d
 	p.add_child(d)

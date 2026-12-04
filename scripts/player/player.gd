@@ -41,6 +41,8 @@ var bucket := Bucket.new()
 var locked := false
 var menu_open := false  # menu d'Échap ouvert (PauseMenu) : le joueur ne bouge plus, le jeu continue
 var motion := PlayerMovement.new()  # posture, glissade, élan en l'air
+var shadow := PlayerShadow.new()
+var cine := CineMode.new()  # mode cinématique (console : cine), mode dev seulement
 var inverted := []  # contrôles mélangés (PressureEvent) : direction de chaque touche de MOVES ; vide : normaux. Pas la caméra
 var grounded := false  # ni saut ni glissade (FreezeEvent) : on marche
 var pace := 1.0  # vitesse de marche relative (FreezeEvent : ralentie)
@@ -79,7 +81,7 @@ func _ready() -> void:
 	deploy.setup(self)
 	thrower.p = self
 	add_child(thrower)
-	PlayerShadow.new().setup(self)  # après les outils, dont elle reprend les gestes
+	shadow.setup(self)  # après les outils, dont elle reprend les gestes
 	equip(Tool.PICKAXE)
 	if tool == Tool.NONE:  # pioche pas sur soi (jetée avant de quitter) : aucun outil visible en main
 		show_tools(true)
@@ -178,8 +180,11 @@ func _unhandled_input(e: InputEvent) -> void:
 			d.x = -d.x
 		if Settings.get_value("invert_y"):
 			d.y = -d.y
-		rotate_y(-d.x)
-		cam.rotation.x = clampf(cam.rotation.x - d.y, -1.5, 1.5)
+		if cine.on:
+			cine.aim(d)  # rendue lissée, image par image
+		else:
+			rotate_y(-d.x)
+			cam.rotation.x = clampf(cam.rotation.x - d.y, -1.5, 1.5)
 	elif is_instance_valid(grabbed) and e.is_action_released(grab_key):
 		grabbed.release()
 		grabbed = null
@@ -344,9 +349,17 @@ func _fly(delta: float) -> void:
 	velocity = drive.call(global_basis * Vector3(v.x, 0, v.y), lift, delta)
 
 
+func _process(delta: float) -> void:
+	cine.smooth(self, delta)
+
+
 func _physics_process(delta: float) -> void:
 	cooldown -= delta
-	if drive.is_valid():
+	if cine.on and not locked and not menu_open and Input.is_action_just_pressed("jump"):
+		cine.tap(self)
+	if cine.flying:
+		cine.fly(self, delta)
+	elif drive.is_valid():
 		_fly(delta)
 	else:
 		_walk(delta)

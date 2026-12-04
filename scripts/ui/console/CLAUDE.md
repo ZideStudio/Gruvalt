@@ -9,3 +9,9 @@
   lâchées par l'extracteur (e) ; `season [christmas|newyear|easter|halloween|off|auto]` : saison forcée (sans argument : celle du jour et les périodes), skin de salle porté ou retiré comme au vrai changement ; `dlc [on|off]` : DLC simulé ; `skins reset` : skins gagnés oubliés (commandes dans `ConsoleSkins`, surcharges gardées dans `user://dev.sav`) ; `tips` : astuces à revoir ; `missions [new]` : missions finies, ou nouveaux contrats ; `news` : notifications remises ; `net` : état du groupe (reste affiché),
   `net host|open|close|invite [nom]|join|leave|ping|say <texte>`, `net spectate` (`ConsoleSpectate` : débits par type
   de message depuis l'appel d'avant, temps de rendu de la vue regardée et de la nôtre, palier de rendu ; reste affiché).
+- **Tournage** (`ConsoleCine`) : `cine [on|off]` : mode cinématique du joueur (`CineMode`, jamais sauvegardé, coupé par
+  `logout`) ; `respawn` : retour à la cabine (`MineFloor.arrival_point`), vol coupé ; `burst [n] [minerai] [délai]`
+  (`DevBurst`) : grille effondrée, n pépites (défaut : jusqu'au plafond) posées sur le sol de la grille, en
+  rangées sans chevauchement (sinon le moteur les fait exploser), couche sur couche ; après le délai (2.0 s ; un nombre
+  à virgule, un entier est n), la dalle retombe comme d'habitude (ombre au sol) et ses blocs les projettent partout ; refusé sur un
+  boss, pendant une épreuve, le tutoriel ou avant l'allumage.
