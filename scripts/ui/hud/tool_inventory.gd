@@ -94,7 +94,13 @@ func open() -> void:
 	UiKit.title(_head, tr("TOOLS"), 26).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	UiKit.label(_head, tr("TOOLS_REORDER"), 13, UiKit.DIM).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for i in _keys.size():
-		_keys[i].text = Settings.key_label("tool_%d" % (i + 1))
+		var action := "tool_%d" % (i + 1)
+		var button := Settings.mouse_button(action)
+		_keys[i].text = "" if button else Settings.key_label(action)
+		for c in _keys[i].get_children():
+			c.free()
+		if button:
+			UiKit.icon(_keys[i], "mouse_%d" % button, 18).position.x = (_keys[i].size.x - 18) / 2
 	_order = GameState.tool_slots()
 	ToolBar.arc(_slots, _order.size(), STEP, 10.0, 0.06, 0.05)  # autant d'emplacements que d'outils sur soi
 	_drag = ""

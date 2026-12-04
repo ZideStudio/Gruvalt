@@ -129,7 +129,7 @@ static func rich(parent: Control, text: String, px: int) -> HBoxContainer:
 	row.add_theme_constant_override("separation", 3)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(row)
-	var rest := text
+	var rest := _unbracket(text)
 	while true:
 		var i := rest.find("{")
 		var j := rest.find("}", maxi(i, 0))
@@ -141,6 +141,8 @@ static func rich(parent: Control, text: String, px: int) -> HBoxContainer:
 			_rich_icon(row, "bill", px)
 		elif token.begins_with("ore:"):
 			_rich_icon(row, "cube", px, Economy.color(token.substr(4)))
+		elif token.begins_with("mouse:"):
+			_rich_icon(row, "mouse_" + token.substr(6), px)
 		rest = rest.substr(j + 1)
 	_rich_text(row, rest)
 	return row
@@ -152,7 +154,7 @@ static func flow(parent: Control, text: String, px: int, color: Color) -> void:
 	col.add_theme_constant_override("separation", 0)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(col)
-	for line in text.split("\n"):
+	for line in _unbracket(text).split("\n"):
 		if line.strip_edges().is_empty():
 			var gap := Control.new()
 			gap.custom_minimum_size.y = size(px) * 0.4
@@ -167,7 +169,7 @@ static func flow(parent: Control, text: String, px: int, color: Color) -> void:
 			_word(row, word, px, color)
 
 
-## Un mot : texte et icônes collés ({bill}, {ore:m}), sans espace entre eux.
+## Un mot : texte et icônes collés ({bill}, {ore:m}, {mouse:n}), sans espace entre eux.
 static func _word(row: HFlowContainer, word: String, px: int, color: Color) -> void:
 	var box := HBoxContainer.new()
 	box.add_theme_constant_override("separation", 1)
@@ -189,9 +191,16 @@ static func _word(row: HFlowContainer, word: String, px: int, color: Color) -> v
 			mark = icon(box, "bill", px_icon)
 		elif token.begins_with("ore:"):
 			mark = icon(box, "cube", roundi(px_icon * 0.75), Economy.color(token.substr(4)))
+		elif token.begins_with("mouse:"):
+			mark = icon(box, "mouse_" + token.substr(6), roundi(px_icon * 1.15))
 		if mark:
 			mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		rest = rest.substr(j + 1)
+
+
+## « [{mouse:n}] » → « {mouse:n} » : l'icône de souris tient lieu de touche, sans crochets.
+static func _unbracket(text: String) -> String:
+	return RegEx.create_from_string("\\[(\\{mouse:\\d+\\})\\]").sub(text, "$1", true)
 
 
 static func _rich_text(row: HBoxContainer, text: String) -> void:

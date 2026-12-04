@@ -8,10 +8,7 @@ extends CanvasLayer
 
 var player: Player
 var hint := ""
-var _hint_row := HBoxContainer.new()  # aide : son texte, coupé par le billet là où il porte « {bill} »
-var _hint_label := Label.new()
-var _hint_tail := Label.new()
-var _hint_bill: Icon
+var _hint_row := HBoxContainer.new()  # aide : texte et icônes (billet, souris), refaite quand elle change (UiKit.rich)
 var _hint_text := ""
 var _cross := ColorRect.new()
 var fade := ColorRect.new()
@@ -38,17 +35,6 @@ func _ready() -> void:
 	_hint_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hint_row.add_theme_constant_override("separation", 4)
 	add_child(_hint_row)
-	for l in [_hint_label, _hint_tail]:
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		l.add_theme_font_size_override("font_size", UiKit.size(12))
-		l.add_theme_constant_override("outline_size", 4)
-		l.add_theme_color_override("font_outline_color", Color.BLACK)
-	_hint_row.add_child(_hint_label)
-	_hint_bill = UiKit.icon(_hint_row, "bill", 20)
-	_hint_bill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_hint_bill.visible = false
-	_hint_row.add_child(_hint_tail)
 	_cross.color = Color(1, 1, 1, 0.8)
 	_cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_cross.offset_left = -1
@@ -96,10 +82,15 @@ func _process(_delta: float) -> void:
 	var text := hint if Settings.get_value("hints") else ""
 	if text != _hint_text:
 		_hint_text = text
-		var parts := text.split("{bill}", true, 1)
-		_hint_label.text = parts[0]
-		_hint_tail.text = parts[1] if parts.size() > 1 else ""
-		_hint_bill.visible = parts.size() > 1
+		for c in _hint_row.get_children():
+			c.free()
+		if not text.is_empty():
+			for l in UiKit.rich(_hint_row, text, 20).get_children():
+				if l is Label:
+					l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					l.add_theme_font_size_override("font_size", UiKit.size(12))
+					l.add_theme_constant_override("outline_size", 4)
+					l.add_theme_color_override("font_outline_color", Color.BLACK)
 	_cross.visible = shown and Settings.get_value("crosshair")
 
 

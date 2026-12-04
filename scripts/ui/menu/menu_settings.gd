@@ -2,17 +2,12 @@ class_name MenuSettings
 extends RefCounted
 ## Page Paramètres du menu (PauseMenu) : onglets en colonne à gauche (général, interface, vidéo, son, touches, à
 ## propos) et « Retour » en bas ; à droite, le titre de l'onglet puis ses réglages, une ligne chacun, dans une zone
-## qui défile à la molette quand ils débordent. Tout est texte cliquable : le choix en cours en orange. Touches : une
-## action par ligne, en rouge si sa touche est prise ailleurs (sans effet en jeu : Settings.conflicts).
+## qui défile à la molette quand ils débordent. Tout est texte cliquable : le choix en cours en orange. Touches :
+## MenuKeys.
 
 const TABS := ["GENERAL", "INTERFACE", "VIDEO", "SOUND", "CONTROLS"]  # « À propos » : page Crédits du menu
 const AUTOSAVE := [2, 3, 5, 10, 15, 20]  # minutes entre deux sauvegardes automatiques
 const VOLUME := [0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0]
-const ACTIONS := {
-	"forward": "FORWARD", "back": "BACKWARD", "left": "LEFT", "right": "RIGHT",
-	"jump": "JUMP", "crouch": "CROUCH", "hit": "MAIN_ACTION", "alt": "SECONDARY_ACTION", "grab": "USE_PICK_UP",
-	"tool_1": "SLOT_1", "tool_2": "SLOT_2", "tool_3": "SLOT_3", "throw": "THROW_TOOL", "inspect": "INSPECT_TOOL", "inventory": "INVENTORY", "chat": "CHAT", "toggle_hud": "TOGGLE_HUD", "fullscreen": "FULLSCREEN",
-}
 const CONFLICT := Color(1.0, 0.35, 0.3)
 const WINDOW := ["WINDOWED", "BORDERLESS_FULLSCREEN", "EXCLUSIVE_FULLSCREEN"]  # Settings.WINDOW_MODES
 const GRAPHICS := ["MEDIUM", "HIGH", "EPIC"]  # valeurs 0 à 2 du paramètre "graphics" (voir ArtStyle.QUALITY)
@@ -38,7 +33,7 @@ static func build(m: PauseMenu, parent: Control) -> void:
 	var push := Control.new()
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side.add_child(push)
-	PauseMenu.item(side, m.tr("BACK"), m._go.bind("menu"), TAB, true)
+	PauseMenu.item(side, m.tr("BACK"), func(): MenuKeys.leave(m, m._go.bind("menu")), TAB, true)
 	var line := ColorRect.new()
 	line.color = Color(1, 1, 1, 0.1)
 	line.custom_minimum_size.x = 1
@@ -103,19 +98,9 @@ static func build(m: PauseMenu, parent: Control) -> void:
 			_row(rows, m.tr("BACKGROUND_AUDIO"), _toggle(m, "background_audio"))
 			_row(rows, m.tr("PAUSE_MUSIC"), _toggle(m, "pause_music"))
 		"CONTROLS":
-			var clash := Settings.conflicts()
-			if not clash.is_empty():
-				_note(rows, m.tr("KEYS_CONFLICT_NOTE"), CONFLICT)
-			for action in ACTIONS:
-				var text := m.tr("PRESS_A_KEY") if m.listening == action else Settings.key_label(action)
-				var key := PauseMenu.item(null, text, m._listen.bind(action), SMALL)
-				if m.listening == action:
-					key.add_theme_color_override("font_color", UiKit.ACCENT)
-				elif clash.has(action):
-					key.add_theme_color_override("font_color", CONFLICT)
-				_row(rows, m.tr(ACTIONS[action]), key)
-			var reset := PauseMenu.item(rows, m.tr("RESET_CONTROLS"), Settings.set_value.bind("keys", {}), SMALL)
-			reset.size_flags_horizontal = Control.SIZE_SHRINK_END
+			MenuKeys.build(m, rows)
+	if m.leaving.is_valid():
+		MenuKeys.overlay(m, parent.get_parent())
 
 
 ## Ligne de réglage : intitulé à gauche (coupé d'une ellipse s'il manque de place), commande alignée à droite.

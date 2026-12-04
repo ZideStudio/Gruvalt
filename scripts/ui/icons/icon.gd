@@ -4,7 +4,8 @@ extends Control
 ## "power" (quitter), "crate" (stockage), "left" / "right" / "up" / "down" (flèches, de la couleur color), "cube" (de la
 ## couleur color), "lock", "exit" (sortie, rouge) ; terminal : "upgrade", "records", "missions", "guide", "prestige" (couronne),
 ## "cosmetics" (palette), "room" / "elevator" (onglets des cosmétiques, ascenseur des améliorations), "random" (dés), "star" / "star_full" (suivi),
-## "jump" / "crouch" (bonshommes de l'épreuve des mouvements, de la couleur color, cernés de sombre) ;
+## "jump" / "crouch" (bonshommes de l'épreuve des mouvements, de la couleur color, cernés de sombre) ; "mouse_n"
+## (souris au bouton n allumé, IconMouse) ;
 ## pictos des achats du terminal : "target", "speed", "suction", "range", "throw", "flame". Dessinée pour une boîte de
 ## 34 px, mise à l'échelle de la taille du contrôle.
 
@@ -58,6 +59,9 @@ func _figure(strokes: Array, head: Vector2) -> void:
 func _draw() -> void:
 	_k = minf(size.x, size.y) / 34.0
 	_o = size / 2
+	if kind.begins_with("mouse_"):  # souris : tracé propre, à part
+		IconMouse.paint(self, _o, _k, int(kind.substr(6)))
+		return
 	match kind:
 		"glove":
 			var skin := Color(0.85, 0.65, 0.4)

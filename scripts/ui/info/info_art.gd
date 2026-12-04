@@ -69,6 +69,9 @@ func _cap(at: Vector2, text: String) -> void:
 	_round(Rect2(at + Vector2(0, 3), KEY), CAP_EDGE, 3)
 	var top := Rect2(at, KEY)
 	_round(top, CAP, 3)
+	if text.begins_with("{mouse:"):  # bouton de souris : son icône sur la touche
+		IconMouse.paint(self, top.get_center(), (KEY.y - 3) / 34.0, int(text.trim_prefix("{mouse:").trim_suffix("}")))
+		return
 	var font := UiKit.TEXT_FONT
 	var px := UiKit.size(11)
 	while px > 8 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > KEY.x - 4:

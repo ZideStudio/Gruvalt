@@ -48,6 +48,7 @@ var sliding := false  # curseur tenu : la page attend son relâchement pour se r
 var renaming := 0  # emplacement qu'on renomme au clavier (0 = aucun)
 var name_buffer := ""
 var confirm := 0  # emplacement dont on a demandé l'effacement, à confirmer
+var leaving := Callable()  # sortie de l'onglet Touches qui attend confirmation (conflit restant, MenuKeys)
 var _bg := ColorRect.new()
 var _mat := ShaderMaterial.new()
 var _root := Control.new()
@@ -96,6 +97,7 @@ func open(hold := false) -> void:
 	listening = ""
 	renaming = 0
 	confirm = 0
+	leaving = Callable()
 	_show("menu")
 	visible = true
 	_fade_to(1.0)
@@ -108,6 +110,7 @@ func close() -> void:
 	listening = ""
 	renaming = 0
 	confirm = 0
+	leaving = Callable()
 	holding = false
 	if _paused:
 		_pause(false)
@@ -172,7 +175,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if not world.player.locked:
 			open()
 	elif page != "menu":
-		_go("menu")
+		MenuKeys.leave(self, _go.bind("menu"))
 	else:
 		close()
 
@@ -183,10 +186,13 @@ func _go(p: String) -> void:
 
 
 func _go_tab(i: int) -> void:
-	settings_tab = i
-	settings_scroll = 0
-	listening = ""
-	_go("settings")
+	if i == settings_tab and not leaving.is_valid():
+		return
+	MenuKeys.leave(self, func():
+		settings_tab = i
+		settings_scroll = 0
+		listening = ""
+		_go("settings"))
 
 
 func _go_saves() -> void:

@@ -171,7 +171,8 @@ func bind(action: String, value: int) -> void:
 	set_value("keys", keys)
 
 
-## Nom de la touche liée à l'action, selon la disposition du clavier (Z sur un AZERTY).
+## Nom de la touche liée à l'action, selon la disposition du clavier (Z sur un AZERTY) ; un bouton de souris dessiné
+## rend le jeton « {mouse:n} » (UiKit.rich / flow le changent en icône, IconMouse).
 func key_label(action: String) -> String:
 	var ev := GameState.input_event(code(action))
 	if ev is InputEventKey:
@@ -181,12 +182,11 @@ func key_label(action: String) -> String:
 			key = DisplayServer.keyboard_get_keycode_from_physical(key)
 		return OS.get_keycode_string(key)
 	if ev is InputEventMouseButton:
-		match ev.button_index:
-			MOUSE_BUTTON_LEFT:
-				return tr("LEFT_CLICK")
-			MOUSE_BUTTON_RIGHT:
-				return tr("RIGHT_CLICK")
-			MOUSE_BUTTON_MIDDLE:
-				return tr("MIDDLE_CLICK")
-		return tr("MOUSE_BUTTON") % ev.button_index
+		return "{mouse:%d}" % ev.button_index if ev.button_index in IconMouse.SHOWN else tr("MOUSE_BUTTON") % ev.button_index
 	return "?"
+
+
+## Bouton de souris lié à l'action s'il se dessine (IconMouse), 0 sinon : les textes simples l'affichent en icône.
+func mouse_button(action: String) -> int:
+	var ev := GameState.input_event(code(action))
+	return ev.button_index if ev is InputEventMouseButton and ev.button_index in IconMouse.SHOWN else 0

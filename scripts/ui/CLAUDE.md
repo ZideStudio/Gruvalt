@@ -14,3 +14,5 @@
   `data/lang/<code>.json` avec `"_language"` (son nom dans la liste des paramètres). Les noms de `balance.json`
   sont des clés. Les montants s'affichent via `UiKit.money()` (chiffres groupés : 1 000), suivis de l'icône billet, jamais
   de « $ » : `{bill}` dans les textes du terminal, de l'aide (HUD) et des objectifs du tutoriel.
+- **Touches** : toujours `Settings.key_label(action)` ; un bouton de souris y rend le jeton `{mouse:n}`, dessiné en
+  icône (`IconMouse`) par `UiKit.rich` / `flow` (crochets autour ôtés) ; un texte simple teste `Settings.mouse_button()`.
