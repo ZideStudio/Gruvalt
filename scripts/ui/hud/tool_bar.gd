@@ -17,6 +17,7 @@ const POP := 0.6  # taille d'un emplacement qui apparaît ou s'efface
 var slots: Array[ToolSlot] = []  # un par outil, dans l'ordre de GameState.TOOLS
 var _ids := []
 var _tool := -1
+var _slot := ""
 var _laid := false  # première disposition faite (sans animation)
 var _dirty := true  # outils sur soi changés (GameState.tools_changed) : à redisposer
 var _tweens := {}
@@ -24,7 +25,7 @@ var _tweens := {}
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for t in GameState.TOOLS:
+	for t in GameState.SLOT_IDS:
 		var s := ToolSlot.new(ICON)
 		s.show_tool(t)
 		s.visible = false
@@ -57,13 +58,15 @@ func _process(_delta: float) -> void:
 		if ids != _ids:
 			_ids = ids
 			_tool = -1
+			_slot = "?"
 			_layout(not _laid)
 			_laid = true
-	var held: int = (get_parent() as Hud).player.tool
-	if held != _tool:
-		_tool = held
-		for s in slots:
-			s.light(_ids.has(s.id) and Player.TOOL_IDS[s.id] == _tool)
+	var player := (get_parent() as Hud).player
+	if player.tool != _tool or player.slot != _slot:
+		_tool = player.tool
+		_slot = player.slot
+		for s in slots:  # des paninis : seul celui en main s'allume
+			s.light(_ids.has(s.id) and Player.tool_of(s.id) == _tool and (not GameState.is_snack(s.id) or s.id == _slot))
 
 
 ## Chaque emplacement rejoint sa place (now : d'un coup) ; celui d'un outil quitté s'efface.

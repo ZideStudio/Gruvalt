@@ -34,6 +34,7 @@ func setup(player) -> void:
 	p = player
 	_tools = {Player.Tool.PICKAXE: [p.pick, Pickaxe.AT], Player.Tool.BUCKET: [p.bucket, Bucket.REST],
 		Player.Tool.VACUUM: [p.vac, VacuumGun.REST]}
+	_tools[Player.Tool.PANINI] = [p.snacker.model if p is Player else p.snack, SnackUse.REST]
 	for t in _tools:  # milieu de l'outil au repos, d'après ses maillages
 		var n: Node3D = _tools[t][0]
 		_tools[t].append(n.transform * ToolItem._bounds(n).get_center())
@@ -138,7 +139,7 @@ func apply() -> void:
 
 ## Clé des cubes et des copies d'un outil : son nœud, son skin, le palier de la pioche (couleur de sa tête).
 func _key(t: Player.Tool) -> String:
-	return "%s:%s:%d" % [_tools[t][0].name, worn.call(str(Player.TOOL_IDS.find_key(t))), tier.call()]
+	return "%s:%s:%d" % [_tools[t][0].name, "" if t == Player.Tool.PANINI else worn.call(Player.id_of(t)), tier.call()]
 
 
 ## Sommets, voxels et copies des outils qui en auront besoin, calculés d'avance.
@@ -152,4 +153,4 @@ func _prepare() -> void:
 
 
 func _anim_of(t: Player.Tool) -> String:
-	return "rise" if t == Player.Tool.NONE else worn.call(str(Player.TOOL_IDS.find_key(t)) + "_deploy")
+	return "rise" if t in [Player.Tool.NONE, Player.Tool.PANINI] else worn.call(Player.id_of(t) + "_deploy")

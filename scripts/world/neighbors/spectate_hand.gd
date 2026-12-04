@@ -4,7 +4,7 @@ extends Node
 ## de son palier, portés par une ToolDeploy comme la nôtre (animations de déploiement et d'inspection, aura, cubes,
 ## copies) ; elle est leur porteur (cam, world, tool, pick, bucket, vac, reskin). Gestes rejoués d'après sa pose
 ## interpolée : coup de pioche (Pickaxe.pose_at), seau renversé, aspirateur qui aspire (drapeau acting : vibration,
-## voyant). Réservoir de l'aspirateur rempli d'après son sac (Wire.STATUS). Caméra comme la sienne : penchée en
+## voyant), panini mangé (bouchées d'après son avancée, SnackUse.pose_at). Réservoir de l'aspirateur rempli d'après son sac (Wire.STATUS). Caméra comme la sienne : penchée en
 ## glissade, secousse quand un coup porte (notre réglage de tremblement).
 
 const ROLL := 0.06  ## inclinaison de la tête en glissade (PlayerMovement)
@@ -15,6 +15,7 @@ var tool := 0  ## Player.Tool montré (ToolDeploy le lit)
 var pick := Node3D.new()
 var bucket := Bucket.new()
 var vac := VacuumGun.new()
+var snack: Node3D  ## son panini en main
 var deploy := ToolDeploy.new()
 var look := {}  ## liste de cosmétiques -> skin porté (Wire.LOOK)
 var tier := 0  ## palier de sa pioche
@@ -45,6 +46,11 @@ func setup(w: MineFloor, camera: Camera3D) -> void:
 	deploy.add_child(vac)
 	vac.shape(w, _worn("vacuum"))
 	vac.show_tank([], 0.0, w)
+	snack = Snack.model(w)
+	snack.name = "Panini"
+	snack.visible = false
+	snack.rotation = Vector3(0.1, 0.35, 0.12)
+	deploy.add_child(snack)
 	deploy.setup(self)
 	deploy.inspect.set_process_unhandled_input(false)  # nos touches ne sont pas les siennes
 	deploy.inspect.set_process_input(false)
@@ -103,6 +109,9 @@ func drive(p: Pose, base: Vector3, delta: float) -> void:
 	var g := p.gesture if p.tool == Player.Tool.BUCKET else 0.0
 	bucket.position = Bucket.REST.lerp(Bucket.POUR_AT, g)
 	bucket.rotation = Bucket.LOOK.lerp(Bucket.POUR, g)
+	var bite := SnackUse.pose_at(p.gesture if p.tool == Player.Tool.PANINI else 0.0)
+	snack.position = bite[0]
+	snack.scale = Vector3.ONE * bite[1]
 	var sucking := p.acting and p.tool == Player.Tool.VACUUM
 	vac.nozzle.position.x = randf_range(-0.003, 0.003) if sucking else 0.0
 	vac.lamp.emission_energy_multiplier = 3.0 if sucking else 0.4

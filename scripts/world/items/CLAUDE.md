@@ -8,3 +8,4 @@
 - **Forge** (`GameState.forge_stage`) : 1 achetée, 2 ancienne pioche rendue (ses `cost_fragments` au stockage), 0 nouvelle
   sortie de la livraison. Une forge à la fois. Interrompue, `Items` la reprend à la construction de l'étage.
 - Ni au 0, ni dans les salles voisines ; les autres joueurs ne voient pas les objets posés.
+- Le panini (`kind` « panini », besoins vitaux) est un `ToolItem` à part : ni acheté, ni rendu par l'extracteur ; avalé par un collecteur, il est perdu.

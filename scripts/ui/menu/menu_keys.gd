@@ -7,7 +7,8 @@ extends RefCounted
 const ACTIONS := {
 	"forward": "FORWARD", "back": "BACKWARD", "left": "LEFT", "right": "RIGHT",
 	"jump": "JUMP", "crouch": "CROUCH", "hit": "MAIN_ACTION", "alt": "SECONDARY_ACTION", "grab": "USE_PICK_UP",
-	"tool_1": "SLOT_1", "tool_2": "SLOT_2", "tool_3": "SLOT_3", "throw": "THROW_TOOL", "inspect": "INSPECT_TOOL", "inventory": "INVENTORY", "chat": "CHAT", "toggle_hud": "TOGGLE_HUD", "fullscreen": "FULLSCREEN",
+	"tool_1": "SLOT_1", "tool_2": "SLOT_2", "tool_3": "SLOT_3", "throw": "THROW_TOOL", "inspect": "INSPECT_TOOL",
+	"tool_4": "SLOT_4", "tool_5": "SLOT_5", "tool_6": "SLOT_6", "inventory": "INVENTORY", "chat": "CHAT", "toggle_hud": "TOGGLE_HUD", "fullscreen": "FULLSCREEN",
 }
 const MOUSE := 22  # icône d'un bouton de souris
 

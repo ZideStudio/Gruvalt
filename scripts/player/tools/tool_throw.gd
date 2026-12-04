@@ -28,7 +28,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _can() -> bool:
-	return p.tool != Player.Tool.NONE and p.deploy.steady() and not p.locked and not p.menu_open and not is_instance_valid(p.grabbed) \
+	return p.tool != Player.Tool.NONE and p.deploy.steady() and not p.snacker.eating and not p.locked and not p.menu_open and not is_instance_valid(p.grabbed) \
 		and not p.pointer.is_valid() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and is_instance_valid(p.world.items)
 
 
@@ -37,7 +37,8 @@ func _power() -> float:
 
 
 func _throw() -> void:
-	var id: String = Player.TOOL_IDS.find_key(p.tool)
+	var id := Player.id_of(p.tool)
+	var slot_id := p.slot if p.tool == Player.Tool.PANINI else id
 	var k := _power()
 	var speeds: Array = Items.cfg().throw_speed
 	var fwd := -p.cam.global_basis.z
@@ -54,7 +55,8 @@ func _throw() -> void:
 	it.linear_velocity = aim * lerpf(float(speeds[0]), float(speeds[1]), k) * randf_range(1.0 - jitter, 1.0 + jitter) + p.velocity
 	it.angular_velocity = p.cam.global_basis.x * -lerpf(2.0, 9.0, k) * randf_range(0.7, 1.3) \
 		+ Vector3(randf_range(-1.5, 1.5), randf_range(-1.5, 1.5), randf_range(-1.5, 1.5))  # culbute vers l'avant, de biais
-	GameState.carry(id, false)
+	GameState.carry(slot_id, false)
+	p.slot = ""
 	_next()
 	p.world.sfx.at("whoosh", it.global_position, lerpf(-16.0, -6.0, k), 0.1)
 

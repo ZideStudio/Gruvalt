@@ -120,7 +120,7 @@ static func label(t: Terminal, i: int) -> String:
 		1:
 			match t.path[0]:
 				"registry":
-					return t.tr("REG_ORES" if id == "ores" else "REG_PRISON").to_upper()
+					return t.tr({"ores": "REG_ORES", "stats": "REG_STATS"}.get(id, "REG_PRISON")).to_upper()
 				"guide":
 					return TerminalGuide.short(t, id)
 		2:

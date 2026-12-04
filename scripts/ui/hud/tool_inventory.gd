@@ -67,7 +67,7 @@ func _ready() -> void:
 	_row.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_row.offset_top = 60
 	_row.offset_bottom = 60
-	for i in GameState.TOOLS.size():
+	for i in GameState.SLOT_IDS.size():
 		var s := ToolSlot.new(ICON)
 		s.icon.pivot_offset = Vector2(ICON, ICON) / 2
 		_row.add_child(s)
@@ -102,7 +102,7 @@ func open() -> void:
 		if button:
 			UiKit.icon(_keys[i], "mouse_%d" % button, 18).position.x = (_keys[i].size.x - 18) / 2
 	_order = GameState.tool_slots()
-	ToolBar.arc(_slots, _order.size(), STEP, 10.0, 0.06, 0.05)  # autant d'emplacements que d'outils sur soi
+	ToolBar.arc(_slots, _order.size(), minf(STEP, 560.0 / maxf(_order.size(), 1.0)), 10.0, 0.06, 0.05)  # autant d'emplacements que d'outils sur soi
 	_drag = ""
 	_refresh()
 	visible = true
@@ -157,7 +157,7 @@ func _input(e: InputEvent) -> void:
 			var i := _at(true)
 			if i >= 0 and _order[i] != "":  # un emplacement vide ne se déplace pas
 				_drag = _order[i]
-				_ghost.kind = _drag
+				_ghost.kind = GameState.slot_kind(_drag)
 				_ghost.queue_redraw()
 				_ghost.visible = true
 		else:

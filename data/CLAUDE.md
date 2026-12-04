@@ -16,6 +16,7 @@
   (un palier par phase suivante : `max`, son propre prix de départ, croissance, pépites), `per_pickaxe` (la cadence,
   `swing` : réglages complétés par ceux de la pioche en main, `pickaxes[].swing` ; la forge remet son niveau à 0), `caps` (étage atteint → niveau
   maximal, dans sa phase de déblocage) ; `unlocks` : un étage de la phase 1, ou `[phase, étage]`.
+- **Besoins vitaux** (`needs`, `Needs`) : par besoin (`food`, `drink`, `sleep`, `bladder`, `bowel`) `start` et `max` (temps de jeu depuis le dernier soulagement, s : la jauge monte de l'un à l'autre), `floor` (étage de la phase 2 qui l'éveille), `relief` (part de jauge rendue), `sit` (durée aux toilettes, s), `gap` (écart [début, jauge pleine] entre deux gargouillis, prouts, flous ou paupières, s), `blur` (durée d'un flou, s), `slow` (marche ralentie de cette part, jauge pleine) ; `critical` (seuil de clignotement), `nap_gap` (attente entre deux dodos, s), `sleep_game_time` (durée d'un mini-jeu du lit, s).
 - **Étages** : phase 1 du -13 au -1 (`last_floor`) ; thorium dès le -2. Durées visées (joueur moyen) : phase 1 de 1 h à
   1 h 30 (-13 et -12 4 min, -11 5 min, puis 6), phase 2 de 1 h 30 à 2 h (4,5 min par étage, redescentes comprises), phase
   3 de 2 h à 2 h 30. Tout changement d'équilibrage se vérifie avec

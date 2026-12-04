@@ -1,8 +1,13 @@
 class_name Pose
 extends RefCounted
 ## Pose d'un joueur telle qu'elle passe sur le réseau (Wire.POSE) : position dans le repère de sa salle, regard,
-## posture, outil en main et geste en cours. Lue par la silhouette des voisins et par la vue d'un joueur, à travers un
+## posture (dont assis et couché : Pose.SIT…), outil en main et geste en cours. Lue par la silhouette des voisins et par la vue d'un joueur, à travers un
 ## PoseBuffer (interpolée, un peu en retard).
+
+const STAND := 0
+const SIT := 1  ## assis aux toilettes
+const BED := 2  ## couché dans le lit
+const FLOOR := 3  ## endormi sur place (vigilance à fond), allongé au sol
 
 var seq := 0  ## horodatage de l'émetteur (ms, sur 16 bits, NetClock) : place la pose dans le temps, ordonne les paquets
 var pos := Vector3.ZERO  ## m, dans le repère de sa salle (MineFloor.level)
@@ -13,9 +18,10 @@ var on_floor := true
 var sliding := false
 var in_cabin := false
 var inspecting := false  ## inspection de l'outil en main en cours (ToolInspect)
-var acting := false  ## action maintenue : aspirateur qui aspire, seau qui ramasse ou se vide
+var acting := false  ## action maintenue : aspirateur qui aspire, seau qui ramasse ou se vide, panini qu'on mange
 var tool := 0  ## Player.Tool
-var gesture := 0.0  ## 0 à 1 : avancée du coup de pioche (Pickaxe.gesture_of), seau renversé
+var gesture := 0.0  ## 0 à 1 : avancée du coup de pioche (Pickaxe.gesture_of), seau renversé, panini mangé
+var posture := STAND  ## STAND, SIT, BED, FLOOR
 
 
 func copy_from(o: Pose) -> void:
@@ -31,3 +37,4 @@ func copy_from(o: Pose) -> void:
 	acting = o.acting
 	tool = o.tool
 	gesture = o.gesture
+	posture = o.posture

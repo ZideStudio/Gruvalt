@@ -1,10 +1,10 @@
 class_name TerminalPrison
 extends RefCounted
-## Registre › Prison (Terminal), phase en cours seulement, en deux onglets. Étages : à gauche, la tour de la prison,
+## Registre › Prison (Terminal), phase en cours seulement, Étages : à gauche, la tour de la prison,
 ## du 0 en haut au plus profond en bas, chaque étage surmonté de son étage de maintenance (deux fois plus haut
 ## au-dessus d'un boss découvert), qui défile (l'étage choisi centré à l'ouverture, la position gardée ensuite) ; à droite, la fiche de l'étage choisi (par défaut
 ## celui où l'on est) : grille, minerais, épreuves, boss, prix, déblocages, nos chiffres. Pas encore découvert :
-## « informations non récoltées », boss compris. Général : nos totaux de toute la partie (Journal).
+## « informations non récoltées », boss compris.
 
 const BLOCK := Vector2(64, 14)
 const MAINT := 3.0  # hauteur d'un étage de maintenance (px), deux fois plus au-dessus d'un boss
@@ -26,26 +26,6 @@ static func short(t: Node, key: String) -> String:
 
 
 static func build(t: Terminal) -> void:
-	var general := t.sub == "general"
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 4)
-	t.content.add_child(top)
-	for g in [false, true]:
-		var b := Button.new()
-		b.text = " %s " % t.tr("PRISON_GENERAL" if g else "PRISON_FLOORS").to_upper()
-		b.modulate = Color.WHITE if g == general else Color(1, 1, 1, 0.6)
-		b.pressed.connect(func() -> void:
-			t.sub = "general" if g else ""
-			t.path = ["registry", "prison"]  # Étages : retour à l'étage où l'on est
-			t.scrolls.erase("tower")
-			t._queue(2))
-		top.add_child(b)
-		if not g and general and TerminalNews.any(["floor:"]):
-			NotifDot.on(b)
-	if general:
-		t.tail = t.tr("PRISON_GENERAL").to_upper()
-		TerminalPrisonStats.build(t, TerminalKit.scroller(t.content))
-		return
 	var sel := selected(t)
 	var p: int = sel[0]
 	var f: int = sel[1]

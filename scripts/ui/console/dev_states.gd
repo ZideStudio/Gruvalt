@@ -2,7 +2,8 @@ class_name DevStates
 ## Console : `floor auto` remplace la partie par celle du joueur moyen de tools/balance_sim.py à son arrivée sur un
 ## étage (argent, améliorations, pioche, stockage), écrite par `balance_sim.py --states` dans data/dev_states.json, avec
 ## un carnet cohérent : trouvailles du Registre (minerais, épreuves, boss croisés en dessous), missions globales déjà
-## réclamées, totaux et chiffres des étages joués ; les notifications d'avant l'étage passent pour vues, seules celles
+## réclamées, totaux et chiffres des étages joués, leçons des besoins des étages d'en dessous (toutes en phase 3) ;
+## les notifications d'avant l'étage passent pour vues, seules celles
 ## qu'il apporte restent allumées.
 
 const PATH := "res://data/dev_states.json"
@@ -37,6 +38,10 @@ static func apply(f: int) -> String:
 	g.intro = false
 	g.tutorial = Tutorial.STEPS.size()
 	g.stone_blocks = 0
+	g.needs_tuto = []
+	for l in NeedsTutorial.LESSONS:
+		if _lesson_done(l, f):
+			g.needs_tuto.append(l.id)
 	g.money = float(s.money)
 	var j := g.journal  # l'arrivée à l'étage (build_level) tire ses contrats et ouvre ses missions globales
 	j.clear()
@@ -56,6 +61,11 @@ static func apply(f: int) -> String:
 	j.changed.emit()
 	g.items_changed.emit()
 	return ""
+
+
+## Leçon des besoins déjà faite en arrivant à l'étage f : en phase 2, celles des étages d'en dessous ; toutes après.
+static func _lesson_done(l: Dictionary, f: int) -> bool:
+	return GameState.phase > 2 or GameState.phase == 2 and int(Needs.spec(l.needs[0]).floor) < f
 
 
 ## Trouvailles avant l'étage f : minerais des étages d'en dessous (phases passées comprises), épreuves qu'ils tirent et

@@ -12,7 +12,7 @@ static func for_target(p: Player, c: Object) -> String:
 	if not p.held.is_empty() and not PlayerUse.usable(c) and not (c is Fragment and p.held.size() < int(GameState.value("grab"))):
 		return click + p.tr("THROW") + "   " + use + p.tr("DROP")
 	if c == null:
-		return ""
+		return "[%s]  %s   [%s]  %s" % [Settings.key_label("hit"), p.tr("EAT_SNACK"), Settings.key_label("throw"), p.tr("THROW")] if p.tool == Player.Tool.PANINI else ""
 	if c is Fragment and p.tool == Player.Tool.BUCKET:
 		return p.tr("BUCKET_FULL") if p.bucket.full() else _hold(p, "alt") + p.tr("SCOOP_UP")
 	if c is Fragment:

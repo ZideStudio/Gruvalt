@@ -16,10 +16,22 @@ const SHAKE_FADE := 1.5  # amortissement par défaut du tremblement (par seconde
 const SHAKE_MAX := 2.0  # tremblement le plus fort accepté (1 : chute de l'ascenseur)
 const MOVES := ["forward", "back", "left", "right"]  # touches de déplacement, dans l'ordre de STEPS
 const STEPS := [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]  # leur direction (x : droite, y : arrière)
+const PITCH_MIN := -1.5  # regard le plus bas (rad)
 const TARGETS := 8  # calque des cibles de la pioche que rien ne heurte (pépites rouges du boss : on_hit)
 
-enum Tool { NONE, PICKAXE, BUCKET, VACUUM }
+enum Tool { NONE, PICKAXE, BUCKET, VACUUM, PANINI }
 const TOOL_IDS := {"pickaxe": Tool.PICKAXE, "bucket": Tool.BUCKET, "vacuum": Tool.VACUUM}
+const SLOTS := 6  # emplacements au plus (touches tool_1 à tool_6)
+
+
+## Outil d'un emplacement (« panini_3 » : le panini).
+static func tool_of(id: String) -> Tool:
+	return Tool.PANINI if GameState.is_snack(id) else TOOL_IDS[id]
+
+
+## Identifiant de base d'un outil (le panini : « panini »).
+static func id_of(t: Tool) -> String:
+	return "panini" if t == Tool.PANINI else str(TOOL_IDS.find_key(t))
 
 signal moved(kind: String)  ## saut ("jump") ou accroupissement ("crouch") : les événements les suivent
 
@@ -39,6 +51,10 @@ var grab_key := ""  # cette touche : action principale ou E (PlayerUse)
 var vac := VacuumGun.new()
 var bucket := Bucket.new()
 var locked := false
+var slot := ""  # emplacement du panini en main (plusieurs : ils se valent, mais la barre allume le bon)
+var yaw_half := -1.0  # >= 0 : la vue ne tourne que de ± yaw_half autour de yaw_center (assis aux toilettes)
+var yaw_center := 0.0
+var pitch_min := PITCH_MIN  # relevé par une action de besoin (NeedUse) : on ne voit pas ce qui se passe plus bas
 var menu_open := false  # menu d'Échap ouvert (PauseMenu) : le joueur ne bouge plus, le jeu continue
 var motion := PlayerMovement.new()  # posture, glissade, élan en l'air
 var shadow := PlayerShadow.new()
@@ -46,6 +62,7 @@ var cine := CineMode.new()  # mode cinématique (console : cine), mode dev seule
 var inverted := []  # contrôles mélangés (PressureTrial) : direction de chaque touche de MOVES ; vide : normaux. Pas la caméra
 var grounded := false  # ni saut ni glissade (FreezeTrial) : on marche
 var pace := 1.0  # vitesse de marche relative (FreezeTrial : ralentie)
+var drag := 1.0  # même chose, imposée par un besoin (vessie pleine : NeedsEffects)
 ## Clic pris par une épreuve (AnomalyTrial) : l'action principale et E l'appellent, sans rien utiliser, frapper ni ramasser.
 var pointer := Callable()
 ## Vol pris par une épreuve (FlightTrial) : drive(direction, montée, pas) rend la vitesse, à la place de la marche.
@@ -58,6 +75,7 @@ var _fade := SHAKE_FADE  # amortissement du tremblement en cours (par seconde)
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var cam := Camera3D.new()
 var pick := Pickaxe.new()
+var snacker := SnackUse.new()  # panini : modèle en main, le prendre, le manger
 var thrower := ToolThrow.new()  # lancer l'outil en main (touche « throw »)
 var deploy := ToolDeploy.new()  # main de la vue : porte les outils, les range et les sort (animation de déploiement)
 
@@ -78,9 +96,11 @@ func _ready() -> void:
 	vac.build(self)
 	deploy.add_child(bucket)
 	bucket.build(self)
+	snacker.build(self)
 	deploy.setup(self)
 	thrower.p = self
 	add_child(thrower)
+	add_child(snacker)
 	shadow.setup(self)  # après les outils, dont elle reprend les gestes
 	equip(Tool.PICKAXE)
 	if tool == Tool.NONE:  # pioche pas sur soi (jetée avant de quitter) : aucun outil visible en main
@@ -118,24 +138,39 @@ func empty_hands() -> void:
 func _scroll(step: int) -> void:
 	if not Settings.get_value("scroll_tools") or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
-	var tools := unlocked_tools()
+	var tools := unlocked_tools().filter(func(t): return t != Tool.PANINI)  # les paninis : un seul pas à la molette
+	if unlocked_tools().has(Tool.PANINI):
+		tools.append(Tool.PANINI)
 	if tools.is_empty():
 		return
 	var i := tools.find(tool)
 	tool = tools[posmod(i + step, tools.size())] if i >= 0 else (tools[0] if step > 0 else tools[-1])
+	if tool == Tool.PANINI:
+		slot = GameState.tool_slots().filter(GameState.is_snack)[0]
 	show_tools(true)
 
 
-## Outils sur soi, dans l'ordre des emplacements (touches tool_1 à tool_3, réglé dans l'inventaire).
+## Outils sur soi, dans l'ordre des emplacements (touches tool_1 à tool_6, réglé dans l'inventaire).
 func unlocked_tools() -> Array:
-	return GameState.tool_slots().map(func(id): return TOOL_IDS[id])
+	return GameState.tool_slots().map(tool_of)
 
 
 ## Touche d'emplacement : son outil, s'il en a un.
 func equip_slot(i: int) -> void:
 	var tools := unlocked_tools()
 	if i < tools.size():
+		var id: String = GameState.tool_slots()[i]
+		if GameState.is_snack(id):
+			slot = id
 		equip(tools[i])
+
+
+## Touche d'emplacement pressée (tool_1 à tool_6), ou -1.
+func _slot_key(e: InputEvent) -> int:
+	for i in SLOTS:
+		if e.is_action_pressed("tool_%d" % (i + 1)):
+			return i
+	return -1
 
 
 ## Action de l'emplacement de l'outil (pour l'aide), celle du premier s'il n'est pas sur soi.
@@ -184,7 +219,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			cine.aim(d)  # rendue lissée, image par image
 		else:
 			rotate_y(-d.x)
-			cam.rotation.x = clampf(cam.rotation.x - d.y, -1.5, 1.5)
+			if yaw_half >= 0.0:
+				rotation.y = yaw_center + clampf(angle_difference(yaw_center, rotation.y), -yaw_half, yaw_half)
+			cam.rotation.x = clampf(cam.rotation.x - d.y, pitch_min, 1.5)
 	elif is_instance_valid(grabbed) and e.is_action_released(grab_key):
 		grabbed.release()
 		grabbed = null
@@ -200,12 +237,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e.is_action_pressed("grab"):
 		_grab()
 		get_viewport().set_input_as_handled()
-	elif e.is_action_pressed("tool_1"):
-		equip_slot(0)
-	elif e.is_action_pressed("tool_2"):
-		equip_slot(1)
-	elif e.is_action_pressed("tool_3"):
-		equip_slot(2)
+	elif _slot_key(e) >= 0:
+		equip_slot(_slot_key(e))
 	elif e.is_action_pressed("alt") and tool == Tool.BUCKET and deploy.steady():
 		var nub: Fragment = target as Fragment if is_instance_valid(target) else null
 		bucket.scoop(nub, true)  # maintenu : voir _physics_process
@@ -248,6 +281,10 @@ func _use(from_press := false) -> void:
 	if c == null and from_press and PlayerUse.activate(self, PlayerUse.far_screen(self), "hit"):  # grand écran, de loin
 		return
 	if not deploy.steady():  # outil en train de sortir ou de rentrer : il ne sert pas encore
+		return
+	if tool == Tool.PANINI:  # le panini se mange à l'action principale, se lance avec la touche de lancer
+		if from_press:
+			snacker.eat()
 		return
 	if tool == Tool.BUCKET:  # le seau ramasse à l'action secondaire, se vide à la principale
 		if from_press:

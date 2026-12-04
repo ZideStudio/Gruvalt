@@ -90,7 +90,7 @@ static func _header(b: Board, area: Control, watched: int, sv: SpectateView) -> 
 	box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	var info := Net.info(watched) if watched else {"f": GameState.floor_num, "p": GameState.phase}
-	var who := b.tr("PRISONER_NAME") % [Net.name_of(watched), int(info.get("n", 0))] if watched else GameState.player_name()
+	var who := GameState.prisoner_label(Net.name_of(watched), int(info.get("n", 0))) if watched else GameState.player_name()
 	_center(_outline(UiKit.label(box, who, 34, UiKit.TEXT)))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER

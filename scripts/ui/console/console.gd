@@ -128,6 +128,8 @@ func _command(args: PackedStringArray) -> void:
 		"money":
 			GameState.money += n if has_n else 1000.0
 			_print("Argent : %d $" % int(GameState.money))
+		"needs":  # needs [besoin|all n | +n | -n | reset | tuto]
+			_print(ConsoleNeeds.run(world, args))
 		"give":  # give <minerai> [n] [s|e] : au stockage, ou lâchées par l'extracteur
 			_print(DevGive.run(world, args))
 		"pick":

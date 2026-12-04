@@ -6,6 +6,8 @@
   montre un autre joueur, le même toute la partie (`GameState.rivals`). En groupe : le vrai voisin de l'anneau, sa salle à
   sa vraie taille (réglages de sa phase, `Economy.within`), allumée seulement s'il est à notre numéro d'étage (toute
   phase) : sa silhouette noire (`RemoteAvatar`) devant un contre-jour, son grand écran, sa grille ; sinon éteinte.
+  Posture des besoins (`Pose.posture` : assis aux toilettes, couché au lit ou au sol, `NeedsRunner.posture`) et panini en
+  main (outil 4 ; `acting` + `gesture` : bouchées, `SnackUse.progress`/`pose_at`) montrés en silhouette comme en vue regardée.
 - **Vue d'un joueur regardé** (`SpectateView`, sur notre grand écran) : sa salle rebâtie à ses skins (`Wire.LOOK` →
   `w.rival.look`, lu par `RoomSkin` et `CabinSkin` ; pas pour les voisines) ; tout joué ~0,1 s en retard sur une seule
   horloge (`NetClock` : heure de l'émetteur en ms sur 16 bits dans `POSE` et `FRAGS`) : caméra et gestes interpolés

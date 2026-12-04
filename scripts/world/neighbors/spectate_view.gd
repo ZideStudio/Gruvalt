@@ -196,7 +196,7 @@ func _build(floor_num: int) -> void:
 	_room = Node3D.new()
 	_root.add_child(_room)
 	w.level = _room
-	var label := tr("PRISONER_NAME") % [Net.name_of(id), int(Net.info(id).get("n", 0))]
+	var label := GameState.prisoner_label(Net.name_of(id), int(Net.info(id).get("n", 0)))
 	w.rival = {"name": label, "money": 0.0, "bag": {}, "storage": {}, "shared": 0, "lit": true, "look": _look}
 	RoomBuilder.room(w, floor_num, n, half, false, 0)
 	var ex := Extractor.new()

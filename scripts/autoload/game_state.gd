@@ -12,10 +12,14 @@ const SAVES := 9
 const INDEX_PATH := "user://saves.json"
 const SAVE_KEY := "zide-gruvalt-7f3c91ab"
 const TOOLS := ["pickaxe", "bucket", "vacuum"]
+const SNACKS := 3  # paninis sur soi au plus : trois outils et trois paninis remplissent les six emplacements
+## Tous les emplacements possibles : les outils, puis un par panini (panini_1 à panini_3), chacun à la place qu'on lui donne.
+const SLOT_IDS := ["pickaxe", "bucket", "vacuum", "panini_1", "panini_2", "panini_3"]
 const KEYS := {
 	"forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "jump": KEY_SPACE,
 	"grab": KEY_E, "tool_1": KEY_1, "tool_2": KEY_2, "tool_3": KEY_3, "crouch": KEY_C, "toggle_hud": KEY_H, "fullscreen": KEY_F11,
 	"inventory": KEY_TAB, "chat": KEY_ENTER, "throw": KEY_Q, "inspect": KEY_Y,
+	"tool_4": KEY_4, "tool_5": KEY_5, "tool_6": KEY_6,
 	"hit": -MOUSE_BUTTON_LEFT, "alt": -MOUSE_BUTTON_RIGHT,  # actions principale et secondaire
 	"debug_reset": KEY_F9, "console": KEY_QUOTELEFT,
 }
@@ -44,13 +48,16 @@ var rivals := []  # joueurs des salles voisines (gauche, droite) : tirés une fo
 var prisoner := 0  # numéro du prisonnier (le joueur), tiré à la création de la partie
 var intro := false  # nouvelle partie : du départ dans la cabine close jusqu'à l'entrée dans la salle (Tutorial)
 var stone_blocks := 0  # premiers blocs d'une nouvelle partie, toujours de pierre (Blocks), qu'il reste à tirer
+var needs_tuto: Array = []  # leçons du tutoriel des besoins faites (NeedsTutorial : food, drink, sleep, toilet)
+var needs := {}  # besoins vitaux (Needs) : secondes écoulées depuis le dernier soulagement, par besoin ; « nap_wait » : attente avant le prochain dodo
+var records := {}  # meilleurs scores des mini-jeux du lit (Minigames), par jeu
 var tutorial := 0  # étape du tutoriel en cours (Tutorial.STEPS) ; au-delà de la dernière, il est fini
 var guide := ""  # dernière fiche lue aux Tutoriels du terminal (TerminalGuide) : la page s'y rouvre
 var current := 1  # emplacement de sauvegarde en cours
 var _frozen := false  # aucun emplacement lisible par cette version (tous plus récents) : la partie n'est jamais écrite
 var pull_storage := false  # puissance d'aspiration du collecteur donnée au collecteur de stockage (switch du terminal)
 var roombots_off := false  # Roombots arrêtés au terminal : rangés, éteints
-var tools: Array = TOOLS.duplicate()  # ordre des outils dans les emplacements (touches tool_1 à tool_3), réglé dans l'inventaire
+var tools: Array = SLOT_IDS.duplicate()  # ordre des emplacements (outils et paninis mêlés, touches tool_1 à tool_6 dans cet ordre), réglé dans l'inventaire
 var carried: Array = ["pickaxe"]  # outils sur soi (dans leur emplacement) ; un outil possédé absent est au sol ou perdu (Items)
 ## Forge : 1 achetée, l'ancienne pioche reste à rendre au stockage ; 2 rendue (pépites remboursées), la nouvelle reste à
 ## sortir de la livraison ; 0 rien en cours.
@@ -112,7 +119,7 @@ func reset() -> void:
 	boss_fails = {}
 	kicked = 0
 	slot = {"used": 0, "until": 0.0}
-	tools = TOOLS.duplicate()
+	tools = SLOT_IDS.duplicate()
 	carried = ["pickaxe"]
 	tools_changed.emit()
 	forge_stage = 0
@@ -123,6 +130,9 @@ func reset() -> void:
 	rivals = Rivals.generate()
 	prisoner = randi_range(1, int(Economy.data.prisoners))
 	intro = true
+	needs = {}
+	needs_tuto = []
+	records = {}
 	tutorial = 0
 	guide = ""
 	stone_blocks = int(Economy.data.tutorial_stone)
@@ -206,10 +216,16 @@ func rename_save(i: int, title: String) -> void:
 		_write_save(save_path(i), d)
 
 
-## Nom affiché sur le grand écran : « Prisonnier <pseudo Steam> (n°…) », « X » sans Steam.
+## Nom affiché sur le grand écran (le nôtre).
 func player_name() -> String:
-	var steam := Net.my_name()
-	return tr("PRISONER_NAME") % [steam if not steam.is_empty() else "X", prisoner]
+	return prisoner_label(Net.my_name(), prisoner)
+
+
+## « Prisonnier <pseudo Steam> » ; sans pseudo (hors Steam, ou pas encore connu : « ? »), « Prisonnier n°… ».
+func prisoner_label(steam: String, n: int) -> String:
+	if steam.is_empty() or steam == "?":
+		return tr("PRISONER_NUMBER") % n
+	return tr("PRISONER_NAME") % steam
 
 
 func level(id: String) -> int:
@@ -257,10 +273,33 @@ func bucket_unlocked() -> bool:
 
 ## Outil acheté (la pioche l'est toujours), sur soi ou non.
 func owns(t: String) -> bool:
-	return t == "pickaxe" or (t == "bucket" and bucket_unlocked()) or (t == "vacuum" and vacuum_unlocked())
+	return is_snack(t) or t == "pickaxe" or (t == "bucket" and bucket_unlocked()) or (t == "vacuum" and vacuum_unlocked())
 
 
 ## Emplacements : les outils qu'on a sur soi, dans l'ordre de tools ; autant d'emplacements que d'outils.
+## Emplacement de panini (« panini_3 ») ?
+static func is_snack(id: String) -> bool:
+	return id.begins_with("panini")
+
+
+## Genre d'un emplacement (« panini_3 » : « panini »), pour l'icône et le modèle.
+static func slot_kind(id: String) -> String:
+	return "panini" if is_snack(id) else id
+
+
+func snack_count() -> int:
+	return carried.filter(is_snack).size()
+
+
+## Premier emplacement de panini libre, ou "" : les six emplacements sont pleins.
+func free_snack() -> String:
+	for k in SNACKS:
+		var id := "panini_%d" % (k + 1)
+		if not id in carried:
+			return id
+	return ""
+
+
 func tool_slots() -> Array:
 	return tools.filter(func(t): return t in carried)
 
@@ -357,9 +396,9 @@ func bucket_capacity() -> int:
 	return int(value("bucket_size"))
 
 
-## Met une pépite dans le seau ; false s'il est plein.
-func scoop(m: String, v: float) -> bool:
-	if bucket_count() >= bucket_capacity():
+## Met n pépites de valeur totale v dans le seau ; false s'il n'y a pas la place.
+func scoop(m: String, v: float, n := 1) -> bool:
+	if bucket_count() + n > bucket_capacity():
 		return false
 	_add(bucket, m, v)
 	return true
@@ -399,7 +438,7 @@ func _remove(d: Dictionary, m: String) -> float:
 func save_game() -> void:
 	if _frozen:
 		return
-	_write_save(save_path(current), {SaveMigrations.KEY: SaveMigrations.CURRENT, "name": save_name, "phase": phase, "comeback": comeback, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "guide": guide, "stone": stone_blocks, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot, "tools": tools, "carried": carried, "forge": forge_stage, "pull_storage": pull_storage, "roombots_off": roombots_off, "journal": journal.to_dict()})
+	_write_save(save_path(current), {SaveMigrations.KEY: SaveMigrations.CURRENT, "name": save_name, "phase": phase, "comeback": comeback, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "needs": needs, "needs_tuto": needs_tuto, "records": records, "guide": guide, "stone": stone_blocks, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot, "tools": tools, "carried": carried, "forge": forge_stage, "pull_storage": pull_storage, "roombots_off": roombots_off, "journal": journal.to_dict()})
 
 
 ## Charge l'emplacement en cours ; vide ou illisible, une nouvelle partie y commence.
@@ -427,6 +466,9 @@ func load_game() -> void:
 	intro = d.get("intro", false)
 	tutorial = int(d.get("tutorial", 1000))  # ancienne sauvegarde : tutoriel fini
 	guide = str(d.get("guide", ""))
+	needs = d.get("needs", {})
+	needs_tuto = d.get("needs_tuto", [])
+	records = d.get("records", {})
 	stone_blocks = int(d.get("stone", 0))
 	money = d.get("money", 0.0)
 	phase = int(d.get("phase", 1))
@@ -449,10 +491,11 @@ func load_game() -> void:
 	slot = d.get("slot", slot)
 	pull_storage = d.get("pull_storage", false)
 	roombots_off = d.get("roombots_off", false)
-	tools = d.get("tools", []).filter(func(t): return t in TOOLS)
-	if tools.size() != TOOLS.size():
-		tools = TOOLS.duplicate()
-	carried = d.get("carried", TOOLS).filter(func(t): return t in TOOLS and owns(t))  # ancienne sauvegarde : tout sur soi
+	tools = d.get("tools", []).filter(func(t): return t in SLOT_IDS)
+	for t in SLOT_IDS:  # ancienne sauvegarde : les emplacements de paninis suivent
+		if not t in tools:
+			tools.append(t)
+	carried = d.get("carried", TOOLS).filter(func(t): return t in SLOT_IDS and owns(t))  # ancienne sauvegarde : tout sur soi
 	forge_stage = clampi(int(d.get("forge", 0)), 0, 2)
 	tools_changed.emit()
 	var j = d.get("journal")

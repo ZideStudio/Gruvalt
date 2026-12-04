@@ -206,11 +206,24 @@ uniform sampler2D screen : hint_screen_texture, filter_linear;
 uniform float vignette = 0.5;
 uniform float aberration = 0.006;
 uniform float grain = 0.035;
+uniform float desat = 0.0;  // manque d'eau (Needs) : couleurs qui s'en vont
+uniform float blur = 0.0;  // flou passager de tout l'écran
+uniform float edge_blur = 0.0;  // flou qui reste sur les bords de la vue
 
 void fragment() {
 	vec2 d = SCREEN_UV - 0.5;
 	vec2 off = d * aberration * length(d) * 4.0;  // franges seulement vers les bords
 	vec3 c = vec3(texture(screen, SCREEN_UV + off).r, texture(screen, SCREEN_UV).g, texture(screen, SCREEN_UV - off).b);
+	float r = (blur + edge_blur * smoothstep(0.2, 0.65, length(d * vec2(1.0, 0.75)))) * 0.012;
+	if (r > 0.0005) {
+		c = vec3(0.0);
+		for (int i = 0; i < 8; i++) {
+			float a = float(i) * 0.7854;
+			c += texture(screen, SCREEN_UV + vec2(cos(a), sin(a)) * r * vec2(0.5625, 1.0)).rgb * 0.1;
+		}
+		c += texture(screen, SCREEN_UV).rgb * 0.2;
+	}
+	c = mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))), desat);
 	c *= 1.0 - vignette * smoothstep(0.25, 0.85, length(d * vec2(1.0, 0.75)));
 	c += (fract(sin(dot(SCREEN_UV * 1000.0 + TIME, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * grain;
 	COLOR = vec4(c, 1.0);

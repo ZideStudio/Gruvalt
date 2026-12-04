@@ -2,7 +2,7 @@ class_name RemoteAvatar
 extends Node3D
 ## Silhouette d'un autre joueur (multijoueur) : un mannequin noir et mat, en capsules, avec l'outil qu'il tient, piloté
 ## par sa pose reçue (Pose, Wire.POSE). Vu à travers les vitres embuées, il ne doit se lire qu'en ombre chinoise :
-## posture (accroupi, saut), outil en main, geste. Interpolé entre les poses reçues (PoseBuffer : 20 par seconde, pas
+## posture (accroupi, saut, assis aux toilettes, couché), outil en main (panini compris), geste. Interpolé entre les poses reçues (PoseBuffer : 20 par seconde, pas
 ## forcément toutes, un peu en retard) ; caché en cabine, ou sans nouvelle depuis STALE secondes.
 
 const STALE := 1.0
@@ -12,6 +12,9 @@ const ARM := 0.6
 const LEG := 0.94
 const STRIDE := 2.4  ## m par cycle de pas
 const SWING := 0.4  ## balancement des jambes (rad)
+const SIT_LEGS := 1.25  ## assis : cuisses vers l'avant (rad)
+const BED_SHIFT := Vector3(0, -0.4, -1.4)  ## couché au lit : du point du joueur (SleepSequence) à ses pieds, tête sur l'oreiller
+const FLOOR_SHIFT := Vector3(0, 0.2, 0)  ## endormi au sol : le corps posé, pas enfoncé
 
 var present := false  ## son propriétaire (Neighbors) le veut visible
 var _poses := PoseBuffer.new()
@@ -34,7 +37,7 @@ func _ready() -> void:
 	for side in [-1.0, 1.0]:
 		_legs.append(_limb(self, Vector3(HIP.x * side, HIP.y, 0), _capsule(0.09, LEG)))
 		_arms.append(_limb(_upper, Vector3(SHOULDER.x * side, SHOULDER.y - HIP.y, 0), _capsule(0.055, ARM)))
-	for t in [Player.Tool.PICKAXE, Player.Tool.BUCKET, Player.Tool.VACUUM]:
+	for t in [Player.Tool.PICKAXE, Player.Tool.BUCKET, Player.Tool.VACUUM, Player.Tool.PANINI]:
 		var m := tool_model(t, material())
 		m.position.y = -ARM
 		_arms[1].add_child(m)
@@ -54,19 +57,24 @@ func _process(delta: float) -> void:
 	visible = present and fresh and _poses.sample(_target) and not _target.in_cabin
 	if not visible:
 		return
-	var before := position if was else _target.pos
-	position = _target.pos
-	rotation.y = _target.yaw
+	var lying := _target.posture in [Pose.BED, Pose.FLOOR]
+	var shift: Vector3 = BED_SHIFT if _target.posture == Pose.BED else FLOOR_SHIFT if lying else Vector3.ZERO
+	var spot := _target.pos + Basis(Vector3.UP, _target.yaw) * shift
+	var before := position if was else spot
+	position = spot
+	rotation = Vector3(PI / 2 if lying else 0.0, _target.yaw, 0.0)  # couché sur le dos, la tête derrière lui
 	var flat := Vector2(position.x - before.x, position.z - before.z).length() / maxf(delta, 0.001)
-	var pace := minf(flat / Player.SPEED, 1.0) if _target.on_floor else 0.0
+	var pace := minf(flat / Player.SPEED, 1.0) if _target.on_floor and _target.posture == Pose.STAND else 0.0
 	_step = fmod(_step + flat * delta / STRIDE * TAU, TAU)
-	var drop := _target.crouch * (PlayerMovement.STAND_H - PlayerMovement.CROUCH_H)
+	var drop := _target.crouch * (PlayerMovement.STAND_H - PlayerMovement.CROUCH_H) if _target.posture == Pose.STAND else 0.0
 	_upper.position.y = HIP.y - drop
 	var s := sin(_step) * SWING * pace
 	for i in 2:
 		_legs[i].position.y = HIP.y - drop
 		_legs[i].rotation.x = s if i == 0 else -s
 		_legs[i].scale.y = maxf((HIP.y - drop) / HIP.y, 0.3)
+		if _target.posture == Pose.SIT:
+			_legs[i].rotation.x = SIT_LEGS
 	var pitch := _target.pitch
 	var right := -s * 0.6
 	var left := s * 0.6
@@ -79,6 +87,12 @@ func _process(delta: float) -> void:
 		Player.Tool.VACUUM:
 			right = clampf(PI / 2 + pitch, 0.15, 2.9)
 			left = right * 0.8
+		Player.Tool.PANINI:
+			right = 2.0 if _target.acting else 0.5  # porté à la bouche pendant les bouchées
+			_tools[Player.Tool.PANINI].scale = Vector3.ONE * (1.0 - 0.88 * _target.gesture)
+	if _target.posture != Pose.STAND:  # assis ou couché : bras au repos
+		right = 2.0 if _target.acting else 0.3
+		left = 0.3
 	_arms[1].rotation.x = right
 	_arms[0].rotation.x = left
 	for t in _tools:
@@ -103,6 +117,12 @@ static func tool_model(t: int, mat: Material) -> Node3D:
 			cyl.bottom_radius = 0.12
 			cyl.height = 0.3
 			_part(n, cyl, Vector3(0, -0.12, 0), Vector3.ONE, mat)
+		Player.Tool.PANINI:
+			var bun := MeshInstance3D.new()
+			bun.mesh = Shapes.box(Vector3(0.1, 0.06, 0.24))
+			bun.material_override = mat
+			bun.position = Vector3(0, 0.05, 0)
+			n.add_child(bun)
 		Player.Tool.VACUUM:
 			_part(n, _capsule(0.075, 0.42), Vector3(0, 0.02, -0.1), Vector3.ONE, mat, Vector3(PI / 2, 0, 0))  # corps
 			_part(n, _capsule(0.045, 0.3), Vector3(0, 0.02, -0.38), Vector3.ONE, mat, Vector3(PI / 2, 0, 0))  # buse

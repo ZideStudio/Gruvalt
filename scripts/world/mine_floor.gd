@@ -48,6 +48,7 @@ var look := Look.new(self)  # rendu : matériaux, détails, environnement
 var sfx := Sfx.new(self)  # bruitages
 var music := Music.new(self)
 var trials := Trials.new(self)  # épreuves de salle (à partir du -9)
+var needs := NeedsRunner.new(self)  # besoins vitaux (phase 2)
 var feed := NetFeed.new()  # ce que notre salle envoie aux autres joueurs (multijoueur)
 var cams := SecurityCams.new()  # caméras de surveillance : une seule allumée, qui suit le joueur
 ## Pendant la construction d'une salle voisine (Neighbors) : son joueur (nom, argent, sac, côté du mur commun).
@@ -82,6 +83,7 @@ func _ready() -> void:
 	build_level(GameState.floor_num)
 	add_child(music)  # après l'étage : elle lit la salle et le joueur
 	add_child(trials)
+	add_child(needs)
 	add_child(feed)
 	feed.setup(self)
 	look.apply()

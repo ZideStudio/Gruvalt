@@ -9,7 +9,7 @@ extends RigidBody3D
 ## reskin le rhabille s'il change ; l'aura de la main, ToolAura, ne suit pas).
 
 const LAYER := 64
-const LENGTH := {"pickaxe": 1.125, "bucket": 0.68, "vacuum": 0.75}  # plus grand côté au sol (m) : grossis, lisibles de loin
+const LENGTH := {"pickaxe": 1.125, "bucket": 0.68, "vacuum": 0.75, "panini": Snack.LENGTH}  # plus grand côté au sol (m) : grossis, lisibles de loin
 const GROW := 0.25  # sorti réduit de la goulotte, il reprend sa taille (s)
 const GHOST := 0.22  # écrasé : traverse les blocs qui l'écrasent le temps d'en sortir (s)
 const THUD := 2.0  # choc audible (m/s)
@@ -72,6 +72,8 @@ func _build() -> void:
 
 func _copy() -> Node3D:
 	match kind:
+		"panini":
+			return Snack.model(w)
 		"bucket":
 			return w.player.bucket.duplicate(0)  # sans script ni signaux : les maillages seuls
 		"vacuum":
@@ -81,6 +83,8 @@ func _copy() -> Node3D:
 
 ## Skin porté changé : la copie prend ses couleurs.
 func reskin() -> void:
+	if kind == "panini":
+		return
 	var m := model.get_child(0) as Node3D
 	if kind == "pickaxe":
 		Pickaxe.paint(w, m, Color.html(Economy.pickaxe(tier).color), Cosmetics.worn("pickaxe"))
@@ -116,8 +120,15 @@ func interact() -> void:
 	if gone:
 		return
 	gone = true
-	GameState.carry(kind, true)
 	var p := w.player
+	if kind == "panini":  # il va dans le premier emplacement libre (sinon il reste là)
+		if not p.snacker.take():
+			gone = false
+			return
+		w.sfx.at("pick", global_position, -6.0, 0.1)
+		queue_free()
+		return
+	GameState.carry(kind, true)
 	if kind == "pickaxe":
 		p.pick.refresh()
 	p.tool = Player.Tool.NONE

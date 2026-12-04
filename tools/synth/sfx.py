@@ -111,5 +111,45 @@ def tile() -> list:
 	return x
 
 
+def rumble() -> list:
+	"""Ventre qui gargouille : grondement grave qui ondule, quelques bulles sourdes."""
+	sec = 1.3
+	n = samples(sec)
+	x = svf(noise(n), lambda t: 140.0 + 90.0 * math.sin(2.0 * math.pi * 3.0 * t), 3.0, "bp")
+	x = [v * (0.5 + 0.5 * math.sin(2.0 * math.pi * 5.0 * i / RATE)) ** 2 for i, v in enumerate(x)]
+	add(x, _sweep(n, lambda t: 70.0 + 40.0 * math.sin(2.0 * math.pi * 2.0 * t), lambda t: 0.5 * math.sin(math.pi * t / sec)), 0, 1.0)
+	return envelope(x, 0.15, 0.4, 0.75)
+
+
+def fart() -> list:
+	"""Prout : buzz grave à hauteur tremblante, qui s'effondre."""
+	sec = 0.55
+	n = samples(sec)
+	x = _sweep(n, lambda t: 95.0 - 40.0 * t / sec + 14.0 * math.sin(2.0 * math.pi * 31.0 * t), lambda t: 1.0)
+	x = [math.tanh(2.5 * v) for v in x]
+	x = svf(x, lambda t: 700.0 - 400.0 * t / sec, 1.2)
+	return envelope(x, 0.02, 0.18, 0.3)
+
+
+def gulp() -> list:
+	"""Gorgée : petit glouglou qui plonge."""
+	x = [0.0] * samples(0.5)
+	for k, t0 in enumerate((0.0, 0.2)):
+		b = _sweep(samples(0.14), lambda t, k=k: 520.0 - 260.0 * t / 0.14 - 60.0 * k, lambda t: math.exp(-t / 0.05))
+		add(x, b, samples(t0), 0.8)
+	return x
+
+
+def flush() -> list:
+	"""Chasse d'eau : cascade qui tourbillonne et se vide en gargouillant."""
+	sec = 2.6
+	n = samples(sec)
+	x = svf(svf(noise(n), lambda t: 1800.0 - 900.0 * t / sec, 0.7), 150.0, 0.7, "hp")
+	x = [v * (0.55 + 0.45 * math.sin(2.0 * math.pi * 2.5 * i / RATE)) for i, v in enumerate(x)]
+	add(x, _bubbles(n, 35, 0.5), 0, 1.0)
+	return envelope(x, 0.12, 0.8, sec - 0.9)
+
+
 SOUNDS = {"hiss": hiss, "valve": valve, "water": water, "splash": splash,
-	"laser_charge": laser_charge, "laser_hum": laser_hum, "laser_zap": laser_zap, "hoop": hoop, "rotor": rotor, "tile": tile}
+	"laser_charge": laser_charge, "laser_hum": laser_hum, "laser_zap": laser_zap, "hoop": hoop, "rotor": rotor, "tile": tile,
+	"rumble": rumble, "fart": fart, "gulp": gulp, "flush": flush}

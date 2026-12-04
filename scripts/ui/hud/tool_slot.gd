@@ -61,7 +61,7 @@ func show_tool(t: String) -> void:
 	id = t
 	icon.visible = t != ""
 	if t != "":
-		icon.kind = t
+		icon.kind = GameState.slot_kind(t)
 		icon.queue_redraw()
 
 

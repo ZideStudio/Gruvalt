@@ -2,7 +2,7 @@ class_name SaveMigrations
 ## Version des sauvegardes et chaîne de migrations : une sauvegarde est remise à la version du jeu, étape par étape
 ## (une fonction par version, de N à N + 1), avant que GameState n'en lise les champs. Sans champ : version 0.
 
-const CURRENT := 3  ## version écrite par ce jeu ; l'augmenter ajoute une étape à STEPS
+const CURRENT := 4  ## version écrite par ce jeu ; l'augmenter ajoute une étape à STEPS
 const KEY := "save_version"
 
 
@@ -18,7 +18,7 @@ static func too_new(d: Dictionary) -> bool:
 
 ## Sauvegarde remise à la version CURRENT (à n'appeler que si too_new() est faux).
 static func migrate(d: Dictionary) -> Dictionary:
-	var steps := [_v0_to_v1, _v1_to_v2, _v2_to_v3]
+	var steps := [_v0_to_v1, _v1_to_v2, _v2_to_v3, _v3_to_v4]
 	for v in range(maxi(version(d), 0), CURRENT):
 		d = steps[v].call(d)
 		d[KEY] = v + 1
@@ -47,6 +47,15 @@ static func _v2_to_v3(d: Dictionary) -> Dictionary:
 		d["journal"] = _trial(d.journal)
 	d["guide"] = _trial(str(d.get("guide", "")))
 	return d
+
+
+## Besoins primaires (Needs) : jauges et records de mini-jeux ajoutés, à zéro pour une partie déjà commencée ; noms
+## d'épreuve revus aussi (sans effet s'ils le sont déjà) pour les parties de test écrites avant ce réordonnancement.
+static func _v3_to_v4(d: Dictionary) -> Dictionary:
+	if not d.has("needs"):
+		d["needs"] = {}
+		d["records"] = {}
+	return _v2_to_v3(d)
 
 
 ## Ancien nom d'épreuve remplacé, dans une chaîne, et récursivement dans les clés et valeurs d'un tableau ou d'un

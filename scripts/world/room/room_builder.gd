@@ -219,6 +219,9 @@ static func furniture(w: MineFloor, r: float) -> void:
 	var blanket := w.box(bed, Vector3(1.8, 0.1, 2.4), Vector3(0.06, 0.96, -0.68), w.surface("fabric", Color(0.22, 0.27, 0.22)))
 	blanket.rotation.y = 0.04
 	blanket.name = "Blanket"
+	var spot := Bed.new()  # plaque au-dessus du lit : seule à répondre au réticule
+	bed.add_child(spot)
+	spot.setup(w, Vector3(1.9, 0, 4.0), Vector3(0, 1.12, 0))
 	var wc := Toilet.new()
 	wc.name = "Toilet"
 	wc.position = Vector3(-r + 0.06, 0, r - 0.62)  # hors de la fenêtre voisine
@@ -248,7 +251,7 @@ static func stations(w: MineFloor, r: float) -> Collector:
 	# à sous à droite (un peu de biais, décollée du mur).
 	var oven := Microwave.new()
 	oven.name = "Microwave"
-	oven.position = Vector3(-(Elevator.LANDING_W / 2 + 2.2), 1.45, -r)
+	oven.position = Vector3(-(Elevator.LANDING_W / 2 + 2.2), 1.45, -r - 0.02)  # dos enfoncé dans le mur : ni face confondue, ni mince jour qui clignote
 	w.level.add_child(oven)
 	oven.setup(w)
 	var tap := WaterTap.new()

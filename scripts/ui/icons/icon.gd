@@ -116,6 +116,8 @@ func _draw() -> void:
 			_rect(-8, 0, 16, 9, Color(0.02, 0.02, 0.025))
 		"cosmetics", "room", "elevator", "random":  # cosmétiques : tracé propre, à part
 			IconCosmetics.draw(self, kind)
+		"food", "drink", "sleep", "bladder", "bowel", "panini", "stats":  # besoins vitaux : tracé propre, à part
+			IconNeeds.draw(self, kind)
 		"roombot":  # robot rond : coque, verre et ses pépites, couvercle orange, antenne au voyant vert
 			var p := SkinPalettes.tool("roombot", skin)
 			var shell := SkinPalettes.part(p, "roombot", "shell")

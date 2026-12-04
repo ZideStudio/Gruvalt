@@ -11,7 +11,9 @@ const LOST := 15.0
 const PHASE := 15.0
 
 
-const IDS := ["group", "boss_won", "boss_lost", "phase_2", "crouch"]  # dans l'ordre de l'onglet Tutoriels du terminal
+const NEEDS := 14.0  # durée des cartes des besoins vitaux (s)
+
+const IDS := ["group", "boss_won", "boss_lost", "phase_2", "needs", "needs_food", "needs_sleep", "needs_toilet", "crouch"]  # dans l'ordre de l'onglet Tutoriels du terminal
 
 
 ## Carte de l'astuce id (aussi relue au terminal, TerminalGuide).
@@ -25,7 +27,18 @@ static func card(w: MineFloor, id: String) -> Dictionary:
 			return InfoPanel.card(w.tr("TIP_BOSS_LOST"), w.tr("TIP_BOSS_LOST_TEXT"), board(w), LOST, true)
 		"phase_2":
 			return InfoPanel.card(w.tr("TIP_PHASE_2"), w.tr("TIP_PHASE_2_TEXT"), InfoShot.green(w), PHASE, true)
+	if id.begins_with("needs"):
+		return _needs_card(w, id)
 	return InfoPanel.card(w.tr("TIP_CROUCH"), w.tr("TIP_CROUCH_TEXT") % Settings.key_label("crouch"), InfoArt.icon("crouch"), CROUCH, true)
+
+
+static func _needs_card(w: MineFloor, id: String) -> Dictionary:
+	var key := id.to_upper()
+	var text := w.tr("TIP_" + key + "_TEXT")
+	if id != "needs":
+		text = text % Settings.key_label("hit" if id == "needs_food" else "grab")
+	var icon: String = {"needs": "food", "needs_food": "drink", "needs_sleep": "sleep", "needs_toilet": "bladder"}[id]
+	return InfoPanel.card(w.tr("TIP_" + key), text, InfoArt.icon(icon, IconNeeds.COLORS[icon]), NEEDS, true)
 
 
 static func group(w: MineFloor) -> Dictionary:
@@ -43,6 +56,7 @@ static func boss_lost(w: MineFloor) -> void:
 static func phase(w: MineFloor) -> void:
 	if GameState.phase == 2:
 		w.hud.info.tip("phase_2", func(): return card(w, "phase_2"))
+		w.hud.info.tip("needs", func(): return card(w, "needs"))  # le principe ; les gestes sont des leçons forcées (NeedsTutorial)
 
 
 ## Tutoriel fini : l'astuce de l'accroupi attend CROUCH_AFTER s de jeu (minuteur de la racine : il survit aux

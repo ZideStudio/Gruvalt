@@ -55,6 +55,8 @@ func eligible() -> bool:
 func blocked() -> String:
 	if is_instance_valid(current):
 		return "Une épreuve est déjà en cours"
+	if w.needs.busy() or w.needs.tutorial.active():
+		return "Le joueur est occupé (besoin)"
 	if w.elevator.riding or w.elevator._player_near():
 		return "Sortez d'abord de l'ascenseur"
 	if Economy.is_boss(w.level_floor):

@@ -9,4 +9,4 @@
   titre, description ; images figées : `InfoShot` rend quelques images à l'ouverture), le repère (`InfoMarker`) pointant la
   cible ; minutée, la ligne verte du bas se vide puis la carte s'efface ; complétée ou passée, la ligne se remplit. Musique et épreuves reviennent avec le mot de la fin (15 s, passable). Les faits suivis passent par
   `GameState.happened` (`break`, `sell`, `store`). Astuces hors tutoriel (`InfoTips`, une fois par joueur : `Settings` `tips`) :
-  premier groupe, premier boss vaincu, premier boss perdu, arrivée en phase 2, s'accroupir (2 min de jeu après le tutoriel).
+  premier groupe, premier boss vaincu, premier boss perdu, arrivée en phase 2 (suivie du principe des besoins vitaux ; leurs gestes sont un tutoriel forcé : `NeedsTutorial`, `scripts/world/needs/CLAUDE.md`), s'accroupir (2 min de jeu après le tutoriel).

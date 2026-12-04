@@ -209,9 +209,12 @@ func _fill_pose() -> void:
 	_pose.tool = p.tool
 	_pose.inspecting = p.deploy.inspect.t >= 0.0
 	_pose.acting = (p.tool == Player.Tool.VACUUM and p.vac._sucking > 0.0) \
-		or (p.tool == Player.Tool.BUCKET and p.bucket._pouring)
+		or (p.tool == Player.Tool.BUCKET and p.bucket._pouring) or (p.tool == Player.Tool.PANINI and p.snacker.eating)
+	_pose.posture = w.needs.posture()
 	_pose.gesture = 0.0
-	if p.tool == Player.Tool.PICKAXE:
+	if p.tool == Player.Tool.PANINI:
+		_pose.gesture = p.snacker.progress()
+	elif p.tool == Player.Tool.PICKAXE:
 		_pose.gesture = Pickaxe.gesture_of(p.pick.rotation.x)
 	elif p.tool == Player.Tool.BUCKET:
 		_pose.gesture = clampf((Bucket.LOOK.x - p.bucket.rotation.x) / (Bucket.LOOK.x - Bucket.POUR.x), 0.0, 1.0)

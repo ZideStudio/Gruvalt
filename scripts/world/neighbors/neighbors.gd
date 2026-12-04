@@ -141,7 +141,7 @@ func _relight() -> void:
 
 
 func _rival_of(id: int) -> Dictionary:
-	var label := tr("PRISONER_NAME") % [Net.name_of(id), int(Net.info(id).get("n", 0))]
+	var label := GameState.prisoner_label(Net.name_of(id), int(Net.info(id).get("n", 0)))
 	return {"name": label, "money": 0.0, "bag": {}, "storage": {}}
 
 

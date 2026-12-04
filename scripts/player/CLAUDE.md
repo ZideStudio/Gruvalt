@@ -37,3 +37,4 @@
   (`Pickaxe.attack`) : recul puis abattage, il porte quand le fer arrive, geste jamais plus long que le cooldown (cadence
   inchangée) ; rien à frapper ni à utiliser au réticule : coup dans le vent, qui siffle (`whoosh`).
 - **Tremblement** (`Player.shake`) : le plus fort l'emporte, sans cumul.
+- **Panini** (`SnackUse`) : des emplacements d'inventaire comme les outils, placés n'importe où dans l'ordre (six emplacements au plus : trois outils, trois paninis ; touches `tool_1` à `tool_6` = 1er à 6e emplacement), en main droite, mangé par l'action principale, jeté par le lancer ; voir `scripts/world/needs/CLAUDE.md`.

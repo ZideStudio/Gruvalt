@@ -1,6 +1,6 @@
 class_name BoardStatus
 extends RefCounted
-## Accueil du grand écran (Board) : nom en haut à gauche, argent en très grand au centre, puis en bas deux blocs
+## Accueil du grand écran (Board) : nom en haut à gauche (et nos jauges de besoins vitaux, BoardNeeds), argent en très grand au centre, puis en bas deux blocs
 ## distincts : le stockage personnel à gauche, l'inventaire à droite ; dans chacun, l'intitulé (et le remplissage de
 ## l'inventaire) en haut, puis les pépites et leurs nombres en ligne, ou « Vide ». Après un boss ou une épreuve, le gain (ou la
 ## perte) s'affiche à côté de l'argent, qui va jusqu'au nouveau total, puis la mention s'efface.
@@ -12,9 +12,15 @@ const LOSS := Color(1.0, 0.36, 0.3)
 static func build(b: Board, parent: Control) -> void:
 	var column := VBoxContainer.new()
 	parent.add_child(column)
-	var who := UiKit.label(column, b.rival.get("name", GameState.player_name()), 48, UiKit.DIM)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 40)
+	column.add_child(head)
+	var who := UiKit.label(head, b.rival.get("name", GameState.player_name()), 48, UiKit.DIM)
 	who.clip_text = true  # long pseudo Steam : coupé avec points de suspension, l'écran ne s'élargit pas
+	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL  # coupé, il n'a plus de largeur propre : sans ça, la rangée l'écrase à rien
 	who.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	if b.rival.is_empty():
+		head.add_child(BoardNeeds.new())  # nos besoins vitaux, petits, à droite du pseudo (phase 2)
 	_vspace(column)
 	var center := HBoxContainer.new()
 	center.alignment = BoxContainer.ALIGNMENT_CENTER

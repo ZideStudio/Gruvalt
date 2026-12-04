@@ -1,6 +1,6 @@
 class_name TerminalPrisonStats
 extends RefCounted
-## Registre › Prison › Général (TerminalPrison) : nos totaux de toute la partie, toutes phases comprises (Journal) :
+## Registre › Statistiques › Épreuves (TerminalStats) : nos totaux de toute la partie, toutes phases comprises (Journal) :
 ## d'abord ceux de chaque étage additionnés, puis les faits notés en jeu ; un fait encore jamais arrivé ne s'affiche
 ## pas (rien ne trahit ce qui n'est pas encore débloqué).
 
