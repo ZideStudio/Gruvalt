@@ -13,6 +13,7 @@ Modèle volontairement simple : les chiffres du joueur (PLAYER) sont à recaler 
     python3 tools/balance_sim.py --solve --write   # et les écrit dans balance.json
     python3 tools/balance_sim.py --buys            # détail des achats, étage par étage
     python3 tools/balance_sim.py --states          # écrit data/dev_states.json (console : floor auto)
+    python3 tools/balance_sim.py --missions        # but de chaque mission globale / ce que le joueur fait d'ici la fin de phase
 """
 import argparse
 import copy
@@ -153,6 +154,7 @@ class State:
 	def __init__(self):
 		self.money, self.tier, self.phase, self.top, self.idle = 0.0, 0, 1, -999, 0.0
 		self.lv, self.store = {}, {}
+		self.tally = {"earn": 0.0, "sell": 0.0, "mined": 0.0, "event": 0.0}  # pour --missions
 
 	def l(self, i):
 		return self.lv.get(i, 0)
@@ -300,11 +302,13 @@ def wait(eco, st, f, money, frags, inc, mr):
 			for m, q in share.items():
 				st.store[m] = st.store.get(m, 0) + q
 			win = ev_win
+			_count(st, inc * dt - sum(q * worth(m) for m, q in share.items()), mr, dt, win)
 			st.money = st.money * (1 - (1 - win) * (1 - ev["lose_keep"])) + win * ev["reward_share"] * eco.price(f)
 			st.idle = 0.0
 			total += dt + ev_time
 			continue
 		st.money += inc * t - kept
+		_count(st, inc * t - kept, mr, t, 0.0)
 		for m, n in need.items():
 			st.store[m] = st.store.get(m, 0) + n
 		st.idle += t if events else 0.0
@@ -387,7 +391,45 @@ def snapshot(st):
 		"storage": {m: int(n) for m, n in sorted(st.store.items()) if int(n) > 0}}
 
 
-def run(base, solve=False, buys=False, states=None):
+def _count(st, sold, mr, t, won):
+	"""Ce que fait le joueur pendant t (--missions) : argent des ventes, pépites vendues et tirées, épreuves gagnées."""
+	worth = sum(mr.values()) or 1.0
+	st.tally["earn"] += sold
+	st.tally["mined"] += worth * t
+	st.tally["sell"] += max(0.0, sold) / max(1e-9, st.tally.get("_value", 1.0))
+	st.tally["event"] += won
+
+
+# Mission globale (son genre) -> ce qui la fait avancer, par étage (--missions) ; les autres genres ne sont pas simulés.
+NATURAL = {
+	"earn": lambda d, eco, f: d["earn"],
+	"sell": lambda d, eco, f: d["sell"],
+	"break": lambda d, eco, f: d["mined"] / NUGGETS,
+	"clear": lambda d, eco, f: d["mined"] / NUGGETS / max(1, eco.spec(f)["grid"] ** 2 + eco.cells(f, "top") + eco.cells(f, "high")),
+	"event": lambda d, eco, f: d["event"],
+	"boss": lambda d, eco, f: d["boss"],
+	"buy": lambda d, eco, f: d["buy"],
+	"claim": lambda d, eco, f: 0 if d["boss"] else PLAYER["contracts_done"] * eco.base["missions"]["per_floor"],
+}
+
+
+def missions_report(base, floors):
+	"""Chaque mission globale : son but, ce que le joueur moyen fait de son étage d'ouverture à la fin de sa phase (sans
+	farmer), le rapport des deux. Bandes visées par difficulté (tier) dans tools/CLAUDE.md."""
+	eco = Eco(base)
+	print("\nmission      tier  ouverte    but        naturel     but/naturel")
+	for fid, c in base["missions"]["feats"].items():
+		kind = c.get("kind", fid)
+		fr = c.get("from", base["floor_min"])
+		ph, f0 = (fr[0], fr[1]) if isinstance(fr, list) else (1, fr)
+		eco.set_phase(ph)
+		nat = sum(NATURAL[kind](d, eco, f) for (p, f), d in floors.items() if p == ph and f >= f0) if kind in NATURAL else None
+		goal = c.get("goal", 1)
+		print("%-12s %4d  P%d %4d  %10s  %10s  %s" % (fid, c["tier"], ph, f0, "{:,}".format(goal).replace(",", " "),
+			"-" if nat is None else "{:,}".format(int(nat)).replace(",", " "), "-" if not nat else "%3.0f %%" % (100.0 * goal / nat)))
+
+
+def run(base, solve=False, buys=False, states=None, floors=None):
 	eco, st = Eco(base), State()
 	prices, total = {}, 0.0
 	print("étage  prix ascenseur  temps (visé)   revenu/min  argent  achats")
@@ -411,7 +453,15 @@ def run(base, solve=False, buys=False, states=None):
 			if not boss:
 				prices[phase][str(f)] = price
 			log, blocked = [], set()
+			before = dict(st.tally)
+			spec = eco.spec(f)
+			total_q = sum(spec["ores"].values())
+			st.tally["_value"] = sum(q / total_q * eco.d["materials"][m]["value"] for m, q in spec["ores"].items())
 			t = play_floor(eco, st, f, price, log, blocked) + intro
+			if floors is not None:
+				floors[(phase, f)] = {k: st.tally[k] - before.get(k, 0.0) for k in ("earn", "sell", "mined", "event")}
+				floors[(phase, f)]["boss"] = 1 if boss else 0
+				floors[(phase, f)]["buy"] = len(log)
 			total += t
 			inc = rates(eco, st, f)[0] * 60 if not boss else 0
 			goal = "boss" if boss else "%5.1f" % (target(phase, f) / 60)
@@ -445,9 +495,13 @@ if __name__ == "__main__":
 	ap.add_argument("--write", action="store_true", help="avec --solve : écrit les prix dans balance.json")
 	ap.add_argument("--buys", action="store_true", help="détail des achats par étage")
 	ap.add_argument("--states", action="store_true", help="écrit la partie du joueur moyen à chaque étage (floor auto)")
+	ap.add_argument("--missions", action="store_true", help="but des missions globales / ce que fait le joueur moyen")
 	a = ap.parse_args()
 	states = {} if a.states else None
-	found = run(json.loads(BALANCE.read_text()), a.solve, a.buys, states)
+	floors = {} if a.missions else None
+	found = run(json.loads(BALANCE.read_text()), a.solve, a.buys, states, floors)
+	if floors is not None:
+		missions_report(json.loads(BALANCE.read_text()), floors)
 	if a.solve and a.write:
 		write(found)
 		print("Prix écrits dans " + str(BALANCE))

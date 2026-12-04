@@ -10,6 +10,7 @@ var seen := {}  # clé de notification -> valeur déjà vue (une valeur plus hau
 var found := {}  # "ore:m" (dont "ore:red", "ore:golden"), "event:kind", "boss", "missions:p:f" -> true
 var missions: Array = []  # missions en cours ou à réclamer (Missions), contrats et faits d'armes
 var feats := {}  # fait d'armes déjà réclamé -> true
+var claimed: Array = []  # contrats réclamés depuis le dernier tirage (nouvel étage) : revus, estompés, en bas de la liste
 var floors := {}  # "phase:étage" -> {"b": blocs cassés, "s": pépites vendues, "m": argent gagné, "t": secondes passées}
 var totals := {}  # fait noté (record : « event », « boss », « spin »…) -> quantité sur toute la partie
 var next_id := 1  # numéro de la prochaine mission
@@ -23,6 +24,7 @@ func clear() -> void:
 	found = {}
 	missions = []
 	feats = {}
+	claimed = []
 	floors = {}
 	totals = {}
 	next_id = 1
@@ -32,7 +34,7 @@ func clear() -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"seen": seen, "found": found.keys(), "missions": missions, "feats": feats.keys(), "floors": floors, "totals": totals, "next": next_id, "replay": replay}
+	return {"seen": seen, "found": found.keys(), "missions": missions, "feats": feats.keys(), "claimed": claimed, "floors": floors, "totals": totals, "next": next_id, "replay": replay}
 
 
 ## Relit un carnet sauvegardé (JSON : les nombres reviennent en flottants).
@@ -54,6 +56,9 @@ func from_dict(d: Dictionary) -> void:
 		missions.append(m)
 	for k in d.get("feats", []):
 		feats[str(k)] = true
+	for m in d.get("claimed", []):
+		if m is Dictionary and m.has("id") and m.has("kind") and m.has("paid"):
+			claimed.append(m)
 	for k in d.get("floors", {}):
 		var s: Dictionary = d.floors[k]
 		floors[str(k)] = {"b": int(s.get("b", 0)), "s": int(s.get("s", 0)), "m": float(s.get("m", 0.0)), "t": float(s.get("t", 0.0))}

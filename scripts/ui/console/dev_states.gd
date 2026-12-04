@@ -38,6 +38,7 @@ static func apply(f: int) -> String:
 	var j := g.journal  # missions remises à zéro : l'arrivée à l'étage (build_level) tire ses contrats
 	j.missions = []
 	j.feats = {}
+	j.claimed = []
 	for k in j.found.keys():
 		if k.begins_with("missions:"):
 			j.found.erase(k)

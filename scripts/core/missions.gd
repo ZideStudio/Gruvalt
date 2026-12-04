@@ -33,6 +33,7 @@ static func arrive() -> void:
 	var key := "missions:%d:%d" % [GameState.phase, GameState.max_floor]
 	if not j.has(key):
 		j.found[key] = true
+		j.claimed.clear()  # nouveaux contrats : ceux de l'étage d'avant ne se revoient plus
 		var pool := _eligible()
 		pool.shuffle()
 		for kind in pool.slice(0, int(cfg().per_floor)):
@@ -80,14 +81,17 @@ static func _add(j: Journal, kind: String) -> void:
 
 ## Nouvelle mission globale id : son but, sa récompense fixe (pépites : rain).
 static func _add_feat(j: Journal, id: String) -> void:
-	var c: Dictionary = cfg().feats[id]
-	var kind := feat_kind(id)
-	var goal := int(c.get("goal", 1))
-	if kind == "events_all":  # toutes les épreuves que le jeu tire (pas celles de la console seulement)
-		goal = Economy.drawn_events().size()
-	if kind == "all_ores":
-		goal = TerminalOres.ids().size()
-	_push(j, {"kind": kind, "fid": id, "feat": true, "detail": "", "goal": goal, "rain": feat_reward(id).has("ore")})
+	_push(j, {"kind": feat_kind(id), "fid": id, "feat": true, "detail": "", "goal": feat_goal(id), "rain": feat_reward(id).has("ore")})
+
+
+## But d'une mission globale : le sien, ou le compte de ce qu'il faut tout trouver.
+static func feat_goal(id: String) -> int:
+	match feat_kind(id):
+		"events_all":  # toutes les épreuves que le jeu tire (pas celles de la console seulement)
+			return Economy.drawn_events().size()
+		"all_ores":
+			return TerminalOres.ids().size()
+	return int(cfg().feats[id].get("goal", 1))
 
 
 static func _push(j: Journal, m: Dictionary) -> void:
@@ -231,7 +235,7 @@ static func blocked(w: MineFloor, m: Dictionary) -> String:
 	return ""
 
 
-## Réclame m : argent crédité, pluie lancée, fait d'armes noté.
+## Réclame m : argent crédité, pluie lancée, fait d'armes noté (contrat : gardé dans Journal.claimed).
 static func claim(w: MineFloor, m: Dictionary) -> void:
 	if not done(m) or not blocked(w, m).is_empty():
 		return
@@ -240,6 +244,10 @@ static func claim(w: MineFloor, m: Dictionary) -> void:
 	j.missions.erase(m)
 	if m.feat:
 		j.feats[m.get("fid", m.kind)] = true
+	else:  # gardé pour être revu en bas de la liste, avec ce qu'il a rapporté
+		m.pin = false
+		m["paid"] = r
+		j.claimed.append(m)
 	j.record("claim")
 	GameState.money += r.money
 	if r.count > 0 and is_instance_valid(w.dispenser):

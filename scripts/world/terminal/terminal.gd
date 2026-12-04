@@ -31,6 +31,7 @@ var tail := ""  # dernier niveau du fil sans page à lui (onglet d'amélioration
 var tab := "glove"  # onglet des améliorations
 var sub := ""  # sous-onglet ou choix de la page (missions, ascension de la prison)
 var flash := ""  # achat qui vient d'être fait : sa ligne s'illumine à la reconstruction
+var flip := {}  # mission réclamée : position des lignes avant, pour qu'elles glissent à la reconstruction (TerminalMissions)
 var news := TerminalNews.new()
 var state_box: VBoxContainer  # bloc d'état de l'onglet, créé à sa première ligne
 var checks: Array[Control] = []  # parts de prix (argent, chaque pépite) : en rouge tant qu'il en manque

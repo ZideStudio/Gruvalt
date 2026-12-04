@@ -2,7 +2,12 @@
 
 - **Missions** (`Missions`, `balance.json` « missions ») : à chaque nouvel étage atteint, `per_floor` (5) contrats (au plus `open_max`)
   et quelques missions globales (`feats` : id → genre `kind`, but `goal`, difficulté `tier` de 1 à 6, étage d'ouverture `from`,
-  outil `needs` ; une fois chacune ; leur onglet s'ouvre d'abord s'il n'y a pas de contrat ; celles du prochain étage, brouillées) ;
+  outil `needs` ; une fois chacune ; leur onglet s'ouvre d'abord s'il n'y a pas de contrat ; triées : à réclamer, épinglées,
+  puis par `tier` (difficulté interne, jamais montrée au joueur) et ordre d'ouverture ; celles du prochain étage, brouillées ;
+  les réclamées restent tout en bas, estompées (`Journal.feats`, ordre de réclamation ; contrats : `Journal.claimed`,
+  avec ce qu'ils ont rapporté, vidé au tirage du nouvel étage), et une réclamation fait glisser les lignes ; buts calibrés sur `balance_sim.py --missions`, part de ce que fait le joueur moyen d'ici la fin de la
+  phase : tier 1 ~20 %, 2 ~30 %, 3 ~40 %, 4 ~50 %, 5 ~60 %, jamais au-delà de ~65 % ; « Petit confort » (`props`)
+  retirée, son compteur `record("prop")` gardé pour plus tard) ;
   progression par `GameState.journal.record(quoi, détail, n)` aux endroits du jeu ; 3 épinglées (★) sur le grand
   écran (`BoardMissions`, compactes en spectate), jamais au HUD. Récompenses : contrat, part `share` du prix du prochain étage
   à la réclamation, en argent ou en pépites du minerai le plus rare croisé ; mission globale, fixe selon sa difficulté
