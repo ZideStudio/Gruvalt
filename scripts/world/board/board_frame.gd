@@ -2,7 +2,7 @@ class_name BoardFrame
 extends RefCounted
 ## Coque du grand écran (pages et logique : Board) : cadre noir incurvé comme l'écran, voyant rouge, et une
 ## rangée de LED tout autour de l'arrière, cachée par le cadre de face mais visible de côté. Avec les lampes
-## posées derrière, elles éclairent le mur pendant les événements (Board.leds, Board.led_pattern : une couleur par
+## posées derrière, elles éclairent le mur pendant les épreuves (Board.leds, Board.led_pattern : une couleur par
 ## LED, en alternance le long des rangées) ; éteintes le reste du temps.
 ## Origine = centre de la face avant ; l'axe de courbure est devant, en (0, ·, Board.radius()).
 

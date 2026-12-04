@@ -93,7 +93,7 @@ func boss_floors() -> Array[int]:
 
 
 ## Boss de l'étage f : temps limite (s), pépites rouges par face, tours des quatre faces, côté du bloc (m), secondes
-## perdues par événement raté, difficulté des événements ; events (facultatif) : ceux qu'il peut lancer.
+## perdues par épreuve ratée, difficulté des épreuves ; trials (facultatif) : ceux qu'il peut lancer.
 ## gold : pépites dorées par face (du temps en plus, gold_time s chacune) ; loot : pépites lâchées à l'explosion, du
 ## minerai de l'étage ; single (single_red de la phase) : une seule pépite rouge allumée à la fois.
 func boss(f: int) -> Dictionary:
@@ -102,67 +102,67 @@ func boss(f: int) -> Dictionary:
 		"single": data.get("single_red", false)})
 
 
-## Événements que le boss de l'étage f peut lancer : sa liste (events, sinon event_kinds), plus ceux que tirent les
+## Épreuves que le boss de l'étage f peut lancer : sa liste (trials, sinon trial_kinds), plus ceux que tirent les
 ## étages qu'il ouvre, jusqu'au boss suivant : chacun s'y voit avant de revenir en salle.
-func boss_events(f: int) -> Array:
-	var kinds: Array = boss(f).get("events", data.event_kinds).duplicate()
+func boss_trials(f: int) -> Array:
+	var kinds: Array = boss(f).get("trials", data.trial_kinds).duplicate()
 	var g := f + 1
 	while g <= int(data.last_floor) and not is_boss(g):
-		if event_level(g) > 0:
-			kinds.append_array(event_kinds(g).filter(func(k): return not k in kinds))
+		if trial_level(g) > 0:
+			kinds.append_array(trial_kinds(g).filter(func(k): return not k in kinds))
 		g += 1
 	return kinds
 
 
-## Événements nouveaux au boss de l'étage f (absents du boss d'en dessous ; au premier de la phase, absents des étages
-## d'en dessous, s'ils en tirent) : il les joue tous (BossEvent).
+## Épreuves nouveaux au boss de l'étage f (absents du boss d'en dessous ; au premier de la phase, absents des étages
+## d'en dessous, s'ils en tirent) : il les joue tous (BossTrial).
 func boss_debuts(f: int) -> Array:
 	var below := boss_floors().filter(func(b): return b < f)
 	var old: Array = []
 	if not below.is_empty():
-		old = boss_events(below.max())
-	elif range(int(data.floor_min), f).any(func(g): return event_level(g) > 0):
-		old = data.event_kinds
-	return boss_events(f).filter(func(k): return not k in old)
+		old = boss_trials(below.max())
+	elif range(int(data.floor_min), f).any(func(g): return trial_level(g) > 0):
+		old = data.trial_kinds
+	return boss_trials(f).filter(func(k): return not k in old)
 
 
-## Difficulté des événements de l'étage f, de 1 à 3 (0 : pas d'événement). Elle ne monte qu'aux boss : un étage garde
+## Difficulté des épreuves de l'étage f, de 1 à 3 (0 : pas d'épreuve). Elle ne monte qu'aux boss : un étage garde
 ## celle du boss d'en dessous (balance.json).
-func event_level(f: int) -> int:
-	return int(floor_spec(f).get("event", 0))
+func trial_level(f: int) -> int:
+	return int(floor_spec(f).get("trial", 0))
 
 
-## Événements que l'étage f peut tirer au hasard : sa liste (events), sinon celle du boss d'en dessous (ce qu'il a
-## montré), sinon ceux de la phase (event_kinds).
-func event_kinds(f: int) -> Array:
+## Épreuves que l'étage f peut tirer au hasard : sa liste (trials), sinon celle du boss d'en dessous (ce qu'il a
+## montré), sinon ceux de la phase (trial_kinds).
+func trial_kinds(f: int) -> Array:
 	var spec := floor_spec(f)
-	if spec.has("events"):
-		return spec.events
+	if spec.has("trials"):
+		return spec.trials
 	var below := boss_floors().filter(func(b): return b < f)
-	return boss(below.max()).get("events", data.event_kinds) if not below.is_empty() else data.event_kinds
+	return boss(below.max()).get("trials", data.trial_kinds) if not below.is_empty() else data.trial_kinds
 
 
-## Réglage d'un événement (events.<kind> de balance.json) à la difficulté level : une liste en donne un par niveau.
-func event_value(kind: String, key: String, level: int) -> float:
-	var v = data.events[kind][key]
+## Réglage d'une épreuve (trials.<kind> de balance.json) à la difficulté level : une liste en donne un par niveau.
+func trial_value(kind: String, key: String, level: int) -> float:
+	var v = data.trials[kind][key]
 	return float(v[clampi(level, 1, v.size()) - 1] if v is Array else v)
 
 
-## Poids d'un événement au tirage (events.<kind>.weight) : 3 revient trois fois plus souvent que 1.
-func event_weight(kind: String) -> float:
-	return maxf(float(data.events.get(kind, {}).get("weight", 1.0)), 0.01)
+## Poids d'une épreuve au tirage (trials.<kind>.weight) : 3 revient trois fois plus souvent que 1.
+func trial_weight(kind: String) -> float:
+	return maxf(float(data.trials.get(kind, {}).get("weight", 1.0)), 0.01)
 
 
-## Événements que le jeu peut tirer, toutes phases (listes des phases, des boss, des étages) : les autres ne viennent
+## Épreuves que le jeu peut tirer, toutes phases (listes des phases, des boss, des étages) : les autres ne viennent
 ## que de la console.
-func drawn_events() -> Array:
+func drawn_trials() -> Array:
 	var out: Array = []
 	for ph in [base] + base.get("phases", {}).values():
-		var lists: Array = [ph.get("event_kinds", [])]
+		var lists: Array = [ph.get("trial_kinds", [])]
 		for b in ph.get("bosses", {}).values():
-			lists.append(b.get("events", []))
+			lists.append(b.get("trials", []))
 		for f in ph.get("floors", {}).values():
-			lists.append(f.get("events", []))
+			lists.append(f.get("trials", []))
 		for l in lists:
 			for k in l:
 				if not k in out:
@@ -170,7 +170,7 @@ func drawn_events() -> Array:
 	return out
 
 
-## Arrondi vers le bas à un compte rond (gain d'un événement) : deux chiffres significatifs, à la dizaine au moins.
+## Arrondi vers le bas à un compte rond (gain d'une épreuve) : deux chiffres significatifs, à la dizaine au moins.
 func round_down(v: float) -> float:
 	if v < 10.0:
 		return floorf(v)

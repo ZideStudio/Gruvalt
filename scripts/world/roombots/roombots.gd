@@ -4,7 +4,7 @@ extends Node
 ## robots que l'amélioration "roombot_count" (une fois "roombot" acheté), rangés entre le terminal et le mur de
 ## l'ascenseur dès l'arrivée ; chaque robot acheté ensuite sort de la livraison (Dispenser). Elle tient les pépites qu'ils peuvent
 ## viser (au sol, dans la salle, hors des croix), leur choix selon l'intelligence, leur route autour des croix, et guide
-## vers le collecteur les pépites qu'ils vident. Un événement, ou l'arrêt au terminal (GameState.roombots_off), les renvoie
+## vers le collecteur les pépites qu'ils vident. Une épreuve, ou l'arrêt au terminal (GameState.roombots_off), les renvoie
 ## à leur place ; sur un boss pas encore battu, ils restent éteints à leur place. Une pépite hors d'atteinte est
 ## abandonnée par tous tant qu'elle ne bouge pas (RoombotEscape).
 
@@ -92,7 +92,7 @@ func _physics_process(delta: float) -> void:
 	if bots.size() + coming < wanted() and is_instance_valid(w.dispenser):  # achat : il sortira de la livraison
 		w.dispenser.deliver("roombot")
 	_guide(delta)
-	for k in range(queue.size() - 1, -1, -1):  # sorti de la file : vidé, rangé par un événement, éjecté
+	for k in range(queue.size() - 1, -1, -1):  # sorti de la file : vidé, rangé par une épreuve, éjecté
 		if queue[k].state != Roombot.State.RETURN and queue[k].state != Roombot.State.DUMP:
 			queue.remove_at(k)
 	targets.clear()
@@ -155,9 +155,9 @@ func home(f: Fragment) -> void:
 	_homing.append([f, 0.0])
 
 
-## Un événement est en cours, ou ils sont arrêtés au terminal : tous rangés.
+## Une épreuve est en cours, ou ils sont arrêtés au terminal : tous rangés.
 func calm() -> bool:
-	return GameState.roombots_off or is_instance_valid(w.events.current)
+	return GameState.roombots_off or is_instance_valid(w.trials.current)
 
 
 ## Pépite hors d'atteinte : plus visée par aucun robot tant qu'elle reste là.

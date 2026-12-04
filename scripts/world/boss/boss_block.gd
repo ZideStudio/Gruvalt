@@ -1,6 +1,6 @@
 class_name BossBlock
 extends Node3D
-## Bloc géant du boss (BossEvent), au centre de la salle, origine au centre de sa base : un cube de roche sombre couvert
+## Bloc géant du boss (BossTrial), au centre de la salle, origine au centre de sa base : un cube de roche sombre couvert
 ## de pépites noires (BossNubs). Il tombe de l'extracteur géant en chassant le joueur de sa place (BlockFall.repel) ;
 ## entre deux faces, il y remonte (le grand écran se voit) puis retombe. Battu, il explose en éclats noirs qui
 ## rebondissent partout ; temps écoulé, il remonte dans l'extracteur pour de bon.
@@ -51,7 +51,7 @@ static func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0
 
 
-## Largage (au début, puis après chaque événement) : caché dans l'extracteur, il tombe à l'ouverture des trappes ; le
+## Largage (au début, puis après chaque épreuve) : caché dans l'extracteur, il tombe à l'ouverture des trappes ; le
 ## joueur n'est chassé de sa place qu'au contact du bloc.
 func drop() -> void:
 	rig.position.y = Extractor.MOUTH_Y + 0.05
@@ -65,7 +65,7 @@ func drop() -> void:
 	t.tween_callback(_landed)
 
 
-## Posé : les blocs d'un événement (remplissez l'ascenseur) partent en poussière, les pépites prises dessous filent
+## Posé : les blocs d'une épreuve (remplissez l'ascenseur) partent en poussière, les pépites prises dessous filent
 ## vers les murs.
 func _landed() -> void:
 	w.blocks.clear()

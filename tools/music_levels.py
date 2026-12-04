@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Égalise le volume des musiques (sounds/music, sounds/boss, sounds/event, dont les versions électro d'Écho) : écrit data/music_levels.json, le gain
+"""Égalise le volume des musiques (sounds/music, sounds/boss, sounds/trial, dont les versions électro d'Écho) : écrit data/music_levels.json, le gain
 (dB) de chaque morceau, que Music ajoute à son volume.
 
 Volume perçu d'un morceau : moyenne de sa sonie intégrée (LUFS, EBU R128) en pleine bande et au-dessus de 200 Hz ; la
@@ -16,11 +16,11 @@ import re
 import subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-DIRS = ["sounds/music", "sounds/boss", "sounds/event", "sounds/event/spare", "sounds/event/echo"]
+DIRS = ["sounds/music", "sounds/boss", "sounds/trial", "sounds/trial/spare", "sounds/trial/echo"]
 EXTS = {".mp3", ".ogg", ".wav"}
 LIMIT = (-12.0, 8.0)  # gain minimal et maximal (dB)
 OUT = ROOT / "data" / "music_levels.json"
-EAR = {"res://sounds/event/dino.mp3": 2.0}  # retouches après écoute en jeu (dB)
+EAR = {"res://sounds/trial/dino.mp3": 2.0}  # retouches après écoute en jeu (dB)
 
 
 def loudness(path: pathlib.Path, highpass: bool) -> float:
@@ -33,7 +33,7 @@ def loudness(path: pathlib.Path, highpass: bool) -> float:
 def main() -> None:
 	level = {}
 	for d in DIRS:
-		if not (ROOT / d).is_dir():  # event/spare peut être vide (git ne garde pas un dossier vide)
+		if not (ROOT / d).is_dir():  # trial/spare peut être vide (git ne garde pas un dossier vide)
 			continue
 		for f in sorted((ROOT / d).iterdir()):
 			if f.suffix in EXTS:

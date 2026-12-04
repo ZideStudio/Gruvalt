@@ -1,8 +1,8 @@
 # Réseau
 
 - **Réseau (multijoueur)** : le réseau ne fait que montrer les autres ; rien de ce qu'il apporte ne modifie la partie
-  locale (argent, sauvegarde, objets), sauf le départ d'une épreuve commune (`EventSync`, `Wire.EVENT` : suivi seulement
-  si notre dernière épreuve de salle date d'au moins `events.sync_gap` s, en temps réel). Tout passe par `Net` : expéditeur membre du groupe, ni exclu ni en sourdine, débit
+  locale (argent, sauvegarde, objets), sauf le départ d'une épreuve commune (`TrialSync`, `Wire.TRIAL` : suivi seulement
+  si notre dernière épreuve de salle date d'au moins `trials.sync_gap` s, en temps réel). Tout passe par `Net` : expéditeur membre du groupe, ni exclu ni en sourdine, débit
   (`NetGuard`), type attendu de cet expéditeur, forme exacte (`Wire` : taille vérifiée avant toute lecture). Jamais de
   décodage générique de données reçues (`bytes_to_var`, `str_to_var`, JSON), ni RPC ou `MultiplayerSynchronizer` ; aucun
   `call`, `get_node`, `load`, `Expression` piloté par le réseau. Steam : relais seulement (ICE désactivé : aucune IP

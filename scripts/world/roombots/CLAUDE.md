@@ -7,7 +7,7 @@
   tombe de l'extracteur et rebondit), capacité, vitesse, intelligence (0 : un amas au hasard ; 1 : la plus proche ; 2 :
   proche et précieuse ; 3 : chacun son secteur, sans viser la pépite d'un autre). Jamais au-delà des croix au sol
   (les pépites dedans restent au joueur) ; rangés entre le terminal et le mur de l'ascenseur quand il n'y a rien à
-  ramasser, pendant un événement et à chaque arrivée dans une salle, antenne éteinte ; sur un boss pas encore battu, éteints
+  ramasser, pendant une épreuve et à chaque arrivée dans une salle, antenne éteinte ; sur un boss pas encore battu, éteints
   à leur place. On tient debout dessus, bord compris : un seul robot porte le joueur (`RoombotRide`), et passe sous lui
   s'il est sur sa route (le joueur y monte de lui-même). Un bloc qui lui tombe dessus
   l'éjecte (`BlockFall.crush`). Son contenu se perd en changeant d'étage, comme les pépites au sol. Pépite hors

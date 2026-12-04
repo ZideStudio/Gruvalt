@@ -50,7 +50,7 @@ static func _eligible() -> Array:
 		var c: Dictionary = cfg().contracts[kind]
 		if c.has("needs") and GameState.level(c.needs) <= 0:
 			continue
-		if kind == "event" and Economy.event_level(GameState.max_floor) <= 0:
+		if kind == "trial" and Economy.trial_level(GameState.max_floor) <= 0:
 			continue
 		if kind.ends_with("_ore") and _ores().is_empty():
 			continue
@@ -87,8 +87,8 @@ static func _add_feat(j: Journal, id: String) -> void:
 ## But d'une mission globale : le sien, ou le compte de ce qu'il faut tout trouver.
 static func feat_goal(id: String) -> int:
 	match feat_kind(id):
-		"events_all":  # toutes les épreuves que le jeu tire (pas celles de la console seulement)
-			return Economy.drawn_events().size()
+		"trials_all":  # toutes les épreuves que le jeu tire (pas celles de la console seulement)
+			return Economy.drawn_trials().size()
 		"all_ores":
 			return TerminalOres.ids().size()
 	return int(cfg().feats[id].get("goal", 1))
@@ -178,8 +178,8 @@ static func progress(j: Journal, what: String, detail: String, n: float) -> bool
 			"break_ore", "sell_ore", "store_ore":
 				if what == m.kind.trim_suffix("_ore") and detail == m.detail:
 					m.n = before + n
-			"event":
-				if what == "event":
+			"trial":
+				if what == "trial":
 					m.n = before + 1
 			"boss":
 				if what == "boss":
@@ -187,8 +187,8 @@ static func progress(j: Journal, what: String, detail: String, n: float) -> bool
 			"boss_fast":
 				if what == "boss" and n >= float(cfg().boss_fast):
 					m.n = 1
-			"events_all", "props":
-				if what == ("event" if m.kind == "events_all" else "prop") and not detail in m.got:
+			"trials_all", "props":
+				if what == ("trial" if m.kind == "trials_all" else "prop") and not detail in m.got:
 					m.got.append(detail)
 					m.n = m.got.size()
 			"all_ores":
@@ -228,8 +228,8 @@ static func reward(m: Dictionary) -> Dictionary:
 static func blocked(w: MineFloor, m: Dictionary) -> String:
 	if not m.rain:
 		return ""
-	if is_instance_valid(w.events.current):
-		return "CLAIM_NOT_EVENT"
+	if is_instance_valid(w.trials.current):
+		return "CLAIM_NOT_TRIAL"
 	if Economy.is_boss(w.level_floor) and not GameState.boss_beaten(w.level_floor):
 		return "CLAIM_NOT_BOSS"
 	return ""

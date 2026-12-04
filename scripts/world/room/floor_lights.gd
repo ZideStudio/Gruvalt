@@ -2,7 +2,7 @@ class_name FloorLights
 extends RefCounted
 ## Balisage lumineux au sol d'un étage complet, cerné de noir : des croix en X autour de la grille (aux coins, plus
 ## une toutes les deux cellules sur chaque côté). Notre salle a son propre matériau, noté dans w.rig (RoomLights : le
-## boss le colore, un événement l'éteint).
+## boss le colore, une épreuve l'éteint).
 
 const MARGIN := 0.55  # recul des croix hors de la grille
 const ARM := Vector2(0.34, 0.07)  # bras d'une croix : longueur, largeur
@@ -16,7 +16,7 @@ static func build(w: MineFloor, n: int) -> void:
 		cross_mat = cross_mat.duplicate()
 		w.rig.cross = cross_mat
 	var layers := draw(w, spots(n), cross_mat, w.level)
-	if w.rival.is_empty():  # FreezeEvent les cache le temps de sa ligne d'arrivée
+	if w.rival.is_empty():  # FreezeTrial les cache le temps de sa ligne d'arrivée
 		w.rig.cross_layers = layers
 
 

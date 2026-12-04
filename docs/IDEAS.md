@@ -1,6 +1,6 @@
 # Gruvalt — Épreuves retenues
 
-Les épreuves retenues le 28 novembre 2026. Elles sont toutes codées (`scripts/world/events/`) ; le détecteur a été
+Les épreuves retenues le 28 novembre 2026. Elles sont toutes codées (`scripts/world/trials/`) ; le détecteur a été
 retiré le 29 novembre 2026.
 
 **Où les trouver :** chaque épreuve débute à un boss, puis les étages du dessus la tirent au hasard, avec celles
@@ -15,12 +15,12 @@ d'avant. La phase 2 commence avec toutes celles de la phase 1.
   - -10 : fuite de gaz, Roombot volant.
   - -5 : infiltration.
   - -1 : anomalie.
-- **Console :** `event <type> <niveau>` les lance.
-- **Réglages :** dans `data/balance.json` (`events.<type>`), un par niveau : `[1, 2, 3]`.
+- **Console :** `trial <type> <niveau>` les lance.
+- **Réglages :** dans `data/balance.json` (`trials.<type>`), un par niveau : `[1, 2, 3]`.
 - **Équilibrage :** environ 60 % de réussite chez le joueur moyen (`tools/balance_sim.py`).
 
 **Commun à toutes les épreuves :**
-- **Le titre :** « ÉVÉNEMENT » et le nom de l'épreuve, en grand, sur le grand écran.
+- **Le titre :** « ÉPREUVE » et le nom de l'épreuve, en grand, sur le grand écran.
 - **Les règles :** tant que l'épreuve n'a jamais été réussie, ses règles s'affichent avant le départ.
 
 ## Écho (`echo`)
@@ -42,7 +42,7 @@ est perdue au-delà des erreurs permises :
 - **en tout :** `errors` ;
 - **dans une même étape :** `step_errors`.
 
-**En groupe :** tout le monde tombe sur le même morceau (graine tirée de l'ordre commun, `EventSync.shared`), parmi
+**En groupe :** tout le monde tombe sur le même morceau (graine tirée de l'ordre commun, `TrialSync.shared`), parmi
 ceux des trois niveaux.
 
 **Morceau raté :** tant qu'il n'a jamais été réussi, il revient à l'épreuve suivante, même en groupe (au niveau le plus
@@ -57,7 +57,7 @@ proche s'il manque à celui de l'épreuve). Réussi une fois, un échec ne le fa
 
 **Réglages :** `errors [5,3,1]`, `step_errors [2,2,1]`, `wait [8,7,6]` s, `tempo [0.5,0.56,0.66]`.
 
-**Console :** `event echo <niveau> <n>` lance le morceau n (dans l'ordre ci-dessous, ceux de tous les niveaux
+**Console :** `trial echo <niveau> <n>` lance le morceau n (dans l'ordre ci-dessous, ceux de tous les niveaux
 d'abord) ; refusé s'il manque à ce niveau.
 
 **Morceaux actifs** (`data/piano_songs.json`, numéros de la console) :
@@ -191,7 +191,7 @@ cases. Elles forment des piles séparées d'un mètre de vide.
 `attack [0.1,0.18,0.28]`, `hold [5,7,9]` s, `grace [3.0,2.2,1.5]` s, `drain 6` s.
 
 ## Poids des épreuves
-Chaque épreuve a un poids (`events.<type>.weight`) : une épreuve de poids 3 revient trois fois plus souvent qu'une de
+Chaque épreuve a un poids (`trials.<type>.weight`) : une épreuve de poids 3 revient trois fois plus souvent qu'une de
 poids 1. Il compte au tirage solo, en groupe (mélange pondéré de l'ordre commun), entre les faces d'un boss, et dans
 `balance_sim.py` (moyenne pondérée des durées et réussites).
 - **3 :** Écho, couleurs, lasers, inondation, fuite de gaz.
@@ -199,5 +199,5 @@ poids 1. Il compte au tirage solo, en groupe (mélange pondéré de l'ordre comm
 - **1 :** mouvements, remplir l'ascenseur, plaque de pression, « 1, 2, 3 soleil », Roombot volant, infiltration.
 
 ## Musiques des épreuves
-Chaque épreuve ajoutée reprend la musique d'une autre (`Music.ALIASES`). Un fichier `sounds/event/<type>.mp3`
+Chaque épreuve ajoutée reprend la musique d'une autre (`Music.ALIASES`). Un fichier `sounds/trial/<type>.mp3`
 prend sa place dès qu'il existe.

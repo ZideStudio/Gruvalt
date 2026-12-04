@@ -8,8 +8,8 @@ extends RefCounted
 const NEIGHBOR := [Wire.POSE, Wire.STATUS, Wire.GRID, Wire.GRID_CELL]
 ## Ce que seul le joueur regardé envoie.
 const WATCHED := [Wire.FRAGS, Wire.VIEW, Wire.LIFT, Wire.LOOK]
-## Ce que tout membre peut envoyer (son destinataire juge s'il le suit : EventSync).
-const ANYONE := [Wire.EVENT]
+## Ce que tout membre peut envoyer (son destinataire juge s'il le suit : TrialSync).
+const ANYONE := [Wire.TRIAL]
 
 
 static func message(n: Node, id: int, bytes: PackedByteArray) -> void:

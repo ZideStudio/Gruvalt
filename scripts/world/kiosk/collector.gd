@@ -5,7 +5,7 @@ extends StaticBody3D
 ## gueule en noircissant (Engulf), puis on les voit remonter le conduit, qui se gonfle à leur passage (plus large pour
 ## un outil jeté dedans, avalé sans vente) ; l'inventaire s'y vend en expulsant ses pépites à l'aspirateur. La taille
 ## achetée au terminal l'agrandit tout entier : il se reconstruit alors. Origine = contre le mur, la gueule
-## s'ouvre vers +z local. Coupé pendant un événement (set_powered) : il n'aspire ni ne vend plus rien.
+## s'ouvre vers +z local. Coupé pendant une épreuve (set_powered) : il n'aspire ni ne vend plus rien.
 
 const W := 1.8  # largeur, le long du mur
 const H := 1.9
@@ -76,7 +76,7 @@ func _area(size: Vector3, pos: Vector3) -> Area3D:
 	return area
 
 
-## Coupé (événement) : plus d'aspiration ni de vente, plus de courant d'air ; ce qui entre dans la gueule y reste.
+## Coupé (épreuve) : plus d'aspiration ni de vente, plus de courant d'air ; ce qui entre dans la gueule y reste.
 func set_powered(on: bool) -> void:
 	powered = on
 	set_physics_process(on and world.rival.is_empty())

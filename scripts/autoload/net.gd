@@ -1,7 +1,7 @@
 extends Node
 ## Autoload : le multijoueur. Un groupe (lobby) de Seating.MAX joueurs au plus, chacun dans sa salle et sa propre
 ## partie : le réseau ne fait que montrer les autres, rien de ce qu'il apporte ne touche la partie locale (argent,
-## sauvegarde, objets), sauf le départ d'une épreuve commune (EventSync), qui suit ses propres règles. Transport : Steam (SteamLink, relais seulement) ou, dans l'éditeur, des instances locales
+## sauvegarde, objets), sauf le départ d'une épreuve commune (TrialSync), qui suit ses propres règles. Transport : Steam (SteamLink, relais seulement) ou, dans l'éditeur, des instances locales
 ## (LocalLink, argument --net=local). Tout ce qui arrive passe ici : expéditeur membre, ni exclu ni en sourdine,
 ## débit (NetGuard), type attendu et forme exacte (Wire), texte rendu inerte (SafeText). Rien en headless.
 
@@ -31,7 +31,7 @@ var left := 0  ## voisin de gauche (côté −x), 0 : personne
 var right := 0
 var watching := 0  ## joueur dont notre grand écran montre la caméra, 0 : aucun
 var state := 0  ## notre état publié (Wire.View)
-var event_mark := ""  ## notre dernière épreuve publiée (EventSync), vide : on ne peut pas en avoir
+var trial_mark := ""  ## notre dernière épreuve publiée (TrialSync), vide : on ne peut pas en avoir
 var invites := {}  ## groupe -> qui nous y invite
 var error := ""  ## dernier échec : clé de traduction
 var pending := false  ## création ou entrée dans un groupe en cours

@@ -4,7 +4,7 @@ extends Node3D
 ## largage, les gyrophares s'allument, le caisson tressaute, les deux trappes s'ouvrent comme des portes de
 ## soute et crachent les blocs dans un nuage de poussière, puis se referment. Origine = bas du caisson. Au-dessus
 ## d'un boss, il est énorme (un quart de la largeur de la salle, plus profond) : il lâchera un bloc géant. Pendant un
-## événement (alarm), ses gyrophares tournent sans arrêt et leurs faisceaux balaient la salle éteinte.
+## épreuve (alarm), ses gyrophares tournent sans arrêt et leurs faisceaux balaient la salle éteinte.
 
 const DEPTH := 1.4  # hauteur du caisson sous le plafond
 const MOUTH_Y := MineFloor.HEIGHT - DEPTH  # bas du caisson, en coordonnées de l'étage
@@ -26,12 +26,12 @@ var body := Node3D.new()  # tout le caisson, qui tressaute
 var flaps: Array[Node3D] = []  # charnières des trappes (±x)
 var beacons: Array[OmniLight3D] = []
 var beacon_mat := StandardMaterial3D.new()
-var sweeps: Array[Node3D] = []  # pivots des faisceaux tournants des gyrophares (événement)
+var sweeps: Array[Node3D] = []  # pivots des faisceaux tournants des gyrophares (épreuve)
 var half := 0.0
 var depth := DEPTH
 var giant := false  # au-dessus d'un boss
 var _alarm := 0.0
-var _event := false
+var _trial := false
 var _spin := 0.0
 var _tween: Tween
 
@@ -144,9 +144,9 @@ func _beacons(outer: float) -> void:
 		sweeps.append(pivot)
 
 
-## Événement (on) : gyrophares allumés en continu, faisceaux qui balaient la salle.
+## Épreuve (on) : gyrophares allumés en continu, faisceaux qui balaient la salle.
 func alarm(on: bool) -> void:
-	_event = on
+	_trial = on
 	for p in sweeps:
 		p.visible = on
 	for l in beacons:
@@ -198,7 +198,7 @@ func _puff() -> void:
 
 
 func _process(delta: float) -> void:
-	if _event:
+	if _trial:
 		_spin += delta * SWEEP
 		for k in sweeps.size():
 			sweeps[k].rotation.y = _spin + k * PI

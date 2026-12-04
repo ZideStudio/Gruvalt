@@ -2,7 +2,7 @@ class_name GridSpots
 extends RefCounted
 ## Quatre projecteurs accrochés au plafond, dans ses quatre coins, braqués sur la grille : ils éclairent les
 ## blocs de biais, de tous les côtés, aussi fort sur leur dessus que l'ancien projecteur de l'extracteur. Notre salle
-## les note dans w.rig (RoomLights : un événement les éteint, le boss les passe en rouge faible).
+## les note dans w.rig (RoomLights : une épreuve les éteint, le boss les passe en rouge faible).
 
 const LUX := 0.47  # éclairement visé sur le dessus des blocs (celui de l'ancien projecteur vertical)
 const BOSS_LUX := 0.66  # étage de boss (l'ancien projecteur y forçait aussi)

@@ -9,9 +9,9 @@ extends RefCounted
 ## dernier tirage, Journal.claimed). Une réclamation fait glisser les lignes vers leur nouvelle place (flip). En bas : les étoiles déjà prises (★ X/3).
 
 const ICONS := {"break": "pickaxe", "break_ore": "pickaxe", "sell_ore": "collector", "store_ore": "crate", "earn": "bill",
-	"clear": "cube", "event": "target", "spin": "slot", "roombot": "roombot", "scoop": "bucket", "buy": "upgrade",
+	"clear": "cube", "trial": "target", "spin": "slot", "roombot": "roombot", "scoop": "bucket", "buy": "upgrade",
 	"jackpot": "slot", "boss_fast": "speed", "ride": "roombot", "trick": "throw", "full": "vacuum", "props": "gear",
-	"events_all": "target", "all_ores": "records", "sell": "collector", "store": "crate", "boss": "speed", "claim": "missions"}
+	"trials_all": "target", "all_ores": "records", "sell": "collector", "store": "crate", "boss": "speed", "claim": "missions"}
 
 
 static func build(t: Terminal) -> void:
@@ -173,7 +173,7 @@ static func title(t: Node, m: Dictionary) -> String:
 			return t.tr(key) % [int(m.goal), "{ore:%s}" % m.detail]
 		"earn":
 			return t.tr(key) % UiKit.money(m.goal)
-		"break", "clear", "event", "spin", "roombot", "scoop", "buy", "sell", "store", "boss", "claim", "ride", "trick", "jackpot":
+		"break", "clear", "trial", "spin", "roombot", "scoop", "buy", "sell", "store", "boss", "claim", "ride", "trick", "jackpot":
 			return t.tr(key) % int(m.goal)
 	return t.tr(key)
 

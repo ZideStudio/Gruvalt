@@ -36,9 +36,9 @@ static func build(t: Terminal, col: Control, p: int, f: int) -> void:
 		if d.gold > 0:
 			line(t, col, t.tr("FLOOR_GOLD") % d.gold, TerminalOres.GOLD)
 	if not d.kinds.is_empty():  # une épreuve par ligne
-		line(t, col, t.tr("FLOOR_EVENTS") % d.event)
+		line(t, col, t.tr("FLOOR_TRIALS") % d.trial)
 		for k in d.kinds:
-			line(t, col, "  • " + t.tr("EVENT_NAME_" + str(k).to_upper()), SOFT)
+			line(t, col, "  • " + t.tr("TRIAL_NAME_" + str(k).to_upper()), SOFT)
 	if d.last:
 		line(t, col, t.tr("FLOOR_NEXT_SURFACE"))
 	elif d.boss:

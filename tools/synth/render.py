@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sons générés de Gruvalt, sans dépendance Python (ffmpeg pour les versions électro) :
 - notes du piano d'Écho, do4 à do6 (sounds/piano/<midi>.wav, mono 16 bits) ;
-- version électro de chaque morceau d'Écho (sounds/event/echo/<id>.mp3), d'après data/piano_songs.json ;
+- version électro de chaque morceau d'Écho (sounds/trial/echo/<id>.mp3), d'après data/piano_songs.json ;
 - bruitages des épreuves (sounds/synth/<nom>.wav, mono 16 bits).
 
 	python3 tools/synth/render.py               # tout
@@ -36,7 +36,7 @@ def notes() -> None:
 
 
 def echo(ids: list) -> None:
-	out = ROOT / "sounds" / "event" / "echo"
+	out = ROOT / "sounds" / "trial" / "echo"
 	out.mkdir(parents=True, exist_ok=True)
 	for song in json.loads(SONGS.read_text())["songs"]:
 		if ids and song["id"] not in ids:

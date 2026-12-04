@@ -14,8 +14,8 @@ const FILES := {
 	"hit_4": "pickaxe/hit_4.wav", "hit_5": "pickaxe/hit_5.wav", "doors": "elevator_doors.wav",
 	"hover": "ui_hover.mp3", "click": "ui_click.mp3", "full": "vacuum_full.wav",
 	"flap_open": "extractor_open.wav", "flap_close": "extractor_close.wav", "lift": "boss_lift.wav",
-	"land": "blocks_land.wav", "error": "error.wav", "alarm": "event_alarm.wav", "event_won": "event_won.wav",
-	"event_lost": "event_lost.wav", "boss_won": "boss_won.wav", "boss_lost": "boss_lost.wav",
+	"land": "blocks_land.wav", "error": "error.wav", "alarm": "trial_alarm.wav", "trial_won": "trial_won.wav",
+	"trial_lost": "trial_lost.wav", "boss_won": "boss_won.wav", "boss_lost": "boss_lost.wav",
 	"jump": "player_jump.wav", "crouch": "player_crouch.wav", "slide": "player_slide.wav",
 }
 const HITS := 5  # coups de pioche enregistrés (sounds/pickaxe)

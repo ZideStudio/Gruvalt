@@ -43,12 +43,12 @@ var menu_open := false  # menu d'Échap ouvert (PauseMenu) : le joueur ne bouge 
 var motion := PlayerMovement.new()  # posture, glissade, élan en l'air
 var shadow := PlayerShadow.new()
 var cine := CineMode.new()  # mode cinématique (console : cine), mode dev seulement
-var inverted := []  # contrôles mélangés (PressureEvent) : direction de chaque touche de MOVES ; vide : normaux. Pas la caméra
-var grounded := false  # ni saut ni glissade (FreezeEvent) : on marche
-var pace := 1.0  # vitesse de marche relative (FreezeEvent : ralentie)
-## Clic pris par une épreuve (AnomalyEvent) : l'action principale et E l'appellent, sans rien utiliser, frapper ni ramasser.
+var inverted := []  # contrôles mélangés (PressureTrial) : direction de chaque touche de MOVES ; vide : normaux. Pas la caméra
+var grounded := false  # ni saut ni glissade (FreezeTrial) : on marche
+var pace := 1.0  # vitesse de marche relative (FreezeTrial : ralentie)
+## Clic pris par une épreuve (AnomalyTrial) : l'action principale et E l'appellent, sans rien utiliser, frapper ni ramasser.
 var pointer := Callable()
-## Vol pris par une épreuve (FlightEvent) : drive(direction, montée, pas) rend la vitesse, à la place de la marche.
+## Vol pris par une épreuve (FlightTrial) : drive(direction, montée, pas) rend la vitesse, à la place de la marche.
 var drive := Callable()
 var cooldown := 0.0
 var _send_hold := 0.0  # durée de l'action principale maintenue : l'envoi accélère
@@ -336,7 +336,7 @@ func _walk(delta: float) -> void:
 		world.sfx.ui("crouch", -16.0)  # le saut à l'envers
 
 
-## Vol piloté par une épreuve (drive, FlightEvent) : elle rend la vitesse d'après la direction voulue (à plat, dans le
+## Vol piloté par une épreuve (drive, FlightTrial) : elle rend la vitesse d'après la direction voulue (à plat, dans le
 ## repère du regard) et la montée (saut : +1, accroupi : -1) ; ni gravité ni posture.
 func _fly(delta: float) -> void:
 	var v := Vector2.ZERO

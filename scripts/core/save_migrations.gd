@@ -2,7 +2,7 @@ class_name SaveMigrations
 ## Version des sauvegardes et chaîne de migrations : une sauvegarde est remise à la version du jeu, étape par étape
 ## (une fonction par version, de N à N + 1), avant que GameState n'en lise les champs. Sans champ : version 0.
 
-const CURRENT := 2  ## version écrite par ce jeu ; l'augmenter ajoute une étape à STEPS
+const CURRENT := 3  ## version écrite par ce jeu ; l'augmenter ajoute une étape à STEPS
 const KEY := "save_version"
 
 
@@ -18,7 +18,7 @@ static func too_new(d: Dictionary) -> bool:
 
 ## Sauvegarde remise à la version CURRENT (à n'appeler que si too_new() est faux).
 static func migrate(d: Dictionary) -> Dictionary:
-	var steps := [_v0_to_v1, _v1_to_v2]
+	var steps := [_v0_to_v1, _v1_to_v2, _v2_to_v3]
 	for v in range(maxi(version(d), 0), CURRENT):
 		d = steps[v].call(d)
 		d[KEY] = v + 1
@@ -38,3 +38,32 @@ static func _v1_to_v2(d: Dictionary) -> Dictionary:
 		ups["swing"] = mini(int(ups.swing), int(Economy.upgrade("swing").max))
 	ups.erase("extractor")
 	return d
+
+
+## Les épreuves s'appellent « trial » en interne (avant : « event ») : missions, carnet (faits, totaux, fiches lues) et
+## dernière fiche des Tutoriels.
+static func _v2_to_v3(d: Dictionary) -> Dictionary:
+	if d.get("journal") is Dictionary:
+		d["journal"] = _trial(d.journal)
+	d["guide"] = _trial(str(d.get("guide", "")))
+	return d
+
+
+## Ancien nom d'épreuve remplacé, dans une chaîne, et récursivement dans les clés et valeurs d'un tableau ou d'un
+## dictionnaire : « event », « events_all », « event_2 », « event:moves », « guide:event:moves ».
+static func _trial(v: Variant) -> Variant:
+	if v is String:
+		var s: String = v
+		if s == "event" or s.begins_with("event_") or s.begins_with("events_"):
+			return "trial" + s.substr(5)
+		if s.begins_with("event:"):
+			return "trial:" + s.substr(6)
+		return s.replace(":event:", ":trial:")
+	if v is Array:
+		return (v as Array).map(_trial)
+	if v is Dictionary:
+		var out := {}
+		for k in v:
+			out[_trial(k)] = _trial(v[k])
+		return out
+	return v

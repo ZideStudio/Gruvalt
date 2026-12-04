@@ -128,7 +128,7 @@ func _pause(on: bool) -> void:
 	_hold_music()
 
 
-## Musique en cours (salle, boss, événement, ascenseur) gardée pendant la pause, selon le paramètre.
+## Musique en cours (salle, boss, épreuve, ascenseur) gardée pendant la pause, selon le paramètre.
 func _hold_music() -> void:
 	var keep: bool = _paused and Settings.get_value("pause_music")
 	world.music.hold(keep)

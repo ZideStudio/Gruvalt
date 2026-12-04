@@ -1,6 +1,6 @@
 class_name Tutorial
 extends Node3D
-## Nouvelle partie, à l'étage du départ (enfant de l'étage, comme BossEvent) : des étapes (STEPS) montrées une à une
+## Nouvelle partie, à l'étage du départ (enfant de l'étage, comme BossTrial) : des étapes (STEPS) montrées une à une
 ## dans le panneau d'information du HUD (InfoPanel), le repère (InfoMarker) pointant ce qu'il faut atteindre. Le
 ## joueur commence dans la cabine éclairée, portes closes (GameState.intro) : il apprend à se déplacer, puis les
 ## portes s'ouvrent sur une salle éteinte, sans bloc, écrans noirs. Il y entre : les lumières se relancent par
@@ -106,7 +106,7 @@ func _begin() -> void:
 	_held = step() == "BREAK" and not _block_ready()
 	if _held:
 		return
-	if step() == "END":  # le mot de la fin reste encore son temps, mais le tutoriel est fini : musique, événements
+	if step() == "END":  # le mot de la fin reste encore son temps, mais le tutoriel est fini : musique, épreuves
 		w.hud.info.push(TutorialSteps.card(w, step()))
 		GameState.tutorial = STEPS.size()
 		GameState.save_game()

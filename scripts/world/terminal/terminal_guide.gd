@@ -9,11 +9,11 @@ extends RefCounted
 ## la liste ouverte sur elle.
 
 const LIST_W := 170.0
-const EVENTS := ["moves", "colors", "fill", "pressure", "targets", "dino", "rain", "freeze", "anomaly", "echo", "lasers", "flight", "gas", "stealth", "flood"]
+const TRIALS := ["moves", "colors", "fill", "pressure", "targets", "dino", "rain", "freeze", "anomaly", "echo", "lasers", "flight", "gas", "stealth", "flood"]
 ## Fiches qui ne se lisent qu'ici : une pastille tant qu'elles ne sont pas ouvertes (TerminalNews, « guide: »).
-const NOTIFY := ["event:moves", "event:colors", "event:fill", "event:pressure", "event:targets", "event:dino",
-	"event:rain", "event:freeze", "event:anomaly", "event:echo", "event:lasers", "event:flight", "event:gas",
-	"event:stealth", "event:flood", "boss"]
+const NOTIFY := ["trial:moves", "trial:colors", "trial:fill", "trial:pressure", "trial:targets", "trial:dino",
+	"trial:rain", "trial:freeze", "trial:anomaly", "trial:echo", "trial:lasers", "trial:flight", "trial:gas",
+	"trial:stealth", "trial:flood", "boss"]
 const IMAGE := Vector2(196, 98)
 
 
@@ -25,9 +25,9 @@ static func entries() -> Array:
 	out.append(["GUIDE_TIPS", ""])
 	for id in InfoTips.IDS:
 		out.append(["GUIDE_TIPS", "tip:" + id])
-	out.append(["GUIDE_EVENTS", ""])
-	for k in EVENTS:
-		out.append(["GUIDE_EVENTS", "event:" + k])
+	out.append(["GUIDE_TRIALS", ""])
+	for k in TRIALS:
+		out.append(["GUIDE_TRIALS", "trial:" + k])
 	out.append(["GUIDE_BOSS", ""])
 	out.append(["GUIDE_BOSS", "boss"])
 	return out
@@ -57,8 +57,8 @@ static func title(t: Node, id: String) -> String:
 		return t.tr("TUTO_" + step)
 	if id.begins_with("tip:"):
 		return t.tr("TIP_" + id.substr(4).to_upper())
-	if id.begins_with("event:"):
-		return t.tr("EVENT_NAME_" + id.substr(6).to_upper())
+	if id.begins_with("trial:"):
+		return t.tr("TRIAL_NAME_" + id.substr(6).to_upper())
 	return t.tr("GUIDE_BOSS")
 
 
@@ -79,12 +79,12 @@ static func card(t: Terminal, id: String) -> Dictionary:
 		return TutorialSteps.card(w, id.substr(5))
 	if id.begins_with("tip:"):
 		return InfoTips.card(w, id.substr(4))
-	if id.begins_with("event:"):
+	if id.begins_with("trial:"):
 		var k := id.substr(6)
-		var text := t.tr("GUIDE_EVENT_" + k.to_upper())
+		var text := t.tr("GUIDE_TRIAL_" + k.to_upper())
 		if k == "fill":  # la part à déposer vient de balance.json
-			text = text % roundi(float(Economy.data.events.fill.share) * 100.0)
-		return InfoPanel.card(title(t, id), text, EventArt.new(k))
+			text = text % roundi(float(Economy.data.trials.fill.share) * 100.0)
+		return InfoPanel.card(title(t, id), text, TrialArt.new(k))
 	return InfoPanel.card(title(t, id), t.tr("GUIDE_BOSS_TEXT"), InfoTips.board(w))
 
 

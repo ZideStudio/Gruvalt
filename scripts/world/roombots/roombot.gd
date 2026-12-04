@@ -134,7 +134,7 @@ func _resting() -> bool:
 	return state == State.PARK and _goal.distance_to(_flat()) < 0.2
 
 
-## Choix du moment : se ranger (rien à ramasser, ou un événement), rentrer se vider (plein, ou plus rien à prendre),
+## Choix du moment : se ranger (rien à ramasser, ou une épreuve), rentrer se vider (plein, ou plus rien à prendre),
 ## ou viser une pépite (Roombots.pick, selon l'intelligence).
 func _decide() -> void:
 	var p := _flat()

@@ -1,8 +1,8 @@
 class_name Arrival
 extends Node3D
-## Étage découvert (enfant de l'étage, comme BossEvent) : comme au tutoriel, salle éteinte sauf le panneau EXIT, sans
+## Étage découvert (enfant de l'étage, comme BossTrial) : comme au tutoriel, salle éteinte sauf le panneau EXIT, sans
 ## bloc, grand écran, collecteurs et terminal coupés, jusqu'à ce que le joueur sorte de la cabine ; puis les lumières se
-## relancent par à-coups (RoomLights.ignite) et les blocs tombent. Un boss s'annonce de même (BossEvent), en rouge :
+## relancent par à-coups (RoomLights.ignite) et les blocs tombent. Un boss s'annonce de même (BossTrial), en rouge :
 ## seule la couleur des lumières dit ce qui attend le joueur.
 
 const DROP := 1.2  # de l'allumage au premier largage (s)
@@ -13,7 +13,7 @@ var lights: RoomLights
 
 
 ## Étage f encore à découvrir : pas encore atteint, ou atteint sans que la porte se soit refermée derrière le joueur
-## (GameState.objective_seen). Ni les boss (BossEvent), ni l'étage d'une nouvelle partie (Tutorial) ne passent par ici.
+## (GameState.objective_seen). Ni les boss (BossTrial), ni l'étage d'une nouvelle partie (Tutorial) ne passent par ici.
 static func pending(f: int) -> bool:
 	if Economy.is_boss(f) or Economy.is_surface(f):
 		return false

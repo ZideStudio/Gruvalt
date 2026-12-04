@@ -84,10 +84,10 @@ static func present(n: Node) -> Array[int]:
 	return out
 
 
-## Nos données de membre, au changement seulement : étage, phase, état, n° de prisonnier, dernière épreuve (EventSync),
+## Nos données de membre, au changement seulement : étage, phase, état, n° de prisonnier, dernière épreuve (TrialSync),
 ## argent.
 static func publish(n: Node) -> void:
-	var now := {"f": GameState.floor_num, "p": GameState.phase, "s": n.state, "n": GameState.prisoner, "e": n.event_mark}
+	var now := {"f": GameState.floor_num, "p": GameState.phase, "s": n.state, "n": GameState.prisoner, "e": n.trial_mark}
 	for k in now:
 		var v := str(now[k])
 		if n._published.get(k) != v:

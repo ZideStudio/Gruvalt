@@ -96,14 +96,14 @@ func _head_clear(p) -> bool:
 	return p.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
-## Projeté (bloc sur la tête : RainEvent) : vitesse imposée, en l'air sans frein ni saut écourté jusqu'au sol.
+## Projeté (bloc sur la tête : RainTrial) : vitesse imposée, en l'air sans frein ni saut écourté jusqu'au sol.
 func knock(p: Player, v: Vector3) -> void:
 	p.velocity = v
 	flung = true
 	sliding = false
 
 
-## Repoussé (FreezeEvent) le long de points (globaux), sans téléportation : une poussée, forte au départ, qui
+## Repoussé (FreezeTrial) le long de points (globaux), sans téléportation : une poussée, forte au départ, qui
 ## freine jusqu'à s'arrêter au dernier point ; ni marche ni saut tant que ça dure ; done appelé à l'arrivée (ou là où
 ## un obstacle l'arrête).
 func push(points: Array, done := Callable()) -> void:

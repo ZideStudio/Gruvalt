@@ -7,7 +7,7 @@ extends CanvasLayer
 ## versions exportées n'y ont pas accès ; ² et F1 restent alors sans effet. Le code tapé est retenu (DEV_FILE) : la
 ## console reste ouverte d'une session à l'autre, jusqu'à logout.
 
-const COMMANDS := "money [n] · give <minerai> [n] [s|e] · floor [auto] <étage> [phase : 1, 2, 3] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino|rain|freeze|anomaly|echo|lasers|flight|gas|stealth|flood] [niveau] · event group · skipevent · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>|spectate] · " + ConsoleSkins.HELP + " · " + ConsoleCine.HELP + " · logout"
+const COMMANDS := "money [n] · give <minerai> [n] [s|e] · floor [auto] <étage> [phase : 1, 2, 3] · pick <palier> · boss · skipboss · trial [moves|colors|fill|pressure|targets|dino|rain|freeze|anomaly|echo|lasers|flight|gas|stealth|flood] [niveau] · trial group · skiptrial · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>|spectate] · " + ConsoleSkins.HELP + " · " + ConsoleCine.HELP + " · logout"
 ## SHA-256 du code de l'ascenseur : seule son empreinte est dans le jeu exporté.
 const CODE := "41c8fa7d060badc5618a28326dc00cf07e1ce22a79a94a1fed94f271d3127447"
 ## Code retenu, chiffré comme les sauvegardes : on garde le code lui-même (vérifié par CODE), pas un simple drapeau, pour
@@ -142,13 +142,13 @@ func _command(args: PackedStringArray) -> void:
 			GameState.kicked = 0
 			world.build_level(GameState.floor_num)
 			_print("Boss du %d relancé" % GameState.floor_num)
-		"event":  # event [type] [niveau] [morceau d'Écho] : au hasard et au niveau de l'étage par défaut ; event group : épreuve commune
+		"trial":  # trial [type] [niveau] [morceau d'Écho] : au hasard et au niveau de l'étage par défaut ; trial group : épreuve commune
 			if args.size() > 1 and args[1] == "group":
-				var why := world.events.sync.trigger() if world.events.sync.active() else "Pas à plusieurs dans un groupe"
-				_print(why if not why.is_empty() else "Épreuve commune : %s, envoyée au groupe" % world.events.last)
+				var why := world.trials.sync.trigger() if world.trials.sync.active() else "Pas à plusieurs dans un groupe"
+				_print(why if not why.is_empty() else "Épreuve commune : %s, envoyée au groupe" % world.trials.last)
 				return
 			var kind := ""
-			var level := maxi(Economy.event_level(GameState.floor_num), 1)
+			var level := maxi(Economy.trial_level(GameState.floor_num), 1)
 			var song := 0
 			var ints := 0
 			for a in args.slice(1):
@@ -159,8 +159,8 @@ func _command(args: PackedStringArray) -> void:
 					ints = 1
 				else:
 					song = a.to_int()
-			var err := world.events.start(kind, level, song)
-			_print(err if not err.is_empty() else "Événement %s, niveau %d" % [world.events.last, clampi(level, 1, 3)] \
+			var err := world.trials.start(kind, level, song)
+			_print(err if not err.is_empty() else "Épreuve %s, niveau %d" % [world.trials.last, clampi(level, 1, 3)] \
 					+ (", morceau %d" % song if song > 0 else ""))
 		"reset":
 			GameState.reset()
@@ -176,10 +176,10 @@ func _command(args: PackedStringArray) -> void:
 			var at := args.slice(2 if auto else 1)
 			_floor(int(at[0]) if at.size() > 0 else 0, int(at[1]) if at.size() > 1 else GameState.phase, auto)
 		"skipboss":
-			var boss := world.level.get_children().filter(func(c): return c is BossEvent)
+			var boss := world.level.get_children().filter(func(c): return c is BossTrial)
 			_print("Boss battu" if not boss.is_empty() and boss[0].skip() else "Pas de boss en cours")
-		"skipevent":
-			_print("Événement gagné" if world.events.skip() else "Pas d'événement en cours")
+		"skiptrial":
+			_print("Épreuve gagnée" if world.trials.skip() else "Pas d'épreuve en cours")
 		"net":
 			_net(args)
 		"cine", "respawn", "burst":

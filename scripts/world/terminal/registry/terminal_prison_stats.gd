@@ -6,7 +6,7 @@ extends RefCounted
 
 ## [fait noté (Journal.totals), clé du texte] dans l'ordre d'affichage.
 const FACTS := [
-	["clear", "STAT_CLEARS"], ["store", "STAT_STORED"], ["event", "STAT_EVENTS"], ["boss", "STAT_BOSSES"],
+	["clear", "STAT_CLEARS"], ["store", "STAT_STORED"], ["trial", "STAT_TRIALS"], ["boss", "STAT_BOSSES"],
 	["buy", "STAT_BUYS"], ["claim", "STAT_CLAIMS"], ["roombot", "STAT_ROOMBOT"], ["scoop", "STAT_SCOOPED"],
 	["spin", "STAT_SPINS"], ["jackpot", "STAT_JACKPOTS"],
 ]

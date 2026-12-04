@@ -3,7 +3,7 @@ extends Node3D
 ## Racine du jeu : construit les étages depuis les données (salle, étage de maintenance, stations,
 ## grille), gère les coups, les fragments et la chute des dalles. Les étages sont empilés dans la gaine (Shaft),
 ## mur de la gaine en z = 0 ; seuls l'étage courant (`level`) et, pendant une montée, celui qu'on quitte existent.
-## Un étage de boss n'a pas de grille : un extracteur géant, et l'événement du boss (BossEvent) tant qu'il vit.
+## Un étage de boss n'a pas de grille : un extracteur géant, et l'épreuve du boss (BossTrial) tant qu'il vit.
 
 const CELL := 1.0
 const ROOM_SCALE := 3.0  # salles trois fois plus grandes au sol
@@ -42,12 +42,12 @@ var roombots: Roombots  # robots ramasseurs de la salle (pas au 0 ; éteints pen
 var items: Items  # outils posés dans la salle (pas au 0)
 var outdoors: Surface  # le 0, quand c'est l'étage construit
 var call_button: StaticBody3D  # bouton d'appel de la porte palière, éteint quand l'ascenseur est hors tension
-## Lumières de la salle (bandeaux du plafond, balisage au sol) : RoomLights les colore (boss) ou les éteint (événement).
+## Lumières de la salle (bandeaux du plafond, balisage au sol) : RoomLights les colore (boss) ou les éteint (épreuve).
 var rig := {}
 var look := Look.new(self)  # rendu : matériaux, détails, environnement
 var sfx := Sfx.new(self)  # bruitages
 var music := Music.new(self)
-var events := Events.new(self)  # événements de salle (à partir du -9)
+var trials := Trials.new(self)  # épreuves de salle (à partir du -9)
 var feed := NetFeed.new()  # ce que notre salle envoie aux autres joueurs (multijoueur)
 var cams := SecurityCams.new()  # caméras de surveillance : une seule allumée, qui suit le joueur
 ## Pendant la construction d'une salle voisine (Neighbors) : son joueur (nom, argent, sac, côté du mur commun).
@@ -81,7 +81,7 @@ func _ready() -> void:
 	add_child(sfx)  # avant l'étage : sa construction fait déjà du bruit (largage)
 	build_level(GameState.floor_num)
 	add_child(music)  # après l'étage : elle lit la salle et le joueur
-	add_child(events)
+	add_child(trials)
 	add_child(feed)
 	feed.setup(self)
 	look.apply()
@@ -101,7 +101,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## Reconstruit le monde d'après la partie chargée (sauvegarde changée, effacée ou remise à zéro).
 func restart() -> void:
-	events.sync.drop()  # une épreuve commune reçue appartenait à l'autre partie
+	trials.sync.drop()  # une épreuve commune reçue appartenait à l'autre partie
 	player.pick.refresh()
 	if not player.tool in player.unlocked_tools():  # l'outil en main n'est pas sur soi dans cette partie
 		player.empty_hands()
@@ -260,9 +260,9 @@ func build_level(f: int, keep := false) -> void:
 	if not keep:
 		GameState.leave_kicked()  # étage changé sans l'ascenseur (console, sauvegarde)
 	if boss and (GameState.boss_beaten(f) or GameState.kicked == f):
-		BossEvent.idle(self)
+		BossTrial.idle(self)
 	elif boss:
-		level.add_child(BossEvent.new(self))
+		level.add_child(BossTrial.new(self))
 	if not keep:
 		elevator.place(level.position.y, outer_doors)
 		# Arrivée par l'ascenseur (position non sauvegardée), dos au fond : l'étage au-dessus de la porte est en vue.

@@ -2,7 +2,7 @@ class_name BoardStatus
 extends RefCounted
 ## Accueil du grand écran (Board) : nom en haut à gauche, argent en très grand au centre, puis en bas deux blocs
 ## distincts : le stockage personnel à gauche, l'inventaire à droite ; dans chacun, l'intitulé (et le remplissage de
-## l'inventaire) en haut, puis les pépites et leurs nombres en ligne, ou « Vide ». Après un boss ou un événement, le gain (ou la
+## l'inventaire) en haut, puis les pépites et leurs nombres en ligne, ou « Vide ». Après un boss ou une épreuve, le gain (ou la
 ## perte) s'affiche à côté de l'argent, qui va jusqu'au nouveau total, puis la mention s'efface.
 
 const REWARD := Color(0.45, 0.95, 0.5)
@@ -95,7 +95,7 @@ static func _panel(b: Board, icon: String, title: String, items: Dictionary, fil
 		UiKit.label(pill, str(int(items[m])), 26)
 
 
-## Gain (boss, événement) : « +X » et sa mention apparaissent à côté de l'argent, qui part de before et monte jusqu'au
+## Gain (boss, épreuve) : « +X » et sa mention apparaissent à côté de l'argent, qui part de before et monte jusqu'au
 ## total ; une perte (« -X », en rouge) le fait descendre. La mention s'efface ensuite. Les pauses laissent lire.
 static func reward(b: Board, amount: float, before: float, caption := "BOSS_REWARD") -> void:
 	var money := b.money_label

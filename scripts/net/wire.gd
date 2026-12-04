@@ -16,7 +16,7 @@ const WATCH := 8  ## « je te regarde »
 const UNWATCH := 9
 const LIFT := 11  ## ascenseur d'un joueur regardé : portes, hauteur de la cabine, étage affiché, saisie au pavé
 const VIEW := 10  ## état d'un joueur regardé : salle, ascenseur (cible : étage visé), boss, épreuve, brouillé
-const EVENT := 12  ## épreuve commune du groupe (EventSync) : ordre de tirage, une permutation des rangs d'Events.KINDS
+const TRIAL := 12  ## épreuve commune du groupe (TrialSync) : ordre de tirage, une permutation des rangs d'Trials.KINDS
 const LOOK := 13  ## skins d'un joueur regardé (WireView.look) : salle, ascenseur, outils, animations, palier de pioche
 const LAST := LOOK
 const ENTRY_MAX := 4  ## saisie au pavé de la cabine : « - » et chiffres seulement
@@ -25,11 +25,11 @@ const MAX_SIZE := 1200  ## plus gros message accepté (octets)
 const MAX_GRID := 8  ## côté de grille le plus grand accepté
 const MAX_STACK := 3  ## blocs empilés sur une case
 const MAX_FRAGS := 100  ## pépites par message
-const MAX_KINDS := 32  ## épreuves dans un ordre de tirage (EVENT) ; le destinataire exige le compte d'Events.KINDS
+const MAX_KINDS := 32  ## épreuves dans un ordre de tirage (TRIAL) ; le destinataire exige le compte d'Trials.KINDS
 const GONE := 255  ## matériau d'une pépite retirée (FRAGS)
 const FLOORS := Vector2i(-99, 0)  ## étages acceptés (0 : la surface)
 const PHASES := Vector2i(1, 9)
-enum View { ROOM, ELEVATOR, BOSS, EVENT, SCRAMBLED }
+enum View { ROOM, ELEVATOR, BOSS, TRIAL, SCRAMBLED }
 
 const _POSE_SIZE := 16
 const FRAG_SIZE := 9  ## octets d'une pépite (FRAGS)
@@ -67,8 +67,8 @@ static func valid(data: PackedByteArray) -> bool:
 			return not WireView.read_view(data).is_empty()
 		LIFT:
 			return not WireView.read_lift(data).is_empty()
-		EVENT:
-			return not read_event(data).is_empty()
+		TRIAL:
+			return not read_trial(data).is_empty()
 		LOOK:
 			return not WireView.read_look(data).is_empty()
 	return false
@@ -231,16 +231,16 @@ static func read_cell(data: PackedByteArray) -> Dictionary:
 	return {"index": data[1], "stack": out[0]}
 
 
-## Ordre de tirage d'une épreuve commune : rangs dans Events.KINDS, chacun une fois.
-static func event(order: PackedByteArray) -> PackedByteArray:
-	var b := PackedByteArray([EVENT, mini(order.size(), MAX_KINDS)])
+## Ordre de tirage d'une épreuve commune : rangs dans Trials.KINDS, chacun une fois.
+static func trial(order: PackedByteArray) -> PackedByteArray:
+	var b := PackedByteArray([TRIAL, mini(order.size(), MAX_KINDS)])
 	b.append_array(order.slice(0, b[1]))
 	return b
 
 
-## L'ordre d'un EVENT (une permutation de 0 à n − 1), vide si le message est mal formé.
-static func read_event(data: PackedByteArray) -> PackedByteArray:
-	if data.size() < 3 or data[0] != EVENT or data[1] > MAX_KINDS or data.size() != 2 + data[1]:
+## L'ordre d'un TRIAL (une permutation de 0 à n − 1), vide si le message est mal formé.
+static func read_trial(data: PackedByteArray) -> PackedByteArray:
+	if data.size() < 3 or data[0] != TRIAL or data[1] > MAX_KINDS or data.size() != 2 + data[1]:
 		return PackedByteArray()
 	var order := data.slice(2)
 	var seen := {}

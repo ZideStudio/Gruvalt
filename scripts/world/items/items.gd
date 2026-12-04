@@ -107,7 +107,7 @@ func _process(delta: float) -> void:
 ## Un largage de blocs s'annonce (dalle attendue, salle encore éteinte) : les outils perdus le suivront. Ou
 ## l'extracteur est pris : boss, épreuve.
 func _later() -> bool:
-	if Economy.is_boss(w.level_floor) and not GameState.boss_beaten(w.level_floor) or w.events.current != null:
+	if Economy.is_boss(w.level_floor) and not GameState.boss_beaten(w.level_floor) or w.trials.current != null:
 		return true
 	return (is_instance_valid(w.blocks) and w.blocks.refill_pending) or w.level.get_children().any(func(c): return c is Arrival)
 

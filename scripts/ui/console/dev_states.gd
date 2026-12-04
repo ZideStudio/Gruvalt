@@ -72,9 +72,9 @@ static func _discover(j: Journal, f: int) -> void:
 					j.found["ore:red"] = true
 					if Economy.data.get("single_red", false):
 						j.found["ore:golden"] = true
-					for kind in Economy.boss(g).get("events", Economy.data.event_kinds):
-						j.found["event:" + kind] = true
-				elif Economy.event_level(g) > 0:
-					for kind in Economy.event_kinds(g):
-						j.found["event:" + kind] = true
+					for kind in Economy.boss(g).get("trials", Economy.data.trial_kinds):
+						j.found["trial:" + kind] = true
+				elif Economy.trial_level(g) > 0:
+					for kind in Economy.trial_kinds(g):
+						j.found["trial:" + kind] = true
 				j.found["missions:%d:%d" % [p, g]] = true)

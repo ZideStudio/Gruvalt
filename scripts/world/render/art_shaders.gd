@@ -254,7 +254,7 @@ void fragment() {
 }
 """
 
-## Faisceau vertical de la plaque de pression (PressureEvent) : additif, plus dense sur ses bords (on y regarde à
+## Faisceau vertical de la plaque de pression (PressureTrial) : additif, plus dense sur ses bords (on y regarde à
 ## travers plus de lumière) et en bas, effacé vers le haut, parcouru d'ondes qui montent. strength : son éclat.
 const BEAM := """
 shader_type spatial;

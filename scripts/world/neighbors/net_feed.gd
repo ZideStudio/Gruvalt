@@ -5,7 +5,7 @@ extends Node
 ## grand écran) : la même chose, plus l'état de la vue (salle, ascenseur, boss, épreuve) et nos pépites. Rien sans
 ## destinataire ; un nouveau reçoit tout, puis seulement ce qui change. Le 0 ne se montre pas (le plus gros spoiler) :
 ## brouillage croissant pendant la montée, total au 0, pendant la chute et jusqu'à la sortie de cabine en bas ; brouillé,
-## seul l'état part. Une épreuve ne se montre pas non plus : le groupe a la sienne au même moment (EventSync). Décidé ici, chez l'émetteur : rien à débrouiller chez les autres.
+## seul l'état part. Une épreuve ne se montre pas non plus : le groupe a la sienne au même moment (TrialSync). Décidé ici, chez l'émetteur : rien à débrouiller chez les autres.
 ## Pose et pépites portent notre heure (NetClock, chez eux : interpolées) ; nos skins (Wire.LOOK) partent à ceux qui
 ## regardent, à leur arrivée puis à chaque changement. Grille : comparée case par case à 20 Hz (empreinte entière, sans
 ## allocation), seules les cases changées partent. Au-delà de CROWD spectateurs, pépites moitié moins souvent et moins
@@ -238,7 +238,7 @@ func _view_state(delta: float) -> Array:
 		if w.elevator._player_inside():
 			return [Wire.View.SCRAMBLED, 255, 0]
 		_fell = false
-	if is_instance_valid(w.level) and w.level.get_children().any(func(c: Node) -> bool: return c is BossEvent):
+	if is_instance_valid(w.level) and w.level.get_children().any(func(c: Node) -> bool: return c is BossTrial):
 		_ramp = 0.0
 		return [Wire.View.BOSS, 255, 0]
 	if w.elevator.riding:
@@ -246,8 +246,8 @@ func _view_state(delta: float) -> Array:
 		_ramp = _ramp + delta if Economy.is_surface(to) else 0.0
 		return [Wire.View.ELEVATOR, clampi(roundi(_ramp / RAMP * 230.0), 0, 230), to]
 	_ramp = 0.0
-	if is_instance_valid(w.events.current):
-		return [Wire.View.EVENT, 255, 0]
+	if is_instance_valid(w.trials.current):
+		return [Wire.View.TRIAL, 255, 0]
 	return [Wire.View.ROOM, 0, 0]
 
 

@@ -28,10 +28,10 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant. Rendu touché (shader
 - `scripts/autoload/` : `Economy`, `GameState`, `Settings`, `Cosmetics`, `DiscordPresence`, `Net` (chemins dans `project.godot`).
 - `scripts/core/` : données pures, sans nœuds. `scripts/net/` : multijoueur. `scripts/cosmetics/` : saisons, palettes des skins.
 - `scripts/world/` : `mine_floor.gd` (`MineFloor`, racine du jeu, chemin dans `scenes/main.tscn`) ; un sous-dossier par
-  domaine : `render/`, `room/`, `blocks/`, `elevator/`, `surface/`, `boss/`, `events/` (+ un par épreuve), `board/`,
+  domaine : `render/`, `room/`, `blocks/`, `elevator/`, `surface/`, `boss/`, `trials/` (+ un par épreuve), `board/`,
   `terminal/`, `kiosk/`, `roombots/`, `slots/`, `props/`, `audio/`, `neighbors/`, `tutorial/`, `items/`, `skins/`.
 - `scripts/player/` (+ `tools/` : pioche, seau, aspistolet, gants). `scripts/ui/` : `hud/`, `info/`, `menu/`, `console/`,
-  `icons/`, `event_art/`.
+  `icons/`, `trial_art/`.
 - `data/` (JSON : équilibrage, langues, partitions, cosmétiques), `sounds/`, `fonts/` (les trois seules polices, licences
   OFL), `logo/`, `tools/` (simulation d'équilibrage, synthèse des sons, fuzz réseau).
 - `addons/godotsteam/` : GodotSteam 4.24 (GDExtension) ; son greffon « Updater » reste désactivé (il téléchargerait des binaires seul).
@@ -40,7 +40,7 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant. Rendu touché (shader
 Pépite `Fragment` · bloc `Blocks` · collecteur (bouche d'aspiration qui vend) `Collector` · stockage personnel
 `StorageCollector` · borne `Kiosk` · livraison `Dispenser` · aspistolet (aspirateur) `VacuumGun` · seau `Bucket` · pioche
 `Pickaxe` · gants `Gloves` · outil posé au sol `ToolItem`, `Items` · grand écran `Board` · terminal (GRUVALT-OS) `Terminal` · ascenseur, cabine `Elevator` ·
-extracteur `Extractor` · événement, épreuve `Events`, `RoomEvent` · boss `BossEvent` · le 0 `Surface` · Ascension (textes
+extracteur `Extractor` · épreuve (jamais « événement » dans les textes) `Trials`, `RoomTrial` · boss `BossTrial` · le 0 `Surface` · Ascension (textes
 affichés) = `phase` (code) · groupe (multijoueur) `Net` · salles voisines `Neighbors` · Roombot `Roombots` · missions
 `Missions` · registre `TerminalRegistry` · cosmétiques `Cosmetics` · tutoriel `Tutorial`.
 

@@ -1,10 +1,10 @@
 class_name Music
 extends Node
 ## Musique (sounds/music) : morceaux au hasard, à la suite, dès que le joueur sort de la cabine sur un étage ; elle
-## s'efface au départ de l'ascenseur. Pendant un boss (boss, mis par BossEvent), un morceau de sounds/boss ; pendant
-## un événement (event, mis par RoomEvent), le sien (sounds/event/<événement>), en boucle sans coupure (WAV), puis un
-## silence (hush) le temps du jingle de fin. sounds/event/spare : morceaux en réserve. Fondus d'entrée et de sortie,
-## courts autour d'un événement ; volume du paramètre « musique ». Les morceaux se chargent en tâche de fond (plusieurs Mo).
+## s'efface au départ de l'ascenseur. Pendant un boss (boss, mis par BossTrial), un morceau de sounds/boss ; pendant
+## une épreuve (trial, mise par RoomTrial), le sien (sounds/trial/<épreuve>), en boucle sans coupure (WAV), puis un
+## silence (hush) le temps du jingle de fin. sounds/trial/spare : morceaux en réserve. Fondus d'entrée et de sortie,
+## courts autour d'une épreuve ; volume du paramètre « musique ». Les morceaux se chargent en tâche de fond (plusieurs Mo).
 ## Dans la cabine, elle s'étouffe (bus « Music » : volume baissé et passe-bas), comme entendue à travers les parois.
 ## Coupée pendant le tutoriel. Rien en headless (voir Sfx). Chaque morceau a son gain (data/music_levels.json, écrit
 ## par tools/music_levels.py) : toutes au même volume perçu. Une épreuve sans morceau à elle reprend celui d'une autre
@@ -13,8 +13,8 @@ extends Node
 
 const FADE_IN := 3.0
 const FADE_OUT := 1.5
-const FADE_EVENT := 0.4  # fondus autour d'un événement
-const EVENT_DIR := "res://sounds/event/"
+const FADE_TRIAL := 0.4  # fondus autour d'une épreuve
+const TRIAL_DIR := "res://sounds/trial/"
 const SILENT := -50.0  # dB : début et fin des fondus
 const DIRS := {"room": "res://sounds/music/", "boss": "res://sounds/boss/"}
 const BUS := "Music"
@@ -24,13 +24,13 @@ const MUFFLE_TIME := 0.6  # passage d'un état à l'autre (s)
 const LEVELS := "res://data/music_levels.json"
 const EPIC_DB := 18.0  # le morceau final passe bien au-dessus des musiques d'ambiance (dans le réglage « musique »),
 const EPIC_MAX := 6.0  # jusqu'à ce gain au plus (dB) : le limiteur du bus en rabote les crêtes
-## Épreuve -> celle dont elle reprend le morceau, tant que sounds/event n'en a pas un à son nom.
+## Épreuve -> celle dont elle reprend le morceau, tant que sounds/trial n'en a pas un à son nom.
 const ALIASES := {"lasers": "dino", "flight": "dino", "gas": "pressure", "stealth": "pressure",
 	"flood": "rain"}
 
 var w: MineFloor
 var boss := false
-var event := ""  # événement en cours ("" : aucun)
+var trial := ""  # épreuve en cours ("" : aucun)
 var silent := false  # une épreuve sans musique de fond (Écho)
 var _epic := ""  # morceau final en attente ou en cours ("" : aucun)
 var _set := ""  # morceaux en cours ("" : silence)
@@ -42,7 +42,7 @@ var _pending := ""  # morceau en cours de chargement
 var _pending_set := ""
 var _in_room := false  # sorti de la cabine depuis la dernière arrivée
 var _wait := 0.0
-var _quiet := 0.0  # silence imposé restant (s), après un événement
+var _quiet := 0.0  # silence imposé restant (s), après une épreuve
 var _muffle := 0.0  # 0 : dans la salle, 1 : dans la cabine
 var _bus := -1
 var _lowpass: AudioEffectLowPassFilter
@@ -59,9 +59,9 @@ func _ready() -> void:
 			if file.get_extension() in ["mp3", "ogg", "wav"]:
 				paths.append(DIRS[k] + file)
 		_tracks[k] = paths
-	for file in ResourceLoader.list_directory(EVENT_DIR):
+	for file in ResourceLoader.list_directory(TRIAL_DIR):
 		if file.get_extension() in ["mp3", "ogg", "wav"]:
-			_tracks[file.get_basename()] = PackedStringArray([EVENT_DIR + file])
+			_tracks[file.get_basename()] = PackedStringArray([TRIAL_DIR + file])
 	for k in ALIASES:
 		if not _tracks.has(k) and _tracks.has(ALIASES[k]):
 			_tracks[k] = _tracks[ALIASES[k]]
@@ -113,12 +113,12 @@ func _process(delta: float) -> void:
 	elif not _in_room and not e._player_inside() and absf(p.global_position.y - w.level.global_position.y) < 3.0:
 		_in_room = true
 	var tutorial := GameState.tutorial < Tutorial.STEPS.size()  # musique coupée jusqu'à la fin du tutoriel
-	var want := "" if tutorial else "epic" if not _epic.is_empty() else "" if _quiet > 0.0 or silent else event if _tracks.has(event) \
+	var want := "" if tutorial else "epic" if not _epic.is_empty() else "" if _quiet > 0.0 or silent else trial if _tracks.has(trial) \
 			else "boss" if boss else "room" if _in_room else ""
 	if want != _set:
-		var quick := _is_event(_set) or _is_event(want) or want == "epic"
+		var quick := _is_trial(_set) or _is_trial(want) or want == "epic"
 		_set = want
-		_fade_out(FADE_EVENT if quick else FADE_OUT)
+		_fade_out(FADE_TRIAL if quick else FADE_OUT)
 		if not want.is_empty() and _pending.is_empty():  # un chargement en cours sera relancé par _poll
 			_queue()
 
@@ -129,10 +129,10 @@ func hold(on: bool) -> void:
 		c.process_mode = Node.PROCESS_MODE_ALWAYS if on else Node.PROCESS_MODE_INHERIT
 
 
-## Nouvelle manche d'une épreuve, de sec secondes au plus : si le morceau de l'événement finirait avant, il reprend
+## Nouvelle manche d'une épreuve, de sec secondes au plus : si le morceau de l'épreuve finirait avant, il reprend
 ## au début plutôt que de boucler en pleine manche.
 func replay(sec: float) -> void:
-	if not is_instance_valid(_player) or not _is_event(_set):
+	if not is_instance_valid(_player) or not _is_trial(_set):
 		return
 	if _player.get_playback_position() + sec > _player.stream.get_length():
 		_player.seek(0.0)
@@ -149,7 +149,7 @@ func epic(path: String) -> void:
 	var stream := load(path) as AudioStream
 	if stream == null:
 		return
-	_fade_out(FADE_EVENT)
+	_fade_out(FADE_TRIAL)
 	_set = "epic"
 	_muffle = 0.0
 	_lowpass.cutoff_hz = 20000.0
@@ -166,13 +166,13 @@ func stop_epic() -> void:
 	_wait = 0.0
 
 
-## Silence pendant sec secondes (jingle de fin d'un événement).
+## Silence pendant sec secondes (jingle de fin d'une épreuve).
 func hush(sec: float) -> void:
 	_quiet = sec
 	_wait = 0.0
 
 
-func _is_event(s: String) -> bool:
+func _is_trial(s: String) -> bool:
 	return not s.is_empty() and not s in DIRS and s != "epic" and _tracks.has(s)
 
 
@@ -223,7 +223,7 @@ func _poll() -> void:
 
 
 func _start(stream: AudioStream) -> void:
-	var looped := _is_event(_set)
+	var looped := _is_trial(_set)
 	if looped and stream is AudioStreamWAV:
 		var wav := stream as AudioStreamWAV
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -239,7 +239,7 @@ func _start(stream: AudioStream) -> void:
 	p.play()
 	p.set_meta("fading", true)
 	var t := p.create_tween()
-	t.tween_property(p, "volume_db", _target_db(p), FADE_EVENT if looped or _set == "epic" else FADE_IN).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	t.tween_property(p, "volume_db", _target_db(p), FADE_TRIAL if looped or _set == "epic" else FADE_IN).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	t.tween_callback(p.remove_meta.bind("fading"))
 	p.finished.connect(_on_finished.bind(p))
 	_player = p

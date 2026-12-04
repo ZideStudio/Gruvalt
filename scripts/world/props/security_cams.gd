@@ -9,7 +9,7 @@ const ROOM_Y := 3.6  # hauteur des caméras de la salle
 var _w: MineFloor
 var _cabin: SecurityCam
 var _room := []  # caméras de l'étage courant (et de celui qu'on quitte, figé, pendant une montée)
-var stare := false  # toutes celles de la salle fixent le joueur (FreezeEvent : le boss regarde)
+var stare := false  # toutes celles de la salle fixent le joueur (FreezeTrial : le boss regarde)
 
 
 ## Caméra de la cabine, au coin du plafond à gauche du fond, tournée vers la porte.
@@ -30,7 +30,7 @@ static func room(w: MineFloor, r: float) -> void:
 		w.cams._room.append_array([a, b])
 
 
-## Caméras de la salle (AnomalyEvent en bloque une).
+## Caméras de la salle (AnomalyTrial en bloque une).
 func room_cams() -> Array:
 	return _room.filter(func(c): return is_instance_valid(c) and c.can_process())
 

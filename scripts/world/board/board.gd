@@ -3,7 +3,7 @@ extends StaticBody3D
 ## Écran géant qui couvre presque tout le mur face à l'ascenseur, légèrement incurvé (coque : BoardFrame). Accueil
 ## (BoardStatus) : nom du joueur, argent (billet), stockage et inventaire, lisibles de loin. Pendant un boss,
 ## tout l'écran sert à l'alerte (BoardAlert) et les LED de derrière s'allument ; à la bienvenue d'une nouvelle partie
-## (Tutorial), aussi ; pendant la course du dino (DinoEvent), au jeu (BoardDino). En groupe
+## (Tutorial), aussi ; pendant la course du dino (DinoTrial), au jeu (BoardDino). En groupe
 ## (multijoueur), l'accueil devient BoardGroup : liste des joueurs, et caméra de celui qu'on choisit (SpectateView).
 ## Le nôtre se vise et se clique au réticule de plus loin que la main (REACH, groupe far_screens).
 
@@ -14,7 +14,7 @@ const BEZEL := 0.3  # largeur du cadre
 const DEPTH := 0.3  # épaisseur de la coque
 const GAP := 0.25  # écart au mur au centre, où passent les LED de derrière
 const CURVE_HALF := 0.12  # demi-angle de la courbure (rad, ~7°) : très légère, quelle que soit la largeur
-const GAIN := 1.25  # luminosité de l'écran (ScreenUI), reprise par les dalles de ColorsEvent
+const GAIN := 1.25  # luminosité de l'écran (ScreenUI), reprise par les dalles de ColorsTrial
 const REACH := 9.0  # portée du réticule sur le grand écran : de loin, pas de partout
 const LED_OFF := Color(0.1, 0.1, 0.11, 0.0)  # alpha : éclat de la LED (0 éteinte, 1 allumée)
 ## LED : couleur par instance du MultiMesh ; allumées (alpha 1), elles dépassent 1 et accrochent le bloom.
@@ -40,8 +40,8 @@ var wall_lights: Array[OmniLight3D] = []
 var page := "status"
 ## Page d'alerte : texte, couleurs, sous-titre ; words : mots colorés un à un ([texte, couleur]) à la place du texte.
 var alert := {"text": "", "bg": Color.BLACK, "fg": Color.WHITE, "sub": "", "words": []}
-var dino: DinoRun  # course du dino en cours (DinoEvent), dessinée par BoardDino
-var freeze: FreezeEvent  # « 1, 2, 3 soleil » en cours, dessiné par BoardFreeze
+var dino: DinoRun  # course du dino en cours (DinoTrial), dessinée par BoardDino
+var freeze: FreezeTrial  # « 1, 2, 3 soleil » en cours, dessiné par BoardFreeze
 var alert_label: Label
 var alert_sub: Label
 var alert_words: VBoxContainer
@@ -215,7 +215,7 @@ func _go(p: String) -> void:
 	_show.call_deferred(p)
 
 
-## Alerte plein écran (boss, événement) : texte énorme, fond et texte aux couleurs données ; sub : sous-titre, plus
+## Alerte plein écran (boss, épreuve) : texte énorme, fond et texte aux couleurs données ; sub : sous-titre, plus
 ## petit ; words : mots de couleurs différentes ([texte, couleur]) à la place du texte.
 ## long : sous-titre en gros et sur plusieurs lignes (règles d'une épreuve).
 func show_alert(text: String, bg: Color, fg: Color, sub := "", words := [], long := false) -> void:
@@ -226,14 +226,14 @@ func show_alert(text: String, bg: Color, fg: Color, sub := "", words := [], long
 		BoardAlert.paint(self)
 
 
-## Course du dino (DinoEvent) sur tout l'écran, dessinée d'après run (BoardDino).
+## Course du dino (DinoTrial) sur tout l'écran, dessinée d'après run (BoardDino).
 func show_dino(run: DinoRun) -> void:
 	dino = run
 	_show("dino")
 
 
-## Le boss qui guette (FreezeEvent) sur tout l'écran (BoardFreeze).
-func show_freeze(ev: FreezeEvent) -> void:
+## Le boss qui guette (FreezeTrial) sur tout l'écran (BoardFreeze).
+func show_freeze(ev: FreezeTrial) -> void:
 	freeze = ev
 	_show("freeze")
 

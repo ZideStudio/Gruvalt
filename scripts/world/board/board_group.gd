@@ -71,8 +71,8 @@ static func _view(b: Board, sv: SpectateView) -> void:
 	var text := b.tr("NET_WAIT")
 	if state == Wire.View.BOSS:  # tout le combat est brouillé chez lui, ses épreuves comprises
 		text = b.tr("NET_VIEW_BOSS")
-	elif state == Wire.View.EVENT:  # brouillée chez lui : le groupe a la sienne au même moment
-		text = b.tr("NET_VIEW_EVENT")
+	elif state == Wire.View.TRIAL:  # brouillée chez lui : le groupe a la sienne au même moment
+		text = b.tr("NET_VIEW_TRIAL")
 	elif scramble >= 255 or state == Wire.View.SCRAMBLED:
 		text = b.tr("NET_VIEW_LOST")
 	var center := CenterContainer.new()

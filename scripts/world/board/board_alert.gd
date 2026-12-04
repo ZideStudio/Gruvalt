@@ -1,8 +1,8 @@
 class_name BoardAlert
 extends RefCounted
-## Page d'alerte du grand écran (Board), pendant un boss ou un événement : un texte énorme en Science Gothic, centré sur
-## tout l'écran, fond et texte aux couleurs de b.alert (BossEvent les alterne). Sous-titre facultatif, en Jersey, en
-## dessous. À la place du texte, des mots de couleurs différentes, ou des icônes (événement « répète les mouvements »).
+## Page d'alerte du grand écran (Board), pendant un boss ou une épreuve : un texte énorme en Science Gothic, centré sur
+## tout l'écran, fond et texte aux couleurs de b.alert (BossTrial les alterne). Sous-titre facultatif, en Jersey, en
+## dessous. À la place du texte, des mots de couleurs différentes, ou des icônes (épreuve « répète les mouvements »).
 
 const SUB := 42  # taille du sous-titre
 const LONG := 1.35  # sous-titre long (règles d'une épreuve) : plus gros, sur plusieurs lignes

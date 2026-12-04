@@ -43,8 +43,8 @@ PLAYER = {
 	"doors": 8,  # ascenseur : portes, carillon, avalage des pépites, en plus du trajet (Elevator)
 	"intro": 60,  # nouvelle partie : montée du -14, bienvenue, tutoriel lu
 	"surface": 120,  # le 0, puis la chute au fond de la phase suivante
-	"event_every": 400,  # un événement toutes les ~400 s sur les étages qui en ont (events.chances)
-	"boss_gap": 25,  # entre deux faces d'un boss : remontée du bloc, événement
+	"trial_every": 400,  # une épreuve toutes les ~400 s sur les étages qui en ont (trials.chances)
+	"boss_gap": 25,  # entre deux faces d'un boss : remontée du bloc, épreuve
 	"horizon": 600,  # un achat doit se rembourser avant la fin de l'étage, plus ce délai
 	"stock": 3,  # redescente : pépites rapportées, en nombre d'achats pareils à celui qui les demande
 	"forge": 240,  # une pioche est forgée dès qu'elle coûte au plus ce temps de revenu (s), pépites comprises
@@ -53,8 +53,8 @@ PLAYER = {
 	"contracts_done": 0.6,  # part des contrats d'un étage menés à bien (Missions), payés à l'étage suivant
 	"feats_done": 0.7,  # part des missions globales ouvertes à un étage, finies et payées à l'étage suivant
 }
-## Par épreuve (Events.KINDS) : durée moyenne, alerte, préparation et résultat compris (s), part gagnée.
-EVENTS = {
+## Par épreuve (Trials.KINDS) : durée moyenne, alerte, préparation et résultat compris (s), part gagnée.
+TRIALS = {
 	"moves": (32, 0.85), "colors": (22, 0.8), "fill": (47, 0.75), "pressure": (16, 0.75), "targets": (37, 0.65),
 	"dino": (37, 0.6), "rain": (40, 0.55), "freeze": (55, 0.6), "anomaly": (40, 0.6), "echo": (85, 0.6), "lasers": (50, 0.6), "flight": (45, 0.6), "gas": (55, 0.6), "stealth": (100, 0.55), "flood": (60, 0.55),
 }
@@ -146,12 +146,12 @@ class Eco:
 		g = t.get("fragment_growth", 1.0)
 		return {m: roundi(n * g ** (lvl - start)) for m, n in t.get("fragments", {}).items()}
 
-	def event_kinds(self, f):
-		"""Economy.event_kinds : la liste de l'étage, sinon celle du boss d'en dessous, sinon event_kinds de la phase."""
-		if "events" in self.spec(f):
-			return self.spec(f)["events"]
+	def trial_kinds(self, f):
+		"""Economy.trial_kinds : la liste de l'étage, sinon celle du boss d'en dessous, sinon trial_kinds de la phase."""
+		if "trials" in self.spec(f):
+			return self.spec(f)["trials"]
 		below = [int(b) for b in self.d["bosses"] if int(b) < f]
-		return self.d["bosses"][str(max(below))].get("events", self.d["event_kinds"]) if below else self.d["event_kinds"]
+		return self.d["bosses"][str(max(below))].get("trials", self.d["trial_kinds"]) if below else self.d["trial_kinds"]
 
 	def price(self, f):
 		return float(self.d["elevator_prices"].get(str(f), 0))
@@ -165,7 +165,7 @@ class State:
 	def __init__(self):
 		self.money, self.tier, self.phase, self.top, self.idle, self.trips, self.trips_phase = 0.0, 0, 1, -999, 0.0, 0, 0
 		self.lv, self.store = {}, {}
-		self.tally = {"earn": 0.0, "sell": 0.0, "mined": 0.0, "event": 0.0}  # pour --missions
+		self.tally = {"earn": 0.0, "sell": 0.0, "mined": 0.0, "trial": 0.0}  # pour --missions
 
 	def l(self, i):
 		return self.lv.get(i, 0)
@@ -361,20 +361,20 @@ def choose(eco, st, f, price, inc, mr, blocked):
 
 
 def wait(eco, st, f, money, frags, inc, mr, stock=1):
-	"""Attend d'avoir money et les pépites : temps passé (événements compris). Les pépites voulues vont au stockage."""
+	"""Attend d'avoir money et les pépites : temps passé (épreuves compris). Les pépites voulues vont au stockage."""
 	worth = lambda m: eco.d["materials"][m]["value"]
-	events, ev, every = eco.spec(f).get("event", 0) > 0, eco.d["events"], PLAYER["event_every"]
-	kinds = eco.event_kinds(f) if events else []  # tirées au hasard selon leur poids : la moyenne pondérée de l'étage
+	trials, ev, every = eco.spec(f).get("trial", 0) > 0, eco.d["trials"], PLAYER["trial_every"]
+	kinds = eco.trial_kinds(f) if trials else []  # tirées au hasard selon leur poids : la moyenne pondérée de l'étage
 	weight = {k: ev[k].get("weight", 1) for k in kinds}
 	total_w = sum(weight.values()) or 1.0
-	ev_time = sum(EVENTS[k][0] * weight[k] for k in kinds) / total_w
-	ev_win = sum(EVENTS[k][1] * weight[k] for k in kinds) / total_w
+	ev_time = sum(TRIALS[k][0] * weight[k] for k in kinds) / total_w
+	ev_win = sum(TRIALS[k][1] * weight[k] for k in kinds) / total_w
 	total = fetch(eco, st, f, frags, inc, mr, stock)
 	while total < 1e6:  # au-delà, l'étage est de toute façon hors cible
 		need = missing(eco, st, f, frags) or {}
 		kept = sum(n * worth(m) for m, n in need.items())
 		t = max([max(0.0, money + kept - st.money) / inc] + [n / mr[m] for m, n in need.items()])
-		if events and st.idle + t >= every:  # un événement tombe avant : on avance jusqu'à lui, puis on reprend
+		if trials and st.idle + t >= every:  # une épreuve tombe avant : on avance jusqu'à lui, puis on reprend
 			dt = every - st.idle
 			share = {m: min(n, mr[m] * dt) for m, n in need.items()}
 			st.money += inc * dt - sum(q * worth(m) for m, q in share.items())
@@ -390,7 +390,7 @@ def wait(eco, st, f, money, frags, inc, mr, stock=1):
 		_count(st, inc * t - kept, mr, t, 0.0)
 		for m, n in need.items():
 			st.store[m] = st.store.get(m, 0) + n
-		st.idle += t if events else 0.0
+		st.idle += t if trials else 0.0
 		return total + t
 	return total
 
@@ -400,7 +400,7 @@ def play_floor(eco, st, f, price, log=None, blocked=None, limit=math.inf):
 	st.top = max(st.top, f)
 	if eco.spec(f).get("boss"):
 		return eco.boss_time(f) + ride(eco, st, f, f + 1)
-	eco.d["elevator_prices"][str(f)] = price  # le gain d'un événement en dépend (prix essayé par --solve)
+	eco.d["elevator_prices"][str(f)] = price  # le gain d'une épreuve en dépend (prix essayé par --solve)
 	t, blocked = 0.0, blocked if blocked is not None else set()
 	for _ in range(2000):
 		inc, mr = rates(eco, st, f)
@@ -481,7 +481,7 @@ def snapshot(eco, st, phase, f, floors):
 	played = {k: d for k, d in floors.items() if k < (phase, f)}
 	tot = lambda key: sum(d[key] for d in played.values())
 	claims = sum(1 for (p, g), d in played.items() if not d["boss"] and (p, g) >= feat_from(eco, {"from": eco.base["unlocks"]["missions"]}))
-	totals = {"break": tot("mined") / NUGGETS, "sell": tot("sell"), "earn": tot("earn"), "event": tot("event"),
+	totals = {"break": tot("mined") / NUGGETS, "sell": tot("sell"), "earn": tot("earn"), "trial": tot("trial"),
 		"boss": tot("boss"), "buy": tot("buy"), "clear": sum(d["clear"] for d in played.values()),
 		"claim": roundi(claims * PLAYER["contracts_done"] * m["per_floor"]) + len(feats)}
 	return {"money": max(0, int(st.money)), "pickaxe": st.tier, "upgrades": {k: v for k, v in sorted(st.lv.items()) if v > 0},
@@ -503,7 +503,7 @@ def _count(st, sold, mr, t, won):
 	st.tally["earn"] += sold
 	st.tally["mined"] += worth * t
 	st.tally["sell"] += max(0.0, sold) / max(1e-9, st.tally.get("_value", 1.0))
-	st.tally["event"] += won
+	st.tally["trial"] += won
 
 
 # Mission globale (son genre) -> ce qui la fait avancer, par étage (--missions) ; les autres genres ne sont pas simulés.
@@ -512,7 +512,7 @@ NATURAL = {
 	"sell": lambda d, eco, f: d["sell"],
 	"break": lambda d, eco, f: d["mined"] / NUGGETS,
 	"clear": lambda d, eco, f: d["mined"] / NUGGETS / max(1, eco.spec(f)["grid"] ** 2 + eco.cells(f, "top") + eco.cells(f, "high")),
-	"event": lambda d, eco, f: d["event"],
+	"trial": lambda d, eco, f: d["trial"],
 	"boss": lambda d, eco, f: d["boss"],
 	"buy": lambda d, eco, f: d["buy"],
 	"claim": lambda d, eco, f: 0 if d["boss"] else PLAYER["contracts_done"] * eco.base["missions"]["per_floor"],
@@ -566,7 +566,7 @@ def run(base, solve=False, buys=False, states=None, floors=None):
 			total_q = sum(spec["ores"].values())
 			st.tally["_value"] = sum(q / total_q * eco.d["materials"][m]["value"] for m, q in spec["ores"].items())
 			t = play_floor(eco, st, f, price, log, blocked) + intro
-			floors[(phase, f)] = {k: st.tally[k] - before.get(k, 0.0) for k in ("earn", "sell", "mined", "event")}
+			floors[(phase, f)] = {k: st.tally[k] - before.get(k, 0.0) for k in ("earn", "sell", "mined", "trial")}
 			floors[(phase, f)]["boss"] = 1 if boss else 0
 			floors[(phase, f)]["buy"] = len(log)
 			floors[(phase, f)]["time"] = t

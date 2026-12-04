@@ -6,7 +6,7 @@ extends RefCounted
 
 const NAMES := {Wire.PING: "ping", Wire.PONG: "pong", Wire.POSE: "pose", Wire.STATUS: "status", Wire.GRID: "grid",
 	Wire.GRID_CELL: "cell", Wire.FRAGS: "frags", Wire.WATCH: "watch", Wire.UNWATCH: "unwatch", Wire.VIEW: "view",
-	Wire.LIFT: "lift", Wire.EVENT: "event", Wire.LOOK: "look"}
+	Wire.LIFT: "lift", Wire.TRIAL: "trial", Wire.LOOK: "look"}
 
 static var _last := {}
 static var _at := 0.0

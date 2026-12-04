@@ -49,7 +49,7 @@ func place(nubs: BossNubs) -> void:
 			hit.set_meta("on_hit", _strike.bind(mi, hit))
 
 
-## Pépite dorée cassée : du temps pour le décompte (BossEvent).
+## Pépite dorée cassée : du temps pour le décompte (BossTrial).
 func _strike(_point: Vector3, mi: MeshInstance3D, hit: StaticBody3D) -> void:
 	if not is_instance_valid(mi):
 		return

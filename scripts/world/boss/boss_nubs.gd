@@ -5,7 +5,7 @@ extends Node3D
 ## à hauteur de pioche (ni trop bas, ni trop haut). Une face en jeu : ses pépites rougissent et clignotent entre rouge
 ## et rouge clair lumineux ; un coup de pioche en casse une, dans une zone de frappe HIT fois plus grande qu'elle
 ## (calque Player.TARGETS, que rien ne heurte). Les deux côtés en jeu : le premier touché est choisi, l'autre repasse
-## au noir. Un nouveau tour (BossEvent, rounds) fait revenir toutes les pépites rouges cassées.
+## au noir. Un nouveau tour (BossTrial, rounds) fait revenir toutes les pépites rouges cassées.
 ## Phase 2 (single) : une seule pépite rouge allumée par face en jeu ; cassée, une autre de la face s'allume (les deux
 ## côtés en jeu : une sur chacun, jusqu'au choix). Pépites dorées (gold par face) : BossGolds.
 ## Chaque emplacement rouge est une pépite noire avant d'être allumée : on la voit rougir (WARM). La face à attaquer
@@ -178,7 +178,7 @@ func _unface(f: int) -> void:
 	sides[f].visible = true
 
 
-## Avant le largage de l'étape k (BossEvent) : pépites rouges revenues à chaque tour, visage sur la face à attaquer
+## Avant le largage de l'étape k (BossTrial) : pépites rouges revenues à chaque tour, visage sur la face à attaquer
 ## (les deux côtés au choix).
 func show_face(k: int) -> void:
 	_refill(k)
@@ -207,7 +207,7 @@ func _refill(k: int) -> void:
 					_spawn(s)
 
 
-## Faces mises en jeu à l'étape k (BossEvent), une fois le bloc posé ; et ainsi de suite à chaque tour.
+## Faces mises en jeu à l'étape k (BossTrial), une fois le bloc posé ; et ainsi de suite à chaque tour.
 func stage(k: int) -> void:
 	_refill(k)
 	live.assign(_faces_at(k))

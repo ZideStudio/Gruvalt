@@ -6,7 +6,7 @@ extends Node
 ## (SpectateLift : cabine, portes, écrans, gaine en trajet). Tout se joue un peu en retard sur une seule horloge
 ## (NetClock) : sa caméra et ses gestes (PoseBuffer, SpectateHand : ses vrais outils et leurs animations), ses pépites
 ## (SpectateFrags), et sa grille (SpectateGrid : coups, casse, chutes ; cases appliquées NetClock.DELAY après leur
-## arrivée), avec poussière et sons (SpectateFx). Boss, épreuves (le groupe a les siennes en même temps : EventSync),
+## arrivée), avec poussière et sons (SpectateFx). Boss, épreuves (le groupe a les siennes en même temps : TrialSync),
 ## le 0 : brouillé chez lui, il n'envoie plus rien ; on ne bâtit jamais la surface. Rendu selon notre regard
 ## (SpectateRender : chaque image face à l'écran, peu de dos, rien sans page) ; sans bloom (la petite image repasse
 ## par le gain de l'écran et le bloom de la vue principale).

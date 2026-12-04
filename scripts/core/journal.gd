@@ -7,12 +7,12 @@ extends RefCounted
 signal changed  ## trouvaille, mission ou étoile : le terminal et le grand écran se mettent à jour
 
 var seen := {}  # clé de notification -> valeur déjà vue (une valeur plus haute la rallume : plafond relevé…)
-var found := {}  # "ore:m" (dont "ore:red", "ore:golden"), "event:kind", "boss", "missions:p:f" -> true
+var found := {}  # "ore:m" (dont "ore:red", "ore:golden"), "trial:kind", "boss", "missions:p:f" -> true
 var missions: Array = []  # missions en cours ou à réclamer (Missions), contrats et faits d'armes
 var feats := {}  # fait d'armes déjà réclamé -> true
 var claimed: Array = []  # contrats réclamés depuis le dernier tirage (nouvel étage) : revus, estompés, en bas de la liste
 var floors := {}  # "phase:étage" -> {"b": blocs cassés, "s": pépites vendues, "m": argent gagné, "t": secondes passées}
-var totals := {}  # fait noté (record : « event », « boss », « spin »…) -> quantité sur toute la partie
+var totals := {}  # fait noté (record : « trial », « boss », « spin »…) -> quantité sur toute la partie
 var next_id := 1  # numéro de la prochaine mission
 var replay := ""  # morceau d'Écho raté sans avoir jamais été réussi : rejoué à la prochaine (PianoScore.pick)
 var legacy := false  # ancienne sauvegarde : ce qui existe déjà passe pour vu (TerminalNews.pending)
@@ -51,8 +51,8 @@ func from_dict(d: Dictionary) -> void:
 			m["fid"] = str(m.get("fid", m.kind))
 			if not Missions.cfg().feats.has(m.fid):
 				continue  # retirée de balance.json
-		if m.kind == "events_all":  # le but suit les épreuves tirées (une retirée des tirages n'est plus exigée)
-			m["goal"] = mini(int(m.get("goal", 1)), Economy.drawn_events().size())
+		if m.kind == "trials_all":  # le but suit les épreuves tirées (une retirée des tirages n'est plus exigée)
+			m["goal"] = mini(int(m.get("goal", 1)), Economy.drawn_trials().size())
 		missions.append(m)
 	for k in d.get("feats", []):
 		feats[str(k)] = true

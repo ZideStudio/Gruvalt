@@ -29,7 +29,7 @@ static func kind(f: int) -> int:
 
 
 ## Pose le tapis de l'étage f s'il en a un : de la porte palière (mur en z = -r) aux croix du carré de côté marks ;
-## tint : une autre couleur (AnomalyEvent). Renvoie sa racine (« Carpet »), ou null.
+## tint : une autre couleur (AnomalyTrial). Renvoie sa racine (« Carpet »), ou null.
 static func build(w: MineFloor, f: int, marks: int, r: float, tint: Variant = null) -> Node3D:
 	var k := kind(f)
 	var start := -r + 0.16

@@ -8,11 +8,11 @@
   1 000 milliards en fin de jeu). **Les minerais communs abondent en bas** : la part de chaque minerai décroît en montant,
   et les améliorations (paliers de phase 2, forges, ascenseur) demandent des minerais communs en quantité : le joueur
   redescend les chercher, d'où l'onglet Ascenseur. Par étage (`floors`) : grille,
-  cellules à deux blocs (`top`) et à trois (`high`, parmi les `top` ; `"all"` : toutes), boss, minerais, `events` (ceux qu'il tire, sinon `event_kinds` de la phase) ; boss (`bosses`) : temps, pépites rouges par face, malus d'un
-  événement raté, difficulté des événements, `rounds` (tours des quatre faces), `size` (côté du bloc), `events` (ceux qu'il peut lancer),
+  cellules à deux blocs (`top`) et à trois (`high`, parmi les `top` ; `"all"` : toutes), boss, minerais, `trials` (ceux qu'il tire, sinon `trial_kinds` de la phase) ; boss (`bosses`) : temps, pépites rouges par face, malus d'un
+  épreuve ratée, difficulté des épreuves, `rounds` (tours des quatre faces), `size` (côté du bloc), `trials` (ceux qu'il peut lancer),
   `gold` (pépites dorées par face), `loot` (pépites lâchées à l'explosion) ; `boss_retry` : prix de la remontée vers un boss raté, à chaque échec.
   **Phases** : la phase 1 à la racine, chaque suivante dans `phases.<n>` (ses propres `floor_min`, `last_floor`,
-  `elevator_prices`, `bosses`, `floors`, `single_red`, `gold_time`, `event_kinds`) ; `Economy.data` est la vue de la phase en cours. Amélioration : `tiers`
+  `elevator_prices`, `bosses`, `floors`, `single_red`, `gold_time`, `trial_kinds`) ; `Economy.data` est la vue de la phase en cours. Amélioration : `tiers`
   (un palier par phase suivante : `max`, son propre prix de départ, croissance, pépites), `per_pickaxe` (la cadence,
   `swing` : réglages complétés par ceux de la pioche en main, `pickaxes[].swing` ; la forge remet son niveau à 0), `caps` (étage atteint → niveau
   maximal, dans sa phase de déblocage) ; `unlocks` : un étage de la phase 1, ou `[phase, étage]`.

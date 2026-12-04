@@ -11,7 +11,7 @@ const RED := Color(1.0, 0.08, 0.05)
 
 var reach := 1.5  # lacet permis de part et d'autre de -z (moins dans un coin)
 var on := false
-var jammed := false  # anomalie (AnomalyEvent) : tournée vers le mur, éteinte, plus rien ne la réveille
+var jammed := false  # anomalie (AnomalyTrial) : tournée vers le mur, éteinte, plus rien ne la réveille
 var _w: MineFloor
 var _pan := Node3D.new()
 var _tilt := Node3D.new()

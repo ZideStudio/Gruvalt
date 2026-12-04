@@ -4,7 +4,7 @@ extends RefCounted
 ## un second par-dessus sur les cellules « top » de l'étage (balance.json), et un troisième sur les « high » ; ceux du
 ## dessus retombent quand on casse le bloc qui les porte. Largage, chutes, pépites écrasées et joueur repoussé : BlockFall. Un bloc est un cube de roche
 ## entier d'un seul matériau, d'où dépassent ses pépites ; sa roche, qui fonce légèrement avec la rareté du minerai,
-## déborde en franges sur ses voisins (blend : RockFringes). Sur un étage de boss, la grille ne sert qu'à l'événement « remplissez
+## déborde en franges sur ses voisins (blend : RockFringes). Sur un étage de boss, la grille ne sert qu'à l'épreuve « remplissez
 ## l'ascenseur », aux réglages de l'étage du dessous (spec), sans largage de remplacement.
 
 static var _nub_mat: StandardMaterial3D
@@ -115,7 +115,7 @@ func _block_body(i: int, s: int, n: int) -> StaticBody3D:
 
 ## Visuel d'un bloc de matériau m (côté MineFloor.CELL) : cube de roche et pépites qui dépassent des faces données
 ## (0 à 5 : -x, +x, -y, +y, -z, +z). Métadonnées : « loot » ([matériau, position locale]), « rock » (le cube),
-## « shade » (éclat de sa roche), « tex » (numéro de sa texture). Aussi les blocs fixes de FreezeEvent.
+## « shade » (éclat de sa roche), « tex » (numéro de sa texture). Aussi les blocs fixes de FreezeTrial.
 static func model(w: MineFloor, m: String, faces: Array) -> Node3D:
 	var size := MineFloor.CELL
 	var nub := MineFloor.NUB
@@ -235,19 +235,19 @@ func _on_cell_emptied(i: int) -> void:
 
 
 func _refill_cell(i: int) -> void:
-	if field.is_cell_empty(i) and not refill_pending and not w.events.intercept():
+	if field.is_cell_empty(i) and not refill_pending and not w.trials.intercept():
 		drop([i])
 
 
-## Juste avant le largage, un événement peut commencer : la dalle attend alors sa fin (resume).
+## Juste avant le largage, une épreuve peut commencer : la dalle attend alors sa fin (resume).
 func _drop_slab() -> void:
-	if w.events.intercept():
+	if w.trials.intercept():
 		return
 	refill_pending = false
 	drop(field.empty_cells())
 
 
-## Fin d'un événement : le largage qu'il a retenu part (une dalle seulement si la grille est vide, sauf refill_mode
+## Fin d'une épreuve : le largage qu'il a retenu part (une dalle seulement si la grille est vide, sauf refill_mode
 ## « cell » : chaque case vide).
 func resume() -> void:
 	refill_pending = false
@@ -283,7 +283,7 @@ static func paint(vis: Node3D, m: String) -> void:
 
 
 ## Grille vidée tout de suite pour le jeu, ses blocs s'effondrant l'un après l'autre en moins de within secondes
-## (BlockDamage.crumble : début et fin d'un événement). Renvoie le nombre de blocs.
+## (BlockDamage.crumble : début et fin d'une épreuve). Renvoie le nombre de blocs.
 func crumble(within := BlockDamage.CRUMBLE) -> int:
 	var bodies := []
 	for i in views.size():
@@ -300,7 +300,7 @@ func crumble(within := BlockDamage.CRUMBLE) -> int:
 	return bodies.size()
 
 
-## Grille vidée sur-le-champ et dalle larguée (événements « remplis l'ascenseur », cibles) ; renvoie le nombre de
+## Grille vidée sur-le-champ et dalle larguée (épreuves « remplis l'ascenseur », cibles) ; renvoie le nombre de
 ## pépites qu'elle porte. Au plus cap blocs (0 : toute la dalle) : des cases au hasard, la couche du bas d'abord.
 func reload(cap := 0) -> int:
 	for i in views.size():

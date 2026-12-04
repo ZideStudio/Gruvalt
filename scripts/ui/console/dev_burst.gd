@@ -32,7 +32,7 @@ static func run(w: MineFloor, args: PackedStringArray) -> String:
 		return "Pas de grille ici"
 	if Arrival.pending(f) or GameState.tutorial < Tutorial.STEPS.size():
 		return "Pas avant l'allumage de la salle ni pendant le tutoriel"
-	if is_instance_valid(w.events.current):
+	if is_instance_valid(w.trials.current):
 		return "Épreuve en cours"
 	var b := w.blocks
 	b.crumble()

@@ -41,7 +41,7 @@ static func show(w: MineFloor, body: Node3D, s: int) -> void:
 		_fly(w, w.cube([0.08, 0.11, 0.14].pick_random()), body.position + from, out, 0.7, null, body.get_meta("shade", 1.0))
 
 
-## Blocs détruits l'un après l'autre, au hasard, en moins de within secondes (début et fin d'un événement) : chacun
+## Blocs détruits l'un après l'autre, au hasard, en moins de within secondes (début et fin d'une épreuve) : chacun
 ## s'effondre (shatter), sans lâcher de pépites ; leur collision part tout de suite.
 static func crumble(w: MineFloor, bodies: Array, within := CRUMBLE) -> void:
 	var loud := 0

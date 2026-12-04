@@ -51,10 +51,10 @@ var ride_target := 0  # étage visé par le dernier trajet (vue d'un joueur : br
 var moving := false
 var light_on := true
 var powered := true  # hors tension pendant un boss
-var glow := 0.0  # lampe de la cabine hors tension (événement « remplissez l'ascenseur »)
+var glow := 0.0  # lampe de la cabine hors tension (épreuve « remplissez l'ascenseur »)
 var decor: Array = []  # ce qui luit dans le décor du skin de la cabine (CabinSkin) : éteint avec sa lampe
 var decor_lit := true
-var held_open := false  # portes tenues ouvertes, même hors tension (événement « remplis l'ascenseur »)
+var held_open := false  # portes tenues ouvertes, même hors tension (épreuve « remplis l'ascenseur »)
 var locked := false  # nouvelle partie (Tutorial) : boutons sans effet tant que le joueur n'a pas appris à bouger
 var entry := ""
 var _keys := ""  # touches tapées depuis le dernier OK, sans la limite de l'affichage (code de AdminConsole)
@@ -198,7 +198,7 @@ func _player_inside() -> bool:
 	return absf(p.x) < HALF.x - 0.05 and absf(p.z - CABIN_Z) < HALF.z - 0.05 and absf(p.y - cabin.position.y) < 2.0
 
 
-## Porte vitrée fermée, même en partie (FillEvent la ferme seule).
+## Porte vitrée fermée, même en partie (FillTrial la ferme seule).
 func glass_shut() -> bool:
 	if glass.is_empty():
 		return false

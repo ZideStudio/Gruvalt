@@ -2,9 +2,9 @@ class_name RoomLights
 extends RefCounted
 ## Éclairage de notre salle, noté dans w.rig : bandeaux du plafond et leurs lampes (lampe d'ensemble comprise),
 ## croix du balisage au sol, projecteurs de la grille (GridSpots), ce qui luit dans le décor du skin (decor : RoomSkin). L'alerte du boss le colore (paint, sauf la
-## grille : grid), un événement l'éteint (power) ou n'en laisse que le plafond, atténué (ceiling) ; une nouvelle partie
+## grille : grid), une épreuve l'éteint (power) ou n'en laisse que le plafond, atténué (ceiling) ; une nouvelle partie
 ## la relance par à-coups (ignite ; un boss, à ses couleurs). Les couleurs d'origine
-## sont celles du moment de sa création : un événement pendant un boss rallume aux couleurs du boss.
+## sont celles du moment de sa création : une épreuve pendant un boss rallume aux couleurs du boss.
 
 const OFF := Color(0.1, 0.1, 0.11)  # bandeau ou marque au sol éteints
 const FLICKER := 1.2  # allumage : quelques bandeaux grésillent (s)

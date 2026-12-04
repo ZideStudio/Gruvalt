@@ -1,6 +1,6 @@
 class_name FloorFacts
 extends RefCounted
-## Faits d'un étage de n'importe quelle ascension (phase), lus dans balance.json : grille, minerais, événements, boss,
+## Faits d'un étage de n'importe quelle ascension (phase), lus dans balance.json : grille, minerais, épreuves, boss,
 ## prix, déblocages ; et ce que le joueur en a découvert. Pour le Registre du terminal (TerminalPrison, TerminalOres),
 ## qui ne montre que la phase en cours.
 
@@ -48,8 +48,8 @@ static func of(p: int, f: int) -> Dictionary:
 		out.blocks = n * n + top + high
 		out.layers = 3 if high > 0 else 2 if top > 0 else 1
 		out.ores = Economy.floor_spec(f).ores.duplicate()
-		out.event = Economy.event_level(f)
-		out.kinds = Economy.event_kinds(f).duplicate() if out.event > 0 else []
+		out.trial = Economy.trial_level(f)
+		out.kinds = Economy.trial_kinds(f).duplicate() if out.trial > 0 else []
 		out.boss = Economy.is_boss(f)
 		if out.boss:
 			var b := Economy.boss(f)
@@ -58,8 +58,8 @@ static func of(p: int, f: int) -> Dictionary:
 			out.size = float(b.size)
 			out.nubs = int(b.nubs)
 			out.gold = int(b.gold)
-			out.kinds = Economy.boss_events(f)
-			out.event = int(b.get("event", out.event))
+			out.kinds = Economy.boss_trials(f)
+			out.trial = int(b.get("trial", out.trial))
 		out.price = Economy.elevator_price(f)
 		out.last = Economy.is_last_floor(f)
 		out.unlocks = unlocks_at(p, f))

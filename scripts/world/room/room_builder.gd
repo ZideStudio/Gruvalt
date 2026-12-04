@@ -79,14 +79,14 @@ static func room(w: MineFloor, f: int, n: int, r: float, open := false, skip := 
 	fill.light_cull_mask = MineFloor.ROOM_LIGHTS
 	w.level.add_child(fill)
 	strips(w, Extractor.reach(f, n, r), r)
-	if w.rival.is_empty() and w.rig.has("strip_lights"):  # éclairage d'ensemble : coloré par le boss, éteint par un événement
+	if w.rival.is_empty() and w.rig.has("strip_lights"):  # éclairage d'ensemble : coloré par le boss, éteint par une épreuve
 		w.rig.strip_lights.append(fill)
 
 
 ## Panneau « EXIT » au-dessus des portes palières, vert et blanc : il luit par son émission (le bloom) et une faible lampe.
 static func _exit_sign(w: MineFloor, r: float) -> void:
 	var sign := Node3D.new()
-	sign.name = "ExitSign"  # noms du mobilier : AnomalyEvent les retrouve
+	sign.name = "ExitSign"  # noms du mobilier : AnomalyTrial les retrouve
 	sign.position = Vector3(0, Elevator.DOOR_H + 0.6, -r + 0.07)  # centré sur la porte, seulement penché
 	sign.rotation = Vector3(0.04, -0.02, 0.03)
 	w.level.add_child(sign)
@@ -104,7 +104,7 @@ static func _exit_sign(w: MineFloor, r: float) -> void:
 	if not w.rival.is_empty():  # salle voisine : derrière les vitres dépolies, la lampe ne se verrait pas
 		return
 	# Lueur verte à peine perceptible sur le mur et le sol autour ; décollée du mur et peu atténuée, pour une tache
-	# diffuse plutôt qu'un point chaud. Hors de RoomLights : éclairage de secours, il reste allumé pendant un événement.
+	# diffuse plutôt qu'un point chaud. Hors de RoomLights : éclairage de secours, il reste allumé pendant une épreuve.
 	var glow := OmniLight3D.new()
 	glow.name = "ExitGlow"
 	glow.position = Vector3(0, Elevator.DOOR_H + 0.45, -r + 0.6)
@@ -142,7 +142,7 @@ static func _side_wall(w: MineFloor, x: float, top: float, r: float, mat: Materi
 ## Bandeaux lumineux au plafond, perpendiculaires au mur de la gaine et répartis sur toute la largeur de part et
 ## d'autre de l'extracteur (demi-largeur reach, il éclaire la grille), dans les deux modes de rendu. Quelques omnis
 ## sans ombre par bandeau, sous le plafond, à décroissance douce : la lumière se fond d'un bandeau à l'autre. Dans
-## notre salle, matériau et lampes notés dans w.rig (RoomLights : le boss les colore, un événement les éteint).
+## notre salle, matériau et lampes notés dans w.rig (RoomLights : le boss les colore, une épreuve les éteint).
 static func strips(w: MineFloor, reach: float, r: float) -> void:
 	if _strip_mat == null:
 		_strip_mat = StandardMaterial3D.new()

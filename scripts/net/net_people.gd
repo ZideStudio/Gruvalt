@@ -25,22 +25,22 @@ static func info(id: int) -> Dictionary:
 	return out
 
 
-## Dernière épreuve de id (EventSync) : instant de l'horloge du groupe où son attente est partie de zéro ; 0 s'il ne
+## Dernière épreuve de id (TrialSync) : instant de l'horloge du groupe où son attente est partie de zéro ; 0 s'il ne
 ## peut pas en avoir, ou si la donnée est mal formée. La nôtre : celle que nous publions.
-static func event_mark(id: int) -> int:
+static func trial_mark(id: int) -> int:
 	if not Net.in_group():
 		return 0
-	var s: String = Net.event_mark if id == Net.me() else Net.link.member_data(id, "e")
+	var s: String = Net.trial_mark if id == Net.me() else Net.link.member_data(id, "e")
 	return s.to_int() if s.length() <= 10 and s.is_valid_int() and s[0].is_valid_int() and s[0] != "0" else 0
 
 
 ## Membres (en sourdine exclus) qui peuvent avoir une épreuve commune : [leur nombre, l'instant de la plus ancienne
 ## dernière épreuve parmi eux] ; [0, 0] si personne.
-static func event_pool() -> Array:
+static func trial_pool() -> Array:
 	var count := 0
 	var oldest := 0
 	for id in Net.members():
-		var m := event_mark(id)
+		var m := trial_mark(id)
 		if m > 0 and not Net.guard.muted(id):
 			count += 1
 			oldest = m if oldest == 0 else mini(oldest, m)

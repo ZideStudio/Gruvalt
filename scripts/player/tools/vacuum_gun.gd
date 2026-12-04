@@ -8,7 +8,7 @@ extends Node3D
 ## avec un petit recul, d'autant moins tombante que la portée d'envoi est grande. Seul moyen de le vider. Sons : moteur qui démarre, tourne en boucle, puis s'éteint (au
 ## relâchement ou sac plein) ; un « pop » par pépite expulsée, dans l'ordre (1 à POPS, puis de nouveau 1).
 
-signal expelled(f: Fragment)  ## pépite qui sort de la buse (TargetsEvent la suit jusqu'aux cibles)
+signal expelled(f: Fragment)  ## pépite qui sort de la buse (TargetsTrial la suit jusqu'aux cibles)
 
 const CONE := 0.8  # cosinus du demi-angle d'aspiration (~37°)
 const SLOTS := 10  # pépites visibles dans le réservoir, sac plein

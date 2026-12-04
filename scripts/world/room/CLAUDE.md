@@ -5,7 +5,7 @@
   coupés ; à la sortie de la cabine, lumières relancées par à-coups (`RoomLights.ignite`), puis les blocs tombent. Un boss
   fait de même en rouge : seule la couleur des lumières le trahit.
 - **Panneau EXIT** : vert et blanc, au-dessus des portes palières, côté salle (`RoomBuilder`) ; une faible lampe verte
-  éclaire le mur et le sol autour (notre salle seulement), restée allumée pendant les événements (éclairage de secours).
+  éclaire le mur et le sol autour (notre salle seulement), restée allumée pendant les épreuves (éclairage de secours).
 - **Balisage** (`FloorLights`) : croix au sol autour de la grille.
 - **Tapis** (`Carpet`) : de la porte palière aux croix, au premier étage de chaque phase (`floor_min`) et aux boss : rouge à celui de
   la phase en cours, bleu à ceux des phases passées (phase 2 : -23 rouge, -13 bleu), noir et rouge aux étages de boss. À peine surélevé, sans collision
