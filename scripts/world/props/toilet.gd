@@ -37,7 +37,7 @@ func setup(w: MineFloor) -> void:
 	lid.position = Vector3(0, 0.43, 0.15)
 	vis.add_child(lid)
 	var board := MeshInstance3D.new()
-	board.mesh = Shapes.rounded_box(Vector3(0.42, 0.025, 0.42))
+	board.mesh = Shapes.box(Vector3(0.42, 0.025, 0.42))
 	board.material_override = w.surface("fabric", Color(0.86, 0.85, 0.82))
 	board.position = Vector3(0, 0.0125, 0.21)
 	lid.add_child(board)
@@ -51,7 +51,7 @@ func setup(w: MineFloor) -> void:
 
 func _part(size: Vector3, pos: Vector3, mat: Material) -> void:
 	var mi := MeshInstance3D.new()
-	mi.mesh = Shapes.rounded_box(size)
+	mi.mesh = Shapes.box(size)
 	mi.material_override = mat
 	mi.position = pos
 	vis.add_child(mi)

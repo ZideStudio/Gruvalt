@@ -5,15 +5,17 @@ extends RefCounted
 ## place (environnement, rendu), sans reconstruire l'étage.
 
 ## Réglages par type de surface, complétés par DEFAULTS : teinte (null = la couleur de l'aplat), motif (0 béton,
-## 1 carrelage, 2 tissu, 3 métal, 4 tôle larmée), côté des carreaux (m), stries de planches, taches, coulures verticales,
+## 1 carrelage, 2 tissu, 3 métal, 4 tôle larmée, 5 carcasse de machine : panneaux de « tile » m, rivets ; 6 bandes
+## « danger » : la teinte et « stripe »), côté des carreaux (m), stries de planches, taches, coulures verticales,
 ## trous de banche (espacement en m, 0 = aucun), mousse sur les faces tournées vers le haut, métal (metallic,
 ## roughness, rouille), world = motif fixé au monde (false pour ce qui bouge, comme les blocs qui tombent), veins =
 ## roche des blocs (RockShader : en pixels, éclat selon le minerai, franges entre voisins : rock_shade, RockFringes),
-## pixel = motif en pixels de la taille de ceux des blocs (salle), mottle = marbrure de fond (0 : uni), speckle = écart
+## pixel = motif en pixels de la taille de ceux des blocs (salle ; un nombre : pixels n fois plus fins, mobilier vu de près), mottle = marbrure de fond (0 : uni), speckle = écart
 ## de teinte d'un pixel à l'autre.
 const DEFAULTS := {
 	"tint": null, "pattern": 0, "tile": 0.5, "grain": 0.0, "grime": 0.5, "drips": 0.0, "holes": 0.0, "moss": 0.0,
 	"metallic": 0.0, "roughness": 0.92, "rust": 0.0, "world": true, "veins": false, "pixel": false, "mottle": 1.0, "speckle": 0.0,
+	"stripe": Color(0.03, 0.03, 0.035),
 }
 const SURFACES := {
 	# Salle : béton gris en pixels, comme la roche des blocs ; un soupçon de rouge, que l'étalonnage teal (_grade) et les
@@ -35,13 +37,23 @@ const SURFACES := {
 	"neon_ceiling": {"tint": Color(0.45, 0.43, 0.43), "grime": 0.15, "mottle": 0.35, "pixel": true, "speckle": 0.03},
 	"neon_floor": {"tint": Color(0.49, 0.46, 0.46), "pattern": 1, "tile": 1.0, "grime": 0.1, "mottle": 0.35, "roughness": 0.6, "pixel": true, "speckle": 0.03},
 	"rock": {"tint": Color(0.45, 0.41, 0.37), "grain": 0.1, "grime": 0.9, "world": false, "veins": true},
-	"fabric": {"pattern": 2, "grime": 0.5, "roughness": 1.0},
-	"carpet": {"pattern": 2, "grime": 0.25, "roughness": 1.0},  # tapis d'honneur (Carpet)
-	"iron": {"pattern": 3, "grime": 0.3, "metallic": 0.6, "roughness": 0.55, "rust": 0.5},
-	"steel": {"pattern": 3, "grime": 0.2, "metallic": 0.85, "roughness": 0.3, "rust": 0.05},
-	"cabin": {"tint": Color(0.86, 0.86, 0.84), "pattern": 3, "grime": 0.45, "metallic": 0.1, "roughness": 0.45, "rust": 0.12, "world": false},
-	"plate": {"tint": Color(0.4, 0.41, 0.42), "pattern": 4, "grime": 0.4, "metallic": 0.35, "roughness": 0.5, "rust": 0.15, "world": false},
-	"door": {"pattern": 3, "grime": 0.35, "metallic": 0.6, "roughness": 0.5, "rust": 0.2, "world": false},
+	# Mobilier : seuls ses détails (stries, tôle, rouille, trame) en pixels, deux fois plus fins que ceux des blocs : on
+	# le voit de près.
+	"fabric": {"pattern": 2, "grime": 0.5, "roughness": 1.0, "pixel": 2.0, "speckle": 0.04},
+	"carpet": {"pattern": 2, "grime": 0.25, "roughness": 1.0, "pixel": 2.0, "speckle": 0.04},  # tapis d'honneur (Carpet)
+	"iron": {"pattern": 3, "grime": 0.3, "metallic": 0.6, "roughness": 0.55, "rust": 0.5, "pixel": 2.0, "speckle": 0.04},
+	"steel": {"pattern": 3, "grime": 0.2, "metallic": 0.85, "roughness": 0.3, "rust": 0.05, "pixel": 2.0, "speckle": 0.05},
+	"cabin": {"tint": Color(0.86, 0.86, 0.84), "pattern": 3, "grime": 0.45, "metallic": 0.1, "roughness": 0.45, "rust": 0.12, "world": false, "pixel": 2.0, "speckle": 0.03},
+	"plate": {"tint": Color(0.4, 0.41, 0.42), "pattern": 4, "grime": 0.4, "metallic": 0.35, "roughness": 0.5, "rust": 0.15, "world": false},  # tôle larmée lisse : le sol de la cabine
+	"door": {"pattern": 3, "grime": 0.35, "metallic": 0.6, "roughness": 0.5, "rust": 0.2, "world": false, "pixel": 2.0, "speckle": 0.04},
+	# Laque de la caisse de la machine à sous : usure discrète en pixels fins, sans motif.
+	"enamel": {"grime": 0.25, "mottle": 0.5, "metallic": 0.0, "roughness": 0.5, "pixel": 2.0, "speckle": 0.04},
+	# Carcasse peinte du collecteur : teinte de l'appelant, panneaux de 0,5 m, pixels fins ; mate (le métal renvoie moins
+	# de lumière diffuse : la carcasse sombre paraissait noire).
+	"machine": {"pattern": 5, "tile": 0.5, "grime": 0.25, "drips": 0.1, "metallic": 0.0, "roughness": 0.6, "rust": 0.12, "pixel": 2.0, "speckle": 0.04},
+	"hazard": {"pattern": 6, "grime": 0.3, "metallic": 0.1, "roughness": 0.7, "rust": 0.08, "pixel": 2.0, "speckle": 0.04},
+	"candy": {"pattern": 6, "grime": 0.3, "metallic": 0.1, "roughness": 0.7, "rust": 0.08, "pixel": 2.0, "speckle": 0.04,
+		"stripe": Color(0.97, 0.95, 0.9)},  # sucre d'orge (collecteur de Noël)
 }
 
 
@@ -83,7 +95,9 @@ static func surface(kind: String, c: Color, vertex: bool, dark := false) -> Shad
 		m.set_shader_parameter("pixels", ROCK_PIXELS)
 	m.set_shader_parameter("tint", c if s.tint == null else s.tint)
 	m.set_shader_parameter("world_space", s.world)
-	m.set_shader_parameter("pixel_size", MineFloor.CELL / ROCK_PIXELS if s.pixel else 0.0)
+	var fine: float = 0.0 if not s.pixel else (1.0 if s.pixel is bool else s.pixel)
+	m.set_shader_parameter("pixel_size", MineFloor.CELL / (ROCK_PIXELS * fine) if fine > 0.0 else 0.0)
+	m.set_shader_parameter("stripe", s.stripe)
 	for p in ["pattern", "tile", "grain", "grime", "drips", "holes", "moss", "metallic", "roughness", "rust", "mottle", "speckle"]:
 		m.set_shader_parameter(p, s[p])
 	return m

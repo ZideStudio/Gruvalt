@@ -34,7 +34,7 @@ func setup(w: MineFloor, p: Vector3, n: Vector3) -> void:
 	rotate_object_local(Vector3.RIGHT, randf_range(-0.05, 0.05))
 	rotate_object_local(Vector3.UP, randf_range(-0.05, 0.05))
 	var stem := MeshInstance3D.new()
-	stem.mesh = Shapes.rounded_box(Vector3(0.14, 0.14, STANDOFF))
+	stem.mesh = Shapes.box(Vector3(0.14, 0.14, STANDOFF))
 	stem.material_override = w.material(DARK)
 	stem.position.z = STANDOFF / 2.0
 	add_child(stem)

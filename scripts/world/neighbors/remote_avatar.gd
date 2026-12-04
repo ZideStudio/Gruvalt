@@ -93,7 +93,7 @@ static func tool_model(t: int, mat: Material) -> Node3D:
 		Player.Tool.PICKAXE:
 			_part(n, _capsule(0.03, 0.85), Vector3(0, 0.25, 0), Vector3.ONE, mat)  # manche
 			var head := MeshInstance3D.new()
-			head.mesh = Shapes.rounded_box(Vector3(0.09, 0.09, 0.55))
+			head.mesh = Shapes.box(Vector3(0.09, 0.09, 0.55))
 			head.material_override = mat
 			head.position = Vector3(0, 0.62, -0.06)
 			n.add_child(head)

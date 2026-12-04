@@ -90,7 +90,7 @@ func shape(w: MineFloor, skin := "") -> void:
 	add_child(led)
 	for i in GAUGE:  # de l'arrière vers la buse
 		var g := MeshInstance3D.new()
-		g.mesh = Shapes.rounded_box(Vector3(0.006, 0.014, 0.022))
+		g.mesh = Shapes.box(Vector3(0.006, 0.014, 0.022))
 		g.position = Vector3(-0.069, 0.03, 0.1 - i * 0.032)  # bande orange : y 0,015 à 0,045, z −0,08 à 0,12
 		add_child(g)
 		gauge.append(g)
@@ -99,7 +99,7 @@ func shape(w: MineFloor, skin := "") -> void:
 
 func _box(size: Vector3, pos: Vector3, mat: Material) -> void:
 	var mi := MeshInstance3D.new()
-	mi.mesh = Shapes.rounded_box(size)
+	mi.mesh = Shapes.box(size)
 	mi.position = pos
 	mi.material_override = mat
 	add_child(mi)

@@ -2,7 +2,7 @@ class_name SkinPalettes
 extends RefCounted
 ## Couleurs de chaque skin (Cosmetics) : outils (pièces nommées comme dans leur modèle, `glow` : celles qui luisent,
 ## `pixel` : texture en gros pixels tramés, PIXEL),
-## écran du terminal et borne pour la salle, briques du collecteur (CollectorSkins). Un skin absent d'une table garde
+## écran du terminal et borne pour la salle, teintes du collecteur (CollectorSkins). Un skin absent d'une table garde
 ## les couleurs d'origine.
 
 ## Écran du terminal : fond, boutons, liseré, texte, cadres des blocs, lueur de la lampe.

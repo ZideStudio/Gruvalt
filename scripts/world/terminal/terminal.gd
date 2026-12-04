@@ -58,7 +58,7 @@ func setup(w: MineFloor) -> void:
 	head.add_child(screen)
 	screen.setup(RES, SCREEN, TerminalKit.theme(skin), true)
 	power = TerminalPower.new(self, head)
-	_alert.mesh = Shapes.rounded_box(Vector3(0.03, 0.03, 0.012))
+	_alert.mesh = Shapes.box(Vector3(0.03, 0.03, 0.012))
 	_alert.material_override = w.material(Color(1.0, 0.12, 0.08), true)
 	_alert.position = Vector3(-SCREEN.x / 2 - 0.04, SCREEN_Y + SCREEN.y / 2 - 0.03, 0.226)
 	_alert.visible = false

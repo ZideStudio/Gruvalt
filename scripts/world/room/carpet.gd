@@ -88,14 +88,14 @@ static func _fringes(w: MineFloor, root: Node3D, length: float, tone: Color) -> 
 			var x := (i - (n - 1) / 2.0) * 0.05
 			var turn := rng.randf_range(-0.12, 0.12)
 			at.append(Transform3D(Basis(Vector3.UP, turn), Vector3(x, 0, s * (length / 2 + 0.045 + rng.randf_range(-0.01, 0.01)))))
-	var strands := _many(root, Shapes.rounded_box(Vector3(0.022, 0.006, 0.11)), at, w.material(tone), 0.004)
+	var strands := _many(root, Shapes.box(Vector3(0.022, 0.006, 0.11)), at, w.material(tone), 0.004)
 	w.look.detail(strands, 2)
 
 
 ## Pavé arrondi sans collision ni ombre, centré en hauteur sur y.
 static func _slab(root: Node3D, size: Vector3, y: float, mat: Material, at := Vector3.ZERO) -> void:
 	var mi := MeshInstance3D.new()
-	mi.mesh = Shapes.rounded_box(size)
+	mi.mesh = Shapes.box(size)
 	mi.material_override = mat
 	mi.position = at + Vector3.UP * y
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

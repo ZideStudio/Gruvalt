@@ -10,6 +10,10 @@
   Fil d'Ariane en haut. Notifications (`TerminalNews`, `Journal.seen`) : pastille rouge qui pulse (`NotifDot`), sur la flèche
   de retour s'il en reste ailleurs, voyant rouge de la coque, un bip une fois par nouveauté près du terminal. Allumé à
   l'arrivée dans une salle, son bouton l'éteint ou le rallume (`TerminalPower`) ; hors tension sur un étage de boss.
+- **Machine** (`TerminalDesk`, coque `Kiosk.shell` partagée par le stockage et la livraison) : acier peint en
+  pixels, sans quadrillage (surface `iron`, teinte du skin de la salle : `SkinPalettes.KIOSKS`, repeinte par `RoomSkin.refresh` via la
+  marque `skin_paint`), marche en retrait autour des ouvertures, bandes « danger » au socle, montants carrés, conduites
+  carrées à bagues (même langage que le collecteur). L'écran lui-même n'en dépend pas.
 - **Registre** : Pépites (minerais, rouge et dorée « golden » des boss, trouvées au premier bloc cassé ou coup : `Journal.find`), fiche avec
   la pépite qui tourne (`NuggetView`) ; Prison, phase en cours seulement (aucune notion d'ascension au Registre), onglet Étages : tour du 0 au plus profond qui défile, chaque étage sous son étage de
   maintenance, fiche qui défile (boss tus tant que l'étage n'est pas découvert ; le 0 connu dès la phase 2) ; onglet Général : nos totaux de partie

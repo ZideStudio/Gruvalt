@@ -61,37 +61,17 @@ static func _flap(d: Dispenser, w: MineFloor) -> void:
 		Kiosk.mesh(d.hinge, Vector3(Dispenser.HOLE.x - 0.06, 0.018, 0.012), Vector3(0, -0.06 - k * 0.07, 0.015), dark)
 	Kiosk.mesh(d.hinge, Vector3(0.14, 0.022, 0.03), Vector3(0, -h + 0.035, 0.026), w.material(Kiosk.METAL.lightened(0.35)))  # poignée
 	for x in [-0.13, 0.0, 0.13]:  # charnons
-		var c := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.016
-		cm.bottom_radius = 0.016
-		cm.height = 0.07
-		cm.radial_segments = 10
-		c.mesh = cm
-		c.material_override = dark
-		c.rotation.z = PI / 2
-		c.position = Vector3(x, 0, 0.004)
-		d.hinge.add_child(c)
+		Kiosk.mesh(d.hinge, Vector3(0.07, 0.03, 0.03), Vector3(x, 0, 0.004), dark)
 
 
 ## Gyrophare au sommet : éteint au repos, il tourne au jaune et éclaire pendant une livraison.
 static func _beacon(d: Dispenser, w: MineFloor) -> void:
-	var base := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.065
-	cm.bottom_radius = 0.075
-	cm.height = 0.05
-	base.mesh = cm
-	base.material_override = w.material(Kiosk.METAL)
-	base.position = Vector3(0.08, Kiosk.TOWER.y + 0.05, -0.05)
-	d.add_child(base)
+	var base := Kiosk.mesh(d, Vector3(0.14, 0.05, 0.14), Vector3(0.08, Kiosk.TOWER.y + 0.05, -0.05), w.material(Kiosk.METAL))
+	base.rotation.y = 0.06
 	d.dome = MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.06
-	sm.height = 0.06
-	sm.is_hemisphere = true
-	d.dome.mesh = sm
-	d.dome.position = base.position + Vector3.UP * 0.025
+	d.dome.mesh = Shapes.box(Vector3(0.1, 0.07, 0.1))
+	d.dome.position = base.position + Vector3.UP * 0.06
+	d.dome.rotation.y = 0.06
 	d.add_child(d.dome)
 	d.lamp.light_color = Dispenser.AMBER
 	d.lamp.omni_range = 3.0

@@ -70,21 +70,21 @@ static func housing(world: MineFloor, parent: Node3D) -> void:
 	var jamb := x + 0.125 - Elevator.LANDING_W / 2
 	var parts: Array[Node3D] = []
 	for s in [-1, 1]:
-		parts.append(world.box(parent, Vector3(0.25, h, 0.25 - back), Vector3(s * x, h / 2, (back - 0.25) / 2), concrete, true))
-		parts.append(world.box(parent, Vector3(jamb, h, 0.5), Vector3(s * (Elevator.LANDING_W / 2 + jamb / 2), h / 2, -0.25), concrete, true))
-	parts.append(world.box(parent, Vector3(x * 2 + 0.25, h, 0.25), Vector3(0, h / 2, back - 0.125), concrete, true))
+		parts.append(world.box(parent, Vector3(0.25, h, 0.25 - back), Vector3(s * x, h / 2, (back - 0.25) / 2), concrete))
+		parts.append(world.box(parent, Vector3(jamb, h, 0.5), Vector3(s * (Elevator.LANDING_W / 2 + jamb / 2), h / 2, -0.25), concrete))
+	parts.append(world.box(parent, Vector3(x * 2 + 0.25, h, 0.25), Vector3(0, h / 2, back - 0.125), concrete))
 	parts.append(world.box(parent, Vector3(x * 2 + 1.0, 0.35, 1.2 - back), Vector3(0.05, h + 0.17, (back + 0.4) / 2), concrete))
 	var lintel := h - Elevator.DOOR_H - 0.15
-	parts.append(world.box(parent, Vector3(Elevator.LANDING_W, lintel, 0.5), Vector3(0, h - lintel / 2, -0.25), concrete, true))
+	parts.append(world.box(parent, Vector3(Elevator.LANDING_W, lintel, 0.5), Vector3(0, h - lintel / 2, -0.25), concrete))
 	parts.append(world.box(parent, Vector3(Elevator.LANDING_W + 1.4, 0.25, 1.8), Vector3(0, -0.125, 0.9), world.surface("floor", Color(0.4, 0.39, 0.37))))
 	# Mur de la gaine sous le sol, devant la cabine qui arrive : jusqu'au haut de l'étage de maintenance du dernier
 	# étage, pas plus bas (mêmes faces que son mur : elles se disputeraient l'écran).
 	var last := int(Economy.data.last_floor)
 	var under := Shaft.floor_y(last + 1) - Shaft.floor_y(last) - Shaft.roof(last) - 0.01
-	world.box(parent, Vector3(x * 2 + 0.25, under, 0.5), Vector3(0, -under / 2 - 0.01, -0.25), concrete, true)
+	world.box(parent, Vector3(x * 2 + 0.25, under, 0.5), Vector3(0, -under / 2 - 0.01, -0.25), concrete)
 	# Seuil d'acier, de la cabine au seuil de béton, sans collision : par la vitre, on y voit l'ascenseur, pas le sol.
 	var sill := MeshInstance3D.new()
-	sill.mesh = Shapes.rounded_box(Vector3(Elevator.LANDING_W, 0.06, 0.56))
+	sill.mesh = Shapes.box(Vector3(Elevator.LANDING_W, 0.06, 0.56))
 	sill.material_override = world.surface("plate", Color(0.4, 0.41, 0.42))
 	sill.position = Vector3(0, -0.035, -0.27)
 	sill.layers = OUTSIDE

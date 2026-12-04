@@ -10,6 +10,7 @@ const RESULT_TIME := 4.0  # affichage du résultat
 const FLASH_TIME := 2.5  # clignotement des ampoules après un gain (doublé pour un gros lot)
 const BIG_WIN := 40.0  # multiplicateur d'un gros lot
 const IDLE := Color(1.0, 0.82, 0.55)  # ampoules au repos
+const CHASE := 0.22  # battement des ampoules qui courent au repos (s)
 
 var world: MineFloor
 var strips := []  # rouleau -> STOPS symboles, du haut vers le bas de sa bande
@@ -31,6 +32,7 @@ var _result_left := 0.0
 var _flash_left := 0.0
 var _blink := 0.0
 var _lights := ""  # état affiché des lumières : "off", "idle" ou "flash"
+var _chase := 0  # au repos, une ampoule sur trois plus vive, qui avance d'un cran à chaque battement
 
 
 func setup(w: MineFloor) -> void:
@@ -173,11 +175,18 @@ func _light(on: bool, delta: float) -> void:
 		lamp.light_color = bulbs.pick_random().emission
 		lamp.light_energy = 1.6
 		lamp.visible = true
-	elif state != _lights:
-		for b in bulbs:
+	elif state != _lights or state == "idle":
+		if state == "idle":
+			_blink -= delta
+			if _blink > 0.0 and state == _lights:
+				return
+			_blink = CHASE
+			_chase += 1
+		for i in bulbs.size():
+			var b := bulbs[i]
 			b.albedo_color = IDLE if on else Color(0.15, 0.14, 0.13)
 			b.emission = IDLE
-			b.emission_energy_multiplier = 0.7 if on else 0.0
+			b.emission_energy_multiplier = (1.3 if (i + _chase) % 3 == 0 else 0.45) if on else 0.0
 		lamp.light_color = IDLE
 		lamp.light_energy = 0.25 if on else 0.0
 		lamp.visible = on

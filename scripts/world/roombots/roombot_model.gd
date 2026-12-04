@@ -1,7 +1,7 @@
 class_name RoombotModel
 extends Node3D
-## Maquette d'un Roombot : coque ronde, pare-chocs, visière, brosse latérale ; au-dessus, une section de verre où l'on
-## voit ses pépites, réduites à presque rien, en petit tas ; couvercle orange et antenne lumineuse (verte : de la place,
+## Maquette d'un Roombot : coque ronde à facettes, pare-chocs, visière, brosse latérale ; au-dessus, une section de verre où
+## l'on voit ses pépites, réduites à presque rien, en petit tas ; couvercle orange et antenne au voyant carré (verte : de la place,
 ## rouge qui clignote : plein ; éteinte : rangé, ou hors service pendant un boss). Le couvercle saute quand il se vide.
 ## Avant : -z.
 
@@ -36,10 +36,10 @@ func setup(world: MineFloor, nug_mat: Material) -> void:
 	_part(_cylinder(0.42, 0.04), Vector3(0, 0.03, 0), w.material(Color(0.05, 0.05, 0.06)))
 	_part(_cylinder(0.45, 0.19), Vector3(0, 0.145, 0), w.material(SHELL))
 	_part(_cylinder(0.465, 0.07), Vector3(0, 0.11, 0), w.material(DARK))
-	var visor := _part(Shapes.rounded_box(Vector3(0.36, 0.06, 0.08)), Vector3(0, 0.19, -0.41), w.material(Color(0.04, 0.04, 0.06)))
+	var visor := _part(Shapes.box(Vector3(0.36, 0.06, 0.08)), Vector3(0, 0.19, -0.41), w.material(Color(0.04, 0.04, 0.06)))
 	visor.rotation.y = 0.02
 	for s in [-1, 1]:
-		_part(Shapes.rounded_box(Vector3(0.05, 0.025, 0.02)), Vector3(s * 0.08, 0.195, -0.455), w.material(Color(0.6, 0.95, 1.0), true))
+		_part(Shapes.box(Vector3(0.05, 0.025, 0.02)), Vector3(s * 0.08, 0.195, -0.455), w.material(Color(0.6, 0.95, 1.0), true))
 	var glass := _part(_cylinder(GLASS_R, GLASS.y - GLASS.x), Vector3(0, (GLASS.x + GLASS.y) / 2, 0), _glass_material())
 	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_heap(nug_mat)
@@ -47,13 +47,14 @@ func setup(world: MineFloor, nug_mat: Material) -> void:
 	add_child(lid)
 	_part(_cylinder(0.33, 0.045), Vector3(0, 0.0225, 0), w.material(LID), lid)
 	_part(_cylinder(0.012, 0.32), Vector3(0.04, 0.2, 0.2), w.material(DARK), lid).rotation.z = -0.08
-	bulb.mesh = _sphere(0.045)
-	bulb.position = Vector3(0.025, 0.38, 0.2)
+	bulb.mesh = _box(0.075)
+	bulb.position = Vector3(0.025, 0.37, 0.2)
+	bulb.rotation = Vector3(0, 0.3, -0.08)  # suit la pente de l'antenne
 	lid.add_child(bulb)
 	brush.position = Vector3(-0.33, 0.025, -0.3)
 	add_child(brush)
 	for k in 3:
-		var arm := _part(Shapes.rounded_box(Vector3(0.2, 0.012, 0.025)), Vector3.ZERO, w.material(Color(0.3, 0.3, 0.32)), brush)
+		var arm := _part(Shapes.box(Vector3(0.2, 0.012, 0.025)), Vector3.ZERO, w.material(Color(0.3, 0.3, 0.32)), brush)
 		arm.rotation.y = k * TAU / 3
 		arm.position = Basis(Vector3.UP, k * TAU / 3) * Vector3(0.1, 0, 0)
 	w.look.detail(brush, 2)
@@ -152,21 +153,9 @@ static func _cylinder(r: float, h: float) -> CylinderMesh:
 		c.top_radius = r
 		c.bottom_radius = r
 		c.height = h
-		c.radial_segments = 24
+		c.radial_segments = 16  # quelques facettes : rond, mais dans la DA carrée
 		c.rings = 1
 		_meshes[key] = c
-	return _meshes[key]
-
-
-static func _sphere(r: float) -> SphereMesh:
-	var key := "s%.3f" % r
-	if not _meshes.has(key):
-		var s := SphereMesh.new()
-		s.radius = r
-		s.height = r * 2
-		s.radial_segments = 12
-		s.rings = 6
-		_meshes[key] = s
 	return _meshes[key]
 
 

@@ -80,10 +80,10 @@ static func _shaft(w: MineFloor, half: float) -> Node3D:
 	var front := -half  # face côté salle du mur des étages ; la cabine est derrière
 	var back := Elevator.CABIN_Z - half - Elevator.HALF.z - 0.05
 	var width := Elevator.SHAFT_X * 2.0 + 0.5
-	w.box(s, Vector3(width, hi - lo, 0.3), Vector3(0, mid, front - 0.15), grey, true)
+	w.box(s, Vector3(width, hi - lo, 0.3), Vector3(0, mid, front - 0.15), grey)
 	for side in [-1, 1]:
-		w.box(s, Vector3(0.25, hi - lo, front - back), Vector3(side * (Elevator.SHAFT_X + 0.125), mid, (front + back) / 2.0), grey, true)
-	w.box(s, Vector3(width, hi - lo, 0.25), Vector3(0, mid, back - 0.125), grey, true)
+		w.box(s, Vector3(0.25, hi - lo, front - back), Vector3(side * (Elevator.SHAFT_X + 0.125), mid, (front + back) / 2.0), grey)
+	w.box(s, Vector3(width, hi - lo, 0.25), Vector3(0, mid, back - 0.125), grey)
 	var door := w.surface("door", DOOR, false)
 	var hw := Elevator.LANDING_W / 2.0
 	for f in range(int(Economy.data.floor_min), int(Economy.data.last_floor) + 1):

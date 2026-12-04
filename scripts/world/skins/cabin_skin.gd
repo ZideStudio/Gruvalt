@@ -37,7 +37,7 @@ static func apply(e: Elevator, w: MineFloor) -> void:
 	match id:
 		"christmas":
 			var bulbs := ChristmasRoom.BULBS.map(func(c): return glow(e, w, c, 1.2))
-			Garland.hang(root, Vector2(f.x, -f.y), Elevator.HALF.y - 0.07, 0.06, 0.14, Shapes.rounded_box(Vector3(0.03, 0.045, 0.03)),
+			Garland.hang(root, Vector2(f.x, -f.y), Elevator.HALF.y - 0.07, 0.06, 0.14, Shapes.box(Vector3(0.03, 0.045, 0.03)),
 				bulbs, w.material(Color(0.08, 0.12, 0.08)), rng, 0.03, 0.06, 0.008)
 			_blink(root, bulbs)
 			_wreath(w, root, back_left + Vector3(0, 0, 0.02))
@@ -143,7 +143,7 @@ static func _confetti(w: MineFloor, root: Node3D, f: Vector3, rng: RandomNumberG
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
-	mm.mesh = Shapes.rounded_box(Vector3(0.04, 0.003, 0.026))
+	mm.mesh = Shapes.box(Vector3(0.04, 0.003, 0.026))
 	mm.instance_count = 90
 	for i in mm.instance_count:
 		var p := Vector3(rng.randf_range(-f.x + 0.05, f.x - 0.05), 0.003, rng.randf_range(f.y + 0.05, f.z - 0.05))
@@ -188,7 +188,7 @@ static func _pumpkin(e: Elevator, w: MineFloor, root: Node3D, at: Vector3) -> vo
 
 
 static func _tube(root: Node3D, pos: Vector3, size: Vector3, mat: Material) -> void:
-	var mi := _mesh(root, Shapes.rounded_box(size), pos, mat)
+	var mi := _mesh(root, Shapes.box(size), pos, mat)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 

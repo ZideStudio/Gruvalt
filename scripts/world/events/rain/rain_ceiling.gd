@@ -78,14 +78,14 @@ func _build() -> void:
 			wall.append(Transform3D(b, p + out + Vector3.UP * (MOUTH + DEPTH / 2)))
 			bands.append(Transform3D(b, p + out * 1.01 + Vector3.UP * (MOUTH + 0.12)))
 		tops.append(Transform3D(Basis(), p + Vector3.UP * (MineFloor.HEIGHT - 0.05)))
-	_multi(Shapes.rounded_box(Vector3(inner, DEPTH, 0.08)), wall, steel)
-	_multi(Shapes.rounded_box(Vector3(inner * 0.98, 0.22, 0.1)), bands, w.material(Color(0.85, 0.65, 0.1)))
-	_multi(Shapes.rounded_box(Vector3(inner, 0.04, inner)), tops, w.material(Color.BLACK, false, true))
+	_multi(Shapes.box(Vector3(inner, DEPTH, 0.08)), wall, steel)
+	_multi(Shapes.box(Vector3(inner * 0.98, 0.22, 0.1)), bands, w.material(Color(0.85, 0.65, 0.1)))
+	_multi(Shapes.box(Vector3(inner, 0.04, inner)), tops, w.material(Color.BLACK, false, true))
 	var flaps := []
 	for c in cells:
 		for s in [-1, 1]:
 			flaps.append(_flap(c.pos, s, 0.0))
-	_flaps = _multi(Shapes.rounded_box(Vector3(inner / 2 - 0.02, 0.06, inner - 0.02)), flaps, steel).multimesh
+	_flaps = _multi(Shapes.box(Vector3(inner / 2 - 0.02, 0.06, inner - 0.02)), flaps, steel).multimesh
 	if _hazard == null:
 		_hazard = Shader.new()
 		_hazard.code = ArtShaders.HAZARD

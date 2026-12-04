@@ -67,7 +67,7 @@ func setup(world: MineFloor, at: Vector3, p: Pattern, c: Vector3, s: float, r: f
 	cam.setup(w, false)
 	cam.reach = 1.45
 	var rod := MeshInstance3D.new()
-	rod.mesh = Shapes.rounded_box(Vector3(0.06, ROD, 0.06))
+	rod.mesh = Shapes.box(Vector3(0.06, ROD, 0.06))
 	rod.material_override = w.material(Color(0.24, 0.24, 0.26))
 	rod.position = at + Vector3.UP * (ROD / 2.0)
 	add_child(rod)

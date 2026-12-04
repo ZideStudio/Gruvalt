@@ -27,7 +27,7 @@ func build(world: MineFloor) -> void:
 		var a := k * TAU / 4.0 + PI / 4.0
 		var d := Vector3(cos(a), 0.0, sin(a))
 		var arm := MeshInstance3D.new()
-		arm.mesh = Shapes.rounded_box(Vector3(ARM, 0.06, 0.09))
+		arm.mesh = Shapes.box(Vector3(ARM, 0.06, 0.09))
 		arm.material_override = dark
 		arm.position = d * (ARM / 2.0) + Vector3.UP * 0.25
 		arm.rotation.y = -a
@@ -36,12 +36,12 @@ func build(world: MineFloor) -> void:
 		rotor.position = d * ARM + Vector3.UP * 0.33
 		add_child(rotor)
 		var hub := MeshInstance3D.new()
-		hub.mesh = Shapes.rounded_box(Vector3(0.12, 0.1, 0.12))
+		hub.mesh = Shapes.box(Vector3(0.12, 0.1, 0.12))
 		hub.material_override = dark
 		rotor.add_child(hub)
 		for b in 2:
 			var mi := MeshInstance3D.new()
-			mi.mesh = Shapes.rounded_box(Vector3(0.62, 0.015, 0.08))
+			mi.mesh = Shapes.box(Vector3(0.62, 0.015, 0.08))
 			mi.material_override = blade
 			mi.rotation.y = b * PI / 2.0 + randf_range(-0.05, 0.05)
 			mi.position.y = 0.05

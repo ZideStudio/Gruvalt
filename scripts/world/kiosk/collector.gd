@@ -1,6 +1,6 @@
 class_name Collector
 extends StaticBody3D
-## Collecteur : bouche d'aspiration murale en briques noires. Il attire les pépites devant sa gueule (puis dans
+## Collecteur : machine d'aspiration murale (CollectorModel, conduit : CollectorPipe). Il attire les pépites devant sa gueule (puis dans
 ## une part croissante de la salle avec la puissance d'aspiration), les avale (→ argent) : elles filent au fond de la
 ## gueule en noircissant (Engulf), puis on les voit remonter le conduit, qui se gonfle à leur passage (plus large pour
 ## un outil jeté dedans, avalé sans vente) ; l'inventaire s'y vend en expulsant ses pépites à l'aspirateur. La taille
@@ -10,19 +10,22 @@ extends StaticBody3D
 const W := 1.8  # largeur, le long du mur
 const H := 1.9
 const D := 1.3  # profondeur
-const MOUTH := Vector2(1.0, 0.7)  # ouverture, de y = 0,45 à 1,15
+const MOUTH := Vector2(1.0, 0.7)  # ouverture, de y = LIP à 1,15
+const LIP := 0.45  # bas de la gueule
 const RECESS := 0.55  # profondeur de la gueule
 const LIFT := 0.3  # de loin, les pépites visent d'autant plus haut (par mètre, 3 m au plus) : elles passent au-dessus des blocs
 const SLIP := 20  # frames physiques freinée contre le collecteur avant de le traverser
 
 var world: MineFloor
-var chimney_mat: Material
+var pipe: CollectorPipe
+var leds: Array[StandardMaterial3D] = []  # voyants : sous tension, vente, coupé (CollectorModel)
 var suck: Area3D
 var span := 0.0  # distance de la gueule au coin le plus lointain : la puissance 1 couvre toute la salle
 var _k := 0.0  # échelle construite (taille du collecteur)
 var powered := true
 var _draft: CPUParticles3D  # poussière qui s'engouffre : elle s'arrête quand il est coupé
 var _stuck := {}  # pépite → frames passées freinée contre lui (au-delà de SLIP : elle le traverse)
+var _flash := 0.0  # voyant de vente encore allumé (s)
 
 
 func setup(w: MineFloor) -> void:
@@ -38,53 +41,18 @@ func _build() -> void:
 	for c in get_children():
 		c.free()
 	_k = GameState.value("collector_size")
-	var brick := CollectorSkins.bricks(world)  # briques et cerclages du skin de la salle
-	var iron := CollectorSkins.iron(world)
-	var front := D - RECESS / 2
-	var top := 0.45 + MOUTH.y
-	_piece(Vector3(W, H, D - RECESS), Vector3(0, H / 2, (D - RECESS) / 2), brick)
-	_piece(Vector3(W, 0.45, RECESS), Vector3(0, 0.225, front), brick)
-	_piece(Vector3(W, H - top, RECESS), Vector3(0, (H + top) / 2, front), brick)
-	var side := (W - MOUTH.x) / 2
-	for s in [-1, 1]:
-		_piece(Vector3(side, MOUTH.y, RECESS), Vector3(s * (MOUTH.x + side) / 2, 0.45 + MOUTH.y / 2, front), brick)
-	# Cerclages en fonte autour de la gueule et sur la façade.
-	for y in [0.42, top + 0.03, H - 0.15]:
-		world.look.detail(_piece(Vector3(W + 0.04, 0.07, 0.05), Vector3(0, y, D + 0.02), iron, false), 1)
-	for s in [-1, 1]:
-		world.look.detail(_piece(Vector3(0.07, MOUTH.y + 0.1, 0.05), Vector3(s * (MOUTH.x / 2 + 0.03), 0.45 + MOUTH.y / 2, D + 0.02), iron, false), 1)
-	# Cheminée jusqu'au plafond (non agrandie en hauteur).
-	var chimney := MineFloor.HEIGHT / _k - H
-	chimney_mat = brick
-	_piece(Vector3(0.5, chimney, 0.5), Vector3(0, H + chimney / 2, 0.35), brick)
-	# Fond noir, sans lumière : on ne voit que la poussière aspirée.
-	_piece(Vector3(MOUTH.x, MOUTH.y, 0.02), Vector3(0, 0.45 + MOUTH.y / 2, D - RECESS + 0.01), world.material(Color(0.01, 0.01, 0.012)), false)
-	_piece(Vector3(MOUTH.x, 0.02, RECESS), Vector3(0, 0.46, front), world.material(Color(0.02, 0.02, 0.022)), false)
-	var area := _area(Vector3(MOUTH.x, MOUTH.y, RECESS + 0.25), Vector3(0, 0.45 + MOUTH.y / 2, D - RECESS / 2 + 0.1))
+	CollectorModel.build(self)
+	pipe = CollectorPipe.new()
+	add_child(pipe)
+	pipe.setup(self)
+	var area := _area(Vector3(MOUTH.x, MOUTH.y, RECESS + 0.25), Vector3(0, LIP + MOUTH.y / 2, D - RECESS / 2 + 0.1))
 	area.collision_mask |= ToolItem.LAYER  # un outil jeté dedans est avalé, jamais attiré (lourd)
 	area.body_entered.connect(_on_body_entered)
 	# Zone d'aspiration juste en face de la gueule (pas sur les côtés), et poussière qui s'y engouffre.
 	suck = _area(Vector3(MOUTH.x, MOUTH.y + 0.2, 1.8), Vector3(0, 0.8, D + 0.8))
-	var draft := CPUParticles3D.new()
-	_draft = draft
-	draft.emitting = powered
-	var dm := BoxMesh.new()
-	dm.size = Vector3.ONE * 0.02
-	draft.mesh = dm
-	draft.material_override = world.material(Color(0.6, 0.6, 0.62))
-	draft.amount = 30
-	draft.lifetime = 0.7
-	draft.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	draft.emission_box_extents = Vector3(MOUTH.x / 2 + 0.2, MOUTH.y / 2 + 0.15, 0.1) * _k
-	draft.direction = Vector3(0, 0, -1)
-	draft.spread = 8
-	draft.gravity = Vector3.ZERO
-	draft.initial_velocity_min = 1.2
-	draft.initial_velocity_max = 2.0
-	draft.position = Vector3(0, 0.45 + MOUTH.y / 2, D + 0.7) * _k
-	add_child(draft)
-	world.look.detail(draft, 2)
+	_draft = CollectorModel.draft(self)
 	CollectorSkins.dress(self)
+	_show_power()
 
 
 ## Skin de la salle changé : reconstruit à ses couleurs.
@@ -114,11 +82,25 @@ func set_powered(on: bool) -> void:
 	set_physics_process(on and world.rival.is_empty())
 	if is_instance_valid(_draft):
 		_draft.emitting = on
+	_show_power()
 
 
-func _process(_delta: float) -> void:
+## Voyants : vert sous tension, rouge coupé ; l'ambre s'allume un instant à chaque vente.
+func _show_power() -> void:
+	if leds.size() < 3:
+		return
+	leds[0].emission_enabled = powered
+	leds[1].emission_enabled = _flash > 0.0
+	leds[2].emission_enabled = not powered
+
+
+func _process(delta: float) -> void:
 	if GameState.value("collector_size") != _k:
 		_build()
+	if _flash > 0.0:
+		_flash -= delta
+		if _flash <= 0.0:
+			_show_power()
 
 
 ## Puissance d'aspiration : la sienne, sauf si le terminal l'a donnée au collecteur de stockage (en service).
@@ -130,7 +112,7 @@ func reach() -> float:
 
 ## Fond de la gueule, là où vont les pépites (position globale).
 func mouth() -> Vector3:
-	return to_global(Vector3(0, 0.45 + MOUTH.y / 2, D - RECESS) * _k)
+	return to_global(Vector3(0, LIP + MOUTH.y / 2, D - RECESS) * _k)
 
 
 ## Aspiration : les pépites devant la gueule, celles à portée (puissance × span), toutes au niveau maximal.
@@ -157,7 +139,7 @@ func _physics_process(_delta: float) -> void:
 		var n: int = _stuck.get(f, 0)
 		if n >= SLIP or (d < 2.0 * _k and f.linear_velocity.length() < speed * 0.3):
 			n += 1
-			if n == SLIP:  # coincée malgré tout : elle traverse les briques jusqu'à la gueule
+			if n == SLIP:  # coincée malgré tout : elle traverse la carcasse jusqu'à la gueule
 				f.slip(self, SLIP * 3.0 / Engine.physics_ticks_per_second)
 			if n < SLIP * 4:
 				stuck[f] = n
@@ -175,39 +157,25 @@ func _physics_process(_delta: float) -> void:
 ## le devant de la gueule, à sa hauteur, et glisse le long de la façade au lieu de s'y écraser. Vector3.INF : tout
 ## droit au fond. p et le point rendu : position locale avant mise à l'échelle.
 func _entry(p: Vector3) -> Vector3:
-	var inside := p.z < D and absf(p.x) < MOUTH.x / 2 and p.y > 0.45 and p.y < 0.45 + MOUTH.y
+	var inside := p.z < D and absf(p.x) < MOUTH.x / 2 and p.y > LIP and p.y < LIP + MOUTH.y
 	if inside or p.z > D + 1.2 or absf(p.x) > W / 2 + 1.0:
 		return Vector3.INF
 	var m := Fragment.SIZE / _k
-	var e := Vector3(clampf(p.x, m - MOUTH.x / 2, MOUTH.x / 2 - m), clampf(p.y, 0.45 + m, 0.45 + MOUTH.y - m), D + 0.3)
+	var e := Vector3(clampf(p.x, m - MOUTH.x / 2, MOUTH.x / 2 - m), clampf(p.y, LIP + m, LIP + MOUTH.y - m), D + 0.3)
 	if absf(e.x - p.x) < 0.01 and absf(e.y - p.y) < 0.01:
 		return Vector3.INF
 	return e
 
 
-## Fait remonter n pépites dans le conduit : chacune gonfle le tuyau en passant (6 au plus à la fois) ; wide : un
-## outil, bosse plus large et plus haute, qui monte plus lentement.
+## Fait remonter n pépites dans le conduit, qui se gonfle à leur passage ; wide : un outil (CollectorPipe).
 func pulse(n: int, wide := false) -> void:
-	var top := MineFloor.HEIGHT
-	for k in mini(n, 6):
-		var bulge := MeshInstance3D.new()
-		var bm := Shapes.rounded_box((Vector3(0.82, 0.55, 0.82) if wide else Vector3(0.62, 0.3, 0.62)) * _k)
-		bulge.mesh = bm
-		bulge.material_override = chimney_mat
-		bulge.position = Vector3(0, H, 0.35) * _k
-		bulge.scale = Vector3(0.8, 1, 0.8)
-		add_child(bulge)
-		var t := bulge.create_tween()
-		t.tween_interval(k * 0.15)
-		t.tween_property(bulge, "scale", Vector3.ONE, 0.1)
-		t.tween_property(bulge, "position:y", top - 0.2, 1.3 if wide else 0.9).set_trans(Tween.TRANS_SINE)
-		t.tween_property(bulge, "scale", Vector3(0.8, 1, 0.8), 0.1)
-		t.tween_callback(bulge.queue_free)
+	if is_instance_valid(pipe):
+		pipe.pulse(n, wide)
 
 
-## Pièce de brique ou de fonte, aux dimensions avant mise à l'échelle.
+## Pièce de la machine, aux dimensions avant mise à l'échelle.
 func _piece(size: Vector3, pos: Vector3, mat: Material, collide := true) -> MeshInstance3D:
-	var bm := Shapes.rounded_box(size * _k)
+	var bm := Shapes.box(size * _k)
 	var mi := MeshInstance3D.new()
 	mi.mesh = bm
 	mi.material_override = mat
@@ -243,6 +211,8 @@ func _on_body_entered(body: Node3D) -> void:
 	GameState.journal.count_sale(GameState.phase, GameState.floor_num, f.value)
 	if f.gravity_scale < 1.0 and world.player.global_position.distance_to(global_position) >= float(Missions.cfg().trick_range):
 		GameState.journal.record("trick")  # expulsée à l'aspistolet (encore en vol plané), de loin
+	_flash = 0.15
+	_show_power()
 	world.sfx.at("whoosh", f.global_position, -14.0, 0.1)
 	world.dust(f.global_position, Economy.color(f.mat))
 	_engulf.call_deferred(f, Economy.color(f.mat))
@@ -263,6 +233,6 @@ func _swallow(it: ToolItem) -> void:
 func throat(p: Vector3, center: bool) -> Array:
 	var l := to_local(p) / _k
 	var x := 0.0 if center else clampf(l.x, -MOUTH.x * 0.3, MOUTH.x * 0.3)
-	var y := 0.45 + MOUTH.y / 2 if center else clampf(l.y, 0.45 + MOUTH.y * 0.25, 0.45 + MOUTH.y * 0.75)
+	var y := LIP + MOUTH.y / 2 if center else clampf(l.y, LIP + MOUTH.y * 0.25, LIP + MOUTH.y * 0.75)
 	return [to_global(Vector3(x, y, D) * _k), to_global(Vector3(x, y, D - RECESS + 0.05) * _k), MOUTH.y * _k]
 

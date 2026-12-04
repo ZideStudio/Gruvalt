@@ -32,8 +32,8 @@ static func build(w: MineFloor, reach: float, r: float, boss: bool) -> void:
 		mount.position = at + Vector3.UP * MineFloor.HEIGHT
 		mount.rotation = Vector3(w.rng.randf_range(-0.03, 0.03), w.rng.randf_range(-0.1, 0.1), w.rng.randf_range(-0.03, 0.03))
 		w.level.add_child(mount)
-		_mesh(mount, Shapes.rounded_box(Vector3(0.36, 0.05, 0.36)), Vector3.DOWN * 0.025, metal)
-		_mesh(mount, Shapes.rounded_box(Vector3(0.07, DROP, 0.07)), Vector3.DOWN * DROP / 2, metal)
+		_mesh(mount, Shapes.box(Vector3(0.36, 0.05, 0.36)), Vector3.DOWN * 0.025, metal)
+		_mesh(mount, Shapes.box(Vector3(0.07, DROP, 0.07)), Vector3.DOWN * DROP / 2, metal)
 		var head := Node3D.new()
 		var from: Vector3 = mount.position + Vector3.DOWN * DROP
 		w.level.add_child(head)

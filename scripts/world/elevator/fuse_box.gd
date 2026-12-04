@@ -41,7 +41,7 @@ func setup(w: MineFloor) -> void:
 			head.material_override = steel
 			screw.add_child(head)
 			var slot := MeshInstance3D.new()
-			slot.mesh = Shapes.rounded_box(Vector3(0.018, 0.003, 0.003))
+			slot.mesh = Shapes.box(Vector3(0.018, 0.003, 0.003))
 			slot.position.z = 0.003
 			slot.material_override = w.material(Color(0.08, 0.08, 0.08))
 			screw.add_child(slot)
@@ -50,7 +50,7 @@ func setup(w: MineFloor) -> void:
 
 func _part(size: Vector3, pos: Vector3, mat: Material) -> void:
 	var mi := MeshInstance3D.new()
-	mi.mesh = Shapes.rounded_box(size)
+	mi.mesh = Shapes.box(size)
 	mi.material_override = mat
 	mi.position = pos
 	add_child(mi)

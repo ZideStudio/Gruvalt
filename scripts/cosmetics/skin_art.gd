@@ -66,26 +66,30 @@ func _draw() -> void:
 	if slot != "room":
 		return
 	var wall: Color = {"newyear": Color(0.3, 0.27, 0.34), "halloween": Color(0.28, 0.25, 0.29)}.get(id, WALL)
-	var brick: Color = {"christmas": Color(0.58, 0.32, 0.13), "newyear": Color(0.07, 0.09, 0.22), "halloween": Color(0.9, 0.45, 0.08),
-		"neon": Color(0.13, 0.13, 0.16)}.get(id, Color(0.13, 0.12, 0.11))
-	var joint: Color = {"christmas": Color(0.97, 0.95, 0.9), "newyear": GOLD, "halloween": Color(0.35, 0.16, 0.03),
-		"neon": Color(0.3, 0.5, 0.58)}.get(id, Color(0.25, 0.23, 0.21))
+	var pal := CollectorSkins.palette(id)
+	var hull: Color = pal.hull
+	var trim: Color = pal.trim
 	_rect(-24, -17, 48, 26, wall)
 	_rect(-24, 9, 48, 8, wall.darkened(0.2))
-	# Collecteur : cheminée, corps de briques, gueule.
-	_rect(-14, -17, 4, 11, joint)
-	_rect(-20, -6, 16, 15, joint)
-	for row in 5:
-		for b in 5:
-			var x := -20.0 + b * 4 - (2.0 if row % 2 == 1 else 0.0)
-			var x0 := maxf(x, -20.0)
-			var x1 := minf(x + 3.4, -4.0)
-			if x1 > x0:
-				_rect(x0, -6 + row * 3, x1 - x0, 2.4, brick)
+	# Collecteur : conduit à bagues, capot, carcasse à montants, bandes du linteau, gueule cadrée, voyant.
+	_rect(-13.5, -17, 3, 10, hull)
+	for y in [-15.0, -12.0]:
+		_rect(-14.5, y, 5, 1, trim)
+	_rect(-21, -7.5, 18, 1.5, trim)
+	_rect(-20, -6, 16, 15, hull)
+	_rect(-12.2, -6, 0.4, 3, hull.darkened(0.35))
+	for x in [-20.6, -4.6]:
+		_rect(x, -6, 1.2, 15, trim)
+	_rect(-18.8, -4.6, 13.6, 1.4, Color(0.97, 0.95, 0.9) if pal.hazard[0] == "candy" else Color(0.04, 0.04, 0.045))
+	for k in 7:
+		_rect(-18.8 + k * 2, -4.6, 1, 1.4, pal.hazard[1])
+	_rect(-16.8, -0.8, 9.6, 7.6, trim)
 	_rect(-16, 0, 8, 6, Color(1, 0.55, 0.1) if id == "halloween" else Color(0.02, 0.02, 0.025))
+	_rect(-12.5, 7.2, 1, 0.8, CollectorModel.LEDS[0])
+	_rect(-21, 8.6, 18, 0.8, Color(0.09, 0.09, 0.1))
 	match id:
 		"christmas":
-			_rect(-21, -7, 18, 2, joint)  # glaçage
+			_rect(-21, -8.5, 18, 1.5, Color(0.97, 0.95, 0.9))  # glaçage
 			for k in 7:
 				_egg(Vector2(-21 + k * 7, -15), 1.1, [Color(1, 0.2, 0.15), Color(0.2, 0.9, 0.3), GOLD, Color(0.3, 0.5, 1)][k % 4])
 			for t in 3:

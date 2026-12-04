@@ -48,7 +48,7 @@ static func hang(parent: Node3D, half: Vector2, y: float, sag: float, step: floa
 	var out := []
 	for i in mats.size():
 		out.append(_multi(parent, mesh, mats[i], items[i]))
-	_multi(parent, Shapes.rounded_box(Vector3(1, thick, thick)), wire, wires)
+	_multi(parent, Shapes.box(Vector3(1, thick, thick)), wire, wires)
 	return out
 
 

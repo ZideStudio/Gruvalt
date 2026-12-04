@@ -22,7 +22,7 @@ func setup(w: MineFloor) -> void:
 
 
 func _part(size: Vector3, pos: Vector3, mat: Material) -> void:
-	var bm := Shapes.rounded_box(size)
+	var bm := Shapes.box(size)
 	var mi := MeshInstance3D.new()
 	mi.mesh = bm
 	mi.material_override = mat

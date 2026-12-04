@@ -78,9 +78,9 @@ func shape(w: MineFloor, skin := "") -> void:
 	var grip := _part(_tube(0.008, 0.045), Vector3(0, r, 0), grip_mat, bail)
 	grip.rotation.z = PI / 2
 	for k in 3:  # côté tourné vers le joueur, le seau penché
-		_leds.append(_part(Shapes.rounded_box(Vector3(0.006, 0.004, 0.003)), Vector3((k - 1) * 0.011, r, 0.0085), null, bail))
+		_leds.append(_part(Shapes.box(Vector3(0.006, 0.004, 0.003)), Vector3((k - 1) * 0.011, r, 0.0085), null, bail))
 	for s in [-1, 1]:  # oreilles
-		_part(Shapes.rounded_box(Vector3(0.008, 0.022, 0.018)), Vector3(s * (TOP - 0.001), H / 2 - 0.014, 0), steel, self)
+		_part(Shapes.box(Vector3(0.008, 0.022, 0.018)), Vector3(s * (TOP - 0.001), H / 2 - 0.014, 0), steel, self)
 	for layer in PILE.size():
 		var n: int = PILE[layer][0]
 		for k in n:

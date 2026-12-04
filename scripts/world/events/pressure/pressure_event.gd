@@ -93,13 +93,13 @@ func _build() -> void:
 	plate.rotation.y = randf_range(-0.08, 0.08)
 	add_child(plate)
 	var base := MeshInstance3D.new()
-	base.mesh = Shapes.rounded_box(Vector3(SIZE + 0.24, 0.05, SIZE + 0.24))
+	base.mesh = Shapes.box(Vector3(SIZE + 0.24, 0.05, SIZE + 0.24))
 	base.material_override = w.material(Color(0.13, 0.11, 0.08))
 	base.position.y = 0.025
 	plate.add_child(base)
 	_gold = w.material(GOLD, true).duplicate()
 	_top = MeshInstance3D.new()
-	_top.mesh = Shapes.rounded_box(Vector3(SIZE, 0.06, SIZE))
+	_top.mesh = Shapes.box(Vector3(SIZE, 0.06, SIZE))
 	_top.material_override = _gold
 	_top.position.y = 0.06
 	plate.add_child(_top)

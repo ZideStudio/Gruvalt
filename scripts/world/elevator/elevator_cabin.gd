@@ -49,7 +49,7 @@ static func build(e: Elevator, w: MineFloor) -> void:
 	var rivets := PackedVector3Array()
 	for wall in walls:
 		_clad(cabin, w, rng, wall[0], wall[1], wall[2], wall[3], rivets)
-	_multimesh(cabin, rivets, Shapes.rounded_box(Vector3.ONE * 0.014), w.surface("steel", Color(0.6, 0.62, 0.65)))
+	_multimesh(cabin, rivets, Shapes.box(Vector3.ONE * 0.014), w.surface("steel", Color(0.6, 0.62, 0.65)))
 	# Main courante sur le fond et à gauche (à droite, le pavé).
 	var rail := w.surface("steel", Color(0.62, 0.64, 0.67))
 	w.box(cabin, Vector3((h.x - WALL) * 1.8, 0.045, 0.045), Vector3(0, 0.95, -h.z + WALL + PANEL + 0.06), rail)
@@ -211,7 +211,7 @@ static func _keypad(cabin: Node3D, w: MineFloor, metal: Material) -> void:
 				var dc: int = (d - 1) / 3
 				var dr: int = (d - 1) % 3
 				dots.append(Vector3(face - 0.0015, y + DOT - dr * DOT, cell_z + (dc - 0.5) * DOT))
-	_multimesh(cabin, dots, Shapes.rounded_box(Vector3.ONE * 0.007), metal)
+	_multimesh(cabin, dots, Shapes.box(Vector3.ONE * 0.007), metal)
 
 
 static func _label(parent: Node3D, l: Label3D, size: int, pixel: float, c: Color, pos: Vector3, yaw: float) -> void:

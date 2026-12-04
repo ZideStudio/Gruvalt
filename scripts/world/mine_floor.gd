@@ -193,16 +193,10 @@ func shape(size: float) -> BoxShape3D:
 	return _shapes[size]
 
 
-## Pavé statique avec collision, ajouté à parent. sharp : arêtes franches, pour les pans de mur qui se
-## prolongent (un arrondi y creuserait un joint, encré par les contours de la DA).
-func box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, sharp := false) -> StaticBody3D:
+## Pavé statique avec collision, ajouté à parent.
+func box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> StaticBody3D:
 	var mi := MeshInstance3D.new()
-	if sharp:
-		var bm := BoxMesh.new()
-		bm.size = size
-		mi.mesh = bm
-	else:
-		mi.mesh = Shapes.rounded_box(size)
+	mi.mesh = Shapes.box(size)
 	mi.material_override = mat
 	var sh := BoxShape3D.new()
 	sh.size = size

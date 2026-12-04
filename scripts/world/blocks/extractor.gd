@@ -75,7 +75,7 @@ func _hazard_band(outer: float) -> void:
 			var along := -outer + (k + 0.5) * outer * 2 / count
 			stripes.append(Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(s * (outer + 0.025), BAND / 2, along)))
 			stripes.append(Transform3D(Basis(Vector3.BACK, 0.5) * Basis(Vector3.UP, PI / 2), Vector3(along, BAND / 2, s * (outer + 0.025))))
-	_multimesh(stripes, Shapes.rounded_box(Vector3(0.012, BAND * 0.95, 0.12)), w.material(Color(0.06, 0.06, 0.06)))
+	_multimesh(stripes, Shapes.box(Vector3(0.012, BAND * 0.95, 0.12)), w.material(Color(0.06, 0.06, 0.06)))
 
 
 ## Nervures verticales de renfort, un peu de travers (le caisson a vécu).
@@ -88,7 +88,7 @@ func _ribs(outer: float, steel: Material) -> void:
 			var tilt := Basis(Vector3.BACK, w.rng.randf_range(-0.02, 0.02))
 			ribs.append(Transform3D(tilt, Vector3(s * (outer + 0.04), BAND + (depth - BAND) / 2, along)))
 			ribs.append(Transform3D(tilt * Basis(Vector3.UP, PI / 2), Vector3(along, BAND + (depth - BAND) / 2, s * (outer + 0.04))))
-	_multimesh(ribs, Shapes.rounded_box(Vector3(0.08, depth - BAND, 0.1)), steel)
+	_multimesh(ribs, Shapes.box(Vector3(0.08, depth - BAND, 0.1)), steel)
 
 
 ## Trappe côté s : charnière au bord du caisson, le battant couvre la moitié de l'ouverture.
@@ -215,7 +215,7 @@ func _process(delta: float) -> void:
 
 func _mesh(size: Vector3, pos: Vector3, mat: Material, parent: Node3D = body) -> void:
 	var mi := MeshInstance3D.new()
-	mi.mesh = Shapes.rounded_box(size)
+	mi.mesh = Shapes.box(size)
 	mi.material_override = mat
 	mi.position = pos
 	parent.add_child(mi)

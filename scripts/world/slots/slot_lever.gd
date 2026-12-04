@@ -21,15 +21,13 @@ func setup(m: SlotMachine, w: MineFloor) -> void:
 	machine = m
 	rotation.x = REST
 	var arm := MeshInstance3D.new()
-	arm.mesh = Shapes.rounded_box(Vector3(0.035, 0.46, 0.035))
+	arm.mesh = Shapes.box(Vector3(0.035, 0.46, 0.035))
 	arm.position.y = 0.23
 	arm.material_override = w.surface("steel", Color(0.72, 0.73, 0.76))
 	var knob := MeshInstance3D.new()
-	var ball := SphereMesh.new()
-	ball.radius = 0.055
-	ball.height = 0.11
-	knob.mesh = ball
-	knob.position.y = 0.48
+	knob.mesh = Shapes.box(Vector3.ONE * 0.1)
+	knob.position.y = 0.49
+	knob.rotation.y = 0.06
 	knob.material_override = w.material(Color(0.8, 0.08, 0.08))
 	for mi in [arm, knob]:
 		add_child(mi)

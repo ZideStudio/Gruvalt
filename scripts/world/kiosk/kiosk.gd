@@ -2,8 +2,9 @@ class_name Kiosk
 extends RefCounted
 ## Grande borne contre le mur du terminal (+x), d'un seul tenant : à gauche le collecteur de stockage
 ## (StorageCollector), au milieu la machine du terminal (Terminal, son décor : TerminalDesk), à droite la zone de
-## livraison (Dispenser), qui expulse les pépites gagnées aux missions. Chaque partie est une coque d'acier creusée
-## d'une ouverture profonde (shell) : bouche du stockage, niche de l'écran, goulotte de la livraison. Origine de chaque
+## livraison (Dispenser), qui expulse les pépites gagnées aux missions. Chaque partie est une coque d'acier peint (métal
+## brossé en pixels, sans panneaux) creusée d'une ouverture profonde (shell) : bouche du
+## stockage, niche de l'écran, goulotte de la livraison ; marche en retrait autour de l'ouverture, bandes « danger » au socle. Origine de chaque
 ## partie : au sol, au milieu de sa largeur, l'avant vers +z local. Un peu de biais et décollée du mur, comme le reste
 ## du mobilier.
 
@@ -17,6 +18,8 @@ const TRIM := Color(0.85, 0.65, 0.12)  # liseré jaune
 const METAL := Color(0.13, 0.14, 0.15)  # pièces sombres : cadres, socle, plateau
 const INNER := Color(0.07, 0.08, 0.085)  # parois d'une ouverture, de plus en plus sombres vers le fond
 const VOID := Color(0.012, 0.012, 0.014)
+const HAZARD := Color(0.95, 0.72, 0.1)  # bandes du socle, jaunes comme celles de la livraison
+const STEP := 0.025  # marche en retrait autour d'une ouverture
 
 
 ## Pose la borne dans la salle de demi-côté r ; renseigne w.terminal, w.storage et w.dispenser dans notre salle.
@@ -70,6 +73,11 @@ static func shell(body: Node3D, w: MineFloor, size: Vector2, at: Vector2, hole: 
 			mi.set_meta("skin_paint", true)  # RoomSkin.refresh la repeint
 		if collide:
 			box(body, p[0], p[1])
+	mesh(body, Vector3(size.x - 0.05, 0.04, 0.01), Vector3(0, PLINTH / 2, (D - 0.07) / 2 - 0.004), w.surface("hazard", HAZARD))
+	var metal := w.material(METAL)
+	for s in [-1, 1]:  # marche en retrait, juste dans l'ouverture
+		mesh(body, Vector3(hole.x, STEP, 0.05), Vector3(at.x, at.y + s * (hole.y / 2 - STEP / 2), D / 2 - 0.025), metal)
+		mesh(body, Vector3(STEP, hole.y - 2 * STEP, 0.05), Vector3(at.x + s * (hole.x / 2 - STEP / 2), at.y, D / 2 - 0.025), metal)
 	var len := deep / 2
 	for k in 2:  # parois : avant, puis fond plus sombre
 		var mat := w.material(INNER.darkened(0.55 * k))
@@ -114,7 +122,7 @@ static func rivets(parent: Node3D, w: MineFloor, center: Vector2, span: Vector2)
 
 static func mesh(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = Shapes.rounded_box(size)
+	mi.mesh = Shapes.box(size)
 	mi.material_override = mat
 	mi.position = pos
 	parent.add_child(mi)

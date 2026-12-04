@@ -2,8 +2,13 @@
 
 - **Un seul rendu** (`Look`, via `w.look`) : la DA d'`ArtStyle`, au niveau de graphismes des paramètres (moyen,
   haut, épique). Plus de mode alpha.
+  - **Formes franches** : pavés à arêtes vives (`Shapes.box`). Seuls les **détails des textures** sont en pixels (stries,
+    tôle, rouille, trame, taches), pas les aplats ni la lumière ni les contours.
   - `w.material(c)` : aplat de couleur, ombrage toon (mobilier secondaire, boutons, écrans, pépites).
-  - `w.surface(kind, c)` : shader procédural d'`ArtStyle`. Murs, sol et plafond de la salle en pixels de la taille de ceux des blocs (`pixel`), béton gris. Pour toute surface texturée ; `kind` est une clé de
+  - `w.surface(kind, c)` : shader procédural d'`ArtStyle`. Murs, sol et plafond de la salle en pixels de la taille de
+    ceux des blocs (`"pixel": true`) ; mobilier (`iron`, `steel`, `cabin`, `door`, `fabric`, `carpet`) et
+    carcasses (`machine` : panneaux, rivets ; `hazard` : bandes jaunes et noires) en pixels deux fois plus fins
+    (`"pixel": 2.0`), vus de près. Pour toute surface texturée ; `kind` est une clé de
     `ArtStyle.SURFACES` (en ajouter une plutôt que coder un cas à part). `"world": false` pour ce qui bouge
     (blocs, cabine, portes), sinon la texture glisse.
   - `w.look.detail(node, niveau)` : décor affiché à partir du niveau 1 (toujours), 2 (graphismes hauts) ou

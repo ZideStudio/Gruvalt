@@ -95,7 +95,7 @@ func _construct(k: int, s: Dictionary) -> void:
 		var length := r - half + 0.5
 		for z in [-1, 1]:
 			w.box(room, Vector3(0.5, MineFloor.HEIGHT, length), Vector3(-side * (half - 0.25), MineFloor.HEIGHT / 2,
-				z * (half + length / 2)), w.surface("wall", WALL), true)
+				z * (half + length / 2)), w.surface("wall", WALL))
 	w.rival = {}
 	w.level = home
 	w.outer_doors = doors  # le constructeur de salle les remplace : ce sont celles de l'ascenseur

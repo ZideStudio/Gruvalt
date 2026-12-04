@@ -247,7 +247,7 @@ func _pile() -> Array[AABB]:
 		pile.rotation.y = randf_range(-0.3, 0.3)
 		host.add_child(pile)
 		for at in [Vector3(-0.5, 0.5, -0.5), Vector3(0.55, 0.5, -0.45), Vector3(0.0, 0.5, 0.55), Vector3(0.05, 1.5, -0.1)]:
-			var body := w.box(pile, Vector3.ONE * MineFloor.CELL, at, w.surface("rock", MineFloor.GREY), true)
+			var body := w.box(pile, Vector3.ONE * MineFloor.CELL, at, w.surface("rock", MineFloor.GREY))
 			body.rotation.y = randf_range(-0.15, 0.15)
 		_undo.append(func():
 			if is_instance_valid(pile):

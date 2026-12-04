@@ -1,65 +1,52 @@
 class_name CollectorSkins
 extends RefCounted
-## Habits du collecteur (Collector) selon le skin de la salle (RoomSkin) : briques pixel-art générées (noires d'origine,
-## pain d'épice au glaçage blanc, bleu nuit aux joints d'or, citrouille, graphite aux joints cyan éteints),
-## cerclages, puis ornements aux mesures du collecteur avant sa mise à l'échelle (Collector._piece) : coulures de
-## glaçage, sucres d'orge et bonbons ; œufs de Pâques ; yeux et gueule de citrouille qui luisent ; cadre néon.
+## Habits du collecteur (Collector) selon le skin de la salle (RoomSkin) : teintes de la machine (carcasse en panneaux
+## rivetés, cerclages, dents, bandes « danger » du linteau : CollectorModel), puis ornements aux mesures du collecteur
+## avant sa mise à l'échelle (Collector._piece) : coulures de glaçage, sucres d'orge et bonbons ; œufs de Pâques ; yeux et
+## gueule de citrouille qui luisent ; cadre néon.
 
-## Briques, joints (couleurs de base, variées pixel par pixel).
-const BRICKS := {
-	"concrete": [Color(0.11, 0.105, 0.1), Color(0.24, 0.22, 0.2)],
-	"christmas": [Color(0.5, 0.27, 0.1), Color(0.97, 0.95, 0.9)],
-	"newyear": [Color(0.06, 0.08, 0.2), Color(0.95, 0.75, 0.3)],
-	"halloween": [Color(0.82, 0.38, 0.05), Color(0.28, 0.12, 0.02)],
-	"neon": [Color(0.13, 0.13, 0.16), Color(0.3, 0.5, 0.58)],  # sans lueur : seul le cadre de la gueule luit
+## Carcasse, cerclages (capot, montants, cadre, conduit), dents de la gueule, bandes du linteau [surface, teinte].
+const PALETTE := {
+	"concrete": {"hull": Color(0.2, 0.21, 0.22), "trim": Color(0.08, 0.08, 0.09), "teeth": Color(0.5, 0.51, 0.53),
+		"hazard": ["hazard", Color(0.92, 0.7, 0.08)]},
+	"christmas": {"hull": Color(0.5, 0.27, 0.1), "trim": Color(0.3, 0.15, 0.06), "teeth": Color(0.97, 0.95, 0.9),
+		"hazard": ["candy", Color(0.85, 0.12, 0.12)]},
+	"newyear": {"hull": Color(0.06, 0.08, 0.2), "trim": Color(0.95, 0.75, 0.3), "teeth": Color(0.95, 0.75, 0.3),
+		"hazard": ["hazard", Color(0.95, 0.75, 0.3)]},
+	"halloween": {"hull": Color(0.82, 0.38, 0.05), "trim": Color(0.12, 0.2, 0.06), "teeth": Color(0.95, 0.9, 0.75),
+		"hazard": ["hazard", Color(1, 0.62, 0.12)]},
+	# Sans lueur : seul le cadre de la gueule luit (dress).
+	"neon": {"hull": Color(0.13, 0.13, 0.16), "trim": Color(0.2, 0.21, 0.25), "teeth": Color(0.55, 0.57, 0.62),
+		"hazard": ["hazard", Color(0.3, 0.5, 0.58)]},
 }
 const CANDY := [Color(0.9, 0.15, 0.15), Color(0.2, 0.8, 0.3), Color(1, 0.8, 0.2), Color(0.3, 0.5, 1), Color(0.9, 0.4, 0.8)]
 const PASTEL := [Color(1, 0.65, 0.75), Color(0.6, 0.92, 0.75), Color(1, 0.9, 0.45), Color(0.72, 0.62, 1), Color(0.6, 0.8, 1)]
 
-static var _mats := {}
+
+## Teintes du skin id (d'origine s'il n'en a pas).
+static func palette(id: String) -> Dictionary:
+	return PALETTE.get(id, PALETTE.concrete)
 
 
-## Matériau des briques du skin de la salle (texture générée une fois par skin).
-static func bricks(w: MineFloor) -> StandardMaterial3D:
-	var id := RoomSkin.current(w)
-	id = id if BRICKS.has(id) else "concrete"
-	if not _mats.has(id):
-		_mats[id] = _make(id)
-	return _mats[id]
+## Carcasse : panneaux rivetés en pixels, à la teinte du skin de la salle.
+static func hull(w: MineFloor) -> Material:
+	return w.surface("machine", palette(RoomSkin.current(w)).hull)
 
 
-## Cerclages de la façade.
+## Cerclages : capot, montants, cadre de la gueule, bagues du conduit.
 static func iron(w: MineFloor) -> Material:
-	match RoomSkin.current(w):
-		"newyear":
-			return w.material(Color(0.95, 0.75, 0.3))
-		"halloween":
-			return w.material(Color(0.12, 0.2, 0.06))
-	return w.material(Color(0.12, 0.12, 0.13))  # Néon compris : seul le cadre de la gueule luit
+	return w.material(palette(RoomSkin.current(w)).trim)
 
 
-## Briques 64 × 64 (filtrage au plus proche), plaquées en triplanaire.
-static func _make(id: String) -> StandardMaterial3D:
-	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var base: Color = BRICKS[id][0]
-	var mortar: Color = BRICKS[id][1]
-	for row in 8:
-		var shift := 8 if row % 2 == 1 else 0
-		for b in 5:
-			var c := base.lightened(rng.randf() * 0.08)
-			for y in 8:
-				for x in 16:
-					var px := (b * 16 + x - shift + 64) % 64
-					var joint := y == 7 or x == 15
-					img.set_pixel(px, row * 8 + y, mortar if joint else c.darkened(rng.randf() * 0.1))
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = ImageTexture.create_from_image(img)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	m.uv1_triplanar = true
-	m.uv1_scale = Vector3.ONE * 1.5
-	return m
+## Teinte des dents de la gueule (acier).
+static func teeth(w: MineFloor) -> Color:
+	return palette(RoomSkin.current(w)).teeth
+
+
+## Bandes du linteau.
+static func hazard(w: MineFloor) -> Material:
+	var h: Array = palette(RoomSkin.current(w)).hazard
+	return w.surface(h[0], h[1])
 
 
 ## Ornements du skin de la salle, une fois le collecteur construit.
@@ -67,13 +54,13 @@ static func dress(c: Collector) -> void:
 	var w := c.world
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	var top := 0.45 + Collector.MOUTH.y
-	var z := Collector.D + 0.03
+	var top := Collector.LIP + Collector.MOUTH.y
+	var z := Collector.D + 0.05  # devant le cadre de la gueule
 	match RoomSkin.current(w):
 		"christmas":
 			var icing := w.material(Color(0.97, 0.96, 0.93))
-			c._piece(Vector3(Collector.W + 0.06, 0.08, Collector.D + 0.06), Vector3(0, Collector.H + 0.03, Collector.D / 2), icing, false)
-			for y in [Collector.H - 0.02, top + 0.02]:  # coulures sous le bord du haut et sous le linteau
+			c._piece(Vector3(Collector.W + 0.1, 0.06, Collector.D + 0.08), Vector3(0, Collector.H + CollectorModel.CAP + 0.03, Collector.D / 2), icing, false)
+			for y in [Collector.H + 0.02, top + CollectorModel.BAR]:  # coulures sous le capot et sous le cadre de la gueule
 				var x := -Collector.W / 2 + 0.05
 				while x < Collector.W / 2 - 0.05:
 					var len := rng.randf_range(0.06, 0.22)
@@ -89,15 +76,15 @@ static func dress(c: Collector) -> void:
 		"easter":
 			for k in 16:  # autour de la gueule, puis sur le dessus
 				var a := TAU * k / 12.0
-				var at := Vector3(cos(a) * (Collector.MOUTH.x / 2 + 0.14), 0.45 + Collector.MOUTH.y / 2 + sin(a) * (Collector.MOUTH.y / 2 + 0.14), z)
+				var at := Vector3(cos(a) * (Collector.MOUTH.x / 2 + 0.14), Collector.LIP + Collector.MOUTH.y / 2 + sin(a) * (Collector.MOUTH.y / 2 + 0.14), z)
 				if k >= 12:
-					at = Vector3(rng.randf_range(-0.7, 0.7), Collector.H + 0.06, rng.randf_range(0.2, Collector.D - 0.1))
+					at = Vector3(rng.randf_range(-0.7, 0.7), Collector.H + CollectorModel.CAP + 0.06, rng.randf_range(0.2, Collector.D - 0.1))
 				_egg(c, at, PASTEL[k % PASTEL.size()], rng.randf_range(-0.4, 0.4))
 		"halloween":
 			var eye := RoomSkin.glow(w, Color(1, 0.7, 0.15), 1.4)
 			for s in [-1, 1]:
 				_triangle(c, Vector3(s * 0.38, top + 0.36, z), 0.32, eye, s * 0.15)
-			c._piece(Vector3(Collector.MOUTH.x, Collector.MOUTH.y, 0.02), Vector3(0, 0.45 + Collector.MOUTH.y / 2,
+			c._piece(Vector3(Collector.MOUTH.x, Collector.MOUTH.y, 0.02), Vector3(0, Collector.LIP + Collector.MOUTH.y / 2,
 				Collector.D - Collector.RECESS + 0.03), RoomSkin.glow(w, Color(1, 0.45, 0.05), 0.8), false)
 			var l := OmniLight3D.new()
 			l.light_color = Color(1, 0.5, 0.1)
@@ -108,9 +95,10 @@ static func dress(c: Collector) -> void:
 		"neon":
 			var tube := RoomSkin.glow(w, Color(0.5, 0.92, 1), 0.7)
 			var m: Vector2 = Collector.MOUTH
-			for s in [-1, 1]:  # cadre de tubes autour de la gueule
-				c._piece(Vector3(m.x + 0.1, 0.035, 0.035), Vector3(0, 0.45 + m.y / 2 + s * (m.y / 2 + 0.03), z), tube, false)
-				c._piece(Vector3(0.035, m.y + 0.03, 0.035), Vector3(s * (m.x / 2 + 0.03), 0.45 + m.y / 2, z), tube, false)
+			var e := CollectorModel.BAR / 2
+			for s in [-1, 1]:  # cadre de tubes sur celui de la gueule
+				c._piece(Vector3(m.x + 2 * e + 0.035, 0.035, 0.035), Vector3(0, Collector.LIP + m.y / 2 + s * (m.y / 2 + e), z), tube, false)
+				c._piece(Vector3(0.035, m.y + 2 * e, 0.035), Vector3(s * (m.x / 2 + e), Collector.LIP + m.y / 2, z), tube, false)
 
 
 ## Petit œuf collé (sphère étirée), penché de tilt.

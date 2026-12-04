@@ -50,14 +50,14 @@ static func room(w: MineFloor, f: int, n: int, r: float, open := false, skip := 
 			dark(w, Vector3(0.5, band.y, side), Vector3(wx, MineFloor.HEIGHT + 0.5 + band.y / 2, s * (gap + side / 2)), dark_wall)
 	for s in [-1, 1]:
 		# Mur de la gaine en pans à arêtes franches : pas de joint visible au-dessus de la porte.
-		w.box(w.level, Vector3(r - hw, deck, 0.5), Vector3(s * (r + hw) / 2, deck / 2, -(r + 0.25)), concrete, true)
-		dark(w, Vector3(r - hw, roof - deck, 0.5), Vector3(s * (r + hw) / 2, (roof + deck) / 2, -(r + 0.25)), dark_wall, true)
+		w.box(w.level, Vector3(r - hw, deck, 0.5), Vector3(s * (r + hw) / 2, deck / 2, -(r + 0.25)), concrete)
+		dark(w, Vector3(r - hw, roof - deck, 0.5), Vector3(s * (r + hw) / 2, (roof + deck) / 2, -(r + 0.25)), dark_wall)
 	w.box(w.level, Vector3(r * 2, deck, 0.5), Vector3(0, deck / 2, r + 0.25), concrete)
 	dark(w, Vector3(r * 2, roof - deck, 0.5), Vector3(0, (roof + deck) / 2, r + 0.25), dark_wall)
 	var sill := MineFloor.HEIGHT + 1.0  # bas de la vitre de l'étage de maintenance
-	w.box(w.level, Vector3(hw * 2, deck - Elevator.DOOR_H, 0.5), Vector3(0, (deck + Elevator.DOOR_H) / 2, -(r + 0.25)), concrete, true)
-	dark(w, Vector3(hw * 2, sill - deck, 0.5), Vector3(0, (sill + deck) / 2, -(r + 0.25)), dark_wall, true)
-	dark(w, Vector3(hw * 2, 0.5, 0.5), Vector3(0, roof - 0.25, -(r + 0.25)), dark_wall, true)
+	w.box(w.level, Vector3(hw * 2, deck - Elevator.DOOR_H, 0.5), Vector3(0, (deck + Elevator.DOOR_H) / 2, -(r + 0.25)), concrete)
+	dark(w, Vector3(hw * 2, sill - deck, 0.5), Vector3(0, (sill + deck) / 2, -(r + 0.25)), dark_wall)
+	dark(w, Vector3(hw * 2, 0.5, 0.5), Vector3(0, roof - 0.25, -(r + 0.25)), dark_wall)
 	w.outer_doors = []
 	for s in [-1, 1]:
 		var d := w.box(w.level, Vector3(hw, Elevator.DOOR_H, 0.12), Vector3(s * hw / 2, Elevator.DOOR_H / 2, -(r + 0.25)), w.surface("door", Color(0.2, 0.19, 0.18)))
@@ -118,8 +118,8 @@ static func _exit_sign(w: MineFloor, r: float) -> void:
 
 
 ## Pavé de l'étage de maintenance : calque sombre, seule sa lampe l'éclaire.
-static func dark(w: MineFloor, size: Vector3, pos: Vector3, mat: Material, sharp := false) -> StaticBody3D:
-	var body := w.box(w.level, size, pos, mat, sharp)
+static func dark(w: MineFloor, size: Vector3, pos: Vector3, mat: Material) -> StaticBody3D:
+	var body := w.box(w.level, size, pos, mat)
 	(body.get_child(0) as MeshInstance3D).layers = MineFloor.DARK
 	return body
 
@@ -132,11 +132,11 @@ static func _side_wall(w: MineFloor, x: float, top: float, r: float, mat: Materi
 		return
 	var lo := WINDOW_Y - 0.5
 	var hi := WINDOW_Y + 0.5
-	w.box(w.level, Vector3(0.5, lo, wide), Vector3(x, lo / 2, 0), mat, true)
-	w.box(w.level, Vector3(0.5, top - hi, wide), Vector3(x, (top + hi) / 2, 0), mat, true)
+	w.box(w.level, Vector3(0.5, lo, wide), Vector3(x, lo / 2, 0), mat)
+	w.box(w.level, Vector3(0.5, top - hi, wide), Vector3(x, (top + hi) / 2, 0), mat)
 	var far := r - WINDOW_GAP
 	for seg in [[-r - 0.5, -far], [-WINDOW_GAP, WINDOW_GAP], [far, r + 0.5]]:
-		w.box(w.level, Vector3(0.5, 1.0, seg[1] - seg[0]), Vector3(x, WINDOW_Y, (seg[0] + seg[1]) / 2), mat, true)
+		w.box(w.level, Vector3(0.5, 1.0, seg[1] - seg[0]), Vector3(x, WINDOW_Y, (seg[0] + seg[1]) / 2), mat)
 
 
 ## Bandeaux lumineux au plafond, perpendiculaires au mur de la gaine et répartis sur toute la largeur de part et
@@ -152,7 +152,7 @@ static func strips(w: MineFloor, reach: float, r: float) -> void:
 		_strip_mat.emission_energy_multiplier = 4.0
 	var length := r * 2 - 3.0
 	var lights := STRIP_LIGHTS if w.rival.is_empty() or w.rival.get("lit", false) else 1  # lit : éclairée comme la nôtre
-	var strip := Shapes.rounded_box(Vector3(0.3, 0.06, length))
+	var strip := Shapes.box(Vector3(0.3, 0.06, length))
 	var mat := _strip_mat
 	var own := w.rival.is_empty()
 	if own:

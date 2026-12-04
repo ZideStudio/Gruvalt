@@ -55,10 +55,7 @@ func _build_mouth(w: MineFloor) -> void:
 		if n is MeshInstance3D:
 			n.set_meta("skin_trim", true)  # RoomSkin.refresh le recolore
 	var dot := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.022
-	sm.height = 0.044
-	dot.mesh = sm
+	dot.mesh = Shapes.box(Vector3(0.04, 0.04, 0.02))
 	dot.material_override = led
 	dot.position = Vector3(MOUTH.x / 2 + 0.07, MOUTH.y / 2 + 0.03, FRONT + 0.012)
 	head.add_child(dot)

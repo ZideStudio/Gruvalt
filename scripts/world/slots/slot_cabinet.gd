@@ -1,8 +1,9 @@
 class_name SlotCabinet
 extends RefCounted
-## Construction de la machine à sous (logique dans SlotMachine) : caisse rouge à chromes, trois rouleaux à
-## STOPS faces derrière une vitre bombée qui épouse leur courbe, ampoules autour de la vitre, afficheur de la mise
-## au-dessus, levier à droite, table des gains en façade. Origine = au sol contre le mur, façade vers +z local.
+## Construction de la machine à sous (logique dans SlotMachine) : caisse en laque rouge à chromes (pixels fins), socle en
+## deux marches, trois rouleaux à STOPS faces aux symboles en pixel art derrière une vitre bombée qui épouse leur courbe,
+## ampoules carrées autour de la vitre, afficheur de la mise cerclé de chrome au-dessus, levier à droite, table des gains
+## en façade. Origine = au sol contre le mur, façade vers +z local.
 
 const W := 0.86  # largeur
 const D := 0.62  # profondeur
@@ -15,19 +16,21 @@ const RADIUS := 0.26
 const REEL_W := 0.2
 const REEL_Z := D - 0.08 - RADIUS * 0.966  # axe des rouleaux en profondeur (0,966 = cos(STEP / 2), l'apothème)
 const GLASS := RADIUS + 0.03  # rayon de la vitre, autour du même axe
-const CELL := 64  # pixels d'une case des bandes
+const CELL := 24  # pixels d'une case des bandes : symboles en gros pixels, au plus proche
 
 static var _glass: StandardMaterial3D
 
 
 static func build(m: SlotMachine, w: MineFloor) -> void:
-	var red := w.material(Color(0.5, 0.07, 0.08))
+	var red := w.surface("enamel", Color(0.5, 0.07, 0.08))
 	var dark := w.material(Color(0.06, 0.05, 0.05))
 	var chrome := w.surface("steel", Color(0.72, 0.73, 0.76))
 	var top := REEL_Y + WINDOW.y / 2
 	var low := REEL_Y - WINDOW.y / 2
 	w.box(m, Vector3(W, 1.02, D), Vector3(0, 0.51, D / 2), red)
-	w.box(m, Vector3(W + 0.04, 0.1, D + 0.04), Vector3(0, 0.05, D / 2), w.surface("iron", Color(0.16, 0.16, 0.17)))
+	var base := w.surface("iron", Color(0.16, 0.16, 0.17))
+	w.box(m, Vector3(W + 0.04, 0.1, D + 0.04), Vector3(0, 0.05, D / 2), base)
+	Kiosk.mesh(m, Vector3(W + 0.1, 0.05, D + 0.08), Vector3(0, 0.025, D / 2), base)  # seconde marche du socle
 	w.box(m, Vector3(W + 0.02, 0.06, 0.22), Vector3(0, 1.03, D + 0.05), chrome)  # tablette sous la vitre
 	# Caisson des rouleaux, ouvert derrière la vitre ; le cadre chromé ferme la façade.
 	for s in [-1, 1]:
@@ -39,6 +42,9 @@ static func build(m: SlotMachine, w: MineFloor) -> void:
 	# Afficheur de la mise, en haut de la caisse.
 	w.box(m, Vector3(W, TOP - 1.62, D), Vector3(0, (TOP + 1.62) / 2, D / 2), red)
 	_display(m, w.box(m, Vector3(0.66, 0.22, 0.02), Vector3(0, 1.77, D + 0.005), dark), w)
+	for s in [-1, 1]:  # cadre chromé de l'afficheur
+		Kiosk.mesh(m, Vector3(0.72, 0.03, 0.03), Vector3(0, 1.77 + s * 0.125, D + 0.012), chrome)
+		Kiosk.mesh(m, Vector3(0.03, 0.22, 0.03), Vector3(s * 0.345, 1.77, D + 0.012), chrome)
 	_reels(m)
 	_glass_pane(m)
 	_bulbs(m, top, low)
@@ -75,8 +81,8 @@ static func _reels(m: SlotMachine) -> void:
 	for j in 3:
 		for k in STOPS:
 			var s := SlotSymbol.new(m.strips[j][k])
-			s.position = Vector2(j * CELL + 6, k * CELL + 6)
-			s.size = Vector2.ONE * (CELL - 12)
+			s.position = Vector2(j * CELL + 2, k * CELL + 2)
+			s.size = Vector2.ONE * (CELL - 4)
 			vp.add_child(s)
 	_bake(m, vp)
 	m.reel_mat = StandardMaterial3D.new()
@@ -84,6 +90,7 @@ static func _reels(m: SlotMachine) -> void:
 	m.reel_mat.emission_enabled = true
 	m.reel_mat.emission_texture = vp.get_texture()
 	m.reel_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.reel_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	for j in 3:
 		var reel := MeshInstance3D.new()
 		reel.mesh = _reel_mesh(j)
@@ -142,7 +149,8 @@ static func _glass_pane(m: SlotMachine) -> void:
 	m.add_child(col)
 
 
-## Ampoules sur le cadre chromé, autour de la vitre : en haut, en bas et sur les côtés.
+## Ampoules carrées sur le cadre chromé, autour de la vitre : en haut, en bas et sur les côtés (au repos, une sur trois
+## plus vive court le long des rangées : SlotMachine).
 static func _bulbs(m: SlotMachine, top: float, low: float) -> void:
 	var spots: Array[Vector2] = []
 	for y in [(top + 1.62) / 2, (low + 1.02) / 2]:
@@ -151,12 +159,9 @@ static func _bulbs(m: SlotMachine, top: float, low: float) -> void:
 	for s in [-1, 1]:
 		for y in [REEL_Y - 0.12, REEL_Y, REEL_Y + 0.12]:
 			spots.append(Vector2(s * (W + WINDOW.x) / 4, y))
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.02
-	sphere.height = 0.04
 	for p in spots:
 		var bulb := MeshInstance3D.new()
-		bulb.mesh = sphere
+		bulb.mesh = Shapes.box(Vector3(0.036, 0.036, 0.02))
 		var bm := StandardMaterial3D.new()
 		bm.emission_enabled = true
 		bulb.material_override = bm
@@ -247,6 +252,7 @@ static func _paytable(m: SlotMachine) -> void:
 	_bake(m, vp)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = vp.get_texture()
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	var sheet := MeshInstance3D.new()
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.62, 0.3875)

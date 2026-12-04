@@ -12,7 +12,7 @@ const GREEN := Color(0.1, 0.42, 0.18)
 static func build(w: MineFloor, root: Node3D, r: float, rng: RandomNumberGenerator) -> void:
 	Murals.paint(w, root, r, MuralArt.SETS.christmas, rng)
 	var mats := BULBS.map(func(c): return RoomSkin.glow(w, c, 1.4))
-	Garland.hang(root, Vector2(r, r), MineFloor.HEIGHT - 0.7, 0.55, 0.6, Shapes.rounded_box(Vector3(0.09, 0.15, 0.09)), mats,
+	Garland.hang(root, Vector2(r, r), MineFloor.HEIGHT - 0.7, 0.55, 0.6, Shapes.box(Vector3(0.09, 0.15, 0.09)), mats,
 		w.material(Color(0.08, 0.12, 0.08)), rng)
 	var beat := [0]
 	var t := Timer.new()

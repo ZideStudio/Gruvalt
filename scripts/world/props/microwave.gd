@@ -63,13 +63,13 @@ func setup(w: MineFloor) -> void:
 	door.position = Vector3(-SIZE.x / 2, SIZE.y / 2, front + 0.015)
 	add_child(door)
 	var panel := MeshInstance3D.new()
-	var pm := Shapes.rounded_box(Vector3(0.44, 0.36, 0.025))
+	var pm := Shapes.box(Vector3(0.44, 0.36, 0.025))
 	panel.mesh = pm
 	panel.material_override = shell
 	panel.position.x = 0.22
 	door.add_child(panel)
 	var glass := MeshInstance3D.new()
-	var gm := Shapes.rounded_box(Vector3(0.3, 0.2, 0.01))
+	var gm := Shapes.box(Vector3(0.3, 0.2, 0.01))
 	glass.mesh = gm
 	glass.material_override = w.material(Color(0.04, 0.04, 0.045))
 	glass.position = Vector3(0.2, 0, 0.015)
@@ -85,7 +85,7 @@ func setup(w: MineFloor) -> void:
 
 
 func _part(w: MineFloor, size: Vector3, pos: Vector3, mat: Material, collide := true) -> void:
-	var bm := Shapes.rounded_box(size)
+	var bm := Shapes.box(size)
 	var mi := MeshInstance3D.new()
 	mi.mesh = bm
 	mi.material_override = mat

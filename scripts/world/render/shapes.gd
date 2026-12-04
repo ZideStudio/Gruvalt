@@ -1,66 +1,45 @@
 class_name Shapes
 extends RefCounted
-## Maillages partagés. rounded_box : pavé aux arêtes légèrement arrondies, pour tout ce qui n'est ni bloc ni
-## pépite (ceux-là restent des cubes francs, via MineFloor.cube()). Classique « cube arrondi » : une grille sur
-## chaque face, dont les points des bandes de bord sont projetés sur une boîte à coins ronds. Normales lissées.
-
-const SEGMENTS := 2  # subdivisions de chaque arrondi
-const RADIUS := 0.04  # rayon maximal (m), réduit à 15 % de la plus petite dimension
+## Maillages partagés. box : pavé aux arêtes franches, normales plates, pour tout le mobilier (DA pixel-art carrée ;
+## blocs et pépites passent par MineFloor.cube()). UV de 0 à 1 sur chaque face.
 
 static var _cache := {}
 
 
-static func rounded_box(size: Vector3) -> ArrayMesh:
+static func box(size: Vector3) -> ArrayMesh:
 	if _cache.has(size):
 		return _cache[size]
 	var h := size / 2
-	var r := minf(RADIUS, minf(size.x, minf(size.y, size.z)) * 0.15)
-	var inner := h - Vector3.ONE * r
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for axis in 3:
 		var u := (axis + 1) % 3
 		var v := (axis + 2) % 3
-		var us := _samples(h[u], r)
-		var vs := _samples(h[v], r)
 		for sgn in [-1.0, 1.0]:
-			for i in us.size() - 1:
-				for j in vs.size() - 1:
-					var quad := []
-					for q in [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]:
-						var p := Vector3.ZERO
-						p[axis] = h[axis] * sgn
-						p[u] = us[q[0]]
-						p[v] = vs[q[1]]
-						var n := (p - p.clamp(-inner, inner)).normalized()
-						quad.append([p.clamp(-inner, inner) + n * r, n, Vector2(p[u] / size[u] + 0.5, p[v] / size[v] + 0.5)])
-					for tri in [[0, 1, 2], [0, 2, 3]]:
-						var a: Array = quad[tri[0]]
-						var b: Array = quad[tri[1]]
-						var c: Array = quad[tri[2]]
-						# Godot dessine les faces avant dans le sens horaire vu de l'extérieur.
-						var face_n: Vector3 = a[1] + b[1] + c[1]
-						if (b[0] - a[0]).cross(c[0] - a[0]).dot(face_n) > 0.0:
-							var swap := b
-							b = c
-							c = swap
-						for vert in [a, b, c]:
-							st.set_normal(vert[1])
-							st.set_uv(vert[2])
-							st.add_vertex(vert[0])
+			var n := Vector3.ZERO
+			n[axis] = sgn
+			var quad := []
+			for q in [[-1, -1], [1, -1], [1, 1], [-1, 1]]:
+				var p := n * h[axis]
+				p[u] = q[0] * h[u]
+				p[v] = q[1] * h[v]
+				quad.append([p, Vector2(q[0] * 0.5 + 0.5, q[1] * 0.5 + 0.5)])
+			for tri in [[0, 1, 2], [0, 2, 3]]:
+				var a: Array = quad[tri[0]]
+				var b: Array = quad[tri[1]]
+				var c: Array = quad[tri[2]]
+				# Godot dessine les faces avant dans le sens horaire vu de l'extérieur.
+				if (b[0] - a[0]).cross(c[0] - a[0]).dot(n) > 0.0:
+					var swap := b
+					b = c
+					c = swap
+				for vert in [a, b, c]:
+					st.set_normal(n)
+					st.set_uv(vert[1])
+					st.add_vertex(vert[0])
 	var mesh := st.commit()
 	_cache[size] = mesh
 	return mesh
-
-
-## Abscisses d'une face le long d'un axe : bande d'arrondi, puis l'autre bande (l'intérieur reste plat).
-static func _samples(half: float, r: float) -> PackedFloat32Array:
-	var out := PackedFloat32Array()
-	for k in SEGMENTS + 1:
-		out.append(-half + r * k / SEGMENTS)
-	for k in SEGMENTS + 1:
-		out.append(half - r + r * k / SEGMENTS)
-	return out
 
 
 ## Bande courbe d'axe vertical (écran incurvé) : arc de rayon radius (> 0 : creux vers +z, l'axe devant ;

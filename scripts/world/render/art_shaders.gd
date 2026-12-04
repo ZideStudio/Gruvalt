@@ -1,6 +1,7 @@
 class_name ArtShaders
 extends RefCounted
-## Sources des shaders de la DA (ArtStyle) : surface procédurale (béton, carrelage, tissu, métal, tôle ; roche des blocs : RockShader, à ses repères « // @rock_… ») et post-traitement plein écran (vignette, aberration, grain).
+## Sources des shaders de la DA (ArtStyle) : surface procédurale (béton, carrelage, tissu, métal, tôle, carcasse de
+## machine, bandes « danger » ; roche des blocs : RockShader, à ses repères « // @rock_… ») et post-traitement plein écran (vignette, aberration, grain).
 
 const SURFACE := """
 shader_type spatial;
@@ -22,6 +23,7 @@ uniform float pixel_size = 0.0;  // côté d'un pixel de la texture (m), comme l
 uniform float mottle = 1.0;  // marbrure de fond et nuance des carreaux (0 : surface unie, propre)
 uniform float speckle = 0.0;  // écart de teinte d'un pixel à l'autre
 uniform float joints = 1.0;  // force des joints du carrelage (0 en graphismes moyens)
+uniform vec3 stripe : source_color = vec3(0.03, 0.03, 0.035);  // bandes sombres du motif « danger »
 uniform vec3 rust_color : source_color = vec3(0.36, 0.17, 0.07);
 uniform vec3 moss_color : source_color = vec3(0.24, 0.3, 0.1);
 // @rock_uniforms
@@ -117,20 +119,44 @@ void fragment() {
 		// Tissu : trame croisée discrète.
 		shade *= 0.94 + 0.06 * (noise(vec3(uv.x * 160.0, uv.y * 5.0, 1.0)) + noise(vec3(uv.x * 5.0, uv.y * 160.0, 2.0)) - 1.0);
 	} else if (pattern >= 3) {
+		vec3 base = tint;
+		// Rang du pixel sur la face (motifs en pixels).
+		vec2 pix = pixel_size > 0.0 ? floor(uv / pixel_size) : floor(uv / 0.02);
 		if (pattern == 3) {
-			// Métal brossé.
-			shade *= 0.92 + 0.08 * noise(vec3(uv.x * 2.0, uv.y * 220.0, 4.0));
+			// Métal brossé : en pixels, une strie par rangée.
+			shade *= pixel_size > 0.0 ? 0.94 + 0.08 * hash(vec3(floor(pix.x / 6.0), pix.y, 4.0))
+				: 0.92 + 0.08 * noise(vec3(uv.x * 2.0, uv.y * 220.0, 4.0));
+		} else if (pattern == 4) {
+			if (pixel_size > 0.0) {
+				// Tôle larmée en pixels : une barre en diagonale par carreau de 4 × 4, orientée en alternance.
+				vec2 cell = floor(pix / 4.0);
+				vec2 l = pix - cell * 4.0;
+				bool up = mod(cell.x + cell.y, 2.0) < 1.0;
+				shade *= (up ? l.x == l.y : l.x == 3.0 - l.y) ? 1.16 : 0.9;
+			} else {
+				// Tôle larmée : reliefs allongés, orientés en alternance à ±45°.
+				vec2 cell = uv / 0.05;
+				vec2 f = fract(cell) - 0.5;
+				float a = mod(floor(cell.x) + floor(cell.y), 2.0) < 1.0 ? 0.785 : -0.785;
+				f = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * f;
+				shade *= 0.8 + 0.3 * (1.0 - smoothstep(0.1, 0.16, length(f * vec2(0.3, 1.0))));
+			}
+		} else if (pattern == 5) {
+			// Carcasse de machine : panneaux de tile m, joint d'un pixel sombre, un rivet clair près de chaque coin.
+			float n = max(floor(tile / max(pixel_size, 0.02) + 0.5), 4.0);
+			vec2 l = pix - floor(pix / n) * n;
+			if (min(l.x, l.y) < 0.5) {
+				shade *= 0.62;
+			} else if ((l.x == 1.0 || l.x == n - 1.0) && (l.y == 1.0 || l.y == n - 1.0)) {
+				shade *= 1.3;
+			}
 		} else {
-			// Tôle larmée : reliefs allongés, orientés en alternance à ±45°.
-			vec2 cell = uv / 0.05;
-			vec2 f = fract(cell) - 0.5;
-			float a = mod(floor(cell.x) + floor(cell.y), 2.0) < 1.0 ? 0.785 : -0.785;
-			f = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * f;
-			shade *= 0.8 + 0.3 * (1.0 - smoothstep(0.1, 0.16, length(f * vec2(0.3, 1.0))));
+			// Bandes « danger » en escalier : la teinte et des bandes sombres, à 45°, larges de 3 pixels.
+			base = mod(floor((pix.x + pix.y) / 3.0), 2.0) < 1.0 ? tint : stripe;
 		}
-		// Rouille, qui rend le métal mat.
-		float r = rust * smoothstep(0.5, 0.68, fbm(sp * 3.0 + 7.0));
-		c = mix(tint, rust_color, r);
+		// Rouille, qui rend le métal mat : par paliers en pixels.
+		float r = rust * steps(smoothstep(0.5, 0.68, fbm(sp * 3.0 + 7.0)), 2.0, sp + 13.0);
+		c = mix(base, rust_color, r);
 		metal *= 1.0 - r;
 		rough = mix(rough, 1.0, r);
 	}

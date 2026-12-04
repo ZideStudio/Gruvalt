@@ -54,7 +54,7 @@ static func _confetti(w: MineFloor, root: Node3D, r: float, rng: RandomNumberGen
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
-	mm.mesh = Shapes.rounded_box(Vector3(0.07, 0.004, 0.045))
+	mm.mesh = Shapes.box(Vector3(0.07, 0.004, 0.045))
 	mm.instance_count = 500
 	var inner := r * 0.5
 	for i in mm.instance_count:

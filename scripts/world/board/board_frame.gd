@@ -24,7 +24,7 @@ static func build(b: Board, w: MineFloor) -> void:
 	b.add_child(col)
 	var corner := (b.dims.x / 2 + Board.BEZEL / 2) / radius
 	var led := MeshInstance3D.new()
-	led.mesh = Shapes.rounded_box(Vector3(0.1, 0.1, 0.02))
+	led.mesh = Shapes.box(Vector3(0.1, 0.1, 0.02))
 	led.material_override = w.material(Color(0.9, 0.15, 0.1), true)
 	led.position = Shapes.arc_point(radius - 0.01, corner, -b.dims.y / 2 - Board.BEZEL / 2, radius)
 	led.rotation.y = -corner
@@ -48,7 +48,7 @@ static func build(b: Board, w: MineFloor) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
-	mm.mesh = Shapes.rounded_box(Vector3(0.06, 0.03, 0.03))
+	mm.mesh = Shapes.box(Vector3(0.06, 0.03, 0.03))
 	mm.instance_count = at.size()
 	for i in at.size():
 		mm.set_instance_transform(i, at[i])

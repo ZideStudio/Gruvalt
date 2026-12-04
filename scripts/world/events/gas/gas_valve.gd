@@ -59,7 +59,7 @@ func build(world: MineFloor) -> void:
 	w = world
 	var steel := w.material(Color(0.32, 0.34, 0.37))
 	var pipe := MeshInstance3D.new()
-	pipe.mesh = Shapes.rounded_box(Vector3(0.16, 0.16, PIPE))
+	pipe.mesh = Shapes.box(Vector3(0.16, 0.16, PIPE))
 	pipe.material_override = steel
 	pipe.position.z = PIPE / 2.0
 	add_child(pipe)
@@ -76,7 +76,7 @@ func build(world: MineFloor) -> void:
 	_rim.append(ring)
 	for k in 3:
 		var spoke := MeshInstance3D.new()
-		spoke.mesh = Shapes.rounded_box(Vector3(WHEEL * 2.0, 0.05, 0.05))
+		spoke.mesh = Shapes.box(Vector3(WHEEL * 2.0, 0.05, 0.05))
 		spoke.material_override = w.material(RED)
 		spoke.rotation.z = k * PI / 3.0
 		_wheel.add_child(spoke)

@@ -103,7 +103,7 @@ func _glow(boxes: Array, c: Color) -> void:
 	mat.no_depth_test = true
 	for z: AABB in boxes:
 		var mi := MeshInstance3D.new()
-		mi.mesh = Shapes.rounded_box(z.size)
+		mi.mesh = Shapes.box(z.size)
 		mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.position = z.get_center()

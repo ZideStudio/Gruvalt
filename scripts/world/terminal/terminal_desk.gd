@@ -1,8 +1,9 @@
 class_name TerminalDesk
 extends RefCounted
-## Machine du terminal (Terminal), au milieu de la borne (Kiosk) : un gros bloc d'acier, l'écran au fond d'une niche
-## cerclée de métal sombre, un clavier en saillie dessous (trois rangées, caractères brouillés comme ceux du terminal),
-## « GRUVALT » gravé dans la façade, des ouïes en haut et deux conduites qui partent dans le mur.
+## Machine du terminal (Terminal), au milieu de la borne (Kiosk) : un gros bloc d'acier peint, montants carrés
+## aux coins, l'écran au fond d'une niche cerclée de métal sombre, un clavier en saillie dessous (trois rangées, caractères
+## brouillés comme ceux du terminal), « GRUVALT » gravé dans la façade, des ouïes en haut et deux conduites carrées à
+## bagues qui partent dans le mur (comme le conduit du collecteur).
 
 const NICHE := Vector2(Terminal.HEAD.x + 0.08, 1.0)  # ouverture de la niche de l'écran
 const NICHE_Y := 1.48  # son milieu
@@ -19,6 +20,9 @@ static func build(t: Terminal, w: MineFloor) -> void:
 	Kiosk.shell(t, w, Kiosk.CENTER, Vector2(0, NICHE_Y), NICHE, Kiosk.D - 0.1, true)
 	Kiosk.frame(t, Vector2(0, NICHE_Y), NICHE, 0.05, w.material(Kiosk.METAL))
 	Kiosk.rivets(t, w, Vector2(0, 0.5), Vector2(Kiosk.CENTER.x - 0.14, 0.64))
+	var post := Vector3(0.06, Kiosk.CENTER.y - Kiosk.PLINTH, 0.06)
+	for s in [-1, 1]:  # montants des coins de la façade
+		Kiosk.mesh(t, post, Vector3(s * (Kiosk.CENTER.x / 2 - 0.03), Kiosk.PLINTH + post.y / 2, front - 0.015), w.material(Kiosk.METAL))
 	var top := Node3D.new()  # ouïes du haut, conduites vers le mur
 	t.add_child(top)
 	var metal := w.material(Kiosk.METAL)
@@ -40,7 +44,7 @@ static func head(t: Terminal, w: MineFloor) -> Node3D:
 	h.rotation.x = -0.1
 	t.add_child(h)
 	var at := Vector3(0, Terminal.HEAD.y / 2, 0)
-	Kiosk.mesh(h, Terminal.HEAD, at, w.material(Color(0.16, 0.16, 0.18)))
+	Kiosk.mesh(h, Terminal.HEAD, at, w.surface("iron", Color(0.16, 0.16, 0.18)))
 	var shape := BoxShape3D.new()
 	shape.size = Terminal.HEAD
 	var col := CollisionShape3D.new()
@@ -50,27 +54,16 @@ static func head(t: Terminal, w: MineFloor) -> Node3D:
 	return h
 
 
-## Conduite droite de a à b, coude arrondi au départ.
+## Conduite droite de a à b, section carrée, bague à chaque bout, coude en cube au départ.
 static func _pipe(parent: Node3D, w: MineFloor, a: Vector3, b: Vector3) -> void:
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.045
-	cm.bottom_radius = 0.045
-	cm.height = a.distance_to(b)
-	cm.radial_segments = 12
-	var mi := MeshInstance3D.new()
-	mi.mesh = cm
-	mi.material_override = w.material(Kiosk.METAL.lightened(0.08))
+	var mat := w.material(Kiosk.METAL.lightened(0.08))
 	var up := (b - a).normalized()
-	mi.transform = Transform3D(Basis(Quaternion(Vector3.UP, up)), (a + b) / 2)
-	parent.add_child(mi)
-	var elbow := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.05
-	sm.height = 0.1
-	elbow.mesh = sm
-	elbow.material_override = mi.material_override
-	elbow.position = a
-	parent.add_child(elbow)
+	var turn := Basis(Quaternion(Vector3.UP, up))
+	var duct := Kiosk.mesh(parent, Vector3(0.08, a.distance_to(b), 0.08), (a + b) / 2, mat)
+	duct.basis = turn
+	for p in [a + up * 0.08, b - up * 0.03]:
+		Kiosk.mesh(parent, Vector3(0.11, 0.03, 0.11), p, w.material(Kiosk.METAL)).basis = turn
+	Kiosk.mesh(parent, Vector3.ONE * 0.1, a, mat)
 
 
 ## « GRUVALT » gravé : creux sombre, son arête basse qui accroche la lumière ; discret, éclairé comme la façade.
@@ -109,7 +102,7 @@ static func _keyboard(t: Terminal, w: MineFloor, at: Vector3) -> void:
 			spots.append(Vector3((k - (KEYS[r] - 1) / 2.0) * PITCH, plate.y / 2 + KEY.y / 2, (r - 1) * ROW))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = Shapes.rounded_box(KEY)
+	mm.mesh = Shapes.box(KEY)
 	mm.instance_count = spots.size()
 	for i in spots.size():
 		mm.set_instance_transform(i, Transform3D(Basis(), spots[i]))

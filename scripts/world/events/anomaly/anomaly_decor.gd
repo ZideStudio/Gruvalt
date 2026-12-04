@@ -145,7 +145,7 @@ static func _window(a: Anomalies, wall: bool) -> Array[AABB]:
 		var width: float = glass.get_meta("window")
 		var inward := Vector3(-signf(glass.position.x), 0, 0)
 		var kind := "boss_wall" if Economy.is_boss(w.level_floor) else "wall"  # le béton de la salle
-		var patch := w.box(a.host, Vector3(0.12, 1.3, width + 0.3), glass.position + inward * 0.08, w.surface(kind, CONCRETE), true)
+		var patch := w.box(a.host, Vector3(0.12, 1.3, width + 0.3), glass.position + inward * 0.08, w.surface(kind, CONCRETE))
 		a.undo(patch.queue_free)
 		return [Anomalies.box(w.level, patch)]
 	var clean := w.material(Color(0.75, 0.85, 0.9)).duplicate() as StandardMaterial3D
@@ -165,6 +165,6 @@ static func _grey_wall(a: Anomalies) -> Array[AABB]:
 	var length := r - 5.0
 	var size := Vector3(0.04, MineFloor.HEIGHT - 3.0, length)
 	var at := Vector3(side * (r - 0.03), 3.0 + size.y / 2.0, half * (2.5 + length / 2.0))
-	var patch := w.box(a.host, size, at, w.surface(kind, CONCRETE), true)
+	var patch := w.box(a.host, size, at, w.surface(kind, CONCRETE))
 	a.undo(patch.queue_free)
 	return [Anomalies.box(w.level, patch)]

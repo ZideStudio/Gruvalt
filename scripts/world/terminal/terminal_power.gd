@@ -16,7 +16,7 @@ var _dead := MeshInstance3D.new()  # sans collision : les clics vont au terminal
 func _init(terminal: Terminal, head: Node3D) -> void:
 	t = terminal
 	var w := t.world
-	_dead.mesh = Shapes.rounded_box(Vector3(Terminal.SCREEN.x, Terminal.SCREEN.y, 0.01))
+	_dead.mesh = Shapes.box(Vector3(Terminal.SCREEN.x, Terminal.SCREEN.y, 0.01))
 	_dead.material_override = w.material(Color(0.03, 0.035, 0.04))
 	_dead.position = Vector3(0, Terminal.SCREEN_Y, 0.222)
 	head.add_child(_dead)
@@ -30,7 +30,7 @@ func _init(terminal: Terminal, head: Node3D) -> void:
 		button.set_meta("on_press", func(): pass)
 	else:
 		button.set_meta("on_press", toggle)
-	_led.mesh = Shapes.rounded_box(Vector3(0.022, 0.022, 0.01))
+	_led.mesh = Shapes.box(Vector3(0.022, 0.022, 0.01))
 	_led.position = Vector3(Terminal.SCREEN.x / 2 + 0.04, 0.21, 0.226)
 	head.add_child(_led)
 

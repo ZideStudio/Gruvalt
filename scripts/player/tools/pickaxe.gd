@@ -182,7 +182,7 @@ static func paint(world: MineFloor, n: Node3D, head: Color, skin := "stock") -> 
 ## Pavé arrondi d'une pièce du dessin (rectangle r), épais de « across » en travers ; thin affine sa largeur.
 static func _piece(n: Node3D, r: Rect2, across: float, thin: float, mat: Material) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
-	m.mesh = Shapes.rounded_box(Vector3(across, r.size.y * U, r.size.x * U * thin))
+	m.mesh = Shapes.box(Vector3(across, r.size.y * U, r.size.x * U * thin))
 	m.position = _at(r.get_center())
 	m.material_override = mat
 	n.add_child(m)

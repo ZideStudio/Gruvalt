@@ -50,9 +50,10 @@ affichés) = `phase` (code) · groupe (multijoueur) `Net` · salles voisines `Ne
 - Sons : `w.sfx.at(id, pos)`, `w.sfx.ui(id)`, `w.sfx.loop(id, pos)` / `stop_loop`, jamais un lecteur créé à la main.
   Matériaux : `w.material(c)` (aplat toon), `w.surface(kind, c)` (shader, `ArtStyle.SURFACES`) ; décor par niveau de
   graphismes : `w.look.detail(node, niveau)` (règles : `scripts/world/render/CLAUDE.md`). Icônes via `Icon`.
-- **Formes arrondies** : tout pavé visible par `Shapes.rounded_box(size)` ou `MineFloor.box()` (`sharp` pour les pans de
-  mur qui se prolongent). Seuls blocs, pépites, file de l'étage de maintenance et poussière restent des cubes francs
-  (`MineFloor.cube()`). Collisions en `BoxShape3D`.
+- **Formes franches, en pixels** (DA pixel-art carrée) : tout pavé visible par `Shapes.box(size)` ou `MineFloor.box()`,
+  arêtes vives ; pas de sphère ni de cylindre lisse pour le mobilier (pavés, ou peu de facettes) ; blocs, pépites,
+  poussière : `MineFloor.cube()`. Seuls les détails des textures sont en pixels (`w.surface`), pas les aplats.
+  Collisions en `BoxShape3D`.
 - **Mobilier volontairement imparfait** : légères rotations (de 0,02 à 0,1 rad) et décalages, rien d'aligné ni de collé
   au mur ; regroupé sous un `Node3D` parent pour tourner l'ensemble.
 - **~300 lignes par fichier au plus** : au-delà, découper par responsabilité dans le même dossier. Tout nouveau code dans
