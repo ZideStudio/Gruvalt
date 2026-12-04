@@ -3,7 +3,8 @@ extends Node3D
 ## Ascenseur physique : gaine en béton et cabine (construite par ElevatorCabin). Doubles portes (palière, fournie
 ## par l'étage, et vitrée de la cabine) qui bougent ensemble ; sans joueur dans la cabine, elles se referment
 ## après 5 s. On va gratuitement à tout étage déjà atteint, le suivant se débloque en payant. Montée et descente
-## en douceur avec un léger rebond ; les étages traversés ne sont qu'une coque, chargée au passage.
+## en douceur avec un léger rebond ; les étages traversés ne sont qu'une coque, chargée au passage. Au-delà de
+## quelques étages, trajet express si l'amélioration est achetée (ElevatorExpress).
 ## La porte est capricieuse : une fois sur dix, elle reste bloquée à l'arrivée (elle s'entrouvre et se
 ## referme, lumière orange) ; le bouton « ouvrir » réussit alors 99 fois sur 100. Pendant un boss, elle est hors
 ## tension (set_powered) : noire, sourde aux boutons, porte palière éteinte.
@@ -13,7 +14,7 @@ extends Node3D
 ## porte y force, puis la cabine tombe au fond de la phase suivante (ElevatorCrash).
 
 const SPACING := 16.0  # distance verticale entre deux étages (au-dessus de MineFloor.ROOF)
-const SPEED := 1.0  # vitesse moyenne (m/s)
+const SPEED := 1.0  # vitesse moyenne (m/s), × l'amélioration elevator_speed
 const START := 0.6  # vitesse au départ (× la moyenne) : la cabine démarre franchement, puis freine en douceur
 const BOUNCE := 0.6  # durée du rebond à l'arrivée (s)
 const SCALE := 1.25  # emprise de la cabine par rapport à l'humain de référence
@@ -67,6 +68,7 @@ var _from_y := 0.0
 var _target_y := 0.0
 var _ride_t := 0.0
 var _duration := 0.0
+var express: ElevatorExpress  # trajet express en cours, sinon null
 var _passing: Array[int] = []  # étages traversés sans arrêt
 var _shells := {}  # étage traversé -> sa coque, tant que la cabine est proche
 var _shown_floor := 0
@@ -299,7 +301,9 @@ func _ride(target: int, price: float) -> void:
 	_from_y = cabin.position.y
 	world.prepare_floor(target)
 	_target_y = world.level.position.y
-	_duration = absf(_target_y - _from_y) / SPEED
+	var speed := SPEED * GameState.value("elevator_speed")
+	express = ElevatorExpress.start(self, GameState.floor_num, target)
+	_duration = ElevatorExpress.duration(speed) if express else absf(_target_y - _from_y) / speed
 	_ride_t = 0.0
 	moving = true
 	sound.ride()
@@ -308,6 +312,8 @@ func _ride(target: int, price: float) -> void:
 ## sure : la porte s'ouvre à coup sûr (après la chute).
 func _arrive(sure := false) -> void:
 	moving = false
+	sure = sure or express != null  # après le choc d'un express, la porte s'ouvre à coup sûr
+	express = null
 	for shell in _shells.values():
 		shell.free()
 	_shells.clear()
@@ -347,14 +353,21 @@ func _physics_process(delta: float) -> void:
 		var y := _target_y
 		if _ride_t < _duration:
 			var k := maxf(_ride_t, 0.0) / _duration  # courbe d'Hermite : pente START au départ, nulle à l'arrivée
-			y = lerpf(_from_y, _target_y, START * k + (3.0 - 2.0 * START) * k * k - (2.0 - START) * k * k * k)
+			if express:
+				y = lerpf(_from_y, _target_y, ElevatorExpress.ease(k))
+			else:
+				y = lerpf(_from_y, _target_y, START * k + (3.0 - 2.0 * START) * k * k - (2.0 - START) * k * k * k)
+		elif express and not express.hit:
+			express.impact()
 		elif _ride_t < _duration + BOUNCE:
 			var bt := (_ride_t - _duration) / BOUNCE
 			y += signf(_target_y - _from_y) * 0.05 * sin(TAU * bt) * (1.0 - bt)
 		var carried := _player_inside()
 		var dy := y - cabin.position.y
 		cabin.position.y = y
-		if carried:
+		if carried and express and _ride_t < _duration:
+			express.carry(dy, _ride_t / _duration)
+		elif carried:
 			world.player.global_position.y += dy
 		_stream_shells()
 		sound.tick(_duration + BOUNCE - _ride_t)

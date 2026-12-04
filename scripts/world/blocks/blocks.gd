@@ -226,8 +226,6 @@ func _on_cell_emptied(i: int) -> void:
 	if Economy.data.refill_mode == "cell":
 		w._after(Economy.data.cell_delay, _refill_cell.bind(i))
 		return
-	if GameState.level("extractor") > 0:  # extracteur amélioré : il recharge aussi chaque case vidée, à son rythme
-		w._after(GameState.value("extractor"), _refill_cell.bind(i))
 	if field.empty_cells().size() == field.cells.size() and not refill_pending:
 		refill_pending = true
 		GameState.journal.record("clear")
@@ -249,12 +247,12 @@ func _drop_slab() -> void:
 	drop(field.empty_cells())
 
 
-## Fin d'un événement : le largage qu'il a retenu part (une dalle seulement si la grille est vide, sauf extracteur :
-## chaque case vide, dont celles qu'une dalle limitée a laissées).
+## Fin d'un événement : le largage qu'il a retenu part (une dalle seulement si la grille est vide, sauf refill_mode
+## « cell » : chaque case vide).
 func resume() -> void:
 	refill_pending = false
 	var empty := field.empty_cells()
-	if Economy.data.refill_mode == "cell" or GameState.level("extractor") > 0 or empty.size() == field.cells.size():
+	if Economy.data.refill_mode == "cell" or empty.size() == field.cells.size():
 		drop(empty)
 
 

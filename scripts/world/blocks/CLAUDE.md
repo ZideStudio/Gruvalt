@@ -9,6 +9,5 @@
   visible, l'un déborde sur l'autre, sa texture et son éclat en colonnes de pixels jamais droites, pliées dans les coins rentrants (`RockFringes`,
   via `Blocks.blend` : à rappeler dès que la grille change et quand un bloc se pose ; instance uniforms) ; une frange avance ou recule pixel par
   pixel quand un voisin arrive, casse ou change.
-- **Extracteur** (amélioration, phase 2) : recharge seul chaque case vidée (délai `extractor`), sans attendre la grille entière.
 - **Outils perdus** (`Items.follow`) : à chaque largage, ils tombent après les blocs, trappes restées ouvertes.
   Un bloc qui tombe sur un outil le projette comme les pépites.

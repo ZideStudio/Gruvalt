@@ -1,6 +1,9 @@
 class_name DevStates
 ## Console : `floor auto` remplace la partie par celle du joueur moyen de tools/balance_sim.py à son arrivée sur un
-## étage (argent, améliorations, pioche, stockage), écrite par `balance_sim.py --states` dans data/dev_states.json.
+## étage (argent, améliorations, pioche, stockage), écrite par `balance_sim.py --states` dans data/dev_states.json, avec
+## un carnet cohérent : trouvailles du Registre (minerais, épreuves, boss croisés en dessous), missions globales déjà
+## réclamées, totaux et chiffres des étages joués ; les notifications d'avant l'étage passent pour vues, seules celles
+## qu'il apporte restent allumées.
 
 const PATH := "res://data/dev_states.json"
 
@@ -35,13 +38,43 @@ static func apply(f: int) -> String:
 	g.tutorial = Tutorial.STEPS.size()
 	g.stone_blocks = 0
 	g.money = float(s.money)
-	var j := g.journal  # missions remises à zéro : l'arrivée à l'étage (build_level) tire ses contrats
-	j.missions = []
-	j.feats = {}
-	j.claimed = []
-	for k in j.found.keys():
-		if k.begins_with("missions:"):
-			j.found.erase(k)
+	var j := g.journal  # l'arrivée à l'étage (build_level) tire ses contrats et ouvre ses missions globales
+	j.clear()
+	for id in s.get("feats", []):
+		if Missions.cfg().feats.has(id):
+			j.feats[str(id)] = true
+	for k in s.get("totals", {}):
+		j.totals[str(k)] = float(s.totals[k])
+	for k in s.get("floors", {}):
+		var d: Dictionary = s.floors[k]
+		j.floors[str(k)] = {"b": int(d.b), "s": int(d.s), "m": float(d.m), "t": float(d.t)}
+	var low := int(Economy.data.floor_min)
+	g.max_floor = maxi(low, f - 1)  # le carnet tel qu'au départ de l'étage d'avant
+	_discover(j, f)
+	TerminalNews.ack_existing()
+	g.max_floor = low
 	j.changed.emit()
 	g.items_changed.emit()
 	return ""
+
+
+## Trouvailles avant l'étage f : minerais des étages d'en dessous (phases passées comprises), épreuves qu'ils tirent et
+## celles des boss battus, pépites rouges (et dorées, phase à pépite unique) dès un boss battu ; contrats déjà tirés.
+static func _discover(j: Journal, f: int) -> void:
+	for m in Economy.materials_until(f - 1):
+		j.found["ore:" + m] = true
+	for p in range(1, GameState.phase + 1):
+		Economy.within(p, func() -> void:
+			var top := int(Economy.data.last_floor) if p < GameState.phase else f - 1
+			for g in range(int(Economy.data.floor_min), top + 1):
+				if Economy.is_boss(g):
+					j.found["boss"] = true
+					j.found["ore:red"] = true
+					if Economy.data.get("single_red", false):
+						j.found["ore:golden"] = true
+					for kind in Economy.boss(g).get("events", Economy.data.event_kinds):
+						j.found["event:" + kind] = true
+				elif Economy.event_level(g) > 0:
+					for kind in Economy.event_kinds(g):
+						j.found["event:" + kind] = true
+				j.found["missions:%d:%d" % [p, g]] = true)

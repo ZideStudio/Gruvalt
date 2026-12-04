@@ -12,6 +12,8 @@
   de déploiement portée, de la pose en main à elle-même (`tool_inspect` : [durée, fondu] en s) ; l'outil sert toujours,
   une autre action (`ToolInspect.CANCEL`, molette), un autre outil ou un rangement l'arrêtent, Y la rejoue ; arrêt et
   reprise glissent depuis la pose affichée.
+- **Écrasé** (`PlayerMovement.squash`, 0 à 1, imposé du dehors : montée express de l'ascenseur) : accroupi de force, plus
+  bas qu'accroupi, sans saut.
 - **Lancer** (`throw`, A sur AZERTY, touche physique Q ; `ToolThrow`) : maintenue, la force monte (`items.throw_charge`, `throw_speed`), arc autour du
   réticule (`ThrowCharge`) ; relâchée, l'outil devient un objet du monde (`ToolItem`, `scripts/world/items/`) et le
   dernier outil choisi encore sur soi revient en main (`Player.recent`).

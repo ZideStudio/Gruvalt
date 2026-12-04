@@ -292,6 +292,8 @@ func next_cap(id: String, top: int) -> int:
 ## propre prix : celui de la phase 2 suit l'argent de la phase 2, pas la croissance de la phase 1.
 func _tier(id: String, lvl: int) -> Array:
 	var u := upgrade(id)
+	if u.get("per_pickaxe", false):
+		return [_with_pickaxe(id), 0]
 	var out := [u, 0]
 	var top := int(u.max)
 	for t in u.get("tiers", []):
@@ -302,9 +304,18 @@ func _tier(id: String, lvl: int) -> Array:
 	return out
 
 
+## Amélioration propre à chaque pioche (per_pickaxe : la cadence) : ses réglages, complétés par ceux de la pioche
+## en main (pickaxes[].<id> : base, prix, pépites). La forge remet son niveau à zéro (TerminalTabs._forge).
+func _with_pickaxe(id: String) -> Dictionary:
+	var out := upgrade(id).duplicate()
+	out.merge(pickaxe(GameState.pickaxe).get(id, {}), true)
+	return out
+
+
 ## Valeur d'une stat améliorable au niveau donné : base + per × niveau.
 func upgrade_value(id: String, lvl: int) -> float:
-	return upgrade(id).base + upgrade(id).per * lvl
+	var u := _with_pickaxe(id) if upgrade(id).get("per_pickaxe", false) else upgrade(id)
+	return u.base + u.per * lvl
 
 
 ## Prix entier, arrondi vers le bas comme l'affichage (UiKit.money tronque) : le prix affiché est celui

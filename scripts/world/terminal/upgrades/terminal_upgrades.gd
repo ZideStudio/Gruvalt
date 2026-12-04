@@ -1,21 +1,21 @@
 class_name TerminalUpgrades
 extends RefCounted
 ## Page Améliorations du terminal : la rangée d'onglets (gants, pioche, seau, aspirateur, inventaire, machine à sous,
-## Roombot, collecteur, extracteur ; les ouverts, plus le prochain, grisé, s'il est de cette phase), puis le contenu
+## Roombot, collecteur, ascenseur ; les ouverts, plus le prochain, grisé, s'il est de cette phase), puis le contenu
 ## de l'onglet choisi (TerminalTabs), dans une liste qui défile (position gardée quand la page se refait). Pastille sur un onglet tout juste ouvert ou dont un plafond s'est relevé.
 
 const TAB_W := 46  # neuf onglets tiennent sur la largeur de l'écran ; au-delà, la rangée défile à l'horizontale
-const TABS := ["glove", "pickaxe", "bucket", "vacuum", "backpack", "slot", "roombot", "collector", "extractor"]
+const TABS := ["glove", "pickaxe", "bucket", "vacuum", "backpack", "slot", "roombot", "collector", "elevator"]
 const ICONS := {"glove": "glove", "pickaxe": "pickaxe", "bucket": "bucket", "vacuum": "vacuum", "backpack": "bag", "slot": "slot",
-	"roombot": "roombot", "collector": "collector", "extractor": "extractor"}
+	"roombot": "roombot", "collector": "collector", "elevator": "elevator"}
 const TAB_NAMES := {"glove": "GLOVES", "pickaxe": "PICKAXE", "bucket": "BUCKET", "vacuum": "VACUUM", "backpack": "BACKPACK",
-	"slot": "SLOT_MACHINE", "roombot": "ROOMBOT", "collector": "COLLECTOR", "extractor": "EXTRACTOR"}
+	"slot": "SLOT_MACHINE", "roombot": "ROOMBOT", "collector": "COLLECTOR", "elevator": "ELEVATOR"}
 ## Améliorations de chaque onglet : leurs plafonds relevés allument sa pastille.
 const ROWS := {"glove": ["grab", "grab_assist"], "pickaxe": ["pick", "swing"], "bucket": ["bucket", "bucket_size"],
 	"vacuum": ["vacuum", "suction", "range", "send", "throw_range"], "backpack": ["backpack", "backpack_size"],
 	"slot": ["slot", "slot_speed", "slot_bet", "slot_heat"],
 	"roombot": ["roombot", "roombot_count", "roombot_size", "roombot_speed", "roombot_brain"],
-	"collector": ["collector_size", "collector_power"], "extractor": ["extractor"]}
+	"collector": ["collector_size", "collector_power"], "elevator": ["elevator_speed", "elevator_down", "elevator_up"]}
 ## Onglets qui affichent des pépites (inventaire, stockage, coûts en pépites) : reconstruits quand elles changent.
 const SHOWS_ITEMS := ["glove", "pickaxe", "bucket", "vacuum", "backpack", "slot", "roombot"]
 

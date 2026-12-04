@@ -10,14 +10,15 @@ extends RefCounted
 const PICTOS := {"grab": "glove", "grab_assist": "target", "pick": "pickaxe", "forge": "pickaxe", "swing": "speed",
 	"bucket": "bucket", "bucket_size": "bucket", "vacuum": "vacuum", "suction": "suction", "range": "range", "send": "throw", "throw_range": "range", "backpack": "bag",
 	"backpack_size": "bag", "collector_size": "collector", "collector_power": "suction", "slot": "slot",
-	"slot_speed": "speed", "slot_bet": "bill", "slot_heat": "flame", "extractor": "extractor", "roombot": "roombot",
-	"roombot_count": "roombot", "roombot_size": "crate", "roombot_speed": "speed", "roombot_brain": "gear"}
+	"slot_speed": "speed", "slot_bet": "bill", "slot_heat": "flame", "roombot": "roombot",
+	"roombot_count": "roombot", "roombot_size": "crate", "roombot_speed": "speed", "roombot_brain": "gear",
+	"elevator_speed": "speed", "elevator_down": "down", "elevator_up": "up"}
 ## Effet chiffré d'une amélioration : format de la valeur (ou cas à part, voir _fx) et unité (clé de langue, ou icône).
 const FX := {"grab": ["%d", "UNIT_NUGGETS"], "grab_assist": ["cm", "UNIT_CM"], "swing": ["rate", "UNIT_HITS_S"],
 	"suction": ["%.1f", "UNIT_M_S"], "range": ["%.1f", "UNIT_M"], "send": ["%d", "UNIT_PER_S"], "throw_range": ["%.1f", "UNIT_M"],
 	"backpack_size": ["%d", "UNIT_NUGGETS"], "bucket_size": ["%d", "UNIT_NUGGETS"], "collector_size": ["×%.1f", ""], "collector_power": ["reach", ""],
 	"slot_speed": ["×%.2f", ""], "slot_bet": ["money", "{bill}"], "slot_heat": ["%d", "UNIT_SPINS"],
-	"extractor": ["refill", "UNIT_S"], "roombot_count": ["%d", "UNIT_ROBOTS"], "roombot_size": ["%d", "UNIT_NUGGETS"],
+	"elevator_speed": ["×%.2f", ""], "roombot_count": ["%d", "UNIT_ROBOTS"], "roombot_size": ["%d", "UNIT_NUGGETS"],
 	"roombot_speed": ["%.1f", "UNIT_M_S"], "roombot_brain": ["%d", ""]}
 
 
@@ -67,13 +68,12 @@ static func build(t: Terminal, id: String) -> void:
 			if GameState.level("collector_power") > 0:  # qui a la puissance d'aspiration : vente ou stockage
 				_switch(t, "PULL_TARGET", ["PULL_SALE", "STORAGE"], func() -> int: return int(GameState.pull_storage),
 					func(k: int) -> void: GameState.pull_storage = k == 1)
-		"extractor":
-			TerminalKit.title(t, t.tr("EXTRACTOR").to_upper())
-			TerminalKit.state(t, t.tr("EXTRACTOR_SLAB") % Economy.data.slab_delay)
-			var next := Economy.next_cap("extractor", GameState.max_floor)
-			if next != 0:
-				TerminalKit.state(t, t.tr("EXTRACTOR_CAP") % next)
-			upgrade(t, "extractor")
+		"elevator":
+			TerminalKit.title(t, t.tr("ELEVATOR").to_upper())
+			upgrade(t, "elevator_speed")
+			var far := t.tr("EXPRESS_FX") % int(Economy.data.elevator.express_after)
+			upgrade(t, "elevator_down", far)
+			upgrade(t, "elevator_up", far)
 		_:
 			_slot(t)
 
@@ -180,8 +180,6 @@ static func _fx(t: Terminal, id: String, v: float) -> String:
 			return t.tr("AIM_EXACT") if v <= 0.0 else str(roundi(v * 100))
 		"rate":  # cadence : coups par seconde
 			return "%.1f" % (v / Economy.data.swing_cooldown)
-		"refill":  # recharge des cases vidées : rien au niveau 0, sinon son délai
-			return t.tr("REFILL_OFF") if v >= float(Economy.upgrade("extractor").base) else "%.1f" % v
 		"reach":  # aspiration du collecteur : part de la salle
 			return t.tr("REACH_MOUTH") if v <= 0.0 else t.tr("REACH_ROOM") if v >= 1.0 else "%d %%" % roundi(v * 100)
 		"money":
@@ -222,6 +220,7 @@ static func _forge(t: Terminal) -> void:
 	if next.is_empty() or GameState.forge_stage > 0 or not affordable(next.cost_money, next.cost_fragments):
 		return
 	GameState.pickaxe += 1
+	GameState.upgrades["swing"] = 0  # chaque pioche a sa propre cadence, à faire monter de zéro
 	GameState.forge_stage = 1  # l'ancienne pioche part au stockage à la sortie du terminal (Items.forge_return)
 	_pay(next.cost_money, next.cost_fragments)
 	GameState.save_game()

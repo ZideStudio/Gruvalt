@@ -314,8 +314,9 @@ func _floor(f: int, p: int, auto := false) -> void:
 		_print("Pas de phase %d" % p)
 		return
 	for c in world.elevator.get_children():
-		if c is ElevatorCrash:  # chute en cours
+		if c is ElevatorCrash or c is ElevatorExpress:  # chute ou trajet express en cours
 			c.free()
+	world.elevator.express = null
 	if p != GameState.phase:
 		GameState.start_phase(p)
 		GameState.comeback = false

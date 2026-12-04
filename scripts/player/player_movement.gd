@@ -5,6 +5,7 @@ extends RefCounted
 
 const STAND_H := 1.8
 const CROUCH_H := 1.1
+const SQUASH_H := 0.7  # plaqué au sol (squash = 1) : plus bas qu'accroupi
 const CROUCH_SPEED := 2.5
 const SLIDE_BOOST := 1.6  # élan donné au début d'une glissade
 const SLIDE_TIME := 0.6  # durée d'une glissade : l'élan retombe à zéro, vite au début puis plus doucement
@@ -19,6 +20,7 @@ var crouching := false
 var sliding := false
 var cap := CapsuleShape3D.new()
 var col := CollisionShape3D.new()
+var squash := 0.0  # imposé du dehors (montée express : ElevatorExpress), 0 à 1 : accroupi de force, puis écrasé
 var flung := false  # projeté (knock) : la montée garde sa gravité normale jusqu'à l'atterrissage
 var path: Array[Vector3] = []  # repoussé (push) : points à rejoindre dans l'ordre (globaux) ; la vue reste libre
 var _tail: Array[float] = []  # longueur du chemin de chaque point jusqu'au bout
@@ -51,7 +53,8 @@ func step(p: Player, delta: float, dir: Vector3, want_crouch: bool, jump: bool, 
 		elif not _was_on_floor:
 			_start_slide(flat)
 	_was_on_floor = on_floor
-	crouching = want_crouch or (crouching and not _head_clear(p))
+	crouching = want_crouch or squash > 0.0 or (crouching and not _head_clear(p))
+	jump = jump and squash <= 0.0
 	if not crouching or _slide_t >= SLIDE_TIME:
 		sliding = false
 	if jump:
@@ -70,7 +73,8 @@ func step(p: Player, delta: float, dir: Vector3, want_crouch: bool, jump: bool, 
 		flat = (flat + dir * AIR_ACCEL * delta).limit_length(keep)
 	p.velocity.x = flat.x
 	p.velocity.z = flat.z
-	cap.height = move_toward(cap.height, CROUCH_H if crouching else STAND_H, delta * 6)
+	var low := lerpf(CROUCH_H, SQUASH_H, squash)
+	cap.height = move_toward(cap.height, low if crouching else STAND_H, delta * 6)
 	col.position.y = cap.height / 2
 	if not p.locked:  # en vue écran, la caméra appartient à ScreenUI
 		p.cam.position.y = cap.height - 0.2
