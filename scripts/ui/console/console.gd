@@ -7,7 +7,7 @@ extends CanvasLayer
 ## versions exportées n'y ont pas accès ; ² et F1 restent alors sans effet. Le code tapé est retenu (DEV_FILE) : la
 ## console reste ouverte d'une session à l'autre, jusqu'à logout.
 
-const COMMANDS := "money [n] · give <minerai> [n] [s|e] · floor [auto] <étage> [phase : 1, 2, 3] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino|rain|freeze|anomaly|echo|lasers|flight|gas|stealth|flood] [niveau] · event group · skipevent · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>] · " + ConsoleSkins.HELP + " · logout"
+const COMMANDS := "money [n] · give <minerai> [n] [s|e] · floor [auto] <étage> [phase : 1, 2, 3] · pick <palier> · boss · skipboss · event [moves|colors|fill|pressure|targets|dino|rain|freeze|anomaly|echo|lasers|flight|gas|stealth|flood] [niveau] · event group · skipevent · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>|spectate] · " + ConsoleSkins.HELP + " · logout"
 ## SHA-256 du code de l'ascenseur : seule son empreinte est dans le jeu exporté.
 const CODE := "41c8fa7d060badc5618a28326dc00cf07e1ce22a79a94a1fed94f271d3127447"
 ## Code retenu, chiffré comme les sauvegardes : on garde le code lui-même (vérifié par CODE), pas un simple drapeau, pour
@@ -100,7 +100,7 @@ func _run(text: String) -> void:
 		return
 	_last = text.strip_edges()
 	_command(args)
-	if args[0] == "net" and args.size() == 1:
+	if args[0] == "net" and (args.size() == 1 or args[1] == "spectate"):
 		return  # l'état du réseau reste affiché, pour se lire
 	if world.menu.is_open:
 		world.menu.close()
@@ -211,7 +211,7 @@ func _command(args: PackedStringArray) -> void:
 				_print("Commande inconnue : " + args[0])
 
 
-## net [host|open|close|invite [nom]|join|leave|ping|say <texte>] : le groupe (multijoueur) sans son menu.
+## net [host|open|close|invite [nom]|join|leave|ping|say <texte>|spectate] : le groupe (multijoueur) sans son menu.
 func _net(args: PackedStringArray) -> void:
 	var sub := args[1] if args.size() > 1 else ""
 	var rest := " ".join(args.slice(2))
@@ -255,11 +255,13 @@ func _net(args: PackedStringArray) -> void:
 		"ping":
 			Net.ping_all()
 			_print("Ping envoyé : `net` pour les temps")
+		"spectate":
+			_print(ConsoleSpectate.report(world))
 		"say":
 			if not Net.say(rest):
 				_print("Message refusé (vide, trop rapide ou hors groupe)")
 		_:
-			_print("net [host|open|close|invite [nom]|join|leave|ping|say <texte>]")
+			_print("net [host|open|close|invite [nom]|join|leave|ping|say <texte>|spectate]")
 
 
 func _net_status() -> String:

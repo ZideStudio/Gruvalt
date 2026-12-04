@@ -10,8 +10,12 @@ extends Node3D
 ## lancement et au changement de skin, pas au milieu d'une sortie) ; aura (ToolAura) : néon de la Surtension, feu du
 ## skin Forgé. Skin ou animation tirés au hasard (restyle) : l'outil en main rentre comme avant, ressort au nouveau.
 ## Inspection (inspect, touche Y) : variante de l'animation jouée sur l'outil en main, sans le ranger.
+## Porteur p : le joueur, ou la main de la vue d'un autre joueur (SpectateHand) ; il fournit cam, world, tool, pick,
+## bucket, vac et reskin() ; skins et palier de pioche lus par worn et tier (les nôtres par défaut).
 
-var p: Player
+var p  ## Player, ou SpectateHand
+var worn: Callable = Cosmetics.worn  ## skin porté d'une liste (Cosmetics)
+var tier := func() -> int: return GameState.pickaxe  ## palier de la pioche (couleur de sa tête)
 var shown := Player.Tool.NONE  # outil dans la main, peut-être en train de sortir ou de rentrer
 var k := 0.0  # sortie : 0 rangé, 1 en main
 var on := true  # faux en vue écran : rien en main
@@ -26,7 +30,7 @@ var _old_key := ""
 var _tools := {}  # Player.Tool -> [nœud, main dans la vue, milieu dans la vue]
 
 
-func setup(player: Player) -> void:
+func setup(player) -> void:
 	p = player
 	_tools = {Player.Tool.PICKAXE: [p.pick, Pickaxe.AT], Player.Tool.BUCKET: [p.bucket, Bucket.REST],
 		Player.Tool.VACUUM: [p.vac, VacuumGun.REST]}
@@ -134,7 +138,7 @@ func apply() -> void:
 
 ## Clé des cubes et des copies d'un outil : son nœud, son skin, le palier de la pioche (couleur de sa tête).
 func _key(t: Player.Tool) -> String:
-	return "%s:%s:%d" % [_tools[t][0].name, Cosmetics.worn(str(Player.TOOL_IDS.find_key(t))), GameState.pickaxe]
+	return "%s:%s:%d" % [_tools[t][0].name, worn.call(str(Player.TOOL_IDS.find_key(t))), tier.call()]
 
 
 ## Sommets, voxels et copies des outils qui en auront besoin, calculés d'avance.
@@ -148,4 +152,4 @@ func _prepare() -> void:
 
 
 func _anim_of(t: Player.Tool) -> String:
-	return "rise" if t == Player.Tool.NONE else Cosmetics.worn(str(Player.TOOL_IDS.find_key(t)) + "_deploy")
+	return "rise" if t == Player.Tool.NONE else worn.call(str(Player.TOOL_IDS.find_key(t)) + "_deploy")

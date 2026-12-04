@@ -8,6 +8,7 @@ const GHOST := 0.22  # écrasée : traverse les blocs qui l'écrasent le temps d
 const FLIGHT := 2.5  # puis rebondissante jusqu'à (s)
 const HOP := 4.0  # élan vers le haut quand elle heurte un mur (m/s)
 
+var slot := -1  ## place dans le pool à sa création, stable (le pool se réordonne) : identifiant réseau (Wire.FRAGS)
 var mat := ""
 var value := 0.0
 var active := false

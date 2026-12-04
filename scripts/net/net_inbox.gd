@@ -7,7 +7,7 @@ extends RefCounted
 ## Ce qu'envoie un voisin présent (même étage) ou le joueur que l'on regarde.
 const NEIGHBOR := [Wire.POSE, Wire.STATUS, Wire.GRID, Wire.GRID_CELL]
 ## Ce que seul le joueur regardé envoie.
-const WATCHED := [Wire.FRAGS, Wire.VIEW, Wire.LIFT]
+const WATCHED := [Wire.FRAGS, Wire.VIEW, Wire.LIFT, Wire.LOOK]
 ## Ce que tout membre peut envoyer (son destinataire juge s'il le suit : EventSync).
 const ANYONE := [Wire.EVENT]
 
@@ -21,6 +21,7 @@ static func message(n: Node, id: int, bytes: PackedByteArray) -> void:
 	if not Wire.valid(bytes):
 		n.guard.drop(id)
 		return
+	n.guard.count(kind, bytes.size(), false)
 	if kind == Wire.PING:
 		n.send(id, Wire.token(Wire.PONG, Wire.read_token(bytes)), true)
 	elif kind == Wire.PONG and n._pings.has(Wire.read_token(bytes)) and n._pings[Wire.read_token(bytes)][0] == id:

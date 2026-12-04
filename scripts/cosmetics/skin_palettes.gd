@@ -115,18 +115,19 @@ static func flat(w: MineFloor, p: Dictionary, c: Color, glow := false) -> Standa
 
 
 ## Note la pièce de chaque maillage d'un outil construit, d'après son matériau d'origine (keys : matériau -> pièce),
-## puis l'habille au skin porté.
-static func tag(w: MineFloor, node: Node, slot: String, keys: Dictionary) -> void:
+## puis l'habille au skin id (porté par défaut).
+static func tag(w: MineFloor, node: Node, slot: String, keys: Dictionary, id := "") -> void:
 	for mi in node.find_children("*", "MeshInstance3D", true, false):
 		if keys.has(mi.material_override):
 			mi.set_meta("skin", keys[mi.material_override])
 			mi.set_meta("skin_base", mi.material_override)
-	dress(w, node, slot)
+	dress(w, node, slot, id)
 
 
-## Pièces notées (tag) aux couleurs du skin porté ; celles que le skin ne change pas reprennent leur matériau d'origine.
-static func dress(w: MineFloor, node: Node, slot: String) -> void:
-	var p := tool(slot)
+## Pièces notées (tag) aux couleurs du skin id (porté par défaut) ; celles que le skin ne change pas reprennent leur
+## matériau d'origine.
+static func dress(w: MineFloor, node: Node, slot: String, id := "") -> void:
+	var p := tool(slot, id)
 	for mi in node.find_children("*", "MeshInstance3D", true, false):
 		if mi.has_meta("skin"):
 			var key: String = mi.get_meta("skin")

@@ -13,6 +13,10 @@
   Fermeture : `Net._exit_tree` appelle `NetLink.shutdown()` (quitter le groupe, débrancher les signaux de l'extension,
   arrêter Steam) tant que le moteur vit : GodotSteam est détruit après lui et faisait planter le jeu en groupe. Tout
   signal branché sur l'extension passe par la liste `_links` de `SteamLink`.
+- **Débit** (`NetGuard` côté récepteur : 120 messages et 48 Ko par seconde et par émetteur) : la vue d'un joueur
+  regardé coûte ~3 Ko/s en régime et ≤ 12 Ko/s en pointe par spectateur (jusqu'à 9) ; tout passe par les relais de
+  Steam, donc tout ajout se chiffre (console `net spectate` : débits par type). `POSE` et `FRAGS` portent l'heure de
+  l'émetteur (`NetClock`), `STATUS` le remplissage du sac, `LOOK` les skins (indices dans `data/cosmetics.json`).
 - **Groupe** (`Net`) : jusqu'à 10 joueurs (lobby Steam), chacun dans sa salle et sa partie ; sur invitation par défaut ou
   ouvert aux amis. **Multijoueur automatique** (`NetAuto`, paramètre `auto_multiplayer` de la page Multijoueur, actif par défaut, si le compte
   Steam est connecté) : au lancement, la partie ouverte d'un ami est rejointe, sinon une partie ouverte aux amis est

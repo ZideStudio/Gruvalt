@@ -19,6 +19,7 @@ const BACK := [Vector3(REST + 0.32, 0, -0.06), AT + Vector3(0.01, 0.03, 0.05)]
 const STRIKE := [Vector3(REST - 0.7, 0, 0.1), AT + Vector3(-0.03, -0.03, -0.07)]
 const RECOIL := [Vector3(REST - 0.6, 0, 0.08), AT + Vector3(-0.024, -0.022, -0.06)]
 const FOLLOW := [Vector3(REST - 0.86, 0, 0.13), AT + Vector3(-0.036, -0.045, -0.08)]
+const SWING := [BACK, POSE, RECOIL, STRIKE, FOLLOW]  ## par inclinaison décroissante : le geste (0 à 1) les parcourt
 const TIME := 0.3  # geste complet (s), raccourci quand les coups s'enchaînent plus vite : la cadence ne change pas
 const CONTACT := 0.32  # part du geste où le fer arrive (après le recul, 0,2)
 const WHOOSH_PEAK := 0.2  # pic du sifflement dans son fichier (s), calé sur l'arrivée du fer
@@ -49,6 +50,28 @@ func refresh() -> void:
 
 static func _color() -> Color:
 	return Color.html(Economy.pickaxe(GameState.pickaxe).color)
+
+
+## Avancée du geste (0 : recul, 1 : élan au plus loin) d'après l'inclinaison du pivot : ce qui passe sur le réseau.
+static func gesture_of(rot_x: float) -> float:
+	return clampf((BACK[0].x - rot_x) / (BACK[0].x - FOLLOW[0].x), 0.0, 1.0)
+
+
+## Pose du pivot [rotation, position] d'un geste g (gesture_of), entre les deux poses clés qui l'encadrent.
+static func pose_at(g: float) -> Array:
+	var x := lerpf(BACK[0].x, FOLLOW[0].x, clampf(g, 0.0, 1.0))
+	for i in SWING.size() - 1:
+		var a: Array = SWING[i]
+		var b: Array = SWING[i + 1]
+		if x >= b[0].x:
+			var t: float = (a[0].x - x) / (a[0].x - b[0].x)
+			return [(a[0] as Vector3).lerp(b[0], t), (a[1] as Vector3).lerp(b[1], t)]
+	return FOLLOW
+
+
+## Abattage d'un geste g (0 au repos ou en recul, 1 : 1,6 rad sous le repos) : le bras des silhouettes (RemoteAvatar).
+static func strike_of(g: float) -> float:
+	return clampf((REST - lerpf(BACK[0].x, FOLLOW[0].x, g)) / 1.6, 0.0, 1.0)
 
 
 ## Coup de pioche, au rythme du Player (every : écart entre deux coups, s). Sur un bloc visé, ou ce qui se frappe

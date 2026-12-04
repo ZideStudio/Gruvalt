@@ -17,7 +17,8 @@ const UNWATCH := 9
 const LIFT := 11  ## ascenseur d'un joueur regardé : portes, hauteur de la cabine, étage affiché, saisie au pavé
 const VIEW := 10  ## état d'un joueur regardé : salle, ascenseur (cible : étage visé), boss, épreuve, brouillé
 const EVENT := 12  ## épreuve commune du groupe (EventSync) : ordre de tirage, une permutation des rangs d'Events.KINDS
-const LAST := EVENT
+const LOOK := 13  ## skins d'un joueur regardé (WireView.look) : salle, ascenseur, outils, animations, palier de pioche
+const LAST := LOOK
 const ENTRY_MAX := 4  ## saisie au pavé de la cabine : « - » et chiffres seulement
 
 const MAX_SIZE := 1200  ## plus gros message accepté (octets)
@@ -68,6 +69,8 @@ static func valid(data: PackedByteArray) -> bool:
 			return not WireView.read_lift(data).is_empty()
 		EVENT:
 			return not read_event(data).is_empty()
+		LOOK:
+			return not WireView.read_look(data).is_empty()
 	return false
 
 
@@ -121,7 +124,7 @@ static func pose(p: Pose) -> PackedByteArray:
 	b.encode_u16(9, int(fposmod(p.yaw, TAU) / TAU * 65536.0) & 0xFFFF)
 	b.encode_s8(11, clampi(roundi(p.pitch / (PI / 2) * 127.0), -127, 127))
 	b.encode_u8(12, clampi(roundi(p.crouch * 255.0), 0, 255))
-	b.encode_u8(13, int(p.on_floor) | int(p.sliding) << 1 | int(p.in_cabin) << 2)
+	b.encode_u8(13, int(p.on_floor) | int(p.sliding) << 1 | int(p.in_cabin) << 2 | int(p.inspecting) << 3 | int(p.acting) << 4)
 	b.encode_u8(14, clampi(p.tool, 0, 3))
 	b.encode_u8(15, clampi(roundi(p.gesture * 255.0), 0, 255))
 	return b
@@ -129,7 +132,7 @@ static func pose(p: Pose) -> PackedByteArray:
 
 ## Lit une POSE dans into ; faux, into intact, si le message est mal formé.
 static func read_pose(data: PackedByteArray, into: Pose) -> bool:
-	if data.size() != _POSE_SIZE or data[0] != POSE or data[13] > 7 or data[14] > 3:
+	if data.size() != _POSE_SIZE or data[0] != POSE or data[13] > 31 or data[14] > 3:
 		return false
 	into.seq = data.decode_u16(1)
 	into.pos = Vector3(data.decode_s16(3), data.decode_s16(5), data.decode_s16(7)) / 100.0
@@ -139,29 +142,33 @@ static func read_pose(data: PackedByteArray, into: Pose) -> bool:
 	into.on_floor = data[13] & 1 != 0
 	into.sliding = data[13] & 2 != 0
 	into.in_cabin = data[13] & 4 != 0
+	into.inspecting = data[13] & 8 != 0
+	into.acting = data[13] & 16 != 0
 	into.tool = data[14]
 	into.gesture = data[15] / 255.0
 	return true
 
 
-## Grand écran d'un voisin : argent, puis le sac et le stockage (matériau -> nombre), dans l'ordre de materials().
-static func status(money: float, bag: Dictionary, storage: Dictionary) -> PackedByteArray:
+## Grand écran d'un voisin : argent, puis le sac et le stockage (matériau -> nombre), dans l'ordre de materials() ;
+## enfin le remplissage du sac (0 à 1, au 255e : réservoir de l'aspirateur dans la vue d'un joueur regardé).
+static func status(money: float, bag: Dictionary, storage: Dictionary, fill := 0.0) -> PackedByteArray:
 	var mats := materials()
 	var b := PackedByteArray()
-	b.resize(10 + mats.size() * 8)
+	b.resize(11 + mats.size() * 8)
 	b.encode_u8(0, STATUS)
 	b.encode_double(1, clampf(money, 0.0, 1e15) if is_finite(money) else 0.0)
 	b.encode_u8(9, mats.size())
 	for i in mats.size():
 		b.encode_u32(10 + i * 4, clampi(int(bag.get(mats[i], 0)), 0, 0x7FFFFFFF))
 		b.encode_u32(10 + (mats.size() + i) * 4, clampi(int(storage.get(mats[i], 0)), 0, 0x7FFFFFFF))
+	b.encode_u8(10 + mats.size() * 8, clampi(roundi(fill * 255.0), 0, 255) if is_finite(fill) else 0)
 	return b
 
 
-## {"money", "bag", "storage"}, vide si le message est mal formé.
+## {"money", "bag", "storage", "fill"}, vide si le message est mal formé.
 static func read_status(data: PackedByteArray) -> Dictionary:
 	var mats := materials()
-	if data.size() != 10 + mats.size() * 8 or data[0] != STATUS or data[9] != mats.size():
+	if data.size() != 11 + mats.size() * 8 or data[0] != STATUS or data[9] != mats.size():
 		return {}
 	var money := data.decode_double(1)
 	if not is_finite(money) or money < 0.0 or money > 1e15:
@@ -177,7 +184,7 @@ static func read_status(data: PackedByteArray) -> Dictionary:
 			bag[mats[i]] = a
 		if s > 0:
 			storage[mats[i]] = s
-	return {"money": money, "bag": bag, "storage": storage}
+	return {"money": money, "bag": bag, "storage": storage, "fill": data[10 + mats.size() * 8] / 255.0}
 
 
 ## Grille d'un étage : stacks, n × n piles de bas en haut, chaque bloc [indice de matériau, usure 0-255].

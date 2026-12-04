@@ -2,12 +2,10 @@ class_name RemoteAvatar
 extends Node3D
 ## Silhouette d'un autre joueur (multijoueur) : un mannequin noir et mat, en capsules, avec l'outil qu'il tient, piloté
 ## par sa pose reçue (Pose, Wire.POSE). Vu à travers les vitres embuées, il ne doit se lire qu'en ombre chinoise :
-## posture (accroupi, saut), outil en main, geste. Lissé vers la dernière pose (les paquets arrivent à 20 par seconde,
-## pas forcément tous) ; caché en cabine, ou sans nouvelle depuis STALE secondes. Sert aussi l'outil de la vue d'un
-## joueur (tool_model).
+## posture (accroupi, saut), outil en main, geste. Interpolé entre les poses reçues (PoseBuffer : 20 par seconde, pas
+## forcément toutes, un peu en retard) ; caché en cabine, ou sans nouvelle depuis STALE secondes.
 
 const STALE := 1.0
-const EASE := 14.0  ## lissage de la position (1/s)
 const SHOULDER := Vector3(0.21, 1.42, 0.0)
 const HIP := Vector3(0.1, 0.88, 0.0)
 const ARM := 0.6
@@ -16,9 +14,9 @@ const STRIDE := 2.4  ## m par cycle de pas
 const SWING := 0.4  ## balancement des jambes (rad)
 
 var present := false  ## son propriétaire (Neighbors) le veut visible
+var _poses := PoseBuffer.new()
 var _target := Pose.new()
 var _seen := -INF
-var _first := true
 var _step := 0.0
 var _upper := Node3D.new()
 var _legs: Array[Node3D] = []
@@ -46,27 +44,19 @@ func _ready() -> void:
 
 ## Nouvelle pose reçue ; une plus ancienne que la dernière est ignorée.
 func push(p: Pose) -> void:
-	if not _first and not Wire.newer(p.seq, _target.seq):
-		return
-	var left_cabin := _target.in_cabin and not p.in_cabin  # sa position passait par la cabine : on la reprend net
-	for k in ["seq", "pos", "yaw", "pitch", "crouch", "on_floor", "sliding", "in_cabin", "tool", "gesture"]:
-		_target.set(k, p.get(k))
-	_seen = Time.get_ticks_msec() / 1000.0
-	if _first or left_cabin:
-		_first = false
-		position = _target.pos
-		rotation.y = _target.yaw
+	if _poses.push(p):
+		_seen = Time.get_ticks_msec() / 1000.0
 
 
 func _process(delta: float) -> void:
 	var fresh := Time.get_ticks_msec() / 1000.0 - _seen < STALE
-	visible = present and fresh and not _target.in_cabin
+	var was := visible
+	visible = present and fresh and _poses.sample(_target) and not _target.in_cabin
 	if not visible:
 		return
-	var k := 1.0 - exp(-EASE * delta)
-	var before := position
-	position = position.lerp(_target.pos, k)
-	rotation.y = lerp_angle(rotation.y, _target.yaw, k)
+	var before := position if was else _target.pos
+	position = _target.pos
+	rotation.y = _target.yaw
 	var flat := Vector2(position.x - before.x, position.z - before.z).length() / maxf(delta, 0.001)
 	var pace := minf(flat / Player.SPEED, 1.0) if _target.on_floor else 0.0
 	_step = fmod(_step + flat * delta / STRIDE * TAU, TAU)
@@ -82,7 +72,7 @@ func _process(delta: float) -> void:
 	var left := s * 0.6
 	match _target.tool:
 		Player.Tool.PICKAXE:
-			right = 0.8 + pitch * 0.4 + _target.gesture * 1.4  # levée puis abattue
+			right = 0.8 + pitch * 0.4 + Pickaxe.strike_of(_target.gesture) * 1.4  # levée puis abattue
 			left = right * 0.9
 		Player.Tool.BUCKET:
 			right = lerpf(0.2, 1.2, _target.gesture)

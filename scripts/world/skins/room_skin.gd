@@ -3,8 +3,9 @@ extends RefCounted
 ## Skin de la salle (Cosmetics, onglet « room ») : couleurs de l'écran du terminal, de la borne et du collecteur
 ## (SkinPalettes, CollectorSkins), béton propre du Néon (surfaces « neon_ »), décor de la saison ou du DLC sous un nœud
 ## « RoomSkin » du niveau.
-## Seulement notre salle : ni les voisines, ni un étage de boss (il garde son ambiance), ni le 0. Tout ce qui luit
-## (glow) est noté dans w.rig.decor : RoomLights l'éteint et le rallume avec la salle.
+## Seulement notre salle : ni les voisines, ni un étage de boss (il garde son ambiance), ni le 0 ; et la salle d'un
+## joueur regardé (SpectateView), à ses skins (w.rival.look, Wire.LOOK). Tout ce qui luit (glow) est noté dans
+## w.rig.decor : RoomLights l'éteint et le rallume avec la salle.
 
 const NODE := "RoomSkin"
 const EXTRA := "room_skin_extra"  # groupe de ce que le décor pose hors de son nœud (bonnets des caméras)
@@ -12,6 +13,8 @@ const EXTRA := "room_skin_extra"  # groupe de ce que le décor pose hors de son 
 
 ## Skin à montrer dans la salle en construction (w.level_floor, w.rival) : celui d'origine si elle n'en porte pas.
 static func current(w: MineFloor) -> String:
+	if w.rival.has("look"):
+		return str(w.rival.look.get("room", Cosmetics.stock("room")))
 	if not w.rival.is_empty() or Economy.is_boss(w.level_floor) or Economy.is_surface(w.level_floor):
 		return Cosmetics.stock("room")
 	return Cosmetics.worn("room")
@@ -22,6 +25,8 @@ static func current(w: MineFloor) -> String:
 static func prefix(w: MineFloor, f: int) -> String:
 	if Economy.is_boss(f):
 		return "boss_"
+	if w.rival.has("look"):
+		return "neon_" if current(w) == "neon" else ""
 	return "neon_" if w.rival.is_empty() and Cosmetics.worn("room") == "neon" else ""
 
 

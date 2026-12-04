@@ -367,6 +367,7 @@ func spawn_fragment(m: String, value: float, pos: Vector3, vel: Vector3) -> Frag
 		f = null
 		if pool.size() < cap:
 			f = Fragment.new()
+			f.slot = pool.size()
 			add_child(f)
 		else:  # monde plein : la plus ancienne (hors des mains) part en poussière
 			for p in pool:

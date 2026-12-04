@@ -12,6 +12,7 @@ const CHAT_BURST := 3.0
 const STRIKES := 300  ## paquets refusés avant la sourdine
 
 var _peers := {}  ## id -> seaux et compteurs
+var traffic := {}  ## type de message (Wire) -> [reçus, octets reçus, envoyés, octets envoyés] : console `net spectate`
 var _muted := {}  ## id -> vrai : en sourdine pour la session
 
 
@@ -46,8 +47,20 @@ func drop(id: int) -> void:
 		_muted[id] = true
 
 
-func sent(id: int, size: int) -> void:
+func sent(id: int, size: int, kind := 0) -> void:
 	_peer(id).tx += size
+	count(kind, size, true)
+
+
+## Trafic par type de message, reçu (bien formé) ou envoyé.
+func count(kind: int, size: int, out: bool) -> void:
+	if not traffic.has(kind):
+		traffic[kind] = PackedInt64Array([0, 0, 0, 0])
+	var t: PackedInt64Array = traffic[kind]
+	var at := 2 if out else 0
+	t[at] += 1
+	t[at + 1] += size
+	traffic[kind] = t
 
 
 func mute(id: int, on: bool) -> void:

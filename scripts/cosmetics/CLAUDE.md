@@ -37,4 +37,4 @@ pas) ; chaque liste finit par une carte « Aléatoire » (dés, `Cosmetics.RANDO
 choisie, rien ne change tout de suite (`rolled` = le skin porté), puis tirage parmi les favoris s'il y en a plus d'un, sinon
 parmi tous ceux à nous, jamais deux fois le même d'affilée, ni celui d'origine (sans favoris) quand le DLC est à nous : à chaque construction de salle (`MineFloor.build_level`, tous
 les onglets sauf l'ascenseur), et pour l'ascenseur quand il se referme sans le joueur après un trajet (`Elevator._closed_behind`).
-L'outil en main rentre à l'ancien skin et à l'ancienne animation, puis ressort au nouveau (`ToolDeploy.restyle`). Une saison qui commence passe avant ; à sa sortie, l'onglet revient en aléatoire. Plus tard : skin de salle publié au groupe (voisins, spectate).
+L'outil en main rentre à l'ancien skin et à l'ancienne animation, puis ressort au nouveau (`ToolDeploy.restyle`). Une saison qui commence passe avant ; à sa sortie, l'onglet revient en aléatoire. Publiés à ceux qui nous regardent (`Wire.LOOK`, tous, DLC et saisonniers compris) ; pas aux voisins.

@@ -62,6 +62,8 @@ func _samples() -> Array[PackedByteArray]:
 	p.crouch = 0.5
 	p.on_floor = false
 	p.sliding = true
+	p.inspecting = true
+	p.acting = true
 	p.tool = 2
 	p.gesture = 0.75
 	var stacks := []
@@ -73,7 +75,8 @@ func _samples() -> Array[PackedByteArray]:
 		WireView.frags(65535, [[0, Vector3(1, 2, 3), 1], [499, Vector3(-300, 0, 300), Wire.GONE]]),
 		Wire.bare(Wire.WATCH), Wire.bare(Wire.UNWATCH), WireView.view(Wire.View.ELEVATOR, -1, 0, 128),
 		WireView.view(Wire.View.EVENT, -7, 0, 255), WireView.lift(0.5, 1.0, -123.4, -7, "-12"), WireView.lift(0.0, 0.0, 0.0, 0, ""),
-		Wire.event(PackedByteArray([3, 0, 8, 1, 7, 2, 6, 4, 5]))]
+		Wire.event(PackedByteArray([3, 0, 8, 1, 7, 2, 6, 4, 5])),
+		WireView.look({"pickaxe": "neon", "room": "christmas", "pickaxe_deploy": "spin"}, 2)]
 
 
 func _roundtrips() -> void:
@@ -85,12 +88,15 @@ func _roundtrips() -> void:
 	p.tool = 3
 	p.on_floor = false
 	p.in_cabin = true
+	p.acting = true
 	var q := Pose.new()
 	if (not Wire.read_pose(Wire.pose(p), q) or q.seq != 7 or not q.pos.is_equal_approx(p.pos)
-			or absf(q.yaw - 1.0) > 0.001 or absf(q.pitch - 0.3) > 0.02 or q.tool != 3 or not q.in_cabin or q.on_floor):
+			or absf(q.yaw - 1.0) > 0.001 or absf(q.pitch - 0.3) > 0.02 or q.tool != 3 or not q.in_cabin or q.on_floor
+			or not q.acting or q.inspecting):
 		_fail("aller-retour POSE", Wire.pose(p))
-	var st := Wire.read_status(Wire.status(1234.5, {"iron": 3}, {"stone": 70}))
-	if st.is_empty() or st.money != 1234.5 or st.bag != {"iron": 3} or st.storage != {"stone": 70}:
+	var st := Wire.read_status(Wire.status(1234.5, {"iron": 3}, {"stone": 70}, 0.5))
+	if st.is_empty() or st.money != 1234.5 or st.bag != {"iron": 3} or st.storage != {"stone": 70} \
+			or absf(st.fill - 0.5) > 0.01:
 		_fail("aller-retour STATUS", PackedByteArray())
 	var g := Wire.read_grid(Wire.grid(-3, 1, 2, [[[1, 9]], [], [[2, 0], [3, 255]], []]))
 	if g.is_empty() or g.floor != -3 or g.n != 2 or g.cells != [[[1, 9]], [], [[2, 0], [3, 255]], []]:
@@ -109,6 +115,21 @@ func _roundtrips() -> void:
 	for bad in [[Wire.EVENT, 2, 0, 0], [Wire.EVENT, 2, 0, 2], [Wire.EVENT, 0], [Wire.EVENT, 3, 0, 1]]:
 		if Wire.valid(PackedByteArray(bad)):
 			_fail("ordre d'épreuves invalide accepté", PackedByteArray(bad))
+	var lists := WireView.look_lists()
+	var worn := {}
+	for k in lists:
+		worn[k] = lists[k][-1]
+	var lk := WireView.read_look(WireView.look(worn, 1))
+	if lk.is_empty() or lk.tier != 1 or lk.skins != worn:
+		_fail("aller-retour LOOK", PackedByteArray())
+	var bad_look := WireView.look(worn, 0)
+	bad_look[3] = 200
+	if Wire.valid(bad_look):
+		_fail("skin hors liste accepté", bad_look)
+	var clock := NetClock.new()
+	var t0 := clock.stamp(65500)
+	if absf(clock.stamp(36) - t0 - 0.072) > 0.0001 or clock.stamp(65400) >= t0:
+		_fail("horloge déroulée", PackedByteArray())
 	if not Wire.newer(0, 65535) or Wire.newer(65535, 0) or Wire.newer(5, 5):
 		_fail("séquences", PackedByteArray())
 

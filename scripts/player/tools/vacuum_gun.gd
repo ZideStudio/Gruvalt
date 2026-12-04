@@ -24,19 +24,27 @@ var gauge: Array[MeshInstance3D] = []
 var nozzle := Node3D.new()
 var lamp := StandardMaterial3D.new()
 var _sucking := 0.0  # aspiration récente (vibration, voyant)
-var _motor := AudioStreamPlayer3D.new()  # démarrage puis boucle
-var _motor_off := AudioStreamPlayer3D.new()  # extinction
+var _motor: AudioStreamPlayer3D  # démarrage puis boucle (créés par _sounds : pas pour le modèle seul)
+var _motor_off: AudioStreamPlayer3D  # extinction
 var _humming := false
 var _zapped := false  # « sac plein » déjà signalé pendant cet appui
 var _pops: Array[AudioStream] = []
 var _pop := 0  # dernier pop joué
-var _popper := AudioStreamPlayer3D.new()  # polyphonique : les pops se chevauchent à pleine cadence
+var _popper: AudioStreamPlayer3D  # polyphonique : les pops se chevauchent à pleine cadence
 var _mute := DisplayServer.get_name() == "headless"  # voir Sfx
 
 
 func build(player: Player) -> void:
 	p = player
-	var w := p.world
+	shape(p.world)
+	_sounds()
+	GameState.items_changed.connect(_fill_tank)
+	GameState.money_changed.connect(_fill_tank)  # un achat peut agrandir l'inventaire
+	_fill_tank()
+
+
+## L'aspirateur seul, sans joueur, sons ni réserve (vue d'un autre joueur : SpectateHand, qui fige _process).
+func shape(w: MineFloor, skin := "") -> void:
 	position = REST
 	var slate := w.material(Color(0.2, 0.23, 0.26))
 	var brass := w.material(Color(0.8, 0.62, 0.3))
@@ -86,11 +94,7 @@ func build(player: Player) -> void:
 		g.position = Vector3(-0.069, 0.03, 0.1 - i * 0.032)  # bande orange : y 0,015 à 0,045, z −0,08 à 0,12
 		add_child(g)
 		gauge.append(g)
-	SkinPalettes.tag(w, self, "vacuum", {slate: "slate", brass: "brass", metal: "metal", band: "band", grip: "grip"})
-	_sounds()
-	GameState.items_changed.connect(_fill_tank)
-	GameState.money_changed.connect(_fill_tank)  # un achat peut agrandir l'inventaire
-	_fill_tank()
+	SkinPalettes.tag(w, self, "vacuum", {slate: "slate", brass: "brass", metal: "metal", band: "band", grip: "grip"}, skin)
 
 
 func _box(size: Vector3, pos: Vector3, mat: Material) -> void:
@@ -190,6 +194,8 @@ func expel() -> void:
 
 
 func _process(delta: float) -> void:
+	if p == null:  # modèle seul (SpectateHand) : elle l'anime elle-même
+		return
 	_sucking -= delta
 	var on := _sucking > 0.0
 	nozzle.position.x = randf_range(-0.003, 0.003) if on else 0.0
@@ -211,6 +217,9 @@ func _process(delta: float) -> void:
 
 
 func _sounds() -> void:
+	_motor = AudioStreamPlayer3D.new()
+	_motor_off = AudioStreamPlayer3D.new()
+	_popper = AudioStreamPlayer3D.new()
 	var on: AudioStreamWAV = load("res://sounds/vacuum_on.wav")
 	on.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	on.loop_begin = int(LOOP_FROM * on.mix_rate)
@@ -236,13 +245,17 @@ func _fill_tank() -> void:
 	for m in Stash.order(GameState.inventory):
 		for k in GameState.count(m):
 			colors.append(Economy.color(m))
-	var fill := float(colors.size()) / maxi(GameState.bag_capacity(), 1)
-	var shown := mini(SLOTS, ceili(SLOTS * fill))
-	light(gauge, fill, p.world)
+	show_tank(colors, float(colors.size()) / maxi(GameState.bag_capacity(), 1), p.world)
+
+
+## Réservoir et jauge : colors, le contenu dans l'ordre ; fill, la part remplie (0 à 1).
+func show_tank(colors: Array[Color], fill: float, w: MineFloor) -> void:
+	var shown := mini(SLOTS, ceili(SLOTS * fill)) if not colors.is_empty() else 0
+	light(gauge, fill, w)
 	for i in SLOTS:
 		tank[i].visible = i < shown
 		if i < shown:
-			tank[i].material_override = p.world.material(colors[floori(float(i) / shown * colors.size())])
+			tank[i].material_override = w.material(colors[floori(float(i) / shown * colors.size())])
 
 
 ## Jauge de LED (aspirateur, seau) : une allumée dès la première pépite, vertes, orange, la dernière rouge ; plein :

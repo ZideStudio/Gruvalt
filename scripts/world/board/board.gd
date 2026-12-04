@@ -154,8 +154,13 @@ func _watching() -> bool:
 
 ## Vrai si la caméra du joueur regarde le grand écran (dot : cosinus de l'écart toléré).
 func facing(min_dot: float) -> bool:
+	return view_dot() > min_dot
+
+
+## Cosinus entre le regard du joueur et la direction du grand écran (1 : en plein dessus).
+func view_dot() -> float:
 	var cam := world.player.cam
-	return -cam.global_basis.z.dot((global_position - cam.global_position).normalized()) > min_dot
+	return -cam.global_basis.z.dot((global_position - cam.global_position).normalized())
 
 
 func _net_refresh() -> void:

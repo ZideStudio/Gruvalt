@@ -6,3 +6,14 @@
   montre un autre joueur, le même toute la partie (`GameState.rivals`). En groupe : le vrai voisin de l'anneau, sa salle à
   sa vraie taille (réglages de sa phase, `Economy.within`), allumée seulement s'il est à notre numéro d'étage (toute
   phase) : sa silhouette noire (`RemoteAvatar`) devant un contre-jour, son grand écran, sa grille ; sinon éteinte.
+- **Vue d'un joueur regardé** (`SpectateView`, sur notre grand écran) : sa salle rebâtie à ses skins (`Wire.LOOK` →
+  `w.rival.look`, lu par `RoomSkin` et `CabinSkin` ; pas pour les voisines) ; tout joué ~0,1 s en retard sur une seule
+  horloge (`NetClock` : heure de l'émetteur en ms sur 16 bits dans `POSE` et `FRAGS`) : caméra et gestes interpolés
+  (`PoseBuffer`, aussi pour les silhouettes `RemoteAvatar`), ses vrais outils et leurs animations (`SpectateHand`, porteur
+  d'une `ToolDeploy` comme `Player`), pépites (`SpectateFrags` : `Fragment.slot` comme identifiant, glisse, roule, naît et
+  part en douceur), grille (`SpectateGrid` : places fixes, coups, casse, chutes ; cases appliquées `NetClock.DELAY` après
+  leur arrivée), poussière et sons bas sur notre écran (`SpectateFx`), ascenseur lissé (`SpectateLift.step`). Rendu
+  (`SpectateRender`) : chaque image et pleine résolution face à l'écran (toute distance), une sur 4 à mi-résolution de
+  dos, rien hors de la page ; une sur deux si nos images dépassent le budget. Mesures : console `net spectate`.
+- **Émission** (`NetFeed`, `FeedFrags`) : pépites devant notre caméra d'abord, hors champ un envoi sur 4, rappel de 12
+  immobiles par seconde ; grille comparée à 20 Hz par empreinte ; au-delà de 3 spectateurs, pépites moitié moins.

@@ -19,7 +19,7 @@ static func faces() -> Vector3:
 
 static func apply(e: Elevator, w: MineFloor) -> void:
 	e.decor = []
-	var id := Cosmetics.worn("elevator")
+	var id := str(w.rival.get("look", {}).get("elevator", Cosmetics.worn("elevator")))  # joueur regardé : le sien
 	if id == Cosmetics.stock("elevator"):
 		return
 	var root := Node3D.new()

@@ -1,10 +1,14 @@
 class_name WireView
 extends RefCounted
-## Messages de la vue d'un joueur regardé (Wire.FRAGS, Wire.VIEW, Wire.LIFT), mêmes règles que Wire : forme exacte,
-## valeurs bornées, taille vérifiée avant toute lecture, refus entier si mal formé.
+## Messages de la vue d'un joueur regardé (Wire.FRAGS, Wire.VIEW, Wire.LIFT, Wire.LOOK), mêmes règles que Wire : forme
+## exacte, valeurs bornées, taille vérifiée avant toute lecture, refus entier si mal formé. FRAGS porte l'heure de
+## l'émetteur (ms sur 16 bits, NetClock), comme POSE.
+
+static var _looks := {}  ## liste de cosmétiques -> ids de ses skins, dans l'ordre de data/cosmetics.json
+static var _tiers := 0  ## paliers de pioche (balance.json « pickaxes »)
 
 
-## Pépites : items [[id, position (m, repère de sa salle), indice de matériau ou Wire.GONE], …].
+## Pépites : items [[id, position (m, repère de sa salle), indice de matériau ou Wire.GONE], …] ; seq : heure (ms).
 static func frags(seq: int, items: Array) -> PackedByteArray:
 	var count := mini(items.size(), Wire.MAX_FRAGS)
 	var b := PackedByteArray()
@@ -90,3 +94,44 @@ static func read_lift(data: PackedByteArray) -> Dictionary:
 		entry += char(c)
 	return {"doors": data[1] / 255.0, "landing": data[2] / 255.0, "cabin_y": data.decode_s16(3) / 10.0, "shown": shown,
 		"entry": entry}
+
+
+## Listes de cosmétiques (triées) et leurs skins : l'indice du skin porté passe sur le réseau (même version partout).
+static func look_lists() -> Dictionary:
+	if _looks.is_empty():
+		var c: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/cosmetics.json"))
+		var keys: Array = c.skins.keys()
+		keys.sort()
+		for k in keys:
+			var ids := PackedStringArray()
+			for sk in c.skins[k]:
+				ids.append(str(sk.id))
+			_looks[k] = ids
+		var b: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/balance.json"))
+		_tiers = (b.pickaxes as Array).size()
+	return _looks
+
+
+## Skins portés : worn (liste -> id, un id inconnu part en skin d'origine), palier de la pioche.
+static func look(worn: Dictionary, tier: int) -> PackedByteArray:
+	var lists := look_lists()
+	var b := PackedByteArray([Wire.LOOK, clampi(tier, 0, maxi(_tiers - 1, 0)), lists.size()])
+	for k in lists:
+		b.append(maxi((lists[k] as PackedStringArray).find(str(worn.get(k, ""))), 0))
+	return b
+
+
+## {"tier", "skins" : liste -> id}, vide si mal formé.
+static func read_look(data: PackedByteArray) -> Dictionary:
+	var lists := look_lists()
+	if data.size() != 3 + lists.size() or data[0] != Wire.LOOK or data[1] >= _tiers or data[2] != lists.size():
+		return {}
+	var skins := {}
+	var i := 3
+	for k in lists:
+		var ids: PackedStringArray = lists[k]
+		if data[i] >= ids.size():
+			return {}
+		skins[k] = ids[data[i]]
+		i += 1
+	return {"tier": data[1], "skins": skins}

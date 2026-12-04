@@ -36,7 +36,15 @@ var _held_at := 0  # dernière frame physique où elle l'était
 
 func build(player: Player) -> void:
 	p = player
-	var w := p.world
+	shape(p.world)
+	visibility_changed.connect(_on_visibility)
+	GameState.items_changed.connect(_fill)
+	GameState.money_changed.connect(_fill)  # un achat peut agrandir le seau
+	_fill()
+
+
+## Le seau seul, sans joueur ni réserve (vue d'un autre joueur : SpectateHand), au skin porté (tag).
+func shape(w: MineFloor, skin := "") -> void:
 	position = REST
 	rotation = LOOK
 	scale = Vector3.ONE * SIZE
@@ -82,12 +90,11 @@ func build(player: Player) -> void:
 			var nug := _part(w.cube(0.028), at + Vector3(randf_range(-0.004, 0.004), randf_range(-0.003, 0.003), 0), null, self)
 			nug.rotation = Vector3(randf(), randf(), randf()) * TAU
 			_nugs.append(nug)
-	SkinPalettes.tag(w, self, "bucket", {white: "body", steel: "steel", inner: "inner", grip_mat: "grip"})
+	SkinPalettes.tag(w, self, "bucket", {white: "body", steel: "steel", inner: "inner", grip_mat: "grip"}, skin)
 	set_process(false)
-	visibility_changed.connect(_on_visibility)
-	GameState.items_changed.connect(_fill)
-	GameState.money_changed.connect(_fill)  # un achat peut agrandir le seau
-	_fill()
+	for nug in _nugs:
+		nug.visible = false
+	VacuumGun.light(_leds, 0.0, w)
 
 
 func _part(mesh: Mesh, pos: Vector3, mat: Material, parent: Node3D) -> MeshInstance3D:
