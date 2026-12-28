@@ -5,7 +5,7 @@
   si notre dernière épreuve de salle date d'au moins `trials.sync_gap` s, en temps réel) et le cours du marché, commun
   au groupe (`MarketSync` : l'hôte seul envoie les cotes, `Wire.MARKET`, bornées ; chaque membre ne lui envoie que ses
   ventes et les minerais qu'il atteint, `Wire.SALES`, toutes les `market.report` s ; `WireMarket`). Résultat d'une épreuve commune (`Wire.RANK`, `WireRank` : repère, gagné, deux nombres finis bornés, gain ou perte d'argent borné comme l'argent) envoyé à
-  tout le groupe à sa fin, gardé seulement par ceux de la même (`TrialRanking`). Les statistiques
+  tout le groupe à sa fin, gardé seulement par ceux de la même (`TrialRanking`). Avancée d'un membre (`Wire.CLIMB`, `WireClimb` : étape, étage, phase bornés), à tout le groupe au départ de l'ascenseur vers un étage jamais atteint (pas un boss raté retenté), vers le 0, ou à la chute dans la phase suivante (« passé au statut » de son nouveau titre, `NetPeople.rank`) : avis du `Chat`, écrit chez le destinataire (`NetClimb`) (étage d'une autre phase que la nôtre : « son étage supérieur »). Les statistiques
   multijoueur du Registre (classements des épreuves communes, ce que fait le groupe) entrent dans la sauvegarde :
   affichage seul, sans effet sur la partie, chaque valeur reçue bornée (au-delà du plausible : ignorée) : `GroupWatch`, à chaque publication de nos données de membre, additionne les hausses des données `k` (blocs cassés de leur partie) et `m` des autres. Tout passe par `Net` : expéditeur membre du groupe, ni exclu ni en sourdine, débit
   (`NetGuard`), type attendu de cet expéditeur, forme exacte (`Wire` : taille vérifiée avant toute lecture). Jamais de

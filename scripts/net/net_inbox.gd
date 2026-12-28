@@ -10,8 +10,8 @@ const NEIGHBOR := [Wire.STATUS, Wire.GRID, Wire.GRID_CELL]
 const WATCHED := [Wire.FRAGS, Wire.VIEW, Wire.LIFT]
 ## Ce que tout membre peut envoyer : sa pose et ses skins (son hologramme chez chacun, Holograms ; sa silhouette chez
 ## ses voisins), sa dernière épreuve (son destinataire juge s'il la suit : TrialSync), son résultat d'épreuve commune
-## (gardé seulement par ceux de la même : TrialRanking).
-const ANYONE := [Wire.POSE, Wire.LOOK, Wire.TRIAL, Wire.RANK]
+## (gardé seulement par ceux de la même : TrialRanking), son avancée (avis du Chat : WireClimb).
+const ANYONE := [Wire.POSE, Wire.LOOK, Wire.TRIAL, Wire.RANK, Wire.CLIMB]
 
 
 static func message(n: Node, id: int, bytes: PackedByteArray) -> void:

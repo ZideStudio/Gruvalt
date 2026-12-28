@@ -50,6 +50,7 @@ func _begin() -> void:
 	var w := e.world
 	var before := e.cabin.position.y
 	GameState.start_phase(GameState.phase + 1)
+	NetClimb.announce(WireClimb.Step.FALL, GameState.floor_num)
 	e.build_shaft()
 	var dy := Shaft.floor_y(int(Economy.data.last_floor) + 1) - before
 	w.level.position.y += dy

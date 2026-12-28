@@ -21,7 +21,8 @@ const LOOK := 13  ## skins d'un joueur regardé (WireView.look) : salle, ascense
 const MARKET := 14  ## cotes du cours du marché, de l'hôte (WireMarket.rates)
 const SALES := 15  ## ventes d'un membre et minerais qu'il atteint, à l'hôte (WireMarket.sales)
 const RANK := 16  ## résultat d'une épreuve commune, à tout le groupe (WireRank, TrialRanking)
-const LAST := RANK
+const CLIMB := 17  ## avancée d'un membre : nouvel étage, le 0, la chute (WireClimb), à tout le groupe
+const LAST := CLIMB
 const ENTRY_MAX := 4  ## saisie au pavé de la cabine : « - » et chiffres seulement
 
 const MAX_SIZE := 2048  ## plus gros message accepté (octets) : une grille 13 × 13 pleine sur 5 (GRID) en fait 1 863
@@ -80,6 +81,8 @@ static func valid(data: PackedByteArray) -> bool:
 			return not WireMarket.read_sales(data).is_empty()
 		RANK:
 			return not WireRank.read_rank(data).is_empty()
+		CLIMB:
+			return not WireClimb.read_climb(data).is_empty()
 	return false
 
 

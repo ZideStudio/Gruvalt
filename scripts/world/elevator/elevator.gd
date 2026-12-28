@@ -295,6 +295,8 @@ func _ride(target: int, price: float) -> void:
 		return
 	await purge.run()
 	GameState.money -= price
+	if target > GameState.max_floor and not GameState.boss_fails.has(str(target)):  # pas un boss raté qu'on retente
+		NetClimb.announce(WireClimb.Step.SURFACE if target == 0 else WireClimb.Step.FLOOR, target)
 	_passing.clear()
 	for f in range(mini(GameState.floor_num, target) + 1, maxi(GameState.floor_num, target)):
 		_passing.append(f)

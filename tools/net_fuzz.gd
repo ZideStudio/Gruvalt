@@ -87,7 +87,8 @@ func _samples() -> Array[PackedByteArray]:
 		WireView.look({"pickaxe": "neon", "room": "christmas", "pickaxe_deploy": "spin"}, 2),
 		WireMarket.rates(true, {"stone": -1.0, "copper": 0.25, "mithril": 2.0}), WireMarket.rates(false, {}),
 		WireMarket.sales(["stone", "iron"], {"copper": [40, 260.0], "gold": [3, 96.0]}), WireMarket.sales([], {}),
-		WireRank.rank(45, true, Vector2(12.5, -3.0), 1250.0), WireRank.rank(1, false, Vector2.ZERO, -3.5e9)]
+		WireRank.rank(45, true, Vector2(12.5, -3.0), 1250.0), WireRank.rank(1, false, Vector2.ZERO, -3.5e9),
+		WireClimb.climb(WireClimb.Step.FLOOR, -10, 1), WireClimb.climb(WireClimb.Step.FALL, -33, 3)]
 
 
 func _roundtrips() -> void:
@@ -173,6 +174,20 @@ func _roundtrips() -> void:
 	for bad in [nan, zero, two, rich, inf, WireRank.rank(5, true, Vector2.ZERO, 0.0).slice(0, 18)]:
 		if Wire.valid(bad):
 			_fail("résultat d'épreuve invalide accepté", bad)
+	var cl := WireClimb.read_climb(WireClimb.climb(WireClimb.Step.SURFACE, 0, 2))
+	if cl.is_empty() or cl.step != WireClimb.Step.SURFACE or cl.floor != 0 or cl.phase != 2:
+		_fail("aller-retour CLIMB", PackedByteArray())
+	var step := WireClimb.climb(WireClimb.Step.FLOOR, -5, 1)
+	step[1] = 3
+	var above := WireClimb.climb(WireClimb.Step.FLOOR, -5, 1)
+	above.encode_s8(2, 5)
+	var deep := WireClimb.climb(WireClimb.Step.FLOOR, -5, 1)
+	deep.encode_s8(2, -120)
+	var p0 := WireClimb.climb(WireClimb.Step.FLOOR, -5, 1)
+	p0[3] = 0
+	for bad in [step, above, deep, p0, WireClimb.climb(WireClimb.Step.FLOOR, -5, 1).slice(0, 3)]:
+		if Wire.valid(bad):
+			_fail("avancée invalide acceptée", bad)
 	var lists := WireView.look_lists()
 	var worn := {}
 	for k in lists:

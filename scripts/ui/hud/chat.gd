@@ -56,6 +56,9 @@ func _ready() -> void:
 	Net.group_changed.connect(_on_group)
 	Net.host_changed.connect(func(id: int) -> void:
 		_add(tr("NET_YOU_HOST_NOW") if id == Net.me() else tr("NET_NEW_HOST") % Net.name_of(id), NOTICE))
+	Net.received.connect(func(id: int, kind: int, bytes: PackedByteArray) -> void:
+		if kind == Wire.CLIMB:
+			_add(NetClimb.notice(WireClimb.read_climb(bytes), Net.name_of(id)), NOTICE))
 
 
 func _unhandled_input(e: InputEvent) -> void:
