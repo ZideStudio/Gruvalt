@@ -1,6 +1,6 @@
 class_name BlockColumn
 extends RefCounted
-## Percée de la pioche (amélioration « pick_column », phases 2 et 3) : un coup porté (pas ceux de l'amplitude) a une
+## Brise-colonne de la pioche (amélioration « pick_column », phases 2 et 3) : un coup porté (pas ceux de la frappe élargie) a une
 ## chance (1, 2, puis 3 %) de briser d'un coup toute la colonne du bloc frappé, de haut en bas, butin compris.
 
 

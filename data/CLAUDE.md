@@ -38,8 +38,8 @@
   sons de vente), `notice` (m du collecteur où sonne un cours changé), `report` (s entre deux relevés d'un membre à l'hôte). Aspistolet : `send_start`, `send_ramp`
   (`Player.send_gap`) ; pioche : `pick_auto_grace` (s sans bloc visé avant l'arrêt de la frappe continue) ; fusion : `fuse_grow` (grossit la pépite
   fusionnée, en log : `Fragment.grown`) ; pépites au sol : `fragment_cap` (`scripts/world/blocks/CLAUDE.md`) ; seau :
-  `bucket_shake` ([rad d'un aller de la vue, s où la secousse compte] : `Bucket.rate`) ; collecteur : `collector_tally`
-  (s sans vente avant que son petit écran s'éteigne) ; pioche : `pick_column` (percée) et `pick_layer` (séisme), chance
+  `bucket_shake` ([rad d'un aller de la vue, s où il compte, s pour que l'efficacité monte de 0 à 1 en secouant, s pour qu'elle retombe] : `BucketShake`, `Bucket.rate`) ; collecteur : `collector_tally`
+  (s sans vente avant que son petit écran s'éteigne) ; pioche : `pick_column` (brise-colonne) et `pick_layer` (brise-couche), chance
   par coup, phases 2 et 3. Amélioration `"toggle": true` (frappe continue) : au maximum, le terminal la coupe ou la
   rend (`GameState.enabled`, `switched_off`).
 - **Phases** (`GameState.phase`, trois) : chacune remonte sa propre mine jusqu'au 0 ;

@@ -1,11 +1,12 @@
 class_name Bucket
 extends Node3D
 ## Seau blanc en main (outil 2, entre la pioche et l'aspirateur), avec sa propre réserve (GameState.bucket), bornée
-## par sa capacité (« compactage », bucket_size). Action secondaire ou E, maintenus : un coup d'écope toutes les
+## par sa capacité (« capacité du seau », bucket_size). Action secondaire ou E, maintenus : un coup d'écope toutes les
 ## bucket_scoop s prend les bucket_grab pépites les plus proches du point visé (le sol, un bloc, une pépite, à portée
 ## des mains), dans bucket_reach autour ; elles filent dans le seau (BucketAnim). Action principale (ou E sans rien à
-## prendre) maintenue : il se renverse vers l'avant, secoué, et les pépites en tombent une à une (« coup de poignet »,
-## bucket_pour par seconde en secouant la vue de gauche à droite, sinon la moitié du dernier niveau en moins : rate) ;
+## prendre) maintenue : il se renverse vers l'avant, secoué, et les pépites en tombent une à une (« vitesse de vidage »,
+## jusqu'à bucket_pour par seconde en secouant la vue de gauche à droite, BucketShake, sinon la moitié du dernier
+## niveau en moins : rate ; jauge sous le réticule après un achat, ShakeGauge) ;
 ## lâchée, il se redresse. On le vide au-dessus du collecteur ou du stockage. Penché vers l'avant, on ne voit presque
 ## pas dedans : les pépites qui dépassent du bord, à leurs couleurs, disent qu'il est presque plein ; trois petites
 ## LED sur la poignée de l'anse aussi, comme la jauge de l'aspirateur.
@@ -35,9 +36,8 @@ var _next := 0.0  # avant la prochaine pépite versée (s)
 var _hold := 0.0  # action maintenue depuis le dernier coup de seau (s)
 var _held_at := 0  # dernière frame physique où elle l'était
 var _pour_at := 0  # dernière frame physique où le versement était maintenu
-var _yaw := 0.0  # lacet du joueur à l'image d'avant (secousse)
-var _swing := 0.0  # rotation (rad) depuis le dernier changement de sens
-var _shook := -INF  # instant (s) du dernier aller-retour assez ample
+var shake := BucketShake.new()  # secousse du versement, son efficacité
+var _gauge := false  # jauge de la secousse affichée (vitesse de vidage achetée)
 
 
 func build(player: Player) -> void:
@@ -141,9 +141,9 @@ func pour() -> void:
 	if pouring or GameState.bucket_count() == 0:
 		return
 	pouring = true
-	_yaw = p.rotation.y
-	_swing = 0.0
-	if GameState.level("bucket_pour") > 0:  # secouer n'y change quelque chose qu'après un achat
+	shake.reset(p)
+	_gauge = GameState.level("bucket_pour") > 0  # secouer n'y change quelque chose qu'après un achat
+	if _gauge:
 		InfoTips.bucket_shake(p.world)
 	_next = TIP  # la première tombe une fois le seau renversé
 	set_process(true)
@@ -175,43 +175,34 @@ func _process(delta: float) -> void:
 	if pouring and Engine.get_physics_frames() - _pour_at > 2:  # action lâchée : il se redresse
 		_rest()
 		return
-	_track_shake()
+	var side := shake.update(p, delta)
+	if _gauge:
+		p.hud.shake.show_shake(shake.power, 1 if shake.good() else (-1 if shake.wrong() else 0), side)
 	_next -= delta
 	while pouring and _next <= 0.0:
 		_next += 1.0 / rate()
 		_spill()
 
 
-## Débit du versement (pépites/s) : celui de l'amélioration en secouant, sinon à mi-chemin du niveau d'avant (la base
-## au niveau 0 : jamais en dessous).
+## Débit du versement (pépites/s) : de mi-chemin du niveau d'avant à celui de l'amélioration, selon l'efficacité de
+## la secousse (BucketShake.power) ; la base au niveau 0, jamais en dessous.
 func rate() -> float:
 	var lvl := GameState.level("bucket_pour")
 	var top := GameState.value("bucket_pour")
-	if lvl == 0 or shaking():
+	if lvl == 0:
 		return top
-	return (Economy.upgrade_value("bucket_pour", lvl - 1) + top) / 2.0
+	return lerpf((Economy.upgrade_value("bucket_pour", lvl - 1) + top) / 2.0, top, shake.power)
 
 
-## Secoué : un aller-retour de la vue d'au moins bucket_shake[0] rad il y a moins de bucket_shake[1] s.
+## Secoué de gauche à droite (BucketAnim : il tremble plus fort).
 func shaking() -> bool:
-	return Time.get_ticks_msec() / 1000.0 - _shook < float(Economy.data.bucket_shake[1])
-
-
-func _track_shake() -> void:
-	var d := wrapf(p.rotation.y - _yaw, -PI, PI)
-	_yaw = p.rotation.y
-	if absf(d) < 0.0001:
-		return
-	if _swing != 0.0 and signf(d) != signf(_swing):  # changement de sens : l'aller compte s'il était assez ample
-		if absf(_swing) >= float(Economy.data.bucket_shake[0]):
-			_shook = Time.get_ticks_msec() / 1000.0
-		_swing = 0.0
-	_swing += d
+	return shake.good()
 
 
 func _rest() -> void:
 	pouring = false
 	set_process(false)
+	p.hud.shake.visible = false
 	_move(REST, LOOK, TIP)
 
 
@@ -240,6 +231,7 @@ func _on_visibility() -> void:
 			_tween.kill()
 		pouring = false
 		set_process(false)
+		p.hud.shake.visible = false
 		if anim:
 			anim.flush()
 		position = REST

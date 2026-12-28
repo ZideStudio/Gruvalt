@@ -5,7 +5,7 @@ extends RefCounted
 ## argent gagné par le groupe : les nôtres d'après le carnet, ceux des autres par les hausses de leurs données de membre
 ## (k : blocs cassés de leur partie ; m : leur argent), bornées : au-delà du plausible, ignorées.
 
-const BLOCKS_STEP := 20000  ## blocs cassés en un relevé (séismes en chaîne compris) : au-delà, ignoré
+const BLOCKS_STEP := 20000  ## blocs cassés en un relevé (brise-couches en chaîne compris) : au-delà, ignoré
 const MONEY_STEP := 1e15  ## hausse d'argent en un relevé : la borne de la donnée m
 
 static var _last := {}  ## id -> ses données de membre au dernier relevé

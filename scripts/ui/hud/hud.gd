@@ -18,6 +18,7 @@ var marker := InfoMarker.new()
 var cue := InfoMarker.new()  # même repère, pour une épreuve ou un boss : la note à regarder, la face à frapper
 var delivery := InfoMarker.new()  # même repère, ambre : la livraison ouverte (Dispenser)
 var charge := ThrowCharge.new()  # arc de charge du lancer d'outil, autour du réticule (ToolThrow)
+var shake := ShakeGauge.new()  # jauge de la secousse du seau, sous le réticule (Bucket)
 var wheel := EmoteWheel.new()  # roue des emotes (touche « emote »)
 var screen_view := false  # devant un écran (Terminal) : seul le panneau d'information reste
 
@@ -45,6 +46,7 @@ func _ready() -> void:
 	_cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_cross)
 	add_child(charge)
+	add_child(shake)
 	add_child(Chat.new())  # chat du groupe (multijoueur), sous le fondu au noir
 	info.world = player.world
 	add_child(info)

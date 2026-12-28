@@ -21,7 +21,7 @@ var hmap: Array  # hauteur de chaque cellule (Economy.heights)
 var refill_pending := false
 var shadow: MeshInstance3D  # ombre au sol qui annonce la dalle
 var veins := Vector3.ZERO  # décalage du bruit des franges (ArtShaders), tiré à chaque dalle
-var strikes := 0  # coups de pioche portés (pas ceux de l'amplitude) : notre hologramme les fait entendre (Pose.strikes)
+var strikes := 0  # coups de pioche portés (pas ceux de la frappe élargie) : notre hologramme les fait entendre (Pose.strikes)
 
 
 func _init(world: MineFloor, n: int, spec_floor: int) -> void:
@@ -171,7 +171,7 @@ static func model(w: MineFloor, m: String, faces: Array, nubs := 0) -> Node3D:
 	return vis
 
 
-## spread : le coup peut toucher aussi les voisins (amplitude, BlockSplash) ; pas ceux qu'elle porte.
+## spread : le coup peut toucher aussi les voisins (frappe élargie, BlockSplash) ; pas ceux qu'elle porte.
 func hit(body: Node3D, point: Vector3, spread := true) -> void:
 	var i: int = body.get_meta("cell")
 	var s: int = body.get_meta("sub")
@@ -183,7 +183,7 @@ func hit(body: Node3D, point: Vector3, spread := true) -> void:
 	if spread:
 		strikes += 1
 	var needed := Economy.hits_needed(b.mat, GameState.pickaxe)
-	if spread and (BlockLayer.roll(self, i, s) or BlockColumn.roll(self, i)):  # séisme : la couche ; percée : la colonne
+	if spread and (BlockLayer.roll(self, i, s) or BlockColumn.roll(self, i)):  # brise-couche : la couche ; brise-colonne : la colonne
 		return
 	if spread:
 		BlockSplash.spread(self, i, s)

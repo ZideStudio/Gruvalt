@@ -43,16 +43,18 @@
   par amélioration (`grab`) ; leur détection (`grab_assist`) ne sert qu'à eux, jamais au seau.
 - **Seau** (`Bucket`, outil 2, entre la pioche et l'aspirateur, débloqué au -12 ; améliorations en phases 1 et 2
   seulement, l'aspistolet le relaie ensuite) : sa propre réserve (`GameState.bucket`, capacité `bucket_size`,
-  « compactage ») : pépites visibles dedans, en tas bas étalé, et trois petites LED sur la poignée de l'anse (jauge comme
+  « capacité du seau ») : pépites visibles dedans, en tas bas étalé, et trois petites LED sur la poignée de l'anse (jauge comme
   l'aspirateur, `VacuumGun.light`). Action secondaire ou E maintenus : un coup d'écope toutes les `bucket_scoop` s prend
   les `bucket_grab` pépites les plus proches du point visé (sol, bloc ou pépite, à portée des mains : pas besoin de
   viser une pépite) dans `bucket_reach` ; action principale, ou E sans rien à prendre, **maintenue** : il se renverse et
-  les pépites en tombent une à une (« coup de poignet ») ; lâchée, il se redresse. Débit (`Bucket.rate`) : `bucket_pour`
-  si l'on secoue la vue de gauche à droite (`bucket_shake`), sinon à mi-chemin du niveau d'avant (la base au niveau 0) ;
+  les pépites en tombent une à une (« vitesse de vidage ») ; lâchée, il se redresse. Débit (`Bucket.rate`) : de mi-chemin du niveau d'avant
+  (la base au niveau 0) à `bucket_pour`, selon l'efficacité de la secousse (`BucketShake.power`, `bucket_shake`) : elle
+  monte en secouant la vue de gauche à droite, retombe sinon ; de haut en bas ne compte pas (mauvais geste). Jauge
+  sous le réticule pendant le versement (`ShakeGauge`), et carte d'astuce, seulement après un achat de `bucket_pour` ;
   secoué, le seau tremble plus fort (`BucketAnim.SHAKEN`). Animations (`BucketAnim`) : écope en trois temps
   (côté, balayage, remontée), copies des pépites prises qui filent à sa bouche (comptées à l'arrivée), secousse
   sinusoïdale du versement ; maillages dans `BucketModel`.
-- **Pioche** : une seule existe ; forgée, elle sort de la livraison (`Items.forge_return`) ; fournie d'emblée : ses améliorations (vitesse, forge, frappe continue, amplitude) s'achètent directement. Modèle 3D
+- **Pioche** : une seule existe ; forgée, elle sort de la livraison (`Items.forge_return`) ; fournie d'emblée : ses améliorations (vitesse de frappe, forge, frappe continue, frappe élargie) s'achètent directement. Modèle 3D
   tiré du dessin de son icône (`MenuCursor` : `HANDLE`, `HILT`, `EYE`, contour `HEAD` tranché par `Pickaxe`). Coup
   (`Pickaxe.attack`) : recul puis abattage, il porte quand le fer arrive, geste jamais plus long que le cooldown (cadence
   inchangée) ; rien à frapper ni à utiliser au réticule : coup dans le vent, qui siffle (`whoosh`).

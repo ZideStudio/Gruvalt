@@ -264,7 +264,7 @@
 	"storage_speed": 3.5,
 	"vacuum_bag": 30,
 	"bucket_scoop": 0.3,
-	"bucket_shake": [0.25, 0.5],
+	"bucket_shake": [0.25, 0.5, 1.0, 1.0],
 	"collector_tally": 1.5,
 	"unlocks": { "bucket": -12, "market": -12, "registry": -9, "pick_auto": -7, "vacuum": -4, "slot": [2, -21], "missions": -4, "backpack": -2, "roombot": [2, -19], "elevator": [2, -13], "splash": [2, -23], "fuse": [2, -18], "pick_column": [2, -15], "pick_layer": [2, -10] },
 	"send_start": 0.5,

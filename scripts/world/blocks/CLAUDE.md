@@ -23,11 +23,11 @@
 - **Écrasées** (`BlockFall.crush`) : sous un bloc seul, elles traversent un instant sa colonne (exceptions de
   collision, `Fragment.GHOST`) ; sous la dalle entière, elles ressortent au haut de leur colonne, sans exception (des
   milliers à la fois). En vol (`Fragment.fling`), elles ne heurtent pas les autres pépites.
-- **Amplitude** (`BlockSplash`, amélioration `splash`, phase 2) : un coup frappe aussi les 4 voisins de même hauteur
+- **Frappe élargie** (`BlockSplash`, amélioration `splash`, phase 2) : un coup frappe aussi les 4 voisins de même hauteur
   (chance jusqu'à 100 %), puis les 4 diagonales en phase 3 ; ces coups-là ne se propagent pas.
-- **Percée** (`BlockColumn`, amélioration `pick_column`, phases 2 et 3) : un coup porté (pas ceux de l'amplitude) brise
-  parfois toute la colonne du bloc frappé (1, 2, 3 %), de haut en bas. **Séisme** (`BlockLayer`, `pick_layer`, plus
+- **Brise-colonne** (`BlockColumn`, amélioration `pick_column`, phases 2 et 3) : un coup porté (pas ceux de la frappe élargie) brise
+  parfois toute la colonne du bloc frappé (1, 2, 3 %), de haut en bas. **Brise-couche** (`BlockLayer`, `pick_layer`, plus
   rare et plus cher : 0,2, 0,4, 0,6 %) : toute la couche à sa hauteur, en onde depuis lui, `PER_FRAME` blocs par frame
-  physique au plus (chaque bloc cassé coûte : une couche 13 × 13 en ~0,5 s). Le séisme est tiré avant la percée.
+  physique au plus (chaque bloc cassé coûte : une couche 13 × 13 en ~0,5 s). Le brise-couche est tiré avant le brise-colonne.
 - **Outils perdus** (`Items.follow`) : à chaque largage, ils tombent après les blocs, trappes restées ouvertes.
   Un bloc qui tombe sur un outil le projette comme les pépites.

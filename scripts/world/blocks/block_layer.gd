@@ -1,6 +1,6 @@
 class_name BlockLayer
 extends RefCounted
-## Séisme de la pioche (amélioration « pick_layer », phases 2 et 3) : plus rare et plus cher que la percée, un coup
+## Brise-couche de la pioche (amélioration « pick_layer », phases 2 et 3) : plus rare et plus cher que le brise-colonne, un coup
 ## porté a une chance (0,2, 0,4, puis 0,6 %) de briser toute la couche du bloc frappé : chaque bloc de même hauteur sur
 ## la grille cède, en onde qui part de lui, au plus PER_FRAME par frame physique (une couche 13 × 13 en ~0,5 s : chaque
 ## bloc cassé coûte, ses pépites et ceux du dessus qui retombent d'une case).

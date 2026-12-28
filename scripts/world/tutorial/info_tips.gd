@@ -3,7 +3,7 @@ extends RefCounted
 ## Cartes d'information hors tutoriel, chacune montrée une seule fois par joueur (InfoPanel.tip) : le premier groupe,
 ## le premier boss vaincu, le premier boss perdu, l'arrivée dans la phase 2, s'accroupir (2 min de jeu après le tutoriel),
 ## le premier bloc de cuivre (il ouvre le cours du marché du collecteur, MarketScreens : repère sur son premier écran),
-## le premier versement du seau après un achat de « coup de poignet » (le secouer le vide plus vite : Bucket.rate).
+## le premier versement du seau après un achat de « vitesse de vidage » (le secouer le vide plus vite : Bucket.rate).
 
 const CROUCH_AFTER := 120.0  # temps de jeu après le tutoriel avant l'astuce de l'accroupi (s)
 const CROUCH := 15.0
