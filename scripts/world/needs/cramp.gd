@@ -1,7 +1,7 @@
 class_name Cramp
 extends Node
-## Crampe de faim (NeedsEffects : à chaque gargouillis, passé needs.food.cramp_from) : le joueur se plie (la vue plonge
-## et tremble) et lâche tout. L'outil en main tombe de la main, à reprendre soi-même (touche d'emplacement, molette) ;
+## Crampe de faim (NeedsEffects : passé needs.food.from, toutes les cramp_gap s, avec son gargouillis) : le joueur se
+## plie (la vue plonge et tremble) et lâche tout. L'outil en main tombe de la main, à reprendre soi-même (touche d'emplacement, molette) ;
 ## les pépites des gants, de l'aspistolet et du seau se répandent autour de lui. Le temps de la crampe (Player.cramp) :
 ## ni action, ni E, ni changement d'outil. Le panini reste en main : c'est le remède.
 
@@ -19,7 +19,7 @@ func _init(world: MineFloor) -> void:
 	name = "Cramp"
 
 
-## Crampe, plus longue avec la faim (lv : jauge, 0 à 1). Rien pendant une vue écran, une action de besoin ou le dodo.
+## Crampe, plus longue avec la faim (lv : 0 au seuil, 1 au plein). Rien pendant une vue écran, une action de besoin ou le dodo.
 func strike(lv: float) -> void:
 	var p := w.player
 	if p.locked or w.needs.busy() or w.needs.sleeping:
