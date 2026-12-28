@@ -103,6 +103,12 @@ func _open() -> void:
 	world.hud.delivery.point(func(): return to_global(Vector3(0, CHUTE_Y, FRONT + HOOD)))
 
 
+## Étage libéré livraison ouverte (sauvegarde changée, console) : le repère du HUD, qui survit, ne doit plus nous viser.
+func _exit_tree() -> void:
+	if is_instance_valid(world.hud) and world.hud.delivery.target.get_object() == self:
+		world.hud.delivery.point(Callable())
+
+
 func _lift() -> void:
 	_shut = false
 	_wait = OPEN
