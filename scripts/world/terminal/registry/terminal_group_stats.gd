@@ -1,42 +1,50 @@
 class_name TerminalGroupStats
 extends RefCounted
 ## Registre › Statistiques › Multijoueur (TerminalStats) : ce qu'on a fait en groupe (GroupStats, Journal.group).
-## Brouillé (Scramble) tant qu'on n'a jamais joué à plusieurs. Général ; épreuves communes (meilleur adversaire,
-## victime préférée, meilleure place par épreuve) ; meilleurs amis, en tableau trié par temps passé ensemble. Les
-## pseudos (venus du réseau) dans des Label simples, jamais en texte à icônes.
+## Journal j : celui de la sauvegarde ou de toutes (SaveTotals). Brouillé (Scramble) tant qu'on n'a jamais joué à
+## plusieurs. Général à gauche ; épreuves communes à droite (médailles, meilleur adversaire, victime préférée, meilleure
+## place par épreuve) ; dessous, meilleurs amis, en tableau trié par temps passé ensemble. Les pseudos (venus du réseau)
+## dans des Label simples, jamais en texte à icônes.
 
 const FRIENDS := 10  ## lignes du tableau des meilleurs amis
 const DAY := 86400.0
 const HEAD := Color(1, 1, 1, 0.5)
 
 
-static func build(t: Terminal, col: Control) -> void:
-	var g := GameState.journal.group
+static func build(t: Terminal, col: Control, j: Journal) -> void:
+	var g := j.group
 	var open := g.total("time") > 0.0
-	TerminalKit.title(t, t.tr("PRISON_GENERAL").to_upper(), col)
-	_line(t, col, t.tr("STAT_GROUP_TIME") % TerminalPrisonFacts.duration(t, g.total("time")), open)
-	_line(t, col, t.tr("STAT_GROUP_MET") % g.people.size(), open)
-	_line(t, col, t.tr("STAT_GROUP_BLOCKS") % int(g.total("blocks")), open)
-	_line(t, col, t.tr("STAT_GROUP_MONEY") % UiKit.money(g.total("money")), open)
-	_line(t, col, t.tr("STAT_GROUP_HITS") % int(g.total("hits")), open)
-	_line(t, col, t.tr("STAT_GROUP_EMOTES") % [int(g.total("emotes")), int(g.total("seen"))], open)
+	var sides := TerminalStats.columns(col)
+	var left := sides[0]
+	var right := sides[1]
+	TerminalKit.title(t, t.tr("PRISON_GENERAL").to_upper(), left)
+	TerminalStats.line(t, left, t.tr("STAT_GROUP_TIME") % TerminalPrisonFacts.duration(t, g.total("time")), open)
+	TerminalStats.line(t, left, t.tr("STAT_GROUP_MET") % g.people.size(), open)
+	TerminalStats.line(t, left, t.tr("STAT_GROUP_BLOCKS") % int(g.total("blocks")), open)
+	TerminalStats.line(t, left, t.tr("STAT_GROUP_MONEY") % UiKit.money(g.total("money")), open)
+	TerminalStats.line(t, left, t.tr("STAT_GROUP_HITS") % int(g.total("hits")), open)
+	TerminalStats.line(t, left, t.tr("STAT_GROUP_EMOTES") % [int(g.total("emotes")), int(g.total("seen"))], open)
 	if not open:
 		return
-	TerminalKit.title(t, t.tr("GROUP_TRIALS").to_upper(), col)
+	TerminalKit.title(t, t.tr("GROUP_TRIALS").to_upper(), right)
 	if g.total("trials") <= 0.0:
-		_line(t, col, t.tr("STAT_GROUP_NO_TRIAL"), true)
+		TerminalStats.line(t, right, t.tr("STAT_GROUP_NO_TRIAL"))
 	else:
-		_line(t, col, t.tr("STAT_GROUP_PLAYED") % [int(g.total("trials")), int(g.total("won"))], true)
-		_line(t, col, t.tr("STAT_GROUP_PLACES") % [int(g.total("first")), int(g.total("podium"))], true)
+		TerminalStats.line(t, right, t.tr("STAT_GROUP_PLAYED") % [int(g.total("trials")), int(g.total("won"))])
+		TerminalStats.line(t, right, t.tr("STAT_GROUP_PLACES") % [int(g.total("first")), int(g.total("podium"))])
+		var medals := PackedStringArray()
+		for k in 3:
+			medals.append("{medal:%d} %d" % [k + 1, int(g.total(["first", "second", "third"][k]))])
+		TerminalStats.line(t, right, t.tr("STAT_MEDALS") % "   ".join(medals))
 		var avg := ("%.1f" % g.average()).replace(".", t.tr("DECIMAL_SEP"))
-		_line(t, col, t.tr("STAT_GROUP_AVERAGE") % avg, true)
+		TerminalStats.line(t, right, t.tr("STAT_GROUP_AVERAGE") % avg)
 		for f in [["l", "STAT_GROUP_RIVAL"], ["w", "STAT_GROUP_VICTIM"]]:
 			var id := g.most(f[0])
 			if not id.is_empty():
-				_plain(col, "  • " + t.tr(f[1]) % [_name(t, g.people[id]), int(g.people[id][f[0]])])
+				_plain(right, t.tr(f[1]) % [_name(t, g.people[id]), int(g.people[id][f[0]])])
 		for kind in Trials.KINDS:
 			if g.best.has(kind):
-				_line(t, col, t.tr("STAT_GROUP_BEST") % [t.tr(RoomTrial.TITLES.get(kind, "TRIAL_TITLE")), int(g.best[kind])], true)
+				TerminalStats.line(t, right, t.tr("STAT_GROUP_BEST") % [t.tr(RoomTrial.TITLES.get(kind, "TRIAL_TITLE")), int(g.best[kind])])
 	TerminalKit.title(t, t.tr("GROUP_FRIENDS").to_upper(), col)
 	_friends(t, col, g)
 
@@ -81,11 +89,5 @@ static func _plain(col: Control, text: String) -> void:
 	var l := Label.new()
 	l.text = text
 	l.modulate = TerminalPrisonFacts.SOFT
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(l)
-
-
-static func _line(t: Terminal, col: Control, text: String, open: bool) -> void:
-	if open:
-		TerminalPrisonFacts.line(t, col, "  • " + text, TerminalPrisonFacts.SOFT)
-	else:
-		Scramble.make(col, "  • " + text, 12)

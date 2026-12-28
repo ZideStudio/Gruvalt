@@ -2,13 +2,15 @@ class_name ColorsTrial
 extends RoomTrial
 ## « Placez-vous sur la couleur » : le sol s'allume par carrés de 2 × 2 dalles (1 m), aux couleurs d'un motif tiré au
 ## hasard (lignes, colonnes, croix, damier, spirale, losanges, carrés emboîtés) ; le fond du grand écran prend l'une
-## d'elles, son nom en dessous : si possible, aucune case de cette couleur à moins de `away` mètres du joueur. Y rester
-## `hold` secondes, ou s'y trouver à la fin du décompte (time) : manche gagnée, la suivante s'enchaîne aussitôt (motif et
-## couleur nouveaux) ; `rounds` manches gagnées : épreuve réussie, une seule perdue : échec. Dalles et fond de l'écran
-## rendus pareil (sans brume, même gain que le grand écran) : la couleur au sol est celle de l'écran.
-## En épreuve commune synchrone (share.synced) : mêmes motifs et couleurs pour tous, tirés sans regarder le joueur ; la
-## manche dure son décompte pour tous (tenue hold s : validée, l'écran le dit ; ou sur la couleur à la fin), et la
-## suivante part à la fin du décompte : tout le monde court vers la même couleur au même instant.
+## d'elles, son nom en dessous. Avant chaque manche, dans le noir (dalles éteintes, TrialRoom.place), le joueur est posé
+## à un départ tiré (TrialRoom.spawn : le grand écran toujours en vue), face au centre de la salle ; aucune case de la
+## couleur à moins de `away` mètres de lui si possible, jamais sous ses pieds, plus loin sans limite. Y rester `hold`
+## secondes, ou s'y trouver à la fin du décompte (time) : manche gagnée, la suivante suit (départ, motif et couleur
+## nouveaux) ; `rounds` manches gagnées : épreuve réussie, une seule perdue : échec. Dalles et fond de l'écran rendus
+## pareil (sans brume, même gain que le grand écran) : la couleur au sol est celle de l'écran.
+## En épreuve commune synchrone (share.synced) : mêmes départs, motifs et couleurs pour tous (tout vient de la graine) ;
+## la manche dure son décompte pour tous (tenue hold s : validée, l'écran le dit ; ou sur la couleur à la fin), et la
+## suivante part du même noir : tout le monde court du même point vers la même couleur au même instant.
 
 ## Couleurs franches de luminosités différentes, que les daltoniens distinguent (palette d'Okabe et Ito).
 const COLORS := [Color("f0e442"), Color("0072b2"), Color("d55e00"), Color("cc79a7")]
@@ -17,7 +19,7 @@ const TILE := 0.5  # dalle du carrelage du sol (motif de la surface « floor »)
 const GAP := 0.05  # joint sombre entre deux dalles allumées
 const LIFT := 0.012  # au-dessus du sol et de son balisage
 const FEET := 0.4  # au-delà de cette hauteur, le joueur n'est plus sur le sol (saut, bloc)
-const TRIES := 40  # motifs essayés pour éloigner la couleur du joueur
+const TRIES := 40  # motifs essayés pour éloigner la couleur du départ
 ## Dalles qui luisent comme le grand écran (ScreenUI : non éclairé, sans brume, Board.GAIN) ; couleurs passées en linéaire.
 const SHADER := """
 shader_type spatial;
@@ -42,6 +44,8 @@ var _order := [0, 1, 2, 3]
 var _center := Vector2.ZERO
 var _second := -1
 var _mm: MultiMesh  # dalles allumées, repeintes à chaque manche
+var _mmi: MultiMeshInstance3D  # éteintes pendant le noir d'un replacement
+var _placing := true  # dans le noir d'un replacement : ni décompte ni écran
 var _passed := false  # synchrone : manche validée, on attend la fin du décompte
 var _react := 0.0  # temps mis à valider chaque manche, additionnés (classement)
 
@@ -56,38 +60,45 @@ func begin() -> void:
 	room = MineFloor.ROOM_HALF
 	rounds = maxi(int(value("rounds")), 1)
 	_build()
-	_deal()
+	_place()
 
 
-## Nouvelle manche : motif, couleur, décompte ; la musique reprend au début si elle finirait pendant la manche.
+## Avant une manche, dans le noir, dalles éteintes : départ tiré, motif et couleur loin de lui, puis la manche.
+func _place() -> void:
+	_placing = true
+	_mmi.visible = false
+	var at := venue.spawn()
+	_pick(Vector2(at.x, at.z))
+	venue.place(at, _deal)
+
+
+## Nouvelle manche : dalles allumées, décompte ; la musique reprend au début si elle finirait pendant la manche.
 func _deal() -> void:
-	_pick()
 	left = value("time")
 	held = 0.0
 	_passed = false
 	_second = -1
 	_paint()
+	_mmi.visible = true
+	_placing = false
 	if finished > 0:
 		w.music.replay(left)
 
 
-## Motif et couleur tirés pour qu'aucune case de cette couleur ne soit à moins de `away` mètres du joueur, si possible.
-func _pick() -> void:
-	if share.synced:  # le même tirage chez tous : sans regarder le joueur
-		_pattern()
-		target = share.any(range(COLORS.size()).filter(func(c): return c != target))
-		return
-	var me := to_local(w.player.global_position)
+## Motif et couleur tirés pour qu'aucune case de cette couleur ne soit à moins de `away` mètres du départ me, si
+## possible ; sinon, au moins pas sous ses pieds. Le départ vient de la graine : le même tirage chez tous.
+func _pick(me: Vector2) -> void:
 	var near := []
 	for attempt in TRIES:
 		_pattern()
-		near = _near(Vector2(me.x, me.z), value("away"))
+		near = _near(me, value("away"))
 		if near.size() < COLORS.size():
 			break
+	if near.size() >= COLORS.size():
+		near = [color_at(me)]
 	var free := range(COLORS.size()).filter(func(c): return not c in near)
 	var fresh := free.filter(func(c): return c != target)  # pas deux fois la même couleur de suite, si possible
-	target = share.any(fresh) if not fresh.is_empty() else share.any(free) if not free.is_empty() \
-		else share.rng.randi() % COLORS.size()
+	target = share.any(fresh) if not fresh.is_empty() else share.any(free)
 
 
 ## Couleurs des cases de la salle que touche le disque de rayon r autour du point p (sol : x et z).
@@ -145,8 +156,7 @@ func _lockstep(on: bool) -> void:
 		w.sfx.ui("step", -14.0)
 	if left > 0.0:
 		return
-	if not (_passed or on):
-		end(false)
+	if not (_passed or on) and fail():
 		return
 	if not _passed:
 		_react += value("time")
@@ -154,7 +164,7 @@ func _lockstep(on: bool) -> void:
 	if finished >= rounds:
 		end(true)
 	else:
-		_deal()
+		_place()
 
 
 ## Classement (TrialScore) : réussie, le temps moyen pour valider une manche ; ratée, les manches réussies, puis ce temps.
@@ -184,11 +194,12 @@ func _build() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = _shader
 	mat.set_shader_parameter("gain", Board.GAIN)
-	var mmi := MultiMeshInstance3D.new()
-	mmi.multimesh = _mm
-	mmi.material_override = mat
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
+	_mmi = MultiMeshInstance3D.new()
+	_mmi.multimesh = _mm
+	_mmi.material_override = mat
+	_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mmi.visible = false
+	add_child(_mmi)
 
 
 ## Couleurs des dalles d'après le motif en cours (même ordre que _build).
@@ -208,6 +219,8 @@ func _on_target() -> bool:
 
 
 func play(delta: float) -> void:
+	if _placing:
+		return
 	left -= delta
 	var on := _on_target()
 	held = held + delta if on else 0.0
@@ -227,6 +240,6 @@ func play(delta: float) -> void:
 			end(true)
 		else:
 			w.sfx.ui("step", -14.0)
-			_deal()
+			_place()
 	elif left <= 0.0:
 		end(false)

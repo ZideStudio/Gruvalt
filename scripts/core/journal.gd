@@ -16,6 +16,10 @@ var totals := {}  # fait noté (record : « trial », « boss », « spin »…)
 var next_id := 1  # numéro de la prochaine mission
 var replay := ""  # morceau d'Écho raté sans avoir jamais été réussi : rejoué à la prochaine (PianoScore.pick)
 var group := GroupStats.new()  # statistiques multijoueur (Registre › Statistiques › Multijoueur)
+var history := TrialHistory.new()  # dernières épreuves jouées (Registre › Carrière)
+## Épreuves de salle jouées (hors boss), par type -> {p : jouées seul, w : gagnées seul, gp : jouées en épreuve
+## commune, gw : gagnées en épreuve commune} (Registre › Statistiques › Épreuves).
+var trials := {}
 var legacy := false  # ancienne sauvegarde : ce qui existe déjà passe pour vu (TerminalNews.pending)
 var _queued := false
 
@@ -31,12 +35,14 @@ func clear() -> void:
 	next_id = 1
 	replay = ""
 	group = GroupStats.new()
+	history = TrialHistory.new()
+	trials = {}
 	legacy = false
 	changed.emit()
 
 
 func to_dict() -> Dictionary:
-	return {"seen": seen, "found": found.keys(), "missions": missions, "feats": feats.keys(), "claimed": claimed, "floors": floors, "totals": totals, "next": next_id, "replay": replay, "group": group.to_dict()}
+	return {"seen": seen, "found": found.keys(), "missions": missions, "feats": feats.keys(), "claimed": claimed, "floors": floors, "totals": totals, "next": next_id, "replay": replay, "group": group.to_dict(), "trials": trials, "history": history.to_list()}
 
 
 ## Relit un carnet sauvegardé (JSON : les nombres reviennent en flottants).
@@ -70,7 +76,45 @@ func from_dict(d: Dictionary) -> void:
 	replay = str(d.get("replay", ""))
 	var g = d.get("group", {})
 	group.from_dict(g if g is Dictionary else {})
+	history.from_list(d.get("history", []))
+	var tr_d = d.get("trials", {})
+	if tr_d is Dictionary:
+		for k in tr_d:
+			var e = tr_d[k]
+			if str(k) in Trials.KINDS and e is Dictionary:
+				trials[str(k)] = {"p": int(e.get("p", 0)), "w": int(e.get("w", 0)), "gp": int(e.get("gp", 0)), "gw": int(e.get("gw", 0))}
 	changed.emit()
+
+
+## Fin d'une épreuve de salle : vue (trial:), réussie une fois (won: ; ses règles ne s'affichent plus) ; hors boss,
+## comptée (record) et relevée, jouée seule ou en épreuve commune (common), gagnée ou non.
+func trial_done(kind: String, won: bool, boss: bool, common: bool) -> void:
+	find("trial:" + kind)
+	if won:
+		found["won:" + kind] = true
+	if boss:
+		return
+	if won:
+		record("trial", kind)
+	if not trials.has(kind):
+		trials[kind] = {"p": 0, "w": 0, "gp": 0, "gw": 0}
+	var e: Dictionary = trials[kind]
+	e["gp" if common else "p"] += 1
+	if won:
+		e["gw" if common else "w"] += 1
+
+
+## Épreuves jouées et gagnées, toutes ensemble : [jouées, gagnées], seul (field « p »), en commune (« gp ») ou les deux
+## (« »).
+func trial_count(field := "") -> Vector2i:
+	var out := Vector2i.ZERO
+	for k in trials:
+		var e: Dictionary = trials[k]
+		if field != "gp":
+			out += Vector2i(e.p, e.w)
+		if field != "p":
+			out += Vector2i(e.gp, e.gw)
+	return out
 
 
 ## Ancienne sauvegarde : ce qu'elle a forcément déjà croisé est trouvé (minerais des étages atteints, pépites des
@@ -159,6 +203,25 @@ func spend(p: int, f: int, dt: float) -> void:
 
 
 ## Chiffres de tous les étages additionnés.
+## Ajoute les chiffres d'un autre carnet (Registre › Statistiques, « Général » : toutes les sauvegardes, SaveTotals) :
+## étages, totaux, épreuves, multijoueur, carrière ; rien n'est partagé avec lui.
+func merge(o: Journal) -> void:
+	for k in o.floors:
+		if not floors.has(k):
+			floors[k] = {"b": 0, "s": 0, "m": 0.0, "t": 0.0}
+		for x in floors[k]:
+			floors[k][x] += o.floors[k][x]
+	for k in o.totals:
+		totals[k] = float(totals.get(k, 0.0)) + float(o.totals[k])
+	for k in o.trials:
+		if not trials.has(k):
+			trials[k] = {"p": 0, "w": 0, "gp": 0, "gw": 0}
+		for x in trials[k]:
+			trials[k][x] += int(o.trials[k][x])
+	group.merge(o.group)
+	history.merge(o.history)
+
+
 func overall() -> Dictionary:
 	var out := {"b": 0, "s": 0, "m": 0.0, "t": 0.0}
 	for k in floors:

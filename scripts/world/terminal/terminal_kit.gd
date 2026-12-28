@@ -5,6 +5,7 @@ extends RefCounted
 ## défilent (et leur défilement retenu), texte brouillé de ce qui n'est pas trouvé.
 
 const LOCKED := Color(0.45, 0.45, 0.5)
+const GAP := 10  ## au-dessus d'un titre qui n'ouvre pas sa colonne : les sections ne se collent pas
 ## Couleurs de l'écran, selon le skin de la salle (SkinPalettes.SCREENS) : posées par use() avant chaque page.
 static var PANEL := Color(0.01, 0.04, 0.22)
 static var EDGE := Color(0.6, 0.8, 1, 0.5)
@@ -62,13 +63,19 @@ static func box(bg = null, edge = null) -> StyleBoxFlat:
 	return s
 
 
-## Titre en Science Gothic.
+## Titre en Science Gothic ; précédé d'un écart GAP s'il suit déjà quelque chose dans sa colonne.
 static func title(t: Terminal, text: String, parent: Control = null, px := 12) -> Label:
+	var into: Control = parent if parent else t.body
+	if into is VBoxContainer and into.get_child_count() > 0:
+		var gap := Control.new()
+		gap.custom_minimum_size.y = GAP
+		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		into.add_child(gap)
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_override("font", UiKit.TITLE_FONT)
 	l.add_theme_font_size_override("font_size", px)
-	(parent if parent else t.body).add_child(l)
+	into.add_child(l)
 	return l
 
 

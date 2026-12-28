@@ -154,7 +154,7 @@ func _command(args: PackedStringArray) -> void:
 					else:
 						first = a
 				var why := world.trials.sync.trigger(first, lv, true)
-				var to := "imposée à tout le groupe" if world.trials.sync.active() else "seul (test : holo)"
+				var to := "imposée à tout le groupe" if world.trials.sync.active() else "seul, faux participants (holo : hologramme)"
 				_print(why if not why.is_empty() else "Épreuve commune : %s, niveau %d, %s" \
 						% [world.trials.last, world.trials.current.level, to])
 				return

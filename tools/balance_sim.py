@@ -73,7 +73,7 @@ PLAYER = {
 ## Par épreuve (Trials.KINDS) : durée moyenne, alerte, préparation et résultat compris (s), part gagnée.
 TRIALS = {
 	"moves": (32, 0.85), "colors": (22, 0.8), "fill": (47, 0.75), "pressure": (16, 0.75), "targets": (37, 0.65),
-	"dino": (37, 0.6), "rain": (40, 0.55), "freeze": (55, 0.6), "anomaly": (40, 0.6), "echo": (85, 0.6), "lasers": (50, 0.6), "flight": (45, 0.6), "gas": (55, 0.6), "stealth": (100, 0.55), "flood": (60, 0.55),
+	"dino": (37, 0.6), "rain": (40, 0.55), "freeze": (55, 0.6), "anomaly": (40, 0.6), "echo": (85, 0.6), "lasers": (50, 0.6), "flight": (45, 0.6), "gas": (55, 0.6), "stealth": (100, 0.55), "flood": (60, 0.55), "sort": (110, 0.6), "cube": (130, 0.5),
 }
 NUGGETS = 7  # pépites par bloc, par défaut (Blocks : block_loot de la phase, voir nuggets())
 SPACING = 16.0  # Elevator.SPACING : hauteur d'un étage dans la gaine (m)
@@ -573,6 +573,8 @@ def missions_bonus(eco, st, phase, f):
 		price = eco.price(g)
 	out = PLAYER["contracts_done"] * m["per_floor"] * m["share"] * price
 	for c in m["feats"].values():
+		if c.get("group"):  # missions du groupe : le joueur moyen joue seul
+			continue
 		fr = c.get("from", eco.d["floor_min0"])
 		at = tuple(fr) if isinstance(fr, list) else (1, fr)
 		if c["tier"] >= 6:  # de fin de phase (tous les minerais, boss en vitesse) : payées à son dernier étage
@@ -589,7 +591,7 @@ def snapshot(eco, st, phase, f, floors):
 	stockage, et son carnet (Journal) : missions globales réclamées, totaux de la partie, chiffres des étages joués."""
 	m = eco.base["missions"]
 	done = [(c["tier"], k) for k, c in m["feats"].items() if feat_from(eco, c) < (phase, f)
-		and ("needs" not in c or st.l(c["needs"]) > 0)]
+		and not c.get("group") and ("needs" not in c or st.l(c["needs"]) > 0)]
 	feats = [k for _, k in sorted(done)[: roundi(PLAYER["feats_done"] * len(done))]]  # les plus dures restent à faire
 	played = {k: d for k, d in floors.items() if k < (phase, f)}
 	tot = lambda key: sum(d[key] for d in played.values())

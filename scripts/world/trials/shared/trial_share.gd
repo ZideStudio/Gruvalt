@@ -2,8 +2,8 @@ class_name TrialShare
 extends RefCounted
 ## Hasard et repère d'une épreuve (RoomTrial.share). En épreuve commune (TrialSync), tout ce qui décide du déroulé tire
 ## dans rng, parti de la graine commune : le même chez tous ceux qui ont la même épreuve au même niveau. Commencée avec
-## l'ordre (synced) et faite pour être vue à plusieurs (TrialSync.SHARED), elle a un repère (key, TrialSync.tag) que
-## portent nos poses : ses participants s'y reconnaissent (hologrammes). Seule, ou commencée en retard : son propre
+## l'ordre (synced), elle a un repère (key, TrialSync.tag) que portent nos poses : ses participants s'y reconnaissent
+## (hologrammes, classement). Seule, ou commencée en retard : son propre
 ## hasard, ou la graine commune sans repère.
 
 var rng := RandomNumberGenerator.new()
@@ -18,7 +18,7 @@ func _init(kind := "", level := 1, shared := -1, sync := false) -> void:
 		rng.seed = common
 	else:
 		rng.randomize()
-	synced = sync and common >= 0 and kind in TrialSync.SHARED
+	synced = sync and common >= 0 and not kind.is_empty()
 	key = TrialSync.tag(kind, level, common) if synced else 0
 
 

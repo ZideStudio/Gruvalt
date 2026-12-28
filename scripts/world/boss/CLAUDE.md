@@ -7,10 +7,11 @@
   à rechoisir), bloc de côté `size` (plus grand à chaque boss). Chaque pépite rouge est d'abord noire et rougit en s'allumant.
   Repère au-dessus de la face à frapper (`Hud.cue`, le plus proche des deux côtés au choix). Visage de pépites noires (`BossFace` : yeux, pupilles, sourcils, bouche, en relief) sur la face à attaquer (les deux côtés au
   choix) : en colère la première moitié des faces, surpris ensuite, triste sur la dernière ; variantes à chaque face. Entre deux faces : le bloc remonte dans l'extracteur, épreuve de
-  salle (`Trials.for_boss`, parmi les `trials` du boss, cumulés : phase 1, -10 mouvements, couleurs, pluie de blocs ; -5 plus remplir
-  l'ascenseur et lasers ; -1 plus dino et Écho ; phase 2 (ses premiers étages : toutes celles de la phase 1), -20 plus plaque et
-  inondation ; -15 plus cibles et « 1, 2, 3 soleil » ; -10 plus fuite de gaz et Roombot volant ; -5 plus infiltration ; -1 plus
-  l'anomalie ; chacun une fois avant qu'un autre ne revienne, ceux qu'ouvre ce boss toujours joués : `Economy.boss_debuts`, sans argent, raté il retire `penalty`
+  salle (`Trials.for_boss`, parmi les `trials` du boss, cumulés : phase 1, -10 mouvements, remplir l'ascenseur, pluie de blocs ; -5 plus
+  couleurs et lasers ; -1 plus dino, Écho et « reproduis le cube » ; phase 2 (ses premiers étages : toutes celles de la phase 1), -20
+  plus tri des déchets ; -15 plus cibles ; -10 plus fuite de gaz et plaque ; -5 plus infiltration et inondation ; -1 plus l'anomalie
+  et Roombot volant ; phase 3 : la même suite, -5 y ouvre celles des -10 et -5 de la phase 2 ; « 1, 2, 3 soleil » dans aucune liste,
+  console seulement ; chacun une fois avant qu'un autre ne revienne, ceux qu'ouvre ce boss toujours joués : `Economy.boss_debuts`, sans argent, raté il retire `penalty`
   secondes ; « remplissez l'ascenseur » largue la grille de l'étage du dessous), décompte en pause et caché ; il revient,
   puis le bloc retombe en chassant le joueur (`BlockFall.repel`). Dernière pépite : le bloc explose ; pas d'argent, mais
   l'étage du dessus est débloqué gratuitement (`GameState.unlock_price`). Temps écoulé : le bloc

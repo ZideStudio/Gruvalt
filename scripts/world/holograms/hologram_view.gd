@@ -10,10 +10,12 @@ extends SubViewport
 const LINES := 240  ## rangs de l'image sur la hauteur de l'écran : moins, de plus gros pixels
 const SIZE := 3.2  ## m, côté du carré qui la recolle (le corps entier, outil compris)
 const AHEAD := 0.3  ## m, carré avancé vers nous depuis le milieu du corps : la profondeur de son avant
+const GLOW := 0.5  ## s, fondu de l'éclat du gagnant (glow)
 
 var eye := Camera3D.new()  ## la caméra de l'image, calée sur la nôtre
 var quad := MeshInstance3D.new()
 var _mat: ShaderMaterial
+var _glow := 0.0
 
 
 ## holder : l'hologramme, qui porte ce SubViewport et le carré (dans notre monde).
@@ -75,3 +77,11 @@ func frame(cam: Camera3D, mid: Vector3, reach := 0.0) -> void:
 func glitch(band: Vector2, off: float) -> void:
 	_mat.set_shader_parameter("band", band)
 	_mat.set_shader_parameter("glitch", off)
+
+
+## Gagnant du classement (Holograms) : plus vif, halo plus large, pulsation lente, à sa teinte ; fondu de GLOW s.
+func glow(on: bool, delta: float) -> void:
+	var g := move_toward(_glow, 1.0 if on else 0.0, delta / GLOW)
+	if g != _glow:
+		_glow = g
+		_mat.set_shader_parameter("boost", g)

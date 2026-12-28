@@ -28,7 +28,9 @@
 - **Menu Échap** (`scripts/ui/menu/`, `PauseMenu`) : thème `MenuTheme`. Par-dessus une page, toujours dans le menu
   (`PauseMenu.top`, sous la pioche du curseur), jamais une fenêtre de Godot (`OptionButton`, `PopupMenu`, infobulle
   native : dessinées par-dessus le curseur) : listes déroulantes `MenuSelect` (cases radio en pixels), modales de
-  confirmation `MenuModal`, infobulles `MenuTip` ; Échap ferme d'abord ce qui est ouvert (`PauseMenu.dismiss`). Entrées
+  confirmation `MenuModal`, infobulles `MenuTip` ; interrupteurs : `ToggleSwitch` (pixels, sans texte : rail à la
+  couleur du jeu `UiKit.ACCENT` quand c'est activé, sombre sinon ; aussi au terminal ; pixel de 3 aux Paramètres, 1,5 dans
+  la barre du menu Multijoueur) ; Échap ferme d'abord ce qui est ouvert (`PauseMenu.dismiss`). Entrées
   cassables (`BreakItem`, méta `break_hits` : 2 coups, 5 pour « Sauvegarder et quitter » et le logo de l'accueil, qui se reforme ; 2 pour la ligne dessous ; cassure en blocs de pixels, blocs retirés qui volent depuis leur place : `BreakPieces`). Curseur : `MenuCursor`
   (sprite `CursorSprite`, ressorts, particules `CursorBits`), aussi au terminal et au lit. Paramètres : titres de
   sections collés en haut de la liste (`MenuSticky`) ; nom d'une sauvegarde : `SaveNameField`.

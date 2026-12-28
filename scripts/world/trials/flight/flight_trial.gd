@@ -7,6 +7,8 @@ extends RoomTrial
 ## suivant. Tous traversés à temps (longueur du parcours / vitesse × slack) :
 ## gagné. Le robot porte le joueur au-dessus du sol (jamais dans le sol) ; au-dessus du cerceau allumé sans redescendre,
 ## la carte « s'accroupir » s'affiche. À la fin, le robot le redescend, se pose, puis remonte dans l'extracteur.
+## Départ commun, même en solo : dans le noir (TrialRoom.place), le joueur est posé devant la porte palière, face au
+## centre ; la route part de là, puis le robot descend le chercher.
 
 enum Step { ARRIVE, FLY, LAND }
 
@@ -19,6 +21,7 @@ const REACTION := 2.0  # temps offert en plus du parcours (s)
 const DESCENT := 2.6  # vitesse de la redescente finale (m/s)
 const LIFT_UP := 2.5  # le joueur monte sur le robot (m/s)
 const STUCK := 1.0  # au-dessus du cerceau sans descendre, avant l'aide (s)
+const START := 3.0  # départ : à cette distance du mur de la gaine (m)
 
 var bot: FlyingBot
 var hoops: Hoops
@@ -44,13 +47,18 @@ func _init(world: MineFloor, lvl: int) -> void:
 func begin() -> void:
 	var half := MineFloor.ROOM_HALF
 	count = int(value("count"))
-	var me := w.level.to_local(w.player.global_position)
-	var from := Vector3(0.0, 0.0, -half) if share.synced else me  # en commune, la route part de la porte palière pour tous
+	var from := Vector3(0.0, 0.0, -half + START)  # le départ, le même pour tous
 	hoops = Hoops.new()
 	add_child(hoops)
+	hoops.ahead = int(value("ahead"))
 	hoops.build(w, half, count, value("radius"), value("moving"), from, share.rng)
 	count = hoops.order.size()
 	left = hoops.path(from) / value("speed") * value("slack") + REACTION
+	venue.place(from, _call)
+
+
+## Joueur au départ, lumière revenue : le robot descend de l'extracteur le chercher.
+func _call() -> void:
 	var at := w.level.to_local(w.extractor.global_position)
 	_mouth = w.level.to_global(Vector3(at.x, Extractor.MOUTH_Y, at.z))
 	_inside = w.level.to_global(Vector3(at.x, MineFloor.HEIGHT - 0.4, at.z))
@@ -63,6 +71,8 @@ func begin() -> void:
 
 
 func play(delta: float) -> void:
+	if bot == null:  # encore dans le noir du départ
+		return
 	_t += delta
 	var p := w.player
 	match step:

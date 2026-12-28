@@ -8,7 +8,7 @@ extends Node
 ## communes : n'importe qui la déclenche, d'après l'attente la plus longue du groupe, et tous ont la leur en même temps
 ## (TrialSync).
 
-const KINDS := ["moves", "colors", "fill", "pressure", "targets", "dino", "rain", "freeze", "anomaly", "echo", "lasers", "flight", "gas", "stealth", "flood"]  # tous ceux qui existent (rangs du réseau : ajouter à la fin)
+const KINDS := ["moves", "colors", "fill", "pressure", "targets", "dino", "rain", "freeze", "anomaly", "echo", "lasers", "flight", "gas", "stealth", "flood", "sort", "cube"]  # tous ceux qui existent (rangs du réseau : ajouter à la fin)
 
 var w: MineFloor
 var idle := 0.0  # temps passé sans épreuve sur un étage qui en a (s)
@@ -184,4 +184,8 @@ func _make(kind: String, level: int, song := 0, shared := -1) -> RoomTrial:
 			return StealthTrial.new(w, level)
 		"flood":
 			return FloodTrial.new(w, level)
+		"sort":
+			return SortTrial.new(w, level)
+		"cube":
+			return CubeTrial.new(w, level)
 	return FillTrial.new(w, level)

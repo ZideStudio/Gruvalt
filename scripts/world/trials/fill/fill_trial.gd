@@ -31,7 +31,7 @@ func _init(world: MineFloor, lvl: int) -> void:
 
 
 func begin() -> void:
-	wipe()  # rien d'avance : toutes les pépites viennent de la dalle
+	venue.wipe()  # rien d'avance : toutes les pépites viennent de la dalle
 	total = w.blocks.reload(_slab(int(value("blocks"))), int(value("nubs")))
 	need = ceili(total * value("share"))
 	left = value("time")

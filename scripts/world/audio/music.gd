@@ -26,7 +26,7 @@ const EPIC_DB := 18.0  # le morceau final passe bien au-dessus des musiques d'am
 const EPIC_MAX := 6.0  # jusqu'à ce gain au plus (dB) : le limiteur du bus en rabote les crêtes
 ## Épreuve -> celle dont elle reprend le morceau, tant que sounds/trial n'en a pas un à son nom.
 const ALIASES := {"lasers": "dino", "flight": "dino", "gas": "pressure", "stealth": "pressure",
-	"flood": "rain"}
+	"flood": "rain", "sort": "moves", "cube": "targets"}
 
 var w: MineFloor
 var boss := false

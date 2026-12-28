@@ -5,7 +5,8 @@ extends Node3D
 ## suivent à pas réguliers, chacun tourné dans le sens de la route (penché dans les montées), depuis le point le plus
 ## proche du joueur. Un seul allumé à la fois : on passe de l'un au suivant sans chercher. Leur bord est solide (on ne
 ## passe pas au travers, on glisse dessus). La longueur du parcours fixe le temps de l'épreuve. Au niveau 3, une part
-## des cerceaux oscille de haut en bas. Coordonnées de l'étage.
+## des cerceaux oscille de haut en bas. Niveaux 2 et 3 (ahead) : seuls les prochains cerceaux se voient (et se heurtent),
+## le suivant surgit quand on passe le précédent. Coordonnées de l'étage.
 
 const TUBE := 0.14
 const BOB := 0.9  # oscillation des cerceaux mobiles (m)
@@ -17,6 +18,7 @@ const SAMPLES := 240  # points de la boucle (longueurs)
 const RIM := 24  # pièces de collision du bord
 const GREEN := Color(0.3, 1.0, 0.4)
 const STEEL := Color(0.36, 0.38, 0.42)
+const POP := 0.25  # un cerceau qui surgit grandit jusqu'à sa taille (s)
 
 var w: MineFloor
 var rings: Array[StaticBody3D] = []
@@ -25,6 +27,7 @@ var normals: Array[Vector3] = []
 var bases: Array[Vector3] = []
 var order: Array[int] = []  # cerceaux à traverser, dans l'ordre
 var radius := 1.2
+var ahead := 0  # cerceaux visibles à la fois, à partir de l'allumé (0 : tous) ; à fixer avant build
 var _phase := {}  # cerceau mobile -> phase de son oscillation
 var _lit := -1
 var _glow: OmniLight3D
@@ -64,6 +67,8 @@ func build(world: MineFloor, half: float, count: int, r: float, moving: float, s
 		if _rng.randf() < moving:
 			_phase[k] = _rng.randf() * TAU
 		order.append(k)
+		if ahead > 0:
+			_show(k, false)
 	_glow = OmniLight3D.new()
 	_glow.light_color = GREEN
 	_glow.light_energy = 1.6
@@ -156,6 +161,25 @@ func light(i: int) -> void:
 	_glow.visible = i >= 0
 	if i >= 0:
 		meshes[i].material_override = w.material(GREEN, true)
+	if ahead > 0 and i >= 0:
+		var at := order.find(i)
+		for n in order.size():
+			_show(order[n], n >= at and n < at + ahead)
+
+
+## Montre ou cache le cerceau k (son bord ne heurte plus rien caché) ; celui qui apparaît surgit en grandissant.
+func _show(k: int, on: bool) -> void:
+	var body := rings[k]
+	if body.visible == on and body.is_inside_tree():
+		return
+	body.visible = on
+	body.collision_layer = 1 if on else 0
+	if not on or not body.is_inside_tree():
+		return
+	meshes[k].scale = Vector3.ONE * 0.05
+	meshes[k].create_tween().tween_property(meshes[k], "scale", Vector3.ONE, POP) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	w.sfx.at("beep", global_transform * center(k), -8.0)
 
 
 ## Le segment de a à b (centre du joueur, d'une image à l'autre) traverse-t-il le disque du cerceau i ?

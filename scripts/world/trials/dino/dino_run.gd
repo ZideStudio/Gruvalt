@@ -21,6 +21,7 @@ const BIRD_Y := [3.0, 12.0, 24.0]  # bas des oiseaux : à sauter, à éviter bai
 const BIRD_ODDS := [0.35, 0.45, 0.2]
 const FIRST_BIRD := 4.0  # pas d'oiseau avant (s)
 const SLACK := 0.12  # marge de temps minimale pour réussir un saut (s)
+const REVIVE := 1.0  # obstacles balayés devant le dino qui se relève (s de course)
 const LEAD := 1.0  # avant le premier obstacle, qui part du bord droit (s)
 const FLASH := 0.2  # image inversée au choc (s)
 
@@ -44,6 +45,13 @@ var rng := RandomNumberGenerator.new()  # hasard des obstacles : celui de l'épr
 
 func start() -> void:
 	_next = speed * LEAD
+
+
+## En groupe, perdu : le dino se relève, les obstacles proches balayés (REVIVE s de course devant lui).
+func revive() -> void:
+	dead = false
+	var clear := DINO_X + pace() * REVIVE
+	obstacles = obstacles.filter(func(o): return o.x > clear)
 
 
 func pace() -> float:

@@ -4,8 +4,10 @@ extends Node3D
 ## étage, nourri de ses poses (Wire.POSE, de tout membre) et de ses skins (Wire.LOOK : ses animations d'outil). Pur
 ## affichage : rien ne touche la partie. Notre salle n'en
 ## montre pas (open faux : tous se dissolvent) au 0, sur un boss, pendant une épreuve ni pendant notre trajet en cabine ;
-## sauf en épreuve commune synchrone (Trials.tag) : seulement ceux de la même, au même niveau (TrialSync.meets, d'après
-## le repère de leurs poses), pseudo seul au-dessus de la tête (HologramTag).
+## sauf en épreuve commune synchrone (Trials.tag) : seulement ceux de la même, au même niveau, et au classement tous
+## ceux qui l'ont finie, à tout niveau (TrialSync.meets, d'après le repère de leurs poses), pseudo seul au-dessus de la
+## tête (HologramTag). Au classement, le gagnant (TrialRanking.stars) brille (HologramView.glow) et garde ses faisceaux,
+## sa caméra le suit avant tout autre.
 ## Regard direct (le rayon de notre œil passe à moins de AIM m de l'axe d'un corps, à moins de REACH m, sans mur ni
 ## bloc entre les deux) : ses faisceaux apparaissent, en fondu, depuis la caméra de la salle la plus proche de lui,
 ## qui le suit (SecurityCams.aims). Un membre qui part (ou nous) : son hologramme repart en pixels vers la caméra la
@@ -182,16 +184,28 @@ func _process(delta: float) -> void:
 				best = h
 	if best and _blocked(eye, best.center()):
 		best = null
-	var claimed := {}  ## caméra -> distance de l'hologramme qu'elle suit
+	var stars := _stars()
+	var claimed := {}  ## caméra -> distance de l'hologramme qu'elle suit (un gagnant d'abord : -1)
 	for h: Hologram in all:
-		h.looked = h == best
+		var star := stars.has(h.id)
+		h.looked = h == best or star
+		h.view.glow(star, delta)
 		h.cam = w.cams.nearest(h.center()) if h.visible else null
 		if h.cam:
-			var d := h.cam.global_position.distance_to(h.center())
+			var d := -1.0 if star else h.cam.global_position.distance_to(h.center())
 			if not claimed.has(h.cam) or d < claimed[h.cam]:
 				claimed[h.cam] = d
 				w.cams.aims[h.cam] = h.center()
 		h.shine()
+
+
+## Gagnants du classement en cours (TrialRanking.stars : identifiants, 0 pour l'hologramme de test), pendant sa phase
+## RANK seulement.
+func _stars() -> Array:
+	var cur := w.trials.current
+	if not is_instance_valid(cur) or cur.phase != RoomTrial.Phase.RANK or not is_instance_valid(cur.ranking):
+		return []
+	return cur.ranking.stars()
 
 
 ## Notre salle montre les hologrammes : ni le 0, ni un boss, ni une épreuve (sauf commune et synchrone : ses

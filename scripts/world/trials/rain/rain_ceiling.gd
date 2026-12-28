@@ -148,10 +148,10 @@ func cell_at(p: Vector3) -> int:
 	return i * count + j if i >= 0 and j >= 0 and i < count and j < count else -1
 
 
-## Annonce la chute de la case k dans time secondes ; ouverture et chute tiennent dans DROP_SHARE de l'annonce. Mode
-## keep : la dalle tombe en spot (coordonnées de l'étage ; par défaut le centre de la case) et se pose sur ce qui s'y
-## trouve.
-func warn(k: int, time: float, spot := Vector3.INF) -> void:
+## Annonce la chute de la case k dans time secondes ; ouverture et chute tiennent dans DROP_SHARE de l'annonce, la
+## chute en fall s au plus (courte : le bloc part tard, on voit la zone avant lui). Mode keep : la dalle tombe en spot
+## (coordonnées de l'étage ; par défaut le centre de la case) et se pose sur ce qui s'y trouve.
+func warn(k: int, time: float, spot := Vector3.INF, fall := FALL) -> void:
 	var c: Dictionary = cells[k]
 	if keep:
 		spot = c.pos if spot == Vector3.INF else spot
@@ -163,8 +163,8 @@ func warn(k: int, time: float, spot := Vector3.INF) -> void:
 	c.state = State.WARN
 	c.t = 0.0
 	c.warn = time
-	var drop := minf(OPEN + FALL, time * DROP_SHARE)
-	c.open = drop * OPEN / (OPEN + FALL)
+	var drop := minf(OPEN + fall, time * DROP_SHARE)
+	c.open = drop * OPEN / (OPEN + fall)
 	c.fall = drop - c.open
 	var p: Vector3 = c.pos
 	_marks.set_instance_transform(k, _mark_at(k))

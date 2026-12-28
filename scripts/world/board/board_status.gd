@@ -102,8 +102,9 @@ static func _panel(b: Board, icon: String, title: String, items: Dictionary, fil
 
 
 ## Gain (boss, épreuve) : « +X » et sa mention apparaissent à côté de l'argent, qui part de before et monte jusqu'au
-## total ; une perte (« -X », en rouge) le fait descendre. La mention s'efface ensuite. Les pauses laissent lire.
-static func reward(b: Board, amount: float, before: float, caption := "BOSS_REWARD") -> void:
+## total ; une perte (« -X », en rouge) le fait descendre ; note, déjà traduite : une ligne de plus, plus petite (bonus
+## de groupe). La mention s'efface ensuite. Les pauses laissent lire.
+static func reward(b: Board, amount: float, before: float, caption := "BOSS_REWARD", note := "") -> void:
 	var money := b.money_label
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -113,6 +114,8 @@ static func reward(b: Board, amount: float, before: float, caption := "BOSS_REWA
 	var c := REWARD if amount > 0.0 else LOSS
 	UiKit.label(box, ("+" if amount > 0.0 else "") + UiKit.money(amount), 68, c)
 	UiKit.label(box, b.tr(caption), 26, c.darkened(0.2))
+	if not note.is_empty():  # déjà traduite (bonus de groupe)
+		UiKit.label(box, note, 18, c.darkened(0.35))
 	box.modulate.a = 0.0
 	b.counting = true
 	money.text = UiKit.money(before)

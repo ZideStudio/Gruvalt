@@ -247,10 +247,10 @@ func show_ranking(r: TrialRanking) -> void:
 
 ## Retour à l'accueil ; reward non nul : le gain (ou la perte) s'anime à côté de l'argent (before = argent avant),
 ## avec sa mention (clé de traduction).
-func show_status(reward := 0.0, before := 0.0, caption := "BOSS_REWARD") -> void:
+func show_status(reward := 0.0, before := 0.0, caption := "BOSS_REWARD", note := "") -> void:
 	_show("status")
 	if reward != 0.0:
-		BoardStatus.reward(self, reward, before, caption)
+		BoardStatus.reward(self, reward, before, caption, note)
 
 
 func _show(p: String) -> void:

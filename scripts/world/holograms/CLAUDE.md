@@ -8,7 +8,10 @@
   menu Multijoueur) ; au-dessus de la tête son pseudo Steam, sinon son seul n° de prisonnier, et dessous, plus petit et plus pâle, le
   titre de son Ascension et son étage (`HologramTag`). Test sans groupe : console `holo` (avec `trial group` : en épreuve).
 - **En épreuve commune** (synchrone, `Trials.tag`) : seulement ceux de la même épreuve au même niveau (`TrialSync.meets`
-  sur `Pose.trial`) ; ceux qui ont fini (`DONE`), seulement à ceux qui ont fini aussi ; ni `_in_blocks` ni
+  sur `Pose.trial`), personne pendant le jeu à l'anomalie et à Écho (`TrialSync.UNSEEN`) ; ceux qui ont fini (`DONE`),
+  seulement à ceux qui ont fini aussi, et alors tous ceux de la même épreuve, à tout niveau (classement) ; le gagnant du
+  classement (`TrialRanking.stars`) brille (`HologramView.glow`, uniform `boost` de la projection : plus vif, halo
+  plus large, pulsation lente, à sa teinte), ses faisceaux restent allumés et sa caméra le suit avant tout autre ; ni `_in_blocks` ni
   `HologramSlabs` (les blocs y divergent). Étiquette : le statut s'efface, le pseudo descend se poser à sa place
   (`HologramTag.SLIDE`, `LOW`), l'inverse au retour en salle.
 - **Corps** (`HologramRig`) : personnage réaliste, jamais de pavés (exception voulue à la DA) : pièces lisses bâties

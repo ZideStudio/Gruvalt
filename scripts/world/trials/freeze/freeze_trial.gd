@@ -187,8 +187,7 @@ func play(delta: float) -> void:
 					_counting()
 		Step.CAUGHT:
 			if _t >= ANGRY:
-				if lives <= 0:
-					end(false)
+				if lives <= 0 and fail():
 					return
 				_turn_back()
 	if not step in [Step.CAUGHT, Step.PUSH] and not _pushed and _angry <= 0.0 \
@@ -254,7 +253,7 @@ func _watch() -> void:
 
 
 func _caught() -> void:
-	lives -= 1
+	lives = maxi(lives - 1, 0)
 	w.sfx.ui("error", -2.0)
 	if share.synced:  # le cycle du boss est celui de tous : seul le joueur est puni
 		_angry = ANGRY
@@ -269,9 +268,7 @@ func _punish(delta: float) -> void:
 	_angry -= delta
 	if _angry > 0.0:
 		return
-	if lives <= 0:
-		end(false)
-	else:
+	if lives > 0 or not fail():  # en groupe, perdu : il rejoue depuis le départ jusqu'à la fin
 		_rewind()
 
 

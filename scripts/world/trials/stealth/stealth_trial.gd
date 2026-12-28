@@ -185,7 +185,9 @@ func play(delta: float) -> void:
 	if broken >= total:
 		end(true)
 		return
-	if lives <= 0 or left <= 0.0:
+	if lives <= 0 and fail():
+		return
+	if left <= 0.0:
 		end(false)
 		return
 	var sub := tr("TRIAL_LASERS_LIVES") % lives + "  ·  " + clock(left)
@@ -197,7 +199,7 @@ func play(delta: float) -> void:
 
 
 func _spotted(c: SweepCam, me: Vector3) -> void:
-	lives -= 1
+	lives = maxi(lives - 1, 0)
 	_seen = 0.0
 	_safe = SAFE
 	_stare = STARE

@@ -66,8 +66,7 @@ func play(delta: float) -> void:
 			b.queue_free()
 		elif _safe <= 0.0 and b.hits(p, p.y, p.y + cap.height, cap.radius):
 			_hit(b)
-	if lives <= 0:
-		end(false)
+	if lives <= 0 and fail():
 		return
 	if left <= 0.0:
 		end(true)
@@ -91,7 +90,7 @@ func _launch(k: LaserBeam.Kind, side: float) -> void:
 
 
 func _hit(b: LaserBeam) -> void:
-	lives -= 1
+	lives = maxi(lives - 1, 0)
 	_safe = INVULNERABLE
 	_flash = 0.6
 	w.player.motion.knock(w.player, Vector3(0.0, 3.5, b.dir * 6.0))

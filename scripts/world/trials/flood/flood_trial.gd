@@ -84,8 +84,9 @@ func play(delta: float) -> void:
 	if ceiling:
 		ceiling.surface = water.level
 	if _wet > value("grace"):
-		end(false)
-		return
+		_wet = 0.0  # en groupe, perdu : la jauge repart, il nage jusqu'à la fin
+		if fail():
+			return
 	var sub := clock(left) if stage != Water.HOLD else tr("TRIAL_FLOOD_HOLD") + "  ·  " + clock(left)
 	var bg := SCREEN_RED if _wet > 0.0 else SCREEN_BLUE
 	screen(tr("TRIAL_FLOOD_LEVEL") % roundi(maxf(water.level, 0.0) * 100.0), bg, WHITE, false, sub)

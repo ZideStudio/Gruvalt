@@ -6,7 +6,8 @@ extends RefCounted
 ## bouge), s'effacent sous le seuil presence, ceux de la frontière brillent. Projection (PROJECTION, dans notre salle) :
 ## l'image basse résolution du corps recollée à l'écran (SCREEN_UV) en pixels francs, avec un halo flou, lignes de
 ## balayage sur ses rangs qui montent, scintillement, parfois une tranche décalée (glitch) ; translucide, plus opaque
-## sur le liseré, plus vive que 1 (le bloom l'étale). Faisceaux : additifs, plus vifs aux bouts, impulsions qui filent
+## sur le liseré, plus vive que 1 (le bloom l'étale) ; boost (gagnant du classement) : plus vive encore, halo plus large,
+## pulsation lente. Faisceaux : additifs, plus vifs aux bouts, impulsions qui filent
 ## de la caméra vers lui, pâles. Pixels du transfert (PIXELS, HologramTransfer) : additifs, opacité par instance.
 
 ## Une teinte par membre, d'après sa place dans l'anneau (Net.seats) : la même chez tous ; au-delà, plus claire puis
@@ -58,6 +59,7 @@ uniform vec2 texel = vec2(0.003, 0.004);
 uniform float glitch = 0.0;
 uniform vec2 band = vec2(-1.0, -1.0);
 uniform float seed = 0.0;
+uniform float boost = 0.0;
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	if (uv.y > band.x && uv.y < band.y) {
@@ -67,7 +69,7 @@ void fragment() {
 	vec4 s = vec4(0.0);
 	for (int i = 0; i < 8; i++) {
 		float a = float(i) * 0.7854;
-		vec4 t = texture(soft, uv + vec2(cos(a), sin(a)) * texel * 1.6);
+		vec4 t = texture(soft, uv + vec2(cos(a), sin(a)) * texel * (1.6 + boost * 1.4));
 		s += vec4(t.rgb * t.a, t.a);
 	}
 	s /= 8.0;
@@ -77,8 +79,9 @@ void fragment() {
 	float scan = mod(row, 3.0) < 1.0 ? 0.6 : 1.0;
 	float flick = 0.88 + 0.12 * sin(TIME * 53.0 + seed) * sin(TIME * 7.3 + seed * 3.0);
 	float lum = max(col.r, max(col.g, col.b));
-	float a = max(c.a * (0.3 + 0.55 * lum), s.a * 0.35);
-	ALBEDO = col * scan * 1.6;
+	float a = max(c.a * (0.3 + 0.55 * lum), s.a * (0.35 + 0.3 * boost));
+	float pulse = 1.0 + boost * (1.1 + 0.5 * sin(TIME * 3.0));
+	ALBEDO = col * mix(scan, 1.0, boost * 0.5) * 1.6 * pulse;
 	ALPHA = clamp(a * flick, 0.0, 1.0);
 }
 """

@@ -7,7 +7,7 @@ extends Control
 ## "jump" / "crouch" (bonshommes de l'épreuve des mouvements, de la couleur color, cernés de sombre), "wave" /
 ## "starfish" (emotes, de même) ; "mouse_n"
 ## (souris au bouton n allumé, IconMouse) ; "eye" / "eye_off", "speaker" / "speaker_off", "kick", "ban" (liste des
-## joueurs, IconNet) ;
+## joueurs, IconNet), "solo" / "multi" (carrière, IconNet) ; "medal_1" / "medal_2" / "medal_3" (or, argent, bronze : IconMedal) ;
 ## pictos des achats du terminal : "target", "speed", "suction", "range", "throw", "flame". Dessinée pour une boîte de
 ## 34 px, mise à l'échelle de la taille du contrôle.
 
@@ -116,12 +116,14 @@ func _draw() -> void:
 			_rect(-3, -16, 6, 9, brick)
 			_rect(-13, -8, 26, 22, brick)
 			_rect(-8, 0, 16, 9, Color(0.02, 0.02, 0.025))
-		"eye", "eye_off", "speaker", "speaker_off", "kick", "ban":  # liste des joueurs : tracé propre, à part
+		"eye", "eye_off", "speaker", "speaker_off", "kick", "ban", "solo", "multi":  # joueurs : tracé propre, à part
 			IconNet.draw(self, kind)
 		"cosmetics", "room", "elevator", "random":  # cosmétiques : tracé propre, à part
 			IconCosmetics.draw(self, kind)
 		"food", "drink", "sleep", "bladder", "bowel", "panini", "stats":  # besoins vitaux : tracé propre, à part
 			IconNeeds.draw(self, kind)
+		"medal_1", "medal_2", "medal_3":  # médailles du classement : tracé propre, à part
+			IconMedal.draw(self, kind)
 		"roombot":  # robot rond : coque, verre et ses pépites, couvercle orange, antenne au voyant vert
 			var p := SkinPalettes.tool("roombot", skin)
 			var shell := SkinPalettes.part(p, "roombot", "shell")

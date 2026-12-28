@@ -6,7 +6,8 @@
   exclure / bannir ; `GroupGames`, les autres parties ouvertes des amis, le plus de favoris puis le plus de joueurs
   d'abord, la moitié de la carte au plus, leurs joueurs au survol du nombre ; en pied, Quitter : l'hôte passe la main
   au plus ancien), amis à droite (`GroupFriends` : étoile des favoris sur l'avatar, enregistrée sans refaire la page,
-  `Settings.store` ; aide et fenêtre Steam hors de la liste), Retour et réglages rapides en bas (`GroupQuick`).
+  `Settings.store` ; aide et fenêtre Steam hors de la liste), Retour et réglages rapides en bas (`GroupQuick` : intitulé et `ToggleSwitch` ; partie auto, hologrammes,
+  épreuves en solo `solo_trials`, ouverte aux amis).
 - Modes de jeu (`GroupModes`, fonds : vues du jeu figées, `ModeShots` par `InfoShot` ; course : une vraie salle aux
   portes palières colorées, `RaceShot` ; course et tournoi rendus une fois par session, `InfoShot.keep`) : seul, le bloc du mode histoire
   en tête de Héberger ; en partie, colonne des trois modes entre Partie et Joueurs. Rien à cliquer : une infobulle au survol (déjà choisi,

@@ -3,7 +3,7 @@ extends RoomTrial
 ## « Le jeu du dino » : une course sur tout le grand écran (DinoRun, dessinée en noir et blanc par BoardDino), pilotée
 ## depuis la salle : sauter fait sauter le dino, s'accroupir le fait se baisser (et retomber vite en l'air). Tenir time
 ## secondes sans heurter de bloc ni d'oiseau (trials.dino : plus long et plus rapide aux niveaux élevés) ; heurté, le
-## dino reste à terre un instant et c'est perdu. Les touches comptent même en l'air : le joueur n'attend pas d'avoir
+## dino reste à terre un instant et c'est perdu (en groupe, il se relève et court jusqu'au bout). Les touches comptent même en l'air : le joueur n'attend pas d'avoir
 ## atterri pour faire sauter le dino.
 
 const CRASH := 1.0  # le dino reste à terre avant l'écran d'échec (s)
@@ -39,9 +39,11 @@ func play(delta: float) -> void:
 	var free := not p.locked and not p.menu_open
 	if run.dead:
 		run.step(delta, false, false)
+		run.time += delta  # en groupe, la course compte encore : fin en même temps que les autres
 		_down += delta
-		if _down >= CRASH:
-			end(false)
+		if _down >= CRASH and not fail():
+			_down = 0.0
+			run.revive()
 		return
 	if run.step(delta, free and Input.is_action_just_pressed("jump"), free and Input.is_action_pressed("crouch")):
 		w.sfx.ui("error", -4.0)

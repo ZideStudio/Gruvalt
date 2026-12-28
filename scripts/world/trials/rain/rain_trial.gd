@@ -2,20 +2,23 @@ class_name RainTrial
 extends RoomTrial
 ## « Pluie de blocs » : dans le noir, le grand extracteur disparaît et de petits extracteurs couvrent tout le plafond
 ## (RainCeiling), d'un mur à l'autre : aucun coin n'est à l'abri, meubles compris (le bloc s'y pose). La salle se
-## rallume à peine ; à chaque vague (gap), une part des cases (trials.rain : drop, la difficulté) annonce sa zone au
-## sol en rouge, toujours celle où se tient le joueur : impossible de rester sur place. Puis les blocs tombent, de
-## plus en plus vite au fil de l'épreuve (annonce de warn_start à warn_end secondes). Le
+## rallume à peine ; à chaque vague (de gap_start à gap_end secondes d'écart), une part des cases (trials.rain : drop)
+## annonce sa zone au sol en rouge, toujours celle où se tient le joueur (au niveau 3, lead : aussi celle où il va) :
+## impossible de rester sur place. Puis les blocs tombent (chute de fall secondes : on voit la zone avant le bloc), de
+## plus en plus vite au fil de l'épreuve (annonce de warn_start à warn_end secondes), tout plus serré au niveau 3. Le
 ## premier qui touche le joueur le projette loin sur le côté et en l'air : échec. Tenir time secondes : gagné. Le
 ## plafond redevient lui-même dans le noir de la fin.
 
 const KNOCK := Vector2(9.0, 10.0)  # projection du joueur touché : sur le côté, vers le haut (m/s)
 const DARK := 0.8  # noir de l'apparition (s)
 const FIRST := 1.2  # de la lumière à la première vague (s)
+const SAFE := 1.0  # en groupe, perdu mais encore là : pas d'autre coup avant (s)
 
 var ceiling: RainCeiling
 var left := 0.0
 var _wave_in := 0.0  # prochaine vague (s)
 var _second := -1
+var _safe := 0.0
 
 
 func _init(world: MineFloor, lvl: int) -> void:
@@ -47,13 +50,16 @@ func play(delta: float) -> void:
 		_second = ceili(left)
 		BoardAlert.pulse(w.board)
 	if _wave_in <= 0.0:
-		_wave_in = value("gap")
+		_wave_in = lerpf(value("gap_start"), value("gap_end"), _run())
 		_wave()
-	var hit := _hit()
+	_safe -= delta
+	var hit := _hit() if _safe <= 0.0 else -1
 	if hit >= 0:
 		_knock(hit)
-		end(false)
-	elif left <= 0.0:
+		_safe = SAFE
+		if fail():
+			return
+	if left <= 0.0:
 		end(true)
 
 
@@ -64,19 +70,28 @@ func _wave() -> void:
 	share.mix(order)  # toutes les cases, pas celles au repos (qui divergent) : le même tirage chez tous
 	var idle := order.filter(func(k): return cells[k].state == RainCeiling.State.IDLE)
 	var count := clampi(roundi(cells.size() * value("drop")), 1, cells.size() - 1)
-	var mine := ceiling.cell_at(to_local(w.player.global_position))
-	if mine in idle and idle.find(mine) >= count:
-		idle.erase(mine)
-		if share.synced:  # en plus, chez lui seulement : les autres gardent les leurs
-			idle.insert(count, mine)
-			count += 1
-		else:
-			idle.push_front(mine)
-	var run := clampf(1.0 - left / value("time"), 0.0, 1.0)  # avancée de l'épreuve
-	var time := lerpf(value("warn_start"), value("warn_end"), run)
+	var time := lerpf(value("warn_start"), value("warn_end"), _run())
+	var at := to_local(w.player.global_position)
+	var mine := [ceiling.cell_at(at)]
+	if value("lead") > 0.0:  # aussi la case où il va, là où il sera à la fin de l'annonce
+		var v := w.player.velocity
+		mine.append(ceiling.cell_at(at + global_basis.inverse() * Vector3(v.x, 0.0, v.z) * time))
+	for m in mine:
+		if m in idle and idle.find(m) >= count:
+			idle.erase(m)
+			if share.synced:  # en plus, chez lui seulement : les autres gardent les leurs
+				idle.insert(count, m)
+				count += 1
+			else:
+				idle.push_front(m)
 	for k in idle.slice(0, count):
-		ceiling.warn(k, time)
+		ceiling.warn(k, time, Vector3.INF, value("fall"))
 	w.sfx.ui("beep", -10.0)
+
+
+## Avancée de l'épreuve, de 0 à 1.
+func _run() -> float:
+	return clampf(1.0 - left / value("time"), 0.0, 1.0)
 
 
 ## Case dont le bloc arrive sur le joueur (au-dessus de lui, son dessous à hauteur de tête), ou -1. Sa case et les

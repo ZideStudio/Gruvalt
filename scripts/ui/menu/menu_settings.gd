@@ -2,8 +2,8 @@ class_name MenuSettings
 extends RefCounted
 ## Page Paramètres du menu (PauseMenu) : onglets en colonne à gauche (général, interface, vidéo, son, touches, à
 ## propos) et « Retour » en bas ; à droite, le titre de l'onglet puis ses réglages, une ligne chacun, dans une zone
-## qui défile à la molette quand ils débordent. Tout est texte cliquable : le choix en cours en orange ; listes
-## déroulantes : MenuSelect. Touches : MenuKeys. Son : général, musique, puis un volume par catégorie de bruitages
+## qui défile à la molette quand ils débordent. Tout est texte cliquable : le choix en cours en orange ; interrupteurs :
+## ToggleSwitch, sans texte ; listes déroulantes : MenuSelect. Touches : MenuKeys. Son : général, musique, puis un volume par catégorie de bruitages
 ## (AudioBuses).
 
 const TABS := ["GENERAL", "INTERFACE", "VIDEO", "SOUND", "CONTROLS"]  # « À propos » : page Crédits du menu
@@ -190,8 +190,6 @@ static func _slider(m: PauseMenu, key: String, options: Array, text: Callable) -
 	return box
 
 
-static func _toggle(m: PauseMenu, key: String) -> Button:
+static func _toggle(_m: PauseMenu, key: String) -> Button:
 	var on: bool = Settings.get_value(key)
-	var b := PauseMenu.item(null, m.tr("ON") if on else m.tr("OFF"), Settings.set_value.bind(key, not on), SMALL)
-	b.add_theme_color_override("font_color", UiKit.ACCENT if on else UiKit.DIM)
-	return b
+	return ToggleSwitch.make(null, on, Settings.set_value.bind(key, not on), 3)

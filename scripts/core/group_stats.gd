@@ -10,8 +10,10 @@ const NAME := 32  ## caractères d'un pseudo gardé
 
 ## Clés des totaux : temps en groupe (s), blocs cassés et argent gagné par le groupe (nous compris), coups de pioche
 ## entendus, emotes faites et vues, épreuves communes jouées, gagnées, premières places, podiums, places additionnées
-## et épreuves classées (place moyenne).
-const KEYS := ["time", "blocks", "money", "hits", "emotes", "seen", "trials", "won", "first", "podium", "places", "ranked"]
+## et épreuves classées (place moyenne), deuxièmes et troisièmes places (médailles d'argent et de bronze ; l'or :
+## first).
+const KEYS := ["time", "blocks", "money", "hits", "emotes", "seen", "trials", "won", "first", "podium", "places", "ranked",
+	"second", "third"]
 
 var totals := {}  ## clé de KEYS -> quantité
 ## id Steam (texte) -> {n : pseudo, t : s ensemble, c : épreuves communes ensemble, w : fini devant lui, l : fini
@@ -44,9 +46,8 @@ func trial(kind: String, place: int, won: bool, ahead: Array, behind: Array, wit
 	if place > 0:
 		add("places", place)
 		add("ranked")
-		if place == 1:
-			add("first")
 		if place <= 3:
+			add(["first", "second", "third"][place - 1])
 			add("podium")
 		best[kind] = mini(int(best.get(kind, place)), place)
 	for id in with:
@@ -78,6 +79,27 @@ func friends() -> Array:
 	var ids := people.keys()
 	ids.sort_custom(func(a: String, b: String) -> bool: return people[a].t > people[b].t)
 	return ids
+
+
+## Ajoute celles d'une autre sauvegarde (Registre, « Général » : SaveTotals) : totaux additionnés, joueurs réunis par
+## id (pseudo de la dernière rencontre), meilleure place la plus haute ; affichage seul, sans plafond PEOPLE.
+func merge(o: GroupStats) -> void:
+	for k in o.totals:
+		add(k, o.totals[k])
+	for id in o.people:
+		var q: Dictionary = o.people[id]
+		if not people.has(id):
+			people[id] = q.duplicate()
+			continue
+		var p: Dictionary = people[id]
+		for f in ["t", "c", "w", "l"]:
+			p[f] += q[f]
+		if float(q.d) > float(p.d):
+			p.d = q.d
+			if not str(q.n).is_empty():
+				p.n = q.n
+	for k in o.best:
+		best[k] = mini(int(best.get(k, o.best[k])), int(o.best[k]))
 
 
 func _person(id: String, name: String) -> Dictionary:

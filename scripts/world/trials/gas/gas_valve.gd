@@ -6,7 +6,8 @@ extends StaticBody3D
 ## autour du volant, dans son sens (turn : horaire ou antihoraire, tiré au hasard), sans jamais lâcher : le volant suit
 ## le regard, on la visse ; à l'envers, on la dévisse. Fermée au bout de close radians. Au survol, deux flèches courbes
 ## (en haut, en bas) montrent le sens : elles s'effacent quand on tourne bien, clignotent à l'envers. reopen : elle se
-## rouvre une fois, un peu plus tard. Origine au pied du tuyau ; le volant regarde +z.
+## rouvre une fois, un peu plus tard. Lâchée avant d'être fermée, elle se dévisse peu à peu (unwind) : on la ferme d'une
+## traite. Origine au pied du tuyau ; le volant regarde +z.
 
 signal closed
 
@@ -37,6 +38,7 @@ static var _puff_mat: ShaderMaterial
 
 var w: MineFloor
 var close := 3.5  # vue à tourner pour la fermer (rad)
+var unwind := 0.0  # lâchée, elle se dévisse de tant (rad/s)
 var turn := 1.0  # sens : 1 horaire (vu de face), -1 antihoraire
 var progress := 0.0  # 0 : ouverte, 1 : fermée
 var shut := false
@@ -207,7 +209,10 @@ func _process(delta: float) -> void:
 	_moved = maxf(_moved - delta, 0.0)
 	_blink += delta
 	_arrows.visible = hovered and (_moved <= 0.0 or (_wrong and fmod(_blink, BLINK * 2.0) < BLINK))
-	if not held or shut:
+	if shut:
+		return
+	if not held:
+		_unwind(delta)
 		return
 	var spun := _spin() * turn  # horaire : l'angle du regard baisse
 	if is_nan(spun) or is_zero_approx(spun) or w.player.global_position.distance_to(global_position) > REACH:
@@ -222,6 +227,18 @@ func _process(delta: float) -> void:
 		w.sfx.at("synth_valve", _wheel.global_position, -8.0, 0.1)
 	if progress >= 1.0:
 		_shut(true)
+
+
+## Lâchée à moitié fermée : le volant revient de lui-même, en grinçant.
+func _unwind(delta: float) -> void:
+	if progress <= 0.0 or unwind <= 0.0:
+		return
+	progress = maxf(progress - unwind / close * delta, 0.0)
+	_wheel.rotation.z = -progress * close * turn
+	_squeak -= unwind * delta * 3.0
+	if _squeak <= 0.0:
+		_squeak = SQUEAK
+		w.sfx.at("synth_valve", _wheel.global_position, -12.0, 0.1)
 
 
 ## Rotation du regard autour du volant depuis l'image d'avant (rad, sens horaire vu de face : négatif), NAN si le

@@ -41,6 +41,7 @@ var _epic: Resource  # version électro, chargée d'avance : elle part sur la de
 var _ending := false  # vraie fin (gagnée, perdue, console) : le piano remonte ; étage reconstruit : il disparaît avec lui
 var _song := 0  # numéro du morceau (console), 0 : au hasard
 var _shared := -1  # graine commune du groupe (TrialSync), -1 : aucune
+var _won_at := 0.0  # s de jeu à la dernière note juste (avant la version électro) : le classement
 
 
 func _init(world: MineFloor, lvl: int, song := 0, shared := -1) -> void:
@@ -204,8 +205,14 @@ func _miss() -> void:
 		_listen(GAP + 0.4)
 
 
+## Classement (TrialScore) : réussi, le temps jusqu'à la dernière note ; raté, les étapes réussies.
+func result() -> Vector2:
+	return Vector2(_won_at, 0.0) if won else Vector2(stage, 0.0)
+
+
 func _win() -> void:
 	step = Step.WIN
+	_won_at = t
 	w.music.silent = false
 	w.player.pointer = Callable()
 	_queue.clear()

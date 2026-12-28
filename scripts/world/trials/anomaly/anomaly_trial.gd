@@ -61,6 +61,11 @@ func play(delta: float) -> void:
 				end(false)
 
 
+## Classement (TrialScore) : réussie, le temps de recherche (clics à côté compris) ; ratée, les anomalies trouvées.
+func result() -> Vector2:
+	return Vector2(value("time") - left, 0.0) if won else Vector2(found, 0.0)
+
+
 func _swap() -> void:
 	zones = anomalies.pick(int(value("count")), int(value("hard")))
 	total = zones.size()

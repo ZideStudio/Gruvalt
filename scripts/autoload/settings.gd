@@ -12,6 +12,7 @@ const DEFAULTS := {
 	"fullscreen": true, "exclusive": false, "vsync": true, "max_fps": 60, "brightness": 1.0, "graphics": 2, "volume": 0.3, "music": 0.5, "background_audio": true, "pause_music": true,
 	"sfx_ui": 1.0, "sfx_world": 1.0, "sfx_blocks": 1.0, "sfx_nuggets": 1.0, "sfx_players": 1.0,  # bus des bruitages (AudioBuses)
 	"holograms": true, "friends_open": true,  # multijoueur : hologrammes des autres ; nos amis peuvent rejoindre notre partie
+	"solo_trials": false,  # multijoueur : nos épreuves restent les nôtres, jamais les épreuves communes du groupe (TrialSync)
 	"holo_colors": [],  # couleurs d'hologramme favorites, dans l'ordre (NetColors) : tirée au hasard au premier lancement
 	"favorite_friends": [],  # amis favoris (NetGames), identifiants Steam en texte : leur partie rejointe d'abord
 	"crosshair": true, "hints": true, "hud": true, "aberration": true, "autosave": 5, "discord": false, "auto_multiplayer": true, "keys": {},

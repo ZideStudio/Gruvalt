@@ -17,11 +17,16 @@ const NOTES := {
 	"stealth": [["time", -1, 1], ["blocks", 1, 1]],  # puis les vies gardées
 	"flight": [["time", -1, 0], ["hoops", 1, 0]],  # temps de vol ; sinon cerceaux traversés
 	"freeze": [["time", -1, 1], ["dist", -1, 1]],  # temps jusqu'à la ligne ; sinon distance qui restait ; puis les vies
+	"sort": [["time", -1, 0], ["sorted", 1, 0]],  # temps pour tout trier ; sinon pépites bien triées
+	"cube": [["time", -1, 0], ["blocks", 1, 0]],  # temps pour tout reproduire ; sinon bons blocs cassés
+	"anomaly": [["time", -1, 0], ["found", 1, 0]],  # temps de recherche ; sinon anomalies trouvées
+	"echo": [["time", -1, 0], ["stages", 1, 0]],  # temps jusqu'à la dernière note ; sinon étapes réussies
 }
 const DEFAULT := [["time", 1, 0], ["time", 1, 0]]  # temps tenu (pluie : égalité entre ceux qui ont tenu)
 const FORMATS := {"time": "RANK_TIME", "react": "RANK_REACT", "dist": "RANK_DIST", "lives": "RANK_LIVES",
 	"sets": "RANK_SETS", "rounds": "RANK_ROUNDS", "targets": "RANK_TARGETS", "share": "RANK_SHARE",
-	"valves": "RANK_VALVES", "blocks": "RANK_BLOCKS", "hoops": "RANK_HOOPS"}
+	"valves": "RANK_VALVES", "blocks": "RANK_BLOCKS", "hoops": "RANK_HOOPS", "sorted": "RANK_SORTED",
+	"found": "RANK_FOUND", "stages": "RANK_STAGES"}
 const DECIMALS := ["time", "react", "dist"]  # écrits au dixième ; les autres en entier
 const EPS := 0.05  ## écart sous lequel deux valeurs sont égales (le dixième de seconde affiché)
 
@@ -47,11 +52,15 @@ static func text(kind: String, won: bool, score: Vector2) -> String:
 
 
 ## Gain (positif) ou perte (négative) d'une épreuve de salle, versé à sa fin (RoomTrial._finish) : gagnée, reward_share
-## du prix du prochain étage à débloquer, en compte rond ; perdue, il reste lose_keep de l'argent.
-static func stake(won: bool) -> float:
+## du prix du prochain étage à débloquer, en compte rond ; perdue, il reste lose_keep de l'argent ; group (au moins un
+## autre à la même épreuve) : gain + group_bonus, perte − group_relief.
+static func stake(won: bool, group := false) -> float:
+	var c: Dictionary = Economy.data.trials
 	if won:
-		return Economy.round_down(Economy.elevator_price(GameState.max_floor) * float(Economy.data.trials.reward_share))
-	return GameState.money * float(Economy.data.trials.lose_keep) - GameState.money
+		var gain := Economy.round_down(Economy.elevator_price(GameState.max_floor) * float(c.reward_share))
+		return floorf(gain * (1.0 + float(c.group_bonus))) if group else gain  # pas de round_down : il mangerait le bonus
+	var loss := GameState.money * float(c.lose_keep) - GameState.money
+	return loss * (1.0 - float(c.group_relief)) if group else loss
 
 
 static func _note(kind: String, won: bool) -> Array:

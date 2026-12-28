@@ -5,7 +5,8 @@ extends RefCounted
 ## - contrats : à chaque nouvel étage atteint, per_floor contrats tirés parmi ceux qui ont un sens à cet étage
 ##   (outil acheté, épreuves possibles), quantités selon l'avancée ; les non finis restent, au-delà de open_max le plus
 ##   ancien non épinglé s'en va ;
-## - missions globales (« feats » : id -> genre, but, difficulté tier, étage d'ouverture from, prérequis needs) : une
+## - missions globales (« feats » : id -> genre, but, difficulté tier, étage d'ouverture from, prérequis needs, group :
+##   seulement pour qui a déjà joué en groupe) : une
 ##   fois chacune, ouvertes quelques-unes à chaque étage atteint, valables partout ensuite. Récompense fixe selon leur
 ##   difficulté (feat_rewards) : un peu d'argent pour les faciles, des pépites de plus en plus rares pour les dures.
 ## Progression : Journal.record (ce qui se passe en jeu). Contrats : récompense calculée à la réclamation, part share
@@ -39,7 +40,7 @@ static func arrive() -> void:
 		for kind in pool.slice(0, int(cfg().per_floor)):
 			_add(j, kind)
 		_trim(j)
-	_open_feats(j)
+	open_feats(j)
 	j.changed.emit()
 
 
@@ -119,7 +120,7 @@ static func _trim(j: Journal) -> void:
 
 
 ## Missions globales dont le prérequis est là, ni ouvertes ni déjà réclamées.
-static func _open_feats(j: Journal) -> void:
+static func open_feats(j: Journal) -> void:
 	for id in cfg().feats:
 		if not j.feats.has(id) and not is_open(j, id) and feat_open(id):
 			_add_feat(j, id)
@@ -144,16 +145,23 @@ static func feat_open(id: String) -> bool:
 	var c: Dictionary = cfg().feats[id]
 	if c.has("needs") and GameState.level(c.needs) <= 0:
 		return false
+	if c.get("group", false) and not grouped(GameState.journal):
+		return false
 	return reached(feat_from(id))
 
 
 ## Mission globale encore fermée qu'on laisse deviner (brouillée) : son étage est le prochain, ou elle n'attend plus
 ## que son outil.
 static func teased(j: Journal, id: String) -> bool:
-	if j.feats.has(id) or is_open(j, id):
+	if j.feats.has(id) or is_open(j, id) or (cfg().feats[id].get("group", false) and not grouped(j)):
 		return false
 	var at := feat_from(id)
 	return reached(at) or (at[0] == GameState.phase and at[1] == GameState.max_floor + 1)
+
+
+## Missions du groupe (feats « group ») : seulement pour qui a déjà joué à plusieurs, sans quoi elles resteraient là.
+static func grouped(j: Journal) -> bool:
+	return j.group.total("time") > 0.0
 
 
 static func done(m: Dictionary) -> bool:
@@ -172,7 +180,8 @@ static func progress(j: Journal, what: String, detail: String, n: float) -> bool
 			continue
 		var before := float(m.n)
 		match m.kind:
-			"break", "sell", "store", "earn", "clear", "spin", "roombot", "scoop", "buy", "claim", "jackpot", "trick", "full", "ride":
+			"break", "sell", "store", "earn", "clear", "spin", "roombot", "scoop", "buy", "claim", "jackpot", "trick", "full", "ride",\
+				"group_trial", "gold", "podium":
 				if what == m.kind:  # compteur du même nom
 					m.n = before + n
 			"break_ore", "sell_ore", "store_ore":
@@ -252,6 +261,6 @@ static func claim(w: MineFloor, m: Dictionary) -> void:
 	GameState.money += r.money
 	if r.count > 0 and is_instance_valid(w.dispenser):
 		w.dispenser.expel(r.ore, r.count)
-	_open_feats(j)
+	open_feats(j)
 	GameState.save_game()
 	j.changed.emit()

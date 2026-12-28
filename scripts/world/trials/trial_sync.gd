@@ -16,8 +16,9 @@ extends Node
 ## temps ; oubliée au 0 (la phase change) ou si la partie change (drop). Une fois reçu, l'ordre ne dépend plus de
 ## personne : déconnexions et départs ne changent rien à l'épreuve prévue ni à celle en cours, toutes deux locales.
 ## Graine commune (shared) : la même configuration pour tous (TrialShare). Commencée moins de LATE s après l'ordre (le
-## déclencheur : aussitôt), l'épreuve est synchrone : même déroulé au même instant, à la latence près ; celles de SHARED
-## ont alors un repère (tag) dans nos poses, et ceux qui ont le même se voient en hologrammes (Holograms).
+## déclencheur : aussitôt), l'épreuve est synchrone : même déroulé au même instant, à la latence près ; elle a alors un
+## repère (tag) dans nos poses : ceux qui ont le même se voient en hologrammes (Holograms, sauf UNSEEN), ceux de la même
+## épreuve à tout niveau se retrouvent au classement (rank_key).
 ## Arrivé dans le groupe depuis moins de trials.join_grace s : ni publié, ni déclencheur, ni suiveur (jamais tiré dans
 ## une épreuve à peine connecté ; une épreuve déjà en cours ne se rejoint jamais : l'ordre ne part qu'au déclenchement).
 ## Deux ordres croisés (deux déclencheurs presque en même temps) : la plus petite graine l'emporte ; qui est encore en
@@ -25,9 +26,10 @@ extends Node
 
 const DRIFT := 3  ## s d'écart avec notre instant publié avant de le republier (peu de données de membre)
 const LATE := 1.0  ## s après l'ordre au-delà desquelles l'épreuve n'est plus synchrone (ascenseur, besoin en cours)
-## Épreuves où l'on voit les autres participants : toutes sauf l'anomalie et Écho (presque immobiles), qui ont pourtant
-## la graine commune.
-const SHARED := ["moves", "dino", "lasers", "colors", "rain", "pressure", "targets", "fill", "gas", "stealth", "freeze", "flood", "flight"]
+## Épreuves où l'on ne voit pas les autres pendant le jeu (presque immobiles) : seulement au classement, une fois finies.
+const UNSEEN := ["anomaly", "echo"]
+## Épreuves où tous se tiennent au même poste : les hologrammes s'y dissolvent (Hologram.NEAR), on ne voit personne.
+const APART := ["sort"]
 const DONE := 0x80  ## bit du repère : le joueur a fini (résultat affiché, classement)
 const KEY := 0x7F
 
@@ -38,6 +40,7 @@ var _phase := 0  ## phase où il est arrivé
 var _mark := 0  ## instant publié, 0 : aucun
 var _at := 0  ## réception de l'ordre (ms, Time.get_ticks_msec)
 var _joined := -1  ## entrée dans le groupe (ms), -1 : hors groupe
+var bots := 0  ## faux participants de l'épreuve qui commence (console seule, hors groupe : TrialBots)
 
 
 func _init(trials: Trials) -> void:
@@ -51,10 +54,11 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if Net.in_group():
+	if active():
 		_publish()
-	else:
+	elif _mark != 0 or not Net.trial_mark.is_empty():
 		_mark = 0
+		Net.trial_mark = ""  # épreuves en solo : les autres ne nous comptent plus
 	if _order.is_empty():  # une épreuve reçue reste prévue, même hors du groupe
 		return
 	if GameState.phase != _phase or Economy.is_surface(ev.w.level_floor):
@@ -78,9 +82,10 @@ func waiting() -> bool:
 	return not _order.is_empty()
 
 
-## Épreuves communes : à plusieurs dans un groupe.
+## Épreuves communes : à plusieurs dans un groupe, sauf avec le réglage « Épreuves en solo » (nos épreuves tirées comme
+## seul, les ordres du groupe ignorés, rien de publié).
 func active() -> bool:
-	return Net.social()
+	return Net.social() and not Settings.get_value("solo_trials")
 
 
 ## Largage chez nous, en groupe : chance de déclencher l'épreuve commune, d'après l'attente la plus longue de ceux qui
@@ -119,7 +124,9 @@ func trigger(first := "", level := 0, forced := false) -> String:
 		ks.push_front(Trials.KINDS.find(kind))
 	var order := PackedByteArray(ks)
 	var lv := level if level > 0 else maxi(Economy.trial_level(ev.w.level_floor), 1 if forced else 0)
+	bots = randi_range(2, TrialBots.MAX) if forced and not active() else 0
 	var err := ev.start(kind, lv, 0, shared(order), true)
+	bots = 0
 	if not err.is_empty():
 		return err
 	var bytes := Wire.trial(order, lv if forced else 0)
@@ -236,10 +243,28 @@ static func kind_of(t: int) -> String:
 	return Trials.KINDS[rank] if rank < Trials.KINDS.size() else ""
 
 
+## Niveau d'un repère reçu (1 à 3), 0 s'il n'en désigne aucun.
+static func level_of(t: int) -> int:
+	var key := t & KEY
+	return 0 if key == 0 else ((key - 1) % (Trials.KINDS.size() * 3)) % 3 + 1
+
+
+## Repère d'un classement : celui de l'épreuve ramené au niveau 1 (type et bit de graine) : tous les niveaux d'une même
+## épreuve s'y retrouvent, un tableau par niveau (TrialRanking.tables).
+static func rank_key(t: int) -> int:
+	var key := t & KEY
+	return key - level_of(t) + 1 if key != 0 else 0
+
+
 ## Un hologramme de repère theirs se montre chez nous (repère mine) : hors épreuve, ceux qui n'en ont pas ; dans une
-## épreuve commune, ceux de la même ; ceux qui ont fini, seulement à ceux qui ont fini aussi (ils regardent les autres
-## finir, puis tous se retrouvent au classement) : un éliminé ne gêne pas ceux qui jouent encore.
+## épreuve commune, ceux de la même au même niveau (personne pour celles d'UNSEEN) ; ceux qui ont fini, seulement à ceux
+## qui ont fini aussi (ils regardent les autres finir : un éliminé ne gêne pas ceux qui jouent encore), et alors tous
+## ceux de la même épreuve, à tout niveau : le classement les réunit.
 static func meets(mine: int, theirs: int) -> bool:
 	if mine == 0 or theirs == 0:
 		return mine == theirs
+	if mine & DONE != 0 and theirs & DONE != 0:
+		return rank_key(mine) == rank_key(theirs)
+	if kind_of(mine) in UNSEEN:
+		return false
 	return mine & KEY == theirs & KEY and (mine & DONE != 0 or theirs & DONE == 0)

@@ -1,10 +1,11 @@
 class_name PressureTrial
 extends RoomTrial
 ## « Plaque de pression » : salle noire, contrôles mélangés (chaque touche de déplacement donne une autre direction,
-## tirée au hasard ; pas la caméra : Player.inverted). Une plaque dorée s'allume au sol, loin du joueur (trials.pressure : entre away et far mètres si
-## possible), sous un faisceau qui la montre de partout ; y poser les pieds avant la fin du décompte. Le temps se
-## mesure à la distance : react secondes pour se repérer, puis pace m/s, moins vite qu'à pied (on s'égare d'abord).
-## Épreuve commune synchrone : mêmes touches et même plaque pour tous, à distance du milieu de la salle (pas du joueur).
+## tirée au hasard ; pas la caméra : Player.inverted). D'abord, dans le noir, le joueur est posé au milieu de la
+## salle, face au grand écran (TrialRoom.place) ; une plaque dorée s'allume au sol, loin de là (trials.pressure : entre
+## away et far mètres si possible), sous un faisceau qui la montre de partout ; y poser les pieds avant la fin du
+## décompte. Le temps se mesure à la distance : react secondes pour se repérer, puis pace m/s, moins vite qu'à pied (on
+## s'égare d'abord). Épreuve commune synchrone : mêmes touches, même plaque et même départ pour tous.
 
 const SIZE := 1.6  # côté de la plaque (m)
 const GOLD := Color(1.0, 0.72, 0.18)
@@ -35,9 +36,13 @@ func _init(world: MineFloor, lvl: int) -> void:
 
 
 func begin() -> void:
-	var me := to_local(w.player.global_position)
-	spot = _pick(Vector3.ZERO if share.synced else me)
-	left = value("react") + Vector2(spot.x - me.x, spot.z - me.z).length() / value("pace")
+	spot = _pick(Vector3.ZERO)
+	left = value("react") + Vector2(spot.x, spot.z).length() / value("pace")
+	venue.place(Vector3.ZERO, _go)
+
+
+## Joueur au milieu, lumière revenue : la plaque s'allume, les touches se mélangent, le décompte part.
+func _go() -> void:
 	_build()
 	w.player.inverted = scramble()
 
@@ -83,10 +88,10 @@ func _pick(me: Vector3) -> Vector3:
 	return Vector3(0, 0, room / 2.0)
 
 
-## Classement (TrialScore) : réussie, le temps mis ; ratée, la distance qui restait jusqu'à la plaque.
+## Classement (TrialScore) : réussie, le temps mis (sans le noir du départ) ; ratée, la distance qui restait jusqu'à la plaque.
 func result() -> Vector2:
 	if won:
-		return Vector2(play_time, 0.0)
+		return Vector2(maxf(play_time - TrialRoom.PLACE, 0.0), 0.0)
 	var me := to_local(w.player.global_position)
 	return Vector2(Vector2(spot.x - me.x, spot.z - me.z).length(), 0.0)
 
@@ -143,6 +148,8 @@ func _build() -> void:
 
 
 func play(delta: float) -> void:
+	if _gold == null:  # encore dans le noir du départ
+		return
 	left -= delta
 	var k := 0.5 + 0.5 * sin(t * PULSE)
 	_gold.emission_energy_multiplier = 1.2 + k * 1.4

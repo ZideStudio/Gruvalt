@@ -8,11 +8,17 @@ const FACES := [0, 1, 3, 4, 5]  # pépites sur les côtés et le dessus
 
 
 ## Bloc posé au sol en p (coordonnées de parent) ; hits > 0 : cassable, on_break(corps) une fois cassé ; ore : son minerai
-## (sinon tiré aux réglages de l'étage).
-static func make(w: MineFloor, parent: Node3D, p: Vector3, hits := 0, on_break := Callable(), ore := "") -> StaticBody3D:
+## (sinon tiré aux réglages de l'étage) ; straight : droit et pile en p (empilé, Reproduisez le cube), sinon un peu de
+## travers. manual : la frappe continue (PickAuto) ne le vise pas, chaque coup est voulu.
+static func make(w: MineFloor, parent: Node3D, p: Vector3, hits := 0, on_break := Callable(), ore := "",
+		straight := false, manual := false) -> StaticBody3D:
 	var body := StaticBody3D.new()
-	body.position = p + Vector3(w.rng.randf_range(-0.06, 0.06), MineFloor.CELL / 2.0, w.rng.randf_range(-0.06, 0.06))
-	body.rotation.y = w.rng.randf_range(-0.08, 0.08)
+	body.position = p + Vector3.UP * MineFloor.CELL / 2.0
+	if not straight:
+		body.position += Vector3(w.rng.randf_range(-0.06, 0.06), 0.0, w.rng.randf_range(-0.06, 0.06))
+		body.rotation.y = w.rng.randf_range(-0.08, 0.08)
+	if manual:
+		body.set_meta("manual", true)
 	var vis := Blocks.model(w, ore if not ore.is_empty() else Economy.roll_material(w.blocks.spec, w.rng), FACES)
 	body.set_meta("shade", vis.get_meta("shade"))  # éclat des débris quand il s'effondre
 	body.add_child(vis)

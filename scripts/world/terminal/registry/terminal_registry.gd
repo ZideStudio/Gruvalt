@@ -1,7 +1,8 @@
 class_name TerminalRegistry
 extends RefCounted
-## Registre du terminal (débloqué au -9 de la phase 1) : trois cases, Pépites (TerminalOres), Prison
-## (TerminalPrison), chacune avec son compte de ce qui est trouvé, et Statistiques (TerminalStats).
+## Registre du terminal (débloqué au -9 de la phase 1) : quatre cases, Pépites (TerminalOres), Prison
+## (TerminalPrison), chacune avec son compte de ce qui est trouvé, Statistiques (TerminalStats) et Carrière
+## (TerminalCareer : les dernières épreuves).
 
 
 static func build(t: Terminal) -> void:
@@ -10,6 +11,8 @@ static func build(t: Terminal) -> void:
 			TerminalOres.build(t)
 		elif t.path[1] == "stats":
 			TerminalStats.build(t)
+		elif t.path[1] == "career":
+			TerminalCareer.build(t)
 		else:
 			TerminalPrison.build(t)
 		return
@@ -26,3 +29,5 @@ static func build(t: Terminal) -> void:
 		t.go.bind(["registry", "prison"]), t.tr("REG_PRISON_DESC"), pend.any(func(k): return k.begins_with("floor:")), 48)
 	TerminalKit.tile(t, row, "stats", t.tr("REG_STATS").to_upper(), "", true,
 		t.go.bind(["registry", "stats"]), t.tr("REG_STATS_DESC"), false, 48)
+	TerminalKit.tile(t, row, "multi", t.tr("REG_CAREER").to_upper(), "", true,
+		t.go.bind(["registry", "career"]), t.tr("REG_CAREER_DESC"), false, 48)

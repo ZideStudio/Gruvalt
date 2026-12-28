@@ -35,7 +35,7 @@ func _ready() -> void:
 
 
 func begin() -> void:
-	wipe()
+	venue.wipe()
 	w.blocks.reload()
 	left = value("time")
 	_place(int(value("count")))

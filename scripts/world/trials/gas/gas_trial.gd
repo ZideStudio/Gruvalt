@@ -4,8 +4,8 @@ extends RoomTrial
 ## boucle (on les trouve à l'oreille) et amasse sa nappe de gaz, puis la brume jaune-vert envahit lentement la salle
 ## (ArtStyle.haze, sans volumétrie, fondue peu à peu sur RAMP secondes). On les ferme en les tenant et en décrivant des
 ## cercles avec la vue autour du volant, dans son sens (flèches courbes au survol).
-## La jauge du grand écran monte d'autant plus vite que des vannes restent ouvertes (pleine en fill secondes si toutes
-## le sont), et la brume s'épaissit avec elle. Toutes fermées : gagné ; jauge pleine : perdu. Niveau 3 : reopen vannes
+## La jauge du grand écran monte au même rythme tant qu'une vanne reste ouverte (pleine en fill secondes : une course
+## contre la montre), et la brume s'épaissit avec elle. Une vanne lâchée à moitié se dévisse (unwind). Toutes fermées : gagné ; jauge pleine : perdu. Niveau 3 : reopen vannes
 ## se rouvrent une fois, peu après leur fermeture. À la fin, le collecteur se rallume et aspire la brume, qui s'efface.
 
 const HAZE := Color(0.42, 0.5, 0.12)
@@ -46,6 +46,7 @@ func _spawn() -> void:
 		add_child(v)
 		v.transform = t
 		v.close = value("close")
+		v.unwind = value("unwind")
 		v.reopen = valves.size() < marks
 		v.build(w, share.rng)
 		v.closed.connect(_on_closed.bind(v))
@@ -114,7 +115,8 @@ func play(delta: float) -> void:
 			_reopen.erase(v)
 			v.burst()
 	var open := valves.filter(func(v: GasValve) -> bool: return not v.shut).size()
-	gauge += float(open) / maxf(valves.size(), 1.0) * delta / value("fill")
+	if open > 0:
+		gauge += delta / value("fill")
 	_thick = 3.0 / value("fog") * (0.75 + 0.5 * gauge)  # visibilité de fog mètres, qui baisse avec la jauge
 	_k = pow(minf(_t / RAMP, 1.0), 1.6)  # elle vient peu à peu : rien d'abord, puis les nappes, puis toute la salle
 	ArtStyle.haze(w, HAZE, _thick, _k)

@@ -5,6 +5,7 @@ Les boucles se referment sans couture (seamless) ou durent un nombre entier de p
 import math
 import random
 
+import sfx_sort
 from dsp import RATE, add, envelope, hz, noise, samples, seamless, sine, svf, rng
 
 
@@ -278,3 +279,4 @@ SOUNDS = {"hiss": hiss, "valve": valve, "water": water, "splash": splash,
 	"rumble": rumble, "holo_step": holo_step, "holo_hit": holo_hit, "fart": fart, "gulp": gulp, "flush": flush,
 	"sell_1": lambda: _sell(1), "sell_2": lambda: _sell(2), "sell_3": lambda: _sell(3), "sell_4": lambda: _sell(4),
 	"sell_5": lambda: _sell(5), "market_news": market_news}
+SOUNDS.update(sfx_sort.SOUNDS)
