@@ -7,7 +7,7 @@ extends CanvasLayer
 ## versions exportées n'y ont pas accès ; ² et F1 restent alors sans effet. Le code tapé est retenu (DEV_FILE) : la
 ## console reste ouverte d'une session à l'autre, jusqu'à logout.
 
-const COMMANDS := "money [n] · give <minerai> [n] [s|e] · floor [auto] <étage> [phase : 1, 2, 3] · pick <palier> · boss · skipboss · trial [moves|colors|fill|pressure|targets|dino|rain|freeze|anomaly|echo|lasers|flight|gas|stealth|flood] [niveau] · trial group [type] · skiptrial · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>|spectate] · " + ConsoleSkins.HELP + " · " + ConsoleCine.HELP + " · holo [on|off] · logout"
+const COMMANDS := "money [n] · give <minerai> [n] [s|e] · floor [auto] <étage> [phase : 1, 2, 3] · pick <palier> · boss · skipboss · trial [moves|colors|fill|pressure|targets|dino|rain|freeze|anomaly|echo|lasers|flight|gas|stealth|flood] [niveau] · trial group [type] [niveau] · skiptrial · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>|spectate] · " + ConsoleSkins.HELP + " · " + ConsoleCine.HELP + " · holo [on|off] · logout"
 ## SHA-256 du code de l'ascenseur : seule son empreinte est dans le jeu exporté.
 const CODE := "41c8fa7d060badc5618a28326dc00cf07e1ce22a79a94a1fed94f271d3127447"
 ## Code retenu, chiffré comme les sauvegardes : on garde le code lui-même (vérifié par CODE), pas un simple drapeau, pour
@@ -146,9 +146,17 @@ func _command(args: PackedStringArray) -> void:
 			_print("Boss du %d relancé" % GameState.floor_num)
 		"trial":  # trial [type] [niveau] [morceau d'Écho] : au hasard et au niveau de l'étage par défaut ; trial group : épreuve commune
 			if args.size() > 1 and args[1] == "group":  # seul aussi : synchrone, l'hologramme de test (holo) y entre
-				var why := world.trials.sync.trigger(args[2] if args.size() > 2 else "")  # trial group [type] : en tête de l'ordre
+				var first := ""  # trial group [type] [niveau] : ce type en tête de l'ordre, ce niveau pour nous seuls
+				var lv := 0
+				for a in args.slice(2):
+					if a.is_valid_int():
+						lv = clampi(a.to_int(), 1, 3)
+					else:
+						first = a
+				var why := world.trials.sync.trigger(first, lv)
 				var to := "envoyée au groupe" if world.trials.sync.active() else "seul (test : holo)"
-				_print(why if not why.is_empty() else "Épreuve commune : %s, %s" % [world.trials.last, to])
+				_print(why if not why.is_empty() else "Épreuve commune : %s, %s" % [world.trials.last, to] \
+						+ (", niveau %d (les autres : le leur)" % lv if lv > 0 else ""))
 				if why.is_empty() and not world.trials.last in Economy.trial_kinds(world.level_floor):
 					_print("Hors des épreuves de cet étage : les autres prendront la première que leur étage tire")
 				return

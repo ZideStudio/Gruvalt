@@ -94,8 +94,9 @@ func roll() -> bool:
 
 ## Déclenche l'épreuve commune (la chance a parlé, ou la console) : la nôtre, puis l'ordre au groupe ; renvoie ce qui
 ## l'en empêche, ou "" (rien n'est envoyé si la nôtre ne peut pas commencer). first (console) : la nôtre, même si notre
-## étage ne la tire pas, et en tête de l'ordre (les autres la prennent si leur étage la tire).
-func trigger(first := "") -> String:
+## étage ne la tire pas, et en tête de l'ordre (les autres la prennent si leur étage la tire) ; level (console, tests) :
+## notre niveau à la place de celui de l'étage, l'ordre n'en porte pas (les autres gardent le leur).
+func trigger(first := "", level := 0) -> String:
 	var ks := range(Trials.KINDS.size())
 	var keys := {}  # mélange pondéré : la première que chacun peut tirer l'est selon son poids (Economy.trial_weight)
 	for k in ks:
@@ -109,7 +110,7 @@ func trigger(first := "") -> String:
 		ks.push_front(Trials.KINDS.find(first))
 	var order := PackedByteArray(ks)
 	var kind := first if first in Trials.KINDS else ev.pick(order)
-	var err := ev.start(kind, Economy.trial_level(ev.w.level_floor), 0, shared(order), true)
+	var err := ev.start(kind, level if level > 0 else Economy.trial_level(ev.w.level_floor), 0, shared(order), true)
 	if not err.is_empty():
 		return err
 	var bytes := Wire.trial(order)
