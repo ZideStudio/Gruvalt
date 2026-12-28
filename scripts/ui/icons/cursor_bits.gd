@@ -2,11 +2,12 @@ class_name CursorBits
 extends RefCounted
 ## Particules du curseur (MenuCursor) : petits carrés à vitesse, gravité et frottement, qui tournent puis rapetissent
 ## et s'effacent en fin de vie ; tous dessinés par le curseur, au-dessus du menu (pas un nœud chacun). Éclats d'un
-## coup (burst), texte cassé (shatter : éclats projetés vers le haut et sur les côtés, quelques pixels noirs du
-## contour, poussière pâle qui flotte et traîne), étoile d'impact (star).
+## coup (burst), texte cassé (pieces : ses blocs de pixels qui partent de leur place ; shatter, sans instantané du
+## texte : éclats projetés vers le haut et sur les côtés, quelques pixels noirs du contour ; dust : poussière pâle qui
+## flotte et traîne), étoile d'impact (star).
 
 const GRAVITY := 460.0  ## px/s²
-const MAX := 400  ## au-delà, les plus vieilles cèdent la place
+const MAX := 900  ## au-delà, les plus vieilles cèdent la place
 const STAR_LIFE := 0.14
 
 class Bit:
@@ -46,7 +47,24 @@ func shatter(r: Rect2, color: Color, count: int) -> void:
 		var c := Color.BLACK if randf() < 0.14 else (color.lightened(0.25) if randf() < 0.2 else color.darkened(randf() * 0.4))
 		var b := _add(at, v, randf_range(1.5, 3.8), c, randf_range(0.7, 1.25))
 		b.drag = 0.6
-	for i in count / 3:
+	dust(r, color, count / 3)
+
+
+## Morceaux d'un texte qui casse ([position, couleur], BreakPieces) : chacun part de sa place, chassé loin du point
+## frappé et vers le haut, plus vite à mesure (force : de 0 à 1) ; carrés de size, qui tournent peu.
+func pieces(list: Array, hit: Vector2, size: float, force: float) -> void:
+	for p in list:
+		var at: Vector2 = p[0]
+		var away := (at - hit).normalized() * randf_range(30.0, 110.0) * (0.5 + force)
+		var v := away + Vector2(randf_range(-25.0, 25.0), randf_range(-170.0, -40.0) * (0.4 + 0.6 * force))
+		var b := _add(at, v, size * randf_range(0.85, 1.1), p[1], randf_range(0.5, 0.95) + 0.3 * force)
+		b.spin *= 0.4
+		b.drag = 0.8
+
+
+## Poussière pâle sur la surface r, qui flotte et traîne.
+func dust(r: Rect2, color: Color, count: int) -> void:
+	for i in count:
 		var at := r.position + Vector2(randf() * r.size.x, randf() * r.size.y)
 		var dust := color.lightened(0.45)
 		dust.a = 0.5
