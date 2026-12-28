@@ -32,6 +32,7 @@ var _mouth := Vector3.ZERO
 var _inside := Vector3.ZERO  # dans le caisson de l'extracteur, où le robot disparaît
 var _above := 0.0  # temps passé au-dessus du cerceau allumé sans descendre (s)
 var _help: CrouchHelp
+var _flown := 0.0  # temps de vol (classement)
 
 
 func _init(world: MineFloor, lvl: int) -> void:
@@ -44,11 +45,12 @@ func begin() -> void:
 	var half := MineFloor.ROOM_HALF
 	count = int(value("count"))
 	var me := w.level.to_local(w.player.global_position)
+	var from := Vector3(0.0, 0.0, -half) if share.synced else me  # en commune, la route part de la porte palière pour tous
 	hoops = Hoops.new()
 	add_child(hoops)
-	hoops.build(w, half, count, value("radius"), value("moving"), me)
+	hoops.build(w, half, count, value("radius"), value("moving"), from, share.rng)
 	count = hoops.order.size()
-	left = hoops.path(me) / value("speed") * value("slack") + REACTION
+	left = hoops.path(from) / value("speed") * value("slack") + REACTION
 	var at := w.level.to_local(w.extractor.global_position)
 	_mouth = w.level.to_global(Vector3(at.x, Extractor.MOUTH_Y, at.z))
 	_inside = w.level.to_global(Vector3(at.x, MineFloor.HEIGHT - 0.4, at.z))
@@ -76,6 +78,7 @@ func play(delta: float) -> void:
 				hoops.light(hoops.order[0])
 		Step.FLY:
 			left -= delta
+			_flown += delta
 			var now := w.level.to_local(p.global_position) + Vector3.UP * CENTER
 			if hoops.crossed(hoops.order[passed], _prev, now):
 				passed += 1
@@ -92,6 +95,16 @@ func play(delta: float) -> void:
 				return
 	var sub := tr("TRIAL_FLIGHT_HOOPS") % [passed, count] + "  ·  " + clock(left)
 	screen(tr("TRIAL_FLIGHT_GO") if step == Step.FLY else tr("TRIAL_FLIGHT_BOARD"), SCREEN_BLUE, WHITE, false, sub)
+
+
+## Classement (TrialScore) : réussie, le temps de vol ; ratée, les cerceaux traversés.
+func result() -> Vector2:
+	return Vector2(_flown, 0.0) if won else Vector2(passed, 0.0)
+
+
+## Le robot porte le joueur (poses : Pose.riding, l'hologramme vole avec lui).
+func carries() -> bool:
+	return step != Step.ARRIVE and is_instance_valid(bot) and w.player.drive == _drive
 
 
 ## Au-dessus du cerceau allumé (à portée, plus haut que lui) sans redescendre depuis STUCK s : la carte « s'accroupir ».

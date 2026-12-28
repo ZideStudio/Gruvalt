@@ -51,14 +51,15 @@ var _foot := Vector3.ZERO
 
 
 ## Pendue en at (sous le plafond) ; balaie autour de c, de taille s, selon p, à sweep rad/s environ vu de la caméra.
-func setup(world: MineFloor, at: Vector3, p: Pattern, c: Vector3, s: float, r: float, sweep: float) -> void:
+func setup(world: MineFloor, at: Vector3, p: Pattern, c: Vector3, s: float, r: float, sweep: float,
+		rng: RandomNumberGenerator) -> void:
 	w = world
 	pattern = p
 	center = c
 	size = s
 	radius = r
-	phase = randf() * TAU
-	axis = Vector3.RIGHT.rotated(Vector3.UP, randf() * PI)
+	phase = rng.randf() * TAU  # au hasard de l'épreuve : le même balayage chez tous (épreuve commune)
+	axis = Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * PI)
 	var speed := sweep * at.distance_to(c)  # vitesse de la tache au sol (m/s)
 	omega = speed / s * (0.8 if p == Pattern.EIGHT else 1.0)
 	add_child(cam)

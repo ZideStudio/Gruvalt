@@ -44,7 +44,7 @@ func _deal() -> void:
 	while not ("jump" in seq and "crouch" in seq):
 		seq.clear()
 		for k in n:
-			seq.append(MOVES.pick_random())
+			seq.append(share.any(MOVES))  # en groupe : les mêmes suites pour tous (TrialShare)
 
 
 func play(delta: float) -> void:
@@ -89,6 +89,11 @@ func _on_moved(what: String) -> void:
 		end(true)
 	else:
 		_deal()
+
+
+## Classement (TrialScore) : réussie, le temps mis ; ratée, les suites faites, puis les mouvements de la suivante.
+func result() -> Vector2:
+	return Vector2(play_time, 0.0) if won else Vector2(finished, done)
 
 
 func stop() -> void:

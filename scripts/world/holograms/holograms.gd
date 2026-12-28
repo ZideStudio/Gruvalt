@@ -3,12 +3,16 @@ extends Node3D
 ## Hologrammes des autres membres du groupe dans notre salle (multijoueur) : un Hologram par membre, quel que soit son
 ## étage, nourri de ses poses (Wire.POSE, de tout membre) et de ses skins (Wire.LOOK : ses animations d'outil). Pur
 ## affichage : rien ne touche la partie. Notre salle n'en
-## montre pas (open faux : tous se dissolvent) au 0, sur un boss, pendant une épreuve ni pendant notre trajet en cabine.
+## montre pas (open faux : tous se dissolvent) au 0, sur un boss, pendant une épreuve ni pendant notre trajet en cabine ;
+## sauf en épreuve commune synchrone (Trials.tag) : seulement ceux de la même, au même niveau (TrialSync.meets, d'après
+## le repère de leurs poses), pseudo seul au-dessus de la tête (HologramTag).
 ## Regard direct (le rayon de notre œil passe à moins de AIM m de l'axe d'un corps, à moins de REACH m, sans mur ni
 ## bloc entre les deux) : ses faisceaux apparaissent, en fondu, depuis la caméra de la salle la plus proche de lui,
 ## qui le suit (SecurityCams.aims). Un membre qui part (ou nous) : son hologramme repart en pixels vers la caméra la
 ## plus proche avant d'être libéré (Hologram.leave). Monde principal seulement (MineFloor), jamais une salle voisine ni
 ## la vue regardée.
+## Teinte : la couleur d'hologramme du membre (NetColors, choisie par lui, unique dans le groupe). Masqués : tous
+## (réglage `holograms`) ou un membre précis pour la session (hidden, menu Multijoueur) : il repart vers la caméra.
 ## test : l'hologramme de la console (holo), nos propres poses rejouées ECHO s plus tard, à nos skins, sans groupe.
 ## Passe après le joueur (process_priority) : sa caméra a bougé, celle des projections la suit à la même image.
 
@@ -30,6 +34,7 @@ var _sync := 0.0
 var _gate := 0.0
 var _echo: Array = []  ## [heure, Pose] : nos poses en attente (test)
 var _echo_t := 0.0
+var hidden := {}  ## membres masqués par le joueur pour la session (id -> vrai)
 
 
 func setup(world: MineFloor) -> void:
@@ -39,6 +44,7 @@ func setup(world: MineFloor) -> void:
 	Net.group_changed.connect(_refresh)
 	Net.members_changed.connect(_refresh)
 	Net.member_info_changed.connect(func(_id: int) -> void: _refresh())
+	Settings.changed.connect(_refresh)
 
 
 ## Hologramme de test (console holo) : nos poses rejouées plus tard. Rend vrai s'il est allumé.
@@ -48,7 +54,7 @@ func toggle_test(on: bool) -> bool:
 		test = null
 	_echo.clear()
 	if on:
-		test = _make(0, HologramShader.tint_of(0), _title(Net.me()), _status(Net.me()))
+		test = _make(0, NetColors.of(Net.me()), _title(Net.me()), _status(Net.me()))
 		test.dress(WireView.read_look(NetFeed.look_state()))
 	return on
 
@@ -64,15 +70,27 @@ func _on_message(id: int, kind: int, bytes: PackedByteArray) -> void:
 				_by[id].dress(lk)
 
 
-## Un hologramme par membre (sauf nous), teinte de sa place, pseudo à jour.
+## Masque (ou remontre) l'hologramme de id pour la session.
+func hide_member(id: int, on: bool) -> void:
+	if on:
+		hidden[id] = true
+	else:
+		hidden.erase(id)
+	_refresh()
+
+
+## Un hologramme par membre (sauf nous et les masqués), à sa couleur, pseudo à jour.
 func _refresh() -> void:
-	var ids: Array[int] = Net.members() if Net.in_group() else ([] as Array[int])
+	var ids: Array[int] = Net.members() if Net.in_group() and Settings.get_value("holograms") else ([] as Array[int])
+	for id in hidden:
+		ids.erase(id)
 	for id in _by.keys():
 		if id not in ids or id == Net.me():
 			_drop(_by[id])
 			_by.erase(id)
+	var present := Net.members() if Net.in_group() else ([] as Array[int])
 	for id in _looks.keys():
-		if id not in ids:
+		if id not in present:  # masqué : ses skins restent, pour son retour
 			_looks.erase(id)
 	for id in ids:
 		if id == Net.me():
@@ -84,9 +102,9 @@ func _refresh() -> void:
 			_by[id].recolor(_tint(id), _title(id), _status(id))
 
 
-## Teinte d'un membre : sa place dans l'anneau (Net.seats, le même ordre chez tous).
+## Teinte d'un membre : sa couleur d'hologramme (NetColors, la même chez tous).
 static func _tint(id: int) -> Color:
-	return HologramShader.tint_of(maxi(Net.seats.find(id), 0))
+	return NetColors.of(id)
 
 
 ## Un hologramme qui part : il repart vers la caméra s'il se voit, sinon libéré tout de suite.
@@ -141,9 +159,10 @@ func _process(delta: float) -> void:
 		all.append(test)
 	w.cams.aims.clear()
 	var cam := get_viewport().get_camera_3d()
+	var mine := w.trials.tag()
 	for h in _gone.duplicate():
 		if cam:
-			h.step(open, cam, delta)
+			h.step(open, mine != 0, cam, delta)
 		if cam == null or h.ended():
 			_gone.erase(h)
 			h.queue_free()
@@ -154,7 +173,7 @@ func _process(delta: float) -> void:
 	var best: Hologram = null
 	var gap := AIM
 	for h: Hologram in all:
-		h.step(open, cam, delta)
+		h.step(open and TrialSync.meets(mine, h.trial()), mine != 0, cam, delta)
 		if h.visible and h.presence * h.near > 0.3:
 			var g := h.aim_gap(eye, fwd, REACH)
 			if g < gap:
@@ -174,11 +193,12 @@ func _process(delta: float) -> void:
 		h.shine()
 
 
-## Notre salle montre les hologrammes : ni le 0, ni un boss, ni une épreuve, ni un trajet en cabine.
+## Notre salle montre les hologrammes : ni le 0, ni un boss, ni une épreuve (sauf commune et synchrone : ses
+## participants), ni un trajet en cabine.
 func _shows() -> bool:
 	if is_instance_valid(w.outdoors) or not is_instance_valid(w.level) or w.elevator.riding:
 		return false
-	if is_instance_valid(w.trials.current):
+	if is_instance_valid(w.trials.current) and w.trials.tag() == 0:
 		return false
 	return not w.level.get_children().any(func(c: Node) -> bool: return c is BossTrial)
 
@@ -201,4 +221,5 @@ func _feed_test(delta: float) -> void:
 	while not _echo.is_empty() and now - float(_echo[0][0]) >= ECHO:
 		var p: Pose = _echo.pop_front()[1]
 		p.seq = Time.get_ticks_msec() & 0xFFFF
+		p.trial = w.trials.tag()  # notre repère de maintenant : il entre dans l'épreuve avec nous
 		test.push(p)

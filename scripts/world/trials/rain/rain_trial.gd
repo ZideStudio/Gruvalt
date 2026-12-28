@@ -60,13 +60,18 @@ func play(delta: float) -> void:
 ## Une part des cases au repos annonce sa chute, dont celle du joueur ; jamais toutes.
 func _wave() -> void:
 	var cells := ceiling.cells
-	var idle := range(cells.size()).filter(func(k): return cells[k].state == RainCeiling.State.IDLE)
-	idle.shuffle()
-	var mine := ceiling.cell_at(to_local(w.player.global_position))
-	if mine in idle:
-		idle.erase(mine)
-		idle.push_front(mine)
+	var order := range(cells.size())
+	share.mix(order)  # toutes les cases, pas celles au repos (qui divergent) : le même tirage chez tous
+	var idle := order.filter(func(k): return cells[k].state == RainCeiling.State.IDLE)
 	var count := clampi(roundi(cells.size() * value("drop")), 1, cells.size() - 1)
+	var mine := ceiling.cell_at(to_local(w.player.global_position))
+	if mine in idle and idle.find(mine) >= count:
+		idle.erase(mine)
+		if share.synced:  # en plus, chez lui seulement : les autres gardent les leurs
+			idle.insert(count, mine)
+			count += 1
+		else:
+			idle.push_front(mine)
 	var run := clampf(1.0 - left / value("time"), 0.0, 1.0)  # avancée de l'épreuve
 	var time := lerpf(value("warn_start"), value("warn_end"), run)
 	for k in idle.slice(0, count):

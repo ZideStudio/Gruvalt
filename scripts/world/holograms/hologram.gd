@@ -6,9 +6,10 @@ extends Node3D
 ## mais à la couleur de l'hologramme), rendus à part en basse résolution (HologramView) ; son pseudo au-dessus de la
 ## tête, ses faisceaux (HologramBeams), le Roombot qui le porte (HologramBot), les blocs qui le portent (HologramSlabs). Toujours en dissolution de pixels, jamais en simple opacité :
 ## - presence, la dissolution en pixels, qui file vers 0 ou 1 en FADE s : à 0 quand notre salle n'en montre pas
-##   (Holograms.open : le 0, un boss, une épreuve, notre trajet), quand il n'envoie plus rien depuis STALE s (son
-##   épreuve, son boss, son 0 : l'émetteur se tait) ou que son état de membre le dit, quand il entre dans sa cabine
-##   (reportée sur la nôtre : il y entre en se dissolvant) et quand il est dans nos blocs ; figé le temps du fondu ;
+##   (Holograms.open : le 0, un boss, une épreuve, notre trajet ; en épreuve commune, ceux qui n'y sont pas), quand il
+##   n'envoie plus rien depuis STALE s (son épreuve, son boss, son 0 : l'émetteur se tait) ou que son état de membre le
+##   dit, quand il entre dans sa cabine (reportée sur la nôtre : il y entre en se dissolvant) et quand il est dans nos
+##   blocs (pas en épreuve commune : les blocs y divergent, les nôtres le cachent) ; figé le temps du fondu ;
 ## - near, au rapprochement : entier au-delà de NEAR.y m de notre œil, dissous en deçà de NEAR.x (dedans) ;
 ## - arrivée (sa première apparition) et départ du groupe (leave) : ses pixels viennent de la caméra de la salle la plus
 ##   proche, ou y repartent (HologramTransfer), au rythme de sa formation ou de sa dissolution.
@@ -60,6 +61,7 @@ var _hand_cam := Camera3D.new()  ## son œil, dans le monde de view : porte la m
 var _mats: Array[ShaderMaterial] = []
 var _tag := HologramTag.new()
 var _sounds := HologramSounds.new()
+var _slide := 0.0  ## pseudo descendu à la place du statut (épreuve commune), de 0 à 1 (HologramTag.SLIDE)
 
 
 func setup(world: MineFloor, member: int, tint: Color, title: String, status: String) -> void:
@@ -128,8 +130,13 @@ func ended() -> bool:
 	return leaving and presence <= 0.0 and not transfer.running()
 
 
-## Une image : open, notre salle en montre ; cam, notre caméra.
-func step(open: bool, cam: Camera3D, delta: float) -> void:
+## Repère d'épreuve commune de sa dernière pose (Pose.trial), 0 : aucune.
+func trial() -> int:
+	return _target.trial
+
+
+## Une image : open, notre salle le montre ; shared, nous sommes en épreuve commune (étiquette, blocs) ; cam, notre caméra.
+func step(open: bool, shared: bool, cam: Camera3D, delta: float) -> void:
 	transfer.step(delta)
 	if _poses.empty():
 		visible = false
@@ -139,7 +146,7 @@ func step(open: bool, cam: Camera3D, delta: float) -> void:
 	_state_t -= delta
 	if _state_t <= 0.0 and id != 0:
 		_state_t = STATE_DT
-		_state_ok = int(Net.info(id).get("s", Wire.View.ROOM)) in [Wire.View.ROOM, Wire.View.ELEVATOR]
+		_state_ok = int(Net.info(id).get("s", Wire.View.ROOM)) in [Wire.View.ROOM, Wire.View.ELEVATOR, Wire.View.TRIAL]
 	var fresh := now - _seen < STALE
 	if fresh:  # périmé : figé à sa dernière pose le temps du fondu
 		_poses.sample(_target)
@@ -148,11 +155,12 @@ func step(open: bool, cam: Camera3D, delta: float) -> void:
 		var moved := Vector2(at.x - _local.x, at.z - _local.z).length() if _shown else 0.0
 		_local = at
 		rig.drive(_target, moved if moved < 2.0 and not _target.riding else 0.0, delta)  # porté : il ne marche pas
-		emote.step(_target, delta)
+		if emote.step(_target, delta) and _shown:
+			GameState.journal.group.add("seen")
 		rig.emote(emote.weight(Emotes.WAVE), emote.weight(Emotes.STAR), now)
 	_place()
 	var here := open and fresh and _state_ok and not leaving
-	var want := here and not _target.in_cabin and not _in_blocks(_local)
+	var want := here and not _target.in_cabin and (shared or not _in_blocks(_local))
 	if want and _arrive:  # première apparition : ses pixels viennent de la caméra, il se forme à leur arrivée
 		_arrive = false
 		_forming = transfer.start(w.cams.nearest(center()), false)
@@ -168,8 +176,10 @@ func step(open: bool, cam: Camera3D, delta: float) -> void:
 	visible = _shown or transfer.running()
 	_tag.visible = _shown
 	view.active(_shown)
-	bot.step(global_position, _target.riding and _target.posture == Pose.STAND, dissolve, delta)
-	slabs.step(id, _local, _target, dissolve, delta)
+	_slide = move_toward(_slide, float(shared), delta / HologramTag.SLIDE) if _shown else float(shared)
+	bot.flying = TrialSync.kind_of(_target.trial) == "flight"  # le Roombot volant : accroupi, il descend
+	bot.step(global_position, _target.riding and (_target.posture == Pose.STAND or bot.flying), dissolve, delta)
+	slabs.step(id, _local, _target, 0.0 if shared else dissolve, delta)
 	_sounds.step(self, _target, here, dissolve, cam.global_position)
 	beam = move_toward(beam, 1.0 if looked and _shown else 0.0, delta / (BEAM_IN if looked else BEAM_OUT))
 	if not _shown:
@@ -178,7 +188,7 @@ func step(open: bool, cam: Camera3D, delta: float) -> void:
 	for m in _mats:
 		m.set_shader_parameter("presence", dissolve)
 	view.frame(cam, center(), slabs.reach(global_position))
-	_tag.place(rig.top(), presence * near)
+	_tag.place(rig.top(), presence * near, smoothstep(0.0, 1.0, _slide))
 	_flicker(cam, now, delta)
 
 

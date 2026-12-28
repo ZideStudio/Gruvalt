@@ -22,3 +22,9 @@
 - **Touches** : toujours `Settings.key_label(action)` ; un bouton de souris y rend le jeton `{mouse:n}`, dessiné en
   icône (`IconMouse`) par `UiKit.rich` / `flow` (crochets autour ôtés) ; un texte simple teste `Settings.mouse_button()`.
   Bouton à maintenir : `{mouse:n:hold}`, la souris et un petit chrono, sans « (maintenu) » (`PlayerHints._hold`).
+- **Menu Échap** (`scripts/ui/menu/`, `PauseMenu`) : thème `MenuTheme`. Par-dessus une page, toujours dans le menu
+  (`PauseMenu.top`, sous la pioche du curseur), jamais une fenêtre de Godot (`OptionButton`, `PopupMenu`, infobulle
+  native : dessinées par-dessus le curseur) : listes déroulantes `MenuSelect` (cases radio en pixels), modales de
+  confirmation `MenuModal`, infobulles `MenuTip` ; Échap ferme d'abord ce qui est ouvert (`PauseMenu.dismiss`). Entrées
+  cassables (`BreakItem`, méta `break_hits` : 2 coups, 5 pour « Sauvegarder et quitter »). Curseur : `MenuCursor`
+  (sprite `CursorSprite`, ressorts, particules `CursorBits`), aussi au terminal et au lit.

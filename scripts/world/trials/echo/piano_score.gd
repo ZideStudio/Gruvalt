@@ -54,9 +54,9 @@ static func _at(d: Dictionary, level: int) -> bool:
 	return (d.get("levels", {}) as Dictionary).has(str(level))
 
 
-## Morceau d'une épreuve de niveau level : le numéro song de la console ; sinon le morceau à rejouer (replay : raté,
-## jamais réussi), même en groupe ; sinon, avec une graine commune (shared >= 0 : en groupe), le même pour tous, parmi
-## ceux de tous les niveaux ; sinon au hasard parmi ceux du niveau, jamais le dernier joué s'il y a le choix.
+## Morceau d'une épreuve de niveau level : le numéro song de la console ; sinon, avec une graine commune (shared >= 0 :
+## en groupe), le même pour tous, parmi ceux de tous les niveaux ; sinon le morceau à rejouer (replay : raté, jamais
+## réussi) ; sinon au hasard parmi ceux du niveau, jamais le dernier joué s'il y a le choix.
 static func pick(level: int, shared := -1, song := 0, replay := "") -> PianoScore:
 	var songs := numbered()
 	var here := songs.filter(func(d: Dictionary) -> bool: return _at(d, level))
@@ -66,13 +66,13 @@ static func pick(level: int, shared := -1, song := 0, replay := "") -> PianoScor
 	var d: Dictionary
 	if song >= 1 and song <= songs.size() and _at(songs[song - 1], level):
 		d = songs[song - 1]
-	elif not again.is_empty():
-		d = again[0]
-	elif shared >= 0:
+	elif shared >= 0:  # épreuve commune : le même morceau chez tous, avant celui à rejouer
 		var everywhere := songs.filter(func(s: Dictionary) -> bool: return s.get("levels", {}).size() >= 3)
 		if everywhere.is_empty():
 			everywhere = here
 		d = everywhere[shared % everywhere.size()]
+	elif not again.is_empty():
+		d = again[0]
 	else:
 		var fresh := here.filter(func(s: Dictionary) -> bool: return s.get("id", "") != _last)
 		d = (fresh if not fresh.is_empty() else here).pick_random()

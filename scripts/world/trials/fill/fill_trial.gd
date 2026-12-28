@@ -1,7 +1,8 @@
 class_name FillTrial
 extends RoomTrial
 ## « Remplissez l'ascenseur » : les pépites au sol et celles du joueur (mains, seau, inventaire) partent en poussière,
-## et une dalle retombe de l'extracteur, d'au plus trials.fill : blocks blocs ; portes de l'ascenseur ouvertes (hors tension), plafond rallumé à
+## et une dalle retombe de l'extracteur, de trials.fill : blocks blocs de nubs pépites, en SLAB × SLAB cases au milieu de
+## la grille (la même pour tous en épreuve commune : seuls les minerais suivent l'étage) ; portes de l'ascenseur ouvertes (hors tension), plafond rallumé à
 ## moitié en orange, il faut en déposer une part (trials.fill : share) dans la cabine avant la fin du décompte (time).
 ## Part atteinte : le joueur est chassé de la cabine, la porte vitrée ne se ferme qu'une fois qu'il en est sorti (elle
 ## le bloquerait dedans), la cabine avale les pépites (CabinPurge), la porte se rouvre et c'est gagné.
@@ -11,6 +12,7 @@ const CEILING := 0.5  # intensité des bandeaux du plafond, en orange, pendant l
 const CABIN_GLOW := 0.35  # lampe de la cabine, hors tension : assez pour voir dedans
 const SILL := 0.62  # le joueur est chassé jusque-là (z du monde), au-delà du seuil de la cabine
 const OUT_MAX := 1.2  # encore dedans passé ce temps (il lutte contre la poussée) : sorti d'un coup (s)
+const SLAB := 3  # côté de la dalle (cases) : la plus petite grille des étages à épreuves
 
 enum Stage { FILL, OUT, SHUT, PURGE, OPEN }
 
@@ -19,6 +21,8 @@ var need := 0
 var left := 0.0
 var stage := Stage.FILL
 var _t := 0.0  # temps écoulé dans l'étape (s)
+var _full := 0.0  # temps mis pour tout déposer (classement)
+var _in := 0  # pépites déposées
 
 
 func _init(world: MineFloor, lvl: int) -> void:
@@ -28,12 +32,32 @@ func _init(world: MineFloor, lvl: int) -> void:
 
 func begin() -> void:
 	wipe()  # rien d'avance : toutes les pépites viennent de la dalle
-	total = w.blocks.reload(int(value("blocks")))
+	total = w.blocks.reload(_slab(int(value("blocks"))), int(value("nubs")))
 	need = ceili(total * value("share"))
 	left = value("time")
 	w.elevator.hold(true)
 	w.elevator.glow = CABIN_GLOW
 	lights.ceiling(ORANGE, CEILING)
+
+
+## Piles de la dalle (cellule -> hauteur) : count blocs au milieu de la grille, couche par couche, cases tirées au hasard
+## de l'épreuve ; la même partout, quelle que soit la taille de la grille.
+func _slab(count: int) -> Dictionary:
+	var n := w.blocks.field.size
+	var k := mini(SLAB, n)
+	var off := floori((n - k) / 2.0)
+	var cells := []
+	for r in k:
+		for c in k:
+			cells.append((off + r) * n + off + c)
+	count = mini(count, cells.size() * Blocks.MAX_H)
+	var heights := {}
+	while count > 0:
+		share.mix(cells)
+		for i in cells.slice(0, mini(count, cells.size())):
+			heights[i] = int(heights.get(i, 0)) + 1
+		count -= cells.size()
+	return heights
 
 
 func play(delta: float) -> void:
@@ -42,9 +66,11 @@ func play(delta: float) -> void:
 		Stage.FILL:
 			left -= delta
 			var n := w.elevator.purge.count()
+			_in = n
 			var sub := tr("TRIAL_NAME_FILL") + "  ·  " + clock(left)
 			screen("%d / %d" % [mini(n, need), need], SCREEN_GREEN if n >= need else SCREEN_ORANGE, WHITE, false, sub)
 			if n >= need:
+				_full = value("time") - left
 				_go(Stage.OUT)
 			elif left <= 0.0:
 				end(false)
@@ -65,6 +91,11 @@ func play(delta: float) -> void:
 		Stage.OPEN:
 			if _t >= DOOR:
 				end(true)
+
+
+## Classement (TrialScore) : réussie, le temps pour déposer sa part ; ratée, le pourcentage déposé.
+func result() -> Vector2:
+	return Vector2(_full, 0.0) if won else Vector2(100.0 * _in / maxf(need, 1.0), 0.0)
 
 
 func stop() -> void:

@@ -3,7 +3,7 @@ extends Node3D
 ## Roombot sous un hologramme (Hologram) quand un robot le porte (Pose.riding) : la maquette (RoombotModel) dans le monde
 ## de sa projection (HologramView), à la couleur de l'hologramme, qui apparaît et s'en va en dissolution de pixels (au
 ## rythme de Hologram.FADE). Sous ses pieds, tourné vers où il file, brosse qui tourne ; figé à sa dernière place quand
-## il en descend.
+## il en descend. En vol (flying : Roombot volant d'une épreuve commune), agrandi, bras et hélices qui tournent.
 
 const TURN := 6.0  ## 1/s : le robot se tourne vers où il file
 const MOVING := 0.15  ## m/s : en deçà, il garde son cap
@@ -12,13 +12,18 @@ var _model := RoombotModel.new()
 var _mat: ShaderMaterial
 var _ride := 0.0
 var _last := Vector3.INF
+var flying := false
+var _wings := Node3D.new()
+var _rotors: Array[Node3D] = []
 
 
 func setup(w: MineFloor, mat: ShaderMaterial) -> void:
 	_mat = mat
 	add_child(_model)
 	_model.setup(w, mat)
-	for g: GeometryInstance3D in _model.find_children("*", "GeometryInstance3D", true, false):
+	add_child(_wings)
+	_rotors = FlyingBot.wings(_wings, mat, mat)
+	for g: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
 		g.material_override = mat
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visible = false
@@ -43,5 +48,10 @@ func step(feet: Vector3, riding: bool, dissolve: float, delta: float) -> void:
 	var yaw := global_rotation.y
 	if speed > MOVING:  # avant : -z
 		yaw = lerp_angle(yaw, atan2(-moved.x, -moved.z), 1.0 - exp(-TURN * delta))
-	global_transform = Transform3D(Basis(Vector3.UP, yaw), feet - Vector3.UP * Roombot.HEIGHT)
+	global_transform = Transform3D(Basis(Vector3.UP, yaw), feet - Vector3.UP * (FlyingBot.TOP if flying else Roombot.HEIGHT))
+	_model.scale = Vector3.ONE * (FlyingBot.SCALE if flying else 1.0)
+	_wings.visible = flying
+	if flying:
+		for i in _rotors.size():
+			_rotors[i].rotation.y += FlyingBot.SPIN * delta * (1.0 if i % 2 == 0 else -1.0)
 	_model.roll(delta, speed)

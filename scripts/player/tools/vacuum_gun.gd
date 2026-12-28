@@ -204,6 +204,7 @@ func _sounds() -> void:
 	for a in [_motor, _motor_off, _popper]:
 		a.unit_size = 1.5
 		a.volume_db = -8.0 if a != _popper else 0.0
+		a.bus = AudioBuses.WORLD
 		add_child(a)
 	if not _mute:
 		_popper.play()

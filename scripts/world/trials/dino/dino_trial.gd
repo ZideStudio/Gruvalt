@@ -21,6 +21,7 @@ func _init(world: MineFloor, lvl: int) -> void:
 func begin() -> void:
 	var b := w.board
 	run = DinoRun.new()
+	run.rng = share.rng
 	run.width = b.res.x * DinoRun.HEIGHT / b.res.y
 	run.length = value("time")
 	run.speed = value("speed")

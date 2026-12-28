@@ -2,8 +2,9 @@ class_name MenuSettings
 extends RefCounted
 ## Page Paramètres du menu (PauseMenu) : onglets en colonne à gauche (général, interface, vidéo, son, touches, à
 ## propos) et « Retour » en bas ; à droite, le titre de l'onglet puis ses réglages, une ligne chacun, dans une zone
-## qui défile à la molette quand ils débordent. Tout est texte cliquable : le choix en cours en orange. Touches :
-## MenuKeys.
+## qui défile à la molette quand ils débordent. Tout est texte cliquable : le choix en cours en orange ; listes
+## déroulantes : MenuSelect. Touches : MenuKeys. Son : général, musique, puis un volume par catégorie de bruitages
+## (AudioBuses).
 
 const TABS := ["GENERAL", "INTERFACE", "VIDEO", "SOUND", "CONTROLS"]  # « À propos » : page Crédits du menu
 const AUTOSAVE := [2, 3, 5, 10, 15, 20]  # minutes entre deux sauvegardes automatiques
@@ -11,6 +12,10 @@ const VOLUME := [0.0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.5
 const CONFLICT := Color(1.0, 0.35, 0.3)
 const WINDOW := ["WINDOWED", "BORDERLESS_FULLSCREEN", "EXCLUSIVE_FULLSCREEN"]  # Settings.WINDOW_MODES
 const GRAPHICS := ["MEDIUM", "HIGH", "EPIC"]  # valeurs 0 à 2 du paramètre "graphics" (voir ArtStyle.QUALITY)
+const FPS := [30, 60, 120, 240, 0]  # crans des images par seconde (0 : illimité)
+const SFX := [["SFX_UI", "sfx_ui"], ["SFX_WORLD", "sfx_world"], ["SFX_BLOCKS", "sfx_blocks"],
+	["SFX_NUGGETS", "sfx_nuggets"], ["SFX_PLAYERS", "sfx_players"]]  # volumes par catégorie (AudioBuses)
+const TICKS_MAX := 8  # au-delà, les crans d'un curseur ne se dessinent pas (trop serrés)
 const FONT := 14  # intitulés
 const SMALL := 13  # commandes
 const TAB := 16  # onglets et « Retour »
@@ -65,14 +70,15 @@ static func build(m: PauseMenu, parent: Control) -> void:
 	match TABS[m.settings_tab]:
 		"GENERAL":
 			var codes := Settings.languages.keys()
-			_row(rows, m.tr("LANGUAGE"), _selector(Settings.languages.values(), codes.find(Settings.get_value("language")),
+			_row(rows, m.tr("LANGUAGE"), MenuSelect.make(m, Settings.languages.values(), codes.find(Settings.get_value("language")),
 					func(i: int): Settings.set_value("language", codes[i])))
-			_row(rows, m.tr("MOUSE_SENSITIVITY"), _slider(m, "sensitivity", range(1, 31).map(func(i): return i / 10.0), "%.1f"))
+			_row(rows, m.tr("MOUSE_SENSITIVITY"), _slider(m, "sensitivity", range(1, 31).map(func(i): return i / 10.0),
+				func(v: float) -> String: return "%.1f" % v))
 			_row(rows, m.tr("INVERT_Y"), _toggle(m, "invert_y"))
 			_row(rows, m.tr("INVERT_X"), _toggle(m, "invert_x"))
 			_row(rows, m.tr("SCROLL_TOOLS"), _toggle(m, "scroll_tools"))
 			_row(rows, m.tr("FIELD_OF_VIEW"), _stepper("fov", 5, 60, 100, "%d°"))
-			_row(rows, m.tr("AUTOSAVE"), _slider(m, "autosave", AUTOSAVE, m.tr("MINUTES")))
+			_row(rows, m.tr("AUTOSAVE"), _slider(m, "autosave", AUTOSAVE, func(v: float) -> String: return m.tr("MINUTES") % v))
 			_row(rows, m.tr("DISCORD"), _toggle(m, "discord"))
 		"INTERFACE":
 			_row(rows, m.tr("CROSSHAIR"), _toggle(m, "crosshair"))
@@ -80,27 +86,27 @@ static func build(m: PauseMenu, parent: Control) -> void:
 			_row(rows, m.tr("SCREEN_SHAKE"), _toggle(m, "shake"))
 			_row(rows, m.tr("HUD"), _toggle(m, "hud"))
 		"VIDEO":
-			_row(rows, m.tr("DISPLAY_MODE"), _selector(WINDOW.map(m.tr), Settings.window(), Settings.set_window))
+			_row(rows, m.tr("DISPLAY_MODE"), MenuSelect.make(m, WINDOW.map(m.tr), Settings.window(), Settings.set_window))
 			_row(rows, m.tr("VSYNC"), _toggle(m, "vsync"))
-			var fps := _choices()
-			for n in [30, 60, 120, 0]:
-				_choice(fps, str(n) if n > 0 else m.tr("UNLIMITED"), "max_fps", n)
-			_row(rows, m.tr("FPS_LIMIT"), fps)
+			_row(rows, m.tr("FPS_LIMIT"), _slider(m, "max_fps", FPS, func(v: float) -> String:
+				return str(int(v)) if v > 0 else m.tr("UNLIMITED")))
 			_row(rows, m.tr("BRIGHTNESS"), _stepper("brightness", 0.1, 0.5, 1.5, "%.1f"))
-			var quality := _choices()
-			for q in GRAPHICS.size():
-				_choice(quality, m.tr(GRAPHICS[q]), "graphics", q)
-			_row(rows, m.tr("GRAPHICS"), quality)
+			_row(rows, m.tr("GRAPHICS"), MenuSelect.make(m, GRAPHICS.map(m.tr), int(Settings.get_value("graphics")),
+				func(i: int): Settings.set_value("graphics", i)))
 			_row(rows, m.tr("CHROMATIC_ABERRATION"), _toggle(m, "aberration"))
 		"SOUND":
-			_row(rows, m.tr("MASTER_VOLUME"), _slider(m, "volume", VOLUME, "%d%%", 100.0))
-			_row(rows, m.tr("MUSIC_VOLUME"), _slider(m, "music", VOLUME, "%d%%", 100.0))
+			_row(rows, m.tr("MASTER_VOLUME"), _slider(m, "volume", VOLUME, _percent))
+			_row(rows, m.tr("MUSIC_VOLUME"), _slider(m, "music", VOLUME, _percent))
+			section(rows, m.tr("SOUND_EFFECTS"))
+			for k in SFX:
+				_row(rows, m.tr(k[0]), _slider(m, k[1], VOLUME, _percent))
+			section(rows, m.tr("SOUND_OPTIONS"))
 			_row(rows, m.tr("BACKGROUND_AUDIO"), _toggle(m, "background_audio"))
 			_row(rows, m.tr("PAUSE_MUSIC"), _toggle(m, "pause_music"))
 		"CONTROLS":
 			MenuKeys.build(m, rows)
 	if m.leaving.is_valid():
-		MenuKeys.overlay(m, parent.get_parent())
+		MenuKeys.overlay(m)
 
 
 ## Ligne de réglage : intitulé à gauche (coupé d'une ellipse s'il manque de place), commande alignée à droite.
@@ -120,64 +126,6 @@ static func _note(rows: VBoxContainer, text: String, color: Color) -> void:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
-static func _choices() -> HBoxContainer:
-	var box := HBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	return box
-
-
-## Une valeur parmi d'autres : en orange si c'est la valeur en cours.
-static func _choice(box: HBoxContainer, text: String, key: String, value: Variant) -> void:
-	var b := PauseMenu.item(box, text, Settings.set_value.bind(key, value), SMALL)
-	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var cur: Variant = Settings.get_value(key)
-	# Relus du JSON, les nombres sont des flottants (60.0) : comparer en texte ne les reconnaissait pas.
-	var numbers := typeof(cur) in [TYPE_INT, TYPE_FLOAT] and typeof(value) in [TYPE_INT, TYPE_FLOAT]
-	if is_equal_approx(float(cur), float(value)) if numbers else str(cur) == str(value):
-		b.add_theme_color_override("font_color", UiKit.ACCENT)
-
-
-## Liste déroulante : la valeur en cours, toutes les options au clic ; pick reçoit l'indice choisi.
-static func _selector(labels: Array, index: int, pick: Callable) -> OptionButton:
-	var b := OptionButton.new()
-	b.focus_mode = Control.FOCUS_NONE
-	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	b.custom_minimum_size.x = 190
-	b.add_theme_font_size_override("font_size", UiKit.size(SMALL))
-	b.add_theme_color_override("font_color", UiKit.ACCENT)
-	for l in labels:
-		b.add_item(l)
-	b.select(index)
-	b.get_popup().add_theme_font_size_override("font_size", UiKit.size(SMALL))
-	b.item_selected.connect(func(i: int):
-		if i != index:
-			pick.call(i))
-	return b
-
-
-## Listes déroulantes (_selector), dans le thème du menu : le bouton comme un texte, la liste sur un panneau sombre.
-static func style(t: Theme) -> void:
-	var box := UiKit.flat(Color(1, 1, 1, 0.06), 3)
-	box.content_margin_left = 8
-	for st in ["normal", "pressed", "disabled", "focus"]:
-		t.set_stylebox(st, "OptionButton", box)
-	var lit := UiKit.flat(Color(1, 1, 1, 0.12), 3)
-	lit.content_margin_left = 8
-	t.set_stylebox("hover", "OptionButton", lit)
-	t.set_stylebox("hover_pressed", "OptionButton", lit)
-	t.set_color("font_hover_color", "OptionButton", UiKit.ACCENT.lightened(0.2))
-	t.set_color("font_pressed_color", "OptionButton", UiKit.ACCENT.lightened(0.2))
-	var list := UiKit.flat(UiKit.PANEL, 4, Color(1, 1, 1, 0.12))
-	list.set_border_width_all(1)
-	list.set_content_margin_all(6)
-	t.set_stylebox("panel", "PopupMenu", list)
-	t.set_stylebox("hover", "PopupMenu", UiKit.flat(Color(1, 1, 1, 0.08), 3))
-	t.set_color("font_color", "PopupMenu", UiKit.TEXT)
-	t.set_color("font_hover_color", "PopupMenu", UiKit.ACCENT)
-	t.set_constant("v_separation", "PopupMenu", 6)
-
-
 ## - valeur + ; scale : facteur d'affichage (0,3 → 30 %).
 static func _stepper(key: String, step: float, lo: float, hi: float, fmt: String, scale := 1.0) -> HBoxContainer:
 	var box := HBoxContainer.new()
@@ -190,9 +138,20 @@ static func _stepper(key: String, step: float, lo: float, hi: float, fmt: String
 	return box
 
 
-## Curseur sur une liste de valeurs (scale : facteur d'affichage). Tant qu'on le tient, la page ne se reconstruit
-## pas (le curseur disparaîtrait sous la souris) : seule sa valeur affichée suit.
-static func _slider(m: PauseMenu, key: String, options: Array, fmt: String, scale := 1.0) -> HBoxContainer:
+## Titre d'une section de réglages, puis un filet.
+static func section(rows: VBoxContainer, title: String) -> void:
+	rows.add_child(PauseMenu._gap(6))
+	UiKit.title(rows, title, 12, UiKit.ACCENT)
+	UiKit.rule(rows)
+
+
+static func _percent(v: float) -> String:
+	return "%d%%" % roundi(v * 100.0)
+
+
+## Curseur sur une liste de valeurs ; text : la valeur affichée. Peu de valeurs : un cran pour chacune. Tant qu'on le
+## tient, la page ne se reconstruit pas (le curseur disparaîtrait sous la souris) : seule sa valeur affichée suit.
+static func _slider(m: PauseMenu, key: String, options: Array, text: Callable) -> HBoxContainer:
 	var box := HBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	var slider := HSlider.new()
@@ -207,11 +166,14 @@ static func _slider(m: PauseMenu, key: String, options: Array, fmt: String, scal
 		if absf(options[i] - v) < absf(options[best] - v):
 			best = i
 	slider.value = best
+	if options.size() <= TICKS_MAX:
+		slider.tick_count = options.size()
+		slider.ticks_on_borders = true
 	box.add_child(slider)
-	var l := UiKit.label(box, fmt % (options[best] * scale), FONT)
-	l.custom_minimum_size.x = 44
+	var l := UiKit.label(box, text.call(options[best]), FONT)
+	l.custom_minimum_size.x = 52
 	slider.value_changed.connect(func(i: float):
-		l.text = fmt % (options[int(i)] * scale)
+		l.text = text.call(options[int(i)])
 		Settings.set_value(key, options[int(i)]))
 	slider.drag_started.connect(func(): m.sliding = true)
 	slider.drag_ended.connect(func(_moved: bool):

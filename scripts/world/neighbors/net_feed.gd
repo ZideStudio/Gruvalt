@@ -6,7 +6,9 @@ extends Node
 ## grand écran) : la même chose, plus l'état de la vue (salle, ascenseur, boss, épreuve) et nos pépites. Rien sans
 ## destinataire ; un nouveau reçoit tout, puis seulement ce qui change. Le 0 ne se montre pas (le plus gros spoiler) :
 ## brouillage croissant pendant la montée, total au 0, pendant la chute et jusqu'à la sortie de cabine en bas ; brouillé,
-## seul l'état part. Une épreuve ne se montre pas non plus : le groupe a la sienne au même moment (TrialSync). Décidé ici, chez l'émetteur : rien à débrouiller chez les autres.
+## seul l'état part. Une épreuve ne se montre pas non plus : le groupe a la sienne au même moment (TrialSync) ; commune et
+## synchrone, notre pose part quand même à tout le groupe avec son repère (Pose.trial) : seuls ses participants nous y voient
+## (Holograms), ni les voisins ni la vue regardée. Décidé ici, chez l'émetteur : rien à débrouiller chez les autres.
 ## Pose et pépites portent notre heure (NetClock, chez eux : interpolées) ; nos skins (Wire.LOOK) partent une fois à chaque
 ## membre (et à chaque nouveau spectateur), puis à chaque changement. Grille : comparée case par case à 20 Hz (empreinte entière, sans
 ## allocation), seules les cases changées partent. Au-delà de CROWD spectateurs, pépites moitié moins souvent et moins
@@ -108,11 +110,13 @@ func _process(delta: float) -> void:
 
 ## Notre pose, 20 fois par seconde : en salle (brouillage nul), à tout le groupe (nos hologrammes chez chacun, notre
 ## silhouette chez nos voisins) ; brouillée mais pas cachée (montée vers le 0), à ceux qui regardent seulement ;
-## cachée (0, chute, boss, épreuve), à personne : nos hologrammes se dissolvent. Notre ascenseur à ceux qui regardent.
+## cachée (0, chute, boss, épreuve), à personne : nos hologrammes se dissolvent ; en épreuve commune (repère), à tout le
+## groupe : ses participants nous y voient. Notre ascenseur à ceux qui regardent.
 func _send_pose(scramble: int) -> void:
-	if _timers.pose > 0.0 or scramble >= 255:
+	var shared := w.trials.tag() != 0
+	if _timers.pose > 0.0 or (scramble >= 255 and not shared):
 		return
-	var to: Array = watchers.keys() if scramble > 0 else Net.members().filter(func(id: int) -> bool: return id != Net.me())
+	var to: Array = watchers.keys() if scramble > 0 and not shared else Net.members().filter(func(id: int) -> bool: return id != Net.me())
 	if to.is_empty():
 		return
 	_timers.pose = POSE_DT
@@ -223,9 +227,11 @@ static func fill_pose(w: MineFloor, into: Pose) -> void:
 	into.acting = (p.tool == Player.Tool.VACUUM and p.vac._sucking > 0.0) \
 		or (p.tool == Player.Tool.BUCKET and p.bucket.pouring) or (p.tool == Player.Tool.PANINI and p.snacker.eating)
 	into.posture = w.needs.posture()
-	into.riding = is_instance_valid(w.roombots) and w.roombots.ride.carrier() != null
+	var flight := w.trials.current as FlightTrial if is_instance_valid(w.trials.current) else null
+	into.riding = (is_instance_valid(w.roombots) and w.roombots.ride.carrier() != null) or (flight != null and flight.carries())
 	into.strikes = w.blocks.strikes & 3 if w.blocks != null else 0
 	into.emote = p.emotes.current
+	into.trial = w.trials.tag()
 	into.gesture = 0.0
 	if p.tool == Player.Tool.PANINI:
 		into.gesture = p.snacker.progress()

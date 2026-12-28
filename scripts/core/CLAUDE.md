@@ -22,3 +22,4 @@
   l'argent encaissé. Ouverte par le Journal « market » (premier
   bloc de cuivre), d'office dès la phase 2 ; pépites rouges et dorées jamais cotées. Prix rond, jamais sous 1. Nouveau
   cours où un prix vu a changé : `GameState.market.news`, un signal sonore au prochain passage au collecteur.
+- **Statistiques du groupe** (`GroupStats`, `Journal.group`, sauvegardées avec le carnet, nouvelle partie : à zéro) : affichage seul (Registre › Statistiques › Multijoueur) ; totaux (`KEYS`), joueurs croisés par id Steam (50 au plus, le moins côtoyé part ; pseudo passé par `SafeText`), meilleure place par épreuve commune. Relevés : `GroupWatch` (réseau), hologrammes (coups entendus, emotes vues), `Emotes`, `TrialRanking.record`. Jamais de classe du monde ici (`Trials`, … : dépendance circulaire au chargement).

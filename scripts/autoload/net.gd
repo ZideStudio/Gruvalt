@@ -16,8 +16,9 @@ signal received(id: int, kind: int, bytes: PackedByteArray)  ## message vérifi�
 signal watch_asked(id: int, on: bool)  ## un membre veut (ou ne veut plus) voir notre caméra
 signal watching_changed  ## le joueur que montre notre grand écran a changé
 signal host_changed(id: int)  ## nouvel hôte : l'ancien est parti (Steam en désigne un) ou lui a cédé la place
+signal avatar_loaded(id: int)  ## avatar Steam de id arrivé (NetAvatars)
 
-const PROTOCOL := "13"  ## à changer avec Wire : deux versions différentes ne se rejoignent pas
+const PROTOCOL := "16"  ## à changer avec Wire : deux versions différentes ne se rejoignent pas
 const PER_FRAME := 64  ## messages lus au plus par image
 const PUBLISH := 0.5  ## s entre deux relevés de nos données de membre
 const CHAT_MAX := 120  ## caractères d'un message de chat
@@ -41,7 +42,9 @@ var detail := ""  ## raison précise d'un démarrage raté, en clair (console `n
 var rtt := {}  ## id -> dernier aller-retour d'un ping (ms)
 var auto := NetAuto.new()  ## multijoueur automatique au lancement
 var _members: Array[int] = []
-var _excluded: Array[int] = []
+var _excluded: Array[int] = []  ## bannis (donnée du groupe `x`), jusqu'au prochain changement d'hôte
+var _kicked: Array[int] = []  ## exclus (`y`) : l'hôte les retire dès qu'ils sont partis, ils peuvent revenir
+var _queued: Array[int] = []  ## amis invités seul : invités dès la partie créée
 var _pings := {}  ## jeton -> [destinataire, instant d'envoi]
 var _published := {}
 var _publish_t := 0.0
@@ -77,6 +80,7 @@ func _start() -> void:
 	link.invited.connect(_on_invited)
 	link.join_asked.connect(join_group)
 	link.name_changed.connect(func(id: int) -> void: member_info_changed.emit(id))
+	link.avatar_loaded.connect(func(id: int) -> void: avatar_loaded.emit(id))
 	auto.n = self
 	link.presence_changed.connect(auto.poke)
 	Settings.changed.connect(auto.setting_changed)
@@ -99,13 +103,16 @@ func _process(delta: float) -> void:
 		return
 	link.poll()
 	auto.tick(delta)
+	_publish_t -= delta
+	var due := _publish_t <= 0.0
+	if due:
+		_publish_t = PUBLISH
+		NetRoster.presence(self)  # nos amis voient notre étage, en groupe ou non
 	if not in_group():
 		return
 	for m in link.receive(PER_FRAME):
 		_receive(m[0], m[1])
-	_publish_t -= delta
-	if _publish_t <= 0.0:
-		_publish_t = PUBLISH
+	if due:
 		_publish()
 
 
@@ -245,8 +252,21 @@ func set_open(open: bool) -> void:
 		link.set_data("t", "1" if open else "0")
 
 
+## Seul, la partie est d'abord créée (ouverte aux amis selon `host_open`), l'invitation part ensuite.
 func invite(id: int) -> bool:
-	return in_group() and link.invite(id)
+	if in_group():
+		return link.invite(id)
+	if link == null or id <= 0:
+		return false
+	if id not in _queued:
+		_queued.append(id)
+	create_group(Settings.get_value("host_open"))
+	return true
+
+
+## Petit avatar Steam de id (vérifié), null s'il n'est pas encore arrivé.
+func avatar(id: int) -> Image:
+	return link.avatar(id) if link and id > 0 else null
 
 
 func invite_dialog() -> void:
@@ -269,9 +289,14 @@ func give_host(id: int) -> void:
 		link.set_owner(id)
 
 
-## Hôte : exclut id ; sourdine locale (NetRoster).
+## Hôte : bannit id jusqu'au prochain changement d'hôte (NetRoster).
 func exclude(id: int) -> void:
 	NetRoster.exclude(self, id)
+
+
+## Hôte : exclut id, qui pourra revenir (NetRoster).
+func kick(id: int) -> void:
+	NetRoster.kick(self, id)
 
 
 func mute(id: int, on: bool) -> void:
@@ -327,6 +352,7 @@ func _on_data(id: int) -> void:
 	if id == 0:
 		_refresh()
 	elif id in _members:
+		NetColors.assign(self)  # ses favorites ont pu changer
 		member_info_changed.emit(id)
 
 
@@ -352,6 +378,7 @@ func _refresh() -> void:
 
 func _publish() -> void:
 	NetRoster.publish(self)
+	GroupWatch.tick(PUBLISH)
 
 
 func _reset() -> void:

@@ -6,6 +6,9 @@ extends RefCounted
 ## toujours une plus haute à portée de saut quand l'eau approche : il doit changer de pile, encore et encore. Parfois
 ## (attack), une dalle vise sa pile : annoncée comme les autres, elle le soulève et le projette ; à lui de s'être placé
 ## pour retomber sur une voisine. Le reste tombe au hasard près de lui, pour d'autres chemins.
+## Épreuve commune synchrone (shared) : le même plan pour tous, sans regarder personne : des escaliers qui montent
+## depuis le milieu de la salle, la pile la plus haute d'abord, chaque pile toujours accessible depuis le sol (une
+## dalle de plus au plus d'une marche à l'autre) ; l'attaque vise une pile au hasard : qui s'y tient est projeté.
 
 const NEAR := 2  # cases autour du joueur où tombe le reste (Chebyshev)
 const MAX := 30  # dalles au plus (chacune, quatre blocs à pépites) : au-delà, seulement l'issue et les attaques
@@ -13,6 +16,7 @@ const MAX := 30  # dalles au plus (chacune, quatre blocs à pépites) : au-delà
 var heights := {}  # case -> dalles empilées (posées)
 var pending := {}  # case -> dalles annoncées, pas encore posées
 var free: Array[int] = []  # cases où une dalle peut tomber (sol libre sous toute la dalle)
+var _open := {}  # les mêmes, pour les retrouver vite
 var top := 4  # dalles au plus par pile
 var n := 1  # cases par côté
 var dropped := 0
@@ -32,6 +36,7 @@ func _init(w: MineFloor, ceiling: RainCeiling, peak: float) -> void:
 				ok = false
 		if ok:
 			free.append(k)
+			_open[k] = true
 
 
 func height(k: int) -> int:
@@ -49,7 +54,7 @@ func neighbors(k: int, diag := false) -> Array[int]:
 				continue
 			var a: int = i + di
 			var b: int = j + dj
-			if a >= 0 and b >= 0 and a < n and b < n and (a * n + b) in free:
+			if a >= 0 and b >= 0 and a < n and b < n and _open.has(a * n + b):
 				out.append(a * n + b)
 	return out
 
@@ -83,6 +88,58 @@ func wave(ceiling: RainCeiling, me: int, stand: float, water: float, zones: int,
 		pending[k] = pending.get(k, 0) + 1
 	dropped += picks.size()
 	return picks
+
+
+## Vague commune (épreuve synchrone) : zones cases au repos, tirées au hasard de l'épreuve (share), la plus haute d'abord
+## (puis à côté d'une pile, puis près du milieu), seulement si toutes les piles restent accessibles depuis le sol.
+func shared(ceiling: RainCeiling, share: TrialShare, zones: int, attack: float) -> Array[int]:
+	var picks: Array[int] = []
+	var idle := func(k: int) -> bool: return ceiling.cells[k].state == RainCeiling.State.IDLE and not k in picks and height(k) < top
+	var piles := free.filter(func(k: int) -> bool: return height(k) > 0)
+	if share.rng.randf() < attack and not piles.is_empty():  # tiré à chaque vague : le même hasard chez tous
+		var k: int = share.any(piles)
+		if idle.call(k) and _climbable(k, picks):
+			picks.append(k)
+	var mid := (n / 2) * n + n / 2
+	var score := {}
+	for k in free:
+		var near := neighbors(k).any(func(o: int) -> bool: return height(o) > 0)
+		var far := maxi(absi(k / n - mid / n), absi(k % n - mid % n))
+		score[k] = height(k) * 10.0 + (3.0 if near else 0.0) - far * 0.5 + share.rng.randf()
+	var order := free.filter(idle)
+	order.sort_custom(func(a: int, b: int) -> bool: return score[a] > score[b])
+	for k in order:
+		if picks.size() >= zones or dropped + picks.size() >= MAX:
+			break
+		if _climbable(k, picks):
+			picks.append(k)
+	for k in picks:
+		pending[k] = pending.get(k, 0) + 1
+	dropped += picks.size()
+	return picks
+
+
+## Une dalle de plus sur k (et sur chacune de picks) laisse-t-elle toutes les piles accessibles depuis le sol ? On monte
+## d'une pile à une voisine (en ligne droite) d'une dalle plus haute au plus.
+func _climbable(k: int, picks: Array[int]) -> bool:
+	if height(k) == 0:  # une pile d'une dalle se monte depuis le sol, et n'en coupe aucune
+		return true
+	var h := {}
+	for c in free:
+		h[c] = height(c) + int(c in picks) + int(c == k)
+	var seen := {}
+	var todo := []
+	for c in free:
+		if h[c] <= 1:
+			seen[c] = true
+			todo.append(c)
+	while not todo.is_empty():
+		var c: int = todo.pop_back()
+		for o in neighbors(c):
+			if not seen.has(o) and h[o] <= h[c] + 1:
+				seen[o] = true
+				todo.append(o)
+	return seen.size() == free.size()
 
 
 func placed(k: int) -> void:

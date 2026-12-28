@@ -42,6 +42,7 @@ var page := "status"
 var alert := {"text": "", "bg": Color.BLACK, "fg": Color.WHITE, "sub": "", "words": []}
 var dino: DinoRun  # course du dino en cours (DinoTrial), dessinée par BoardDino
 var freeze: FreezeTrial  # « 1, 2, 3 soleil » en cours, dessiné par BoardFreeze
+var ranking: TrialRanking  # classement d'une épreuve commune, dessiné par BoardRanking
 var alert_label: Label
 var alert_sub: Label
 var alert_words: VBoxContainer
@@ -238,6 +239,12 @@ func show_freeze(ev: FreezeTrial) -> void:
 	_show("freeze")
 
 
+## Classement d'une épreuve commune (BoardRanking), jusqu'à la fin de l'épreuve.
+func show_ranking(r: TrialRanking) -> void:
+	ranking = r
+	_show("ranking")
+
+
 ## Retour à l'accueil ; reward non nul : le gain (ou la perte) s'anime à côté de l'argent (before = argent avant),
 ## avec sa mention (clé de traduction).
 func show_status(reward := 0.0, before := 0.0, caption := "BOSS_REWARD") -> void:
@@ -252,14 +259,9 @@ func _show(p: String) -> void:
 	_stale = false
 	for c in screen.root.get_children():
 		c.free()
-	if p == "alert":
-		BoardAlert.build(self)
-		return
-	if p == "dino":
-		BoardDino.build(self)
-		return
-	if p == "freeze":
-		BoardFreeze.build(self)
+	var pages := {"alert": BoardAlert.build, "dino": BoardDino.build, "freeze": BoardFreeze.build, "ranking": BoardRanking.build}
+	if pages.has(p):
+		pages[p].call(self)
 		return
 	var bg := TextureRect.new()
 	bg.texture = _backdrop()

@@ -50,6 +50,14 @@ func _initialize() -> void:
 			if id <= 0:
 				_fail("identifiant invalide accepté", s.to_utf8_buffer())
 		Seating.id_of(s)
+		var favs := HoloPalette.decode_favorites(s)
+		if favs.size() > HoloPalette.FAVORITES or favs.any(func(c: int) -> bool: return c < 0 or c >= HoloPalette.COUNT or favs.count(c) > 1):
+			_fail("favorites de couleur invalides acceptées", s.to_utf8_buffer())
+		var colors := HoloPalette.decode(s)
+		for id in colors:
+			if id <= 0 or colors[id] < 0 or colors[id] >= HoloPalette.COUNT or colors.values().count(colors[id]) > 1:
+				_fail("attribution de couleurs invalide acceptée", s.to_utf8_buffer())
+				break
 	quit(1 if _fails > 0 else 0)
 
 
@@ -78,7 +86,8 @@ func _samples() -> Array[PackedByteArray]:
 		Wire.trial(PackedByteArray([3, 0, 8, 1, 7, 2, 6, 4, 5])),
 		WireView.look({"pickaxe": "neon", "room": "christmas", "pickaxe_deploy": "spin"}, 2),
 		WireMarket.rates(true, {"stone": -1.0, "copper": 0.25, "mithril": 2.0}), WireMarket.rates(false, {}),
-		WireMarket.sales(["stone", "iron"], {"copper": [40, 260.0], "gold": [3, 96.0]}), WireMarket.sales([], {})]
+		WireMarket.sales(["stone", "iron"], {"copper": [40, 260.0], "gold": [3, 96.0]}), WireMarket.sales([], {}),
+		WireRank.rank(45, true, Vector2(12.5, -3.0), 1250.0), WireRank.rank(1, false, Vector2.ZERO, -3.5e9)]
 
 
 func _roundtrips() -> void:
@@ -94,10 +103,11 @@ func _roundtrips() -> void:
 	p.riding = true
 	p.emote = 4
 	p.strikes = 7
+	p.trial = 0x85
 	var q := Pose.new()
 	if (not Wire.read_pose(Wire.pose(p), q) or q.seq != 7 or not q.pos.is_equal_approx(p.pos)
 			or absf(q.yaw - 1.0) > 0.001 or absf(q.pitch - 0.3) > 0.02 or q.tool != 3 or not q.in_cabin or q.on_floor
-			or not q.acting or q.inspecting or not q.riding or q.emote != 4 or q.strikes != 3):
+			or not q.acting or q.inspecting or not q.riding or q.emote != 4 or q.strikes != 3 or q.trial != 0x85):
 		_fail("aller-retour POSE", Wire.pose(p))
 	var st := Wire.read_status(Wire.status(1234.5, {"iron": 3}, {"stone": 70}, 0.5))
 	if st.is_empty() or st.money != 1234.5 or st.bag != {"iron": 3} or st.storage != {"stone": 70} \
@@ -143,6 +153,23 @@ func _roundtrips() -> void:
 	for bad in [dup, high, far]:
 		if Wire.valid(bad):
 			_fail("cours du marché invalide accepté", bad)
+	var rk := WireRank.read_rank(WireRank.rank(0x85, true, Vector2(12.5, 3.0), 98765.25))
+	if rk.is_empty() or rk.key != 5 or not rk.won or absf(rk.score.x - 12.5) > 0.001 or absf(rk.score.y - 3.0) > 0.001 \
+			or absf(rk.stake - 98765.25) > 0.001:
+		_fail("aller-retour RANK", PackedByteArray())
+	var nan := WireRank.rank(5, false, Vector2.ZERO, 0.0)
+	nan.encode_float(3, NAN)
+	var zero := WireRank.rank(5, false, Vector2.ZERO, 0.0)
+	zero[1] = 0
+	var two := WireRank.rank(5, false, Vector2.ZERO, 0.0)
+	two[2] = 2
+	var rich := WireRank.rank(5, false, Vector2.ZERO, 0.0)
+	rich.encode_double(11, 1e300)
+	var inf := WireRank.rank(5, false, Vector2.ZERO, 0.0)
+	inf.encode_double(11, INF)
+	for bad in [nan, zero, two, rich, inf, WireRank.rank(5, true, Vector2.ZERO, 0.0).slice(0, 18)]:
+		if Wire.valid(bad):
+			_fail("résultat d'épreuve invalide accepté", bad)
 	var lists := WireView.look_lists()
 	var worn := {}
 	for k in lists:
@@ -171,6 +198,10 @@ func _fixed() -> void:
 		_fail("places à deux", PackedByteArray())
 	if Seating.decode("12,abc,-4,12,+5, 7,0012,99999999999999999999") != [12]:
 		_fail("liste d'identifiants", PackedByteArray())
+	if HoloPalette.decode_favorites("3,17,8,4") != [3, 17, 8] or HoloPalette.decode_favorites("-1,5,5,+2") != [5] or HoloPalette.decode_favorites("30,1, 7,2") != [1, 2] or not HoloPalette.decode_favorites("1,2,3,4,5,6").is_empty():
+		_fail("favorites de couleur", PackedByteArray())
+	if HoloPalette.decode("12:3,13:3,14:31,abc:2,15:04,16:-1,12:5") != {12: 3, 15: 4}:
+		_fail("attribution des couleurs", PackedByteArray())
 	if SafeText.clean("a\u202Eb\n c\u200B\u0007d", 24) != "ab c d" or SafeText.clean("x".repeat(50), 24).length() != 25:
 		_fail("nettoyage du texte", PackedByteArray())
 

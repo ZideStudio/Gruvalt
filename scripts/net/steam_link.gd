@@ -22,6 +22,8 @@ const FRIENDS_IMMEDIATE := 4
 const OFFLINE := 0
 const CHAT_MESSAGE := 1
 const NAME_MAX := 24
+const AVATAR_MAX := 184  ## côté du plus grand avatar Steam : au-delà, refusé
+const PRESENCE_MAX := 32  ## présence d'un ami lue (caractères) : au-delà, ignorée
 
 var _steam: Object
 var _app_id := 0
@@ -55,7 +57,9 @@ func start() -> String:
 			["lobby_data_update", _on_data], ["lobby_message", _on_chat], ["lobby_invite", _on_invite],
 			["lobby_kicked", _on_kicked], ["join_requested", _on_join_requested], ["join_game_requested", _on_join_game],
 			["network_messages_session_request", _on_session], ["persona_state_change", _on_persona],
-			["friend_rich_presence_update", _on_presence]]:
+			["friend_rich_presence_update", _on_presence], ["avatar_image_loaded", _on_avatar]]:
+		if not _steam.has_signal(link[0]):
+			continue
 		_steam.connect(link[0], link[1])
 		_links.append(link)
 	return ""
@@ -253,6 +257,38 @@ func friends() -> Array:
 	return on + off
 
 
+func avatar(id: int) -> Image:
+	var handle := int(_steam.getSmallFriendAvatar(id))
+	if handle == 0 and id != me:  # inconnu de notre client (pas un ami) : demandé, persona_state_change suivra
+		_steam.requestUserInformation(id, false)
+	if handle <= 0:  # -1 : en chargement (avatar_image_loaded)
+		return null
+	var dim = _steam.getImageSize(handle)
+	var raw = _steam.getImageRGBA(handle)
+	if not dim is Dictionary or not raw is Dictionary or not bool(raw.get("success", false)):
+		return null
+	var w := int(dim.get("width", 0))
+	var h := int(dim.get("height", 0))
+	var buf = raw.get("buffer")
+	if w <= 0 or h <= 0 or w > AVATAR_MAX or h > AVATAR_MAX or not buf is PackedByteArray or buf.size() != w * h * 4:
+		return null
+	return Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, buf)
+
+
+func set_presence(key: String, value: String) -> void:
+	_steam.setRichPresence(key, value)
+
+
+func presence(id: int, key: String) -> String:
+	if Time.get_ticks_msec() - _asked > 10000:  # présences redemandées toutes les 10 s au plus
+		_asked = Time.get_ticks_msec()
+		for f in friends():
+			if f[2]:
+				_steam.requestFriendRichPresence(f[0])
+	var s := str(_steam.getFriendRichPresence(id, key))
+	return s if s.length() <= PRESENCE_MAX else ""
+
+
 func route(id: int) -> String:
 	var info = _steam.getSessionConnectionInfo(id, true, true)
 	if not info is Dictionary or int(_find(info, "connection_state")) != CONNECTED:
@@ -345,6 +381,11 @@ func _on_session(id: int) -> void:
 
 func _on_presence(id: int, app: int) -> void:
 	presence_changed.emit(id, app)
+
+
+## Arguments facultatifs : leur nombre varie selon la version de GodotSteam.
+func _on_avatar(id: int, _index := 0, _w := 0, _h := 0) -> void:
+	avatar_loaded.emit(id)
 
 
 func _on_persona(id: int, _flags: int) -> void:

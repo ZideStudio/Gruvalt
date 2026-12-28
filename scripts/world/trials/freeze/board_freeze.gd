@@ -45,7 +45,7 @@ func _process(_delta: float) -> void:
 	var side := size.y * SIDE
 	view.size = Vector2.ONE * side
 	view.position = (size - view.size) / 2.0
-	var caught := ev.step == FreezeTrial.Step.CAUGHT
+	var caught := ev.caught()
 	if caught != _angry:
 		_angry = caught
 		view.angry(1.0 if caught else 0.4)
@@ -60,13 +60,14 @@ func _texts() -> void:
 		return
 	var side := size.y * SIDE
 	var left := (size.x - side) / 2.0
-	var watching := ev.step == FreezeTrial.Step.CAUGHT or (ev.view > 0.5 and ev.step != FreezeTrial.Step.BACK)
+	var watching := ev.caught() or (ev.view > 0.5 and ev.step != FreezeTrial.Step.BACK)
 	var big := roundi(size.y * 0.36)
-	var wide := UiKit.TITLE_FONT.get_string_size(ev.word, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+	var word := tr("TRIAL_FREEZE_CAUGHT") if ev.caught() else ev.word  # en commune, repéré pendant que le boss continue
+	var wide := UiKit.TITLE_FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
 	if wide > left * 0.94:  # « SOLEIL ! » : réduit pour tenir à gauche du boss
 		big = floori(big * left * 0.94 / wide)
-	var word_color := RED if watching or ev.word == tr("TRIAL_FREEZE_SUN") else Color.WHITE
-	_ink.draw_string(UiKit.TITLE_FONT, Vector2(0, size.y / 2.0 + big * 0.35), ev.word, HORIZONTAL_ALIGNMENT_CENTER,
+	var word_color := RED if watching or word == tr("TRIAL_FREEZE_SUN") else Color.WHITE
+	_ink.draw_string(UiKit.TITLE_FONT, Vector2(0, size.y / 2.0 + big * 0.35), word, HORIZONTAL_ALIGNMENT_CENTER,
 		left, big, word_color)
 	var x := left + side + size.y * 0.06
 	var width := size.x - x - size.y * 0.04

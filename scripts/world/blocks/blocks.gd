@@ -71,8 +71,8 @@ func layers(i: int) -> int:
 
 
 ## L'extracteur du plafond crache la pile de blocs de chacune des cellules données (heights : hauteur imposée de
-## certaines piles, sinon layers).
-func drop(cells: Array, heights := {}) -> void:
+## certaines piles, sinon layers ; nubs : pépites de chaque bloc, 0 : au hasard).
+func drop(cells: Array, heights := {}, nubs := 0) -> void:
 	if cells.is_empty():
 		return
 	if cells.size() == field.cells.size():
@@ -84,7 +84,7 @@ func drop(cells: Array, heights := {}) -> void:
 		views[i] = []
 		var n: int = heights.get(i, layers(i))
 		for s in n:
-			var body := _block_body(i, s, n)
+			var body := _block_body(i, s, n, nubs)
 			var loot: Array = body.get_meta("loot")
 			field.cells[i].append({"mat": loot[0][0], "loot": loot, "hits": 0})
 			views[i].append(body)
@@ -96,12 +96,12 @@ func drop(cells: Array, heights := {}) -> void:
 ## Bloc de roche grise, toujours entier, d'un seul matériau : de petits carrés de ce matériau dépassent de ses
 ## faces (pas dessous, ni dessus quand un bloc l'y recouvre), placés et tournés au hasard. Ce sont exactement les
 ## pépites qui tomberont, 5 à 9.
-func _block_body(i: int, s: int, n: int) -> StaticBody3D:
+func _block_body(i: int, s: int, n: int, nubs := 0) -> StaticBody3D:
 	var m := Economy.roll_material(spec, w.rng)
 	if GameState.stone_blocks > 0:  # nouvelle partie : les premiers blocs sont de pierre (balance.json : tutorial_stone)
 		GameState.stone_blocks -= 1
 		m = "stone"
-	var vis := model(w, m, [0, 1, 4, 5] if s < n - 1 else [0, 1, 3, 4, 5])
+	var vis := model(w, m, [0, 1, 4, 5] if s < n - 1 else [0, 1, 3, 4, 5], nubs)
 	var col_shape := CollisionShape3D.new()
 	col_shape.shape = w.shape(MineFloor.CELL)
 	var body := StaticBody3D.new()
@@ -118,15 +118,16 @@ func _block_body(i: int, s: int, n: int) -> StaticBody3D:
 
 ## Visuel d'un bloc de matériau m (côté MineFloor.CELL) : cube de roche et pépites qui dépassent des faces données
 ## (0 à 5 : -x, +x, -y, +y, -z, +z). Métadonnées : « loot » ([matériau, position locale]), « rock » (le cube),
-## « shade » (éclat de sa roche), « tex » (numéro de sa texture). Aussi les blocs fixes de FreezeTrial.
-static func model(w: MineFloor, m: String, faces: Array) -> Node3D:
+## « shade » (éclat de sa roche), « tex » (numéro de sa texture). Aussi les blocs fixes de FreezeTrial. nubs : nombre
+## de pépites (0 : au hasard, block_loot).
+static func model(w: MineFloor, m: String, faces: Array, nubs := 0) -> Node3D:
 	var size := MineFloor.CELL
 	var nub := MineFloor.NUB
 	var shade := ArtStyle.rock_shade(m)
 	var loot := []  # [matériau, position locale]
 	var tilts := []
 	var span: Array = Economy.data.block_loot  # pépites par bloc, une de plus à chaque phase
-	for t in w.rng.randi_range(int(span[0]), int(span[1])):
+	for t in nubs if nubs > 0 else w.rng.randi_range(int(span[0]), int(span[1])):
 		var face: int = faces.pick_random()
 		var axis := floori(face / 2.0)
 		var pos := Vector3.ZERO
@@ -314,8 +315,9 @@ func crumble(within := BlockDamage.CRUMBLE) -> int:
 
 
 ## Grille vidée sur-le-champ et dalle larguée (épreuves « remplis l'ascenseur », cibles) ; renvoie le nombre de
-## pépites qu'elle porte. Au plus cap blocs (0 : toute la dalle) : des cases au hasard, la couche du bas d'abord.
-func reload(cap := 0) -> int:
+## pépites qu'elle porte. heights : seulement ces piles (cellule -> hauteur ; vide : toute la dalle de l'étage) ; nubs :
+## pépites de chaque bloc (0 : au hasard).
+func reload(heights := {}, nubs := 0) -> int:
 	for i in views.size():
 		if views[i] is Array:
 			for body in views[i]:
@@ -325,28 +327,9 @@ func reload(cap := 0) -> int:
 		field.cells[i] = []
 	wake_all()
 	refill_pending = false
-	var heights := _heights(cap)
-	drop(heights.keys() if not heights.is_empty() else range(field.cells.size()), heights)
+	drop(heights.keys() if not heights.is_empty() else range(field.cells.size()), heights, nubs)
 	var count := 0
 	for stack in views:
 		for body in stack:
 			count += (body.get_meta("loot") as Array).size()
 	return count
-
-
-## Hauteur des piles d'une dalle d'au plus cap blocs, couche par couche, cases au hasard ; vide si elle tient entière.
-func _heights(cap: int) -> Dictionary:
-	var cells := range(field.cells.size())
-	var total := 0
-	for i in cells:
-		total += layers(i)
-	if cap <= 0 or total <= cap:
-		return {}
-	cells.shuffle()
-	var heights := {}
-	for s in MAX_H:
-		for i in cells:
-			if layers(i) > s and cap > 0:
-				heights[i] = s + 1
-				cap -= 1
-	return heights

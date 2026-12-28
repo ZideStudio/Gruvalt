@@ -37,14 +37,14 @@ func _init(w: MineFloor, board: Node3D, parent: Node3D) -> void:
 func hit(pos: Vector3, wear: int) -> void:
 	_dust(pos, MineFloor.GREY)
 	if audible:
-		_w.sfx.at("hit_%d" % clampi(roundi(wear / 32.0), 1, Sfx.HITS), _board.global_position, DB, 0.03)
+		_w.sfx.at("hit_%d" % clampi(roundi(wear / 32.0), 1, Sfx.HITS), _board.global_position, DB, 0.03, 0.0, AudioBuses.PLAYERS)
 
 
 ## Bloc cassé en pos, de la couleur de son minerai.
 func broke(pos: Vector3, c: Color) -> void:
 	_dust(pos, c)
 	if audible:
-		_w.sfx.at("break", _board.global_position, DB - 4.0, 0.08)
+		_w.sfx.at("break", _board.global_position, DB - 4.0, 0.08, 0.0, AudioBuses.PLAYERS)
 
 
 func _dust(pos: Vector3, c: Color) -> void:

@@ -93,6 +93,11 @@ func since_last() -> float:
 	return INF if last_at < 0 else (Time.get_ticks_msec() - last_at) / 1000.0
 
 
+## Repère de notre épreuve commune en cours (TrialSync.tag, RoomTrial.tag), 0 : aucune.
+func tag() -> int:
+	return current.tag() if is_instance_valid(current) else 0
+
+
 ## Probabilité qu'une épreuve commence au prochain largage, après wait s sans.
 func chance(wait: float) -> float:
 	var p := 0.0
@@ -112,8 +117,9 @@ func skip() -> bool:
 
 ## Lance l'épreuve kind (au hasard si vide, jamais le dernier joué) à la difficulté level ; renvoie ce qui l'en
 ## empêche (pour la console), ou "". song : numéro de morceau d'Écho (console ; 0 : au hasard) ; shared : graine commune
-## du groupe (TrialSync : le même morceau pour tous ; -1 : aucune).
-func start(kind := "", level := 1, song := 0, shared := -1) -> String:
+## du groupe (TrialSync : même configuration pour tous, le même morceau d'Écho ; -1 : aucune) ; synced : commencée avec
+## l'ordre (TrialShare : repère d'épreuve commune).
+func start(kind := "", level := 1, song := 0, shared := -1, synced := false) -> String:
 	var why := blocked()
 	if not why.is_empty():
 		return why
@@ -132,6 +138,7 @@ func start(kind := "", level := 1, song := 0, shared := -1) -> String:
 	idle = 0.0
 	last_at = Time.get_ticks_msec()
 	current = _make(kind, level, song, shared)
+	current.share = TrialShare.new(kind, level, shared, synced)
 	w.level.add_child(current)
 	return ""
 

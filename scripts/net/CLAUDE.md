@@ -4,7 +4,10 @@
   locale (argent, sauvegarde, objets), sauf le départ d'une épreuve commune (`TrialSync`, `Wire.TRIAL` : suivi seulement
   si notre dernière épreuve de salle date d'au moins `trials.sync_gap` s, en temps réel) et le cours du marché, commun
   au groupe (`MarketSync` : l'hôte seul envoie les cotes, `Wire.MARKET`, bornées ; chaque membre ne lui envoie que ses
-  ventes et les minerais qu'il atteint, `Wire.SALES`, toutes les `market.report` s ; `WireMarket`). Tout passe par `Net` : expéditeur membre du groupe, ni exclu ni en sourdine, débit
+  ventes et les minerais qu'il atteint, `Wire.SALES`, toutes les `market.report` s ; `WireMarket`). Résultat d'une épreuve commune (`Wire.RANK`, `WireRank` : repère, gagné, deux nombres finis bornés, gain ou perte d'argent borné comme l'argent) envoyé à
+  tout le groupe à sa fin, gardé seulement par ceux de la même (`TrialRanking`). Les statistiques
+  multijoueur du Registre (classements des épreuves communes, ce que fait le groupe) entrent dans la sauvegarde :
+  affichage seul, sans effet sur la partie, chaque valeur reçue bornée (au-delà du plausible : ignorée) : `GroupWatch`, à chaque publication de nos données de membre, additionne les hausses des données `k` (blocs cassés de leur partie) et `m` des autres. Tout passe par `Net` : expéditeur membre du groupe, ni exclu ni en sourdine, débit
   (`NetGuard`), type attendu de cet expéditeur, forme exacte (`Wire` : taille vérifiée avant toute lecture). Jamais de
   décodage générique de données reçues (`bytes_to_var`, `str_to_var`, JSON), ni RPC ou `MultiplayerSynchronizer` ; aucun
   `call`, `get_node`, `load`, `Expression` piloté par le réseau. Steam : relais seulement (ICE désactivé : aucune IP
@@ -18,7 +21,7 @@
 - **Débit** (`NetGuard` côté récepteur : 120 messages et 48 Ko par seconde et par émetteur) : la vue d'un joueur
   regardé coûte ~3 Ko/s en régime et ≤ 12 Ko/s en pointe par spectateur (jusqu'à 29) ; tout passe par les relais de
   Steam, donc tout ajout se chiffre (console `net spectate` : débits par type). `POSE` part à tout le groupe tant
-  qu'on est en salle (hologrammes, `Holograms` ; elle porte aussi l'emote et un compteur de coups de pioche sur 2 bits) : 16 o × 20/s × 29 ≈ 9 Ko/s montants au plus ; reçue de tout membre, comme `LOOK` (ses outils
+  qu'on est en salle ou en épreuve commune synchrone (hologrammes, `Holograms` ; elle porte aussi l'emote, un compteur de coups de pioche sur 2 bits et le repère d'épreuve commune `Pose.trial`, ignoré par les voisines et la vue regardée) : 17 o × 20/s × 29 ≈ 10 Ko/s montants au plus ; reçue de tout membre, comme `LOOK` (ses outils
   d'hologramme : envoyé une fois à chaque membre, puis à chaque changement). `POSE` et `FRAGS` portent l'heure de
   l'émetteur (`NetClock`), `STATUS` le remplissage du sac, `LOOK` les skins (indices dans `data/cosmetics.json`).
 - **Groupe** (`Net`) : jusqu'à 30 joueurs (`Seating.MAX` ; Steam en permet 250 par lobby), chacun dans sa salle et sa partie ; sur invitation par défaut ou
@@ -27,9 +30,19 @@
   hébergée en silence ; seul, on rejoint celle d'un ami de numéro plus petit ; une action du joueur (menu, Steam,
   exclusion) l'arrête pour la session. L'interface multijoueur (liste du grand écran, chat) n'apparaît qu'à deux
   (`Net.social()`). La phase s'affiche en mot (Novice, Vétéran, Légende : `NetPeople.rank`, rien qui trahisse le retour
-  au fond) ; listes triées par avancée (`NetPeople.ranking`) ; argent des autres en donnée de membre `m` (3 s au plus) ; places en anneau tirées par l'hôte (`Seating`, donnée du groupe `o`). Une partie à la fois (quitter la
+  au fond) ; listes triées par avancée (`NetPeople.ranking`) ; argent des autres en donnée de membre `m` et blocs cassés de leur partie en `k` (3 s au plus) ; places en anneau tirées par l'hôte (`Seating`, donnée du groupe `o`). Une partie à la fois (quitter la
   sienne avant d'en rejoindre une autre). L'hôte qui la quitte (ou quitte le jeu) passe la main : Steam désigne un autre
   membre, le groupe continue (`Net.host_changed`, avis dans le chat) ; il peut aussi céder sa place (`Net.give_host`) ou
-  la fermer pour tous (donnée `c`, deux clics). Menu Échap > Multijoueur (`MenuGroup`),
+  la fermer pour tous (donnée `c`, après confirmation). **Exclure** (`Net.kick`, donnée `y`) : l'exclu honnête part
+  (`NET_KICKED`), les autres l'ignorent, l'hôte le retire de `y` dès qu'il a quitté le lobby (il peut revenir) ;
+  **bannir** (`Net.exclude`, donnée `x`) jusqu'au prochain changement d'hôte : le nouvel hôte vide `x` et `y`. Invitation
+  seul (`Net.invite`) : la partie se crée (ouverte selon `host_open`), l'ami est invité à l'entrée (`_queued`).
+  **Couleurs d'hologramme** (`NetColors`, textes lus par `HoloPalette`, pur, dans le fuzz) : nos favorites (réglage
+  `holo_colors`, global) en donnée de membre `h` ; l'hôte seul attribue (donnée du groupe `h`, ordre d'arrivée, jamais
+  deux fois la même : 1re favorite libre, sinon la suivante, sinon une libre au hasard ; on garde la sienne, on reprend
+  une favorite mieux placée qui se libère). **Présence Steam** `gv` (« étage:phase », `NetRoster.presence`, en groupe ou
+  non) : titre et étage des amis qui jouent (`NetPeople.friend`, entiers bornés). **Avatars** (`NetAvatars`) : petit
+  avatar Steam (`SteamLink.avatar` : taille ≤ 184 et tampon vérifiés), carré à l'initiale en attendant, mis à jour sur
+  place (`avatar_image_loaded`, profil demandé par `requestUserInformation`). Menu Échap > Multijoueur (`MenuGroup`),
   chat sur la touche `chat` (Entrée) : lignes de 5 s au milieu à gauche (`Chat`), avis d'arrivée et de départ. Chacun
   joue sa propre sauvegarde. Le nom du prisonnier prend le pseudo Steam (« X » sans Steam).

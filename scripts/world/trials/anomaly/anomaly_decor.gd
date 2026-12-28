@@ -15,8 +15,8 @@ static func apply(a: Anomalies, id: String) -> Array[AABB]:
 	match id:
 		"float_block":
 			var block := Blocks.model(w, Economy.roll_material(w.blocks.spec, w.rng), [0, 1, 2, 3, 4, 5])
-			block.position = Vector3(randf_range(-0.6, 0.6), 3.2, randf_range(-0.6, 0.6))
-			block.rotation = Vector3(0.15, randf() * TAU, 0.1)
+			block.position = Vector3(a.share.rng.randf_range(-0.6, 0.6), 3.2, a.share.rng.randf_range(-0.6, 0.6))
+			block.rotation = Vector3(0.15, a.share.rng.randf() * TAU, 0.1)
 			a.host.add_child(block)
 			a.undo(block.queue_free)
 			return [Anomalies.box(w.level, block)]
@@ -33,7 +33,7 @@ static func apply(a: Anomalies, id: String) -> Array[AABB]:
 				and n.material_override == w.rig.strip)
 			if strips.is_empty():
 				return []
-			var strip: MeshInstance3D = strips.pick_random()
+			var strip: MeshInstance3D = a.share.any(strips)
 			var old := strip.material_override
 			strip.material_override = w.material(RED, true)
 			a.undo(func():
@@ -48,7 +48,7 @@ static func apply(a: Anomalies, id: String) -> Array[AABB]:
 			a.host.add_child(bot)
 			bot.setup(w, w.material(Color(0.5, 0.5, 0.52)))
 			bot.global_position = bed.to_global(Vector3(0.1, 0.92, -0.6))
-			bot.rotation.y = randf() * TAU
+			bot.rotation.y = a.share.rng.randf() * TAU
 			a.undo(bot.queue_free)
 			return [Anomalies.box(w.level, bed), Anomalies.box(w.level, bot)]
 		"floor_number":
@@ -85,7 +85,7 @@ static func apply(a: Anomalies, id: String) -> Array[AABB]:
 		"door_ajar":  # un battant tiré d'une main
 			if w.outer_doors.is_empty():
 				return []
-			var door: Node3D = w.outer_doors.pick_random()
+			var door: Node3D = a.share.any(w.outer_doors)
 			a._keep(door)
 			door.position.x += signf(door.position.x) * 0.3
 			var zones: Array[AABB] = []
@@ -140,7 +140,7 @@ static func _window(a: Anomalies, wall: bool) -> Array[AABB]:
 	var panes := w.level.get_children().filter(func(n): return n is StaticBody3D and n.has_meta("window"))
 	if panes.is_empty():
 		return []
-	var glass: StaticBody3D = panes.pick_random()
+	var glass: StaticBody3D = a.share.any(panes)
 	if wall:
 		var width: float = glass.get_meta("window")
 		var inward := Vector3(-signf(glass.position.x), 0, 0)
@@ -160,8 +160,8 @@ static func _grey_wall(a: Anomalies) -> Array[AABB]:
 	var w := a.w
 	var r := MineFloor.ROOM_HALF
 	var kind := "wall" if Economy.is_boss(w.level_floor) else "boss_wall"
-	var side := 1.0 if randf() < 0.5 else -1.0
-	var half := 1.0 if randf() < 0.5 else -1.0
+	var side := 1.0 if a.share.rng.randf() < 0.5 else -1.0
+	var half := 1.0 if a.share.rng.randf() < 0.5 else -1.0
 	var length := r - 5.0
 	var size := Vector3(0.04, MineFloor.HEIGHT - 3.0, length)
 	var at := Vector3(side * (r - 0.03), 3.0 + size.y / 2.0, half * (2.5 + length / 2.0))

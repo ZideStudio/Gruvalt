@@ -15,6 +15,7 @@ var floors := {}  # "phase:étage" -> {"b": blocs cassés, "s": pépites vendues
 var totals := {}  # fait noté (record : « trial », « boss », « spin »…) -> quantité sur toute la partie
 var next_id := 1  # numéro de la prochaine mission
 var replay := ""  # morceau d'Écho raté sans avoir jamais été réussi : rejoué à la prochaine (PianoScore.pick)
+var group := GroupStats.new()  # statistiques multijoueur (Registre › Statistiques › Multijoueur)
 var legacy := false  # ancienne sauvegarde : ce qui existe déjà passe pour vu (TerminalNews.pending)
 var _queued := false
 
@@ -29,12 +30,13 @@ func clear() -> void:
 	totals = {}
 	next_id = 1
 	replay = ""
+	group = GroupStats.new()
 	legacy = false
 	changed.emit()
 
 
 func to_dict() -> Dictionary:
-	return {"seen": seen, "found": found.keys(), "missions": missions, "feats": feats.keys(), "claimed": claimed, "floors": floors, "totals": totals, "next": next_id, "replay": replay}
+	return {"seen": seen, "found": found.keys(), "missions": missions, "feats": feats.keys(), "claimed": claimed, "floors": floors, "totals": totals, "next": next_id, "replay": replay, "group": group.to_dict()}
 
 
 ## Relit un carnet sauvegardé (JSON : les nombres reviennent en flottants).
@@ -66,6 +68,8 @@ func from_dict(d: Dictionary) -> void:
 		totals[str(k)] = float(d.totals[k])
 	next_id = int(d.get("next", 1))
 	replay = str(d.get("replay", ""))
+	var g = d.get("group", {})
+	group.from_dict(g if g is Dictionary else {})
 	changed.emit()
 
 

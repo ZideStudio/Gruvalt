@@ -39,6 +39,7 @@ var dead := false
 var flash := 0.0  # reste de l'image inversée (s)
 var obstacles := []  # dictionnaires : x, y, w, h (u), bird, cols, rows, seed
 var _next := 0.0  # distance avant le prochain obstacle (u)
+var rng := RandomNumberGenerator.new()  # hasard des obstacles : celui de l'épreuve (en groupe, les mêmes pour tous)
 
 
 func start() -> void:
@@ -73,7 +74,7 @@ func step(delta: float, jump: bool, duck: bool) -> bool:
 	_next -= dx
 	if _next <= 0.0:
 		_spawn(v)
-		_next = randf_range(gap.x, gap.y) * v
+		_next = rng.randf_range(gap.x, gap.y) * v
 	if _hit():
 		dead = true
 		flash = FLASH
@@ -100,9 +101,9 @@ func _hit() -> bool:
 ## Obstacle au bord droit : un oiseau (après FIRST_BIRD), ou des blocs de minerai (un, deux côte à côte, deux
 ## empilés), seulement s'ils se sautent à cette vitesse.
 func _spawn(v: float) -> void:
-	var o := {"x": width + 4.0, "seed": randi() % 1000}
-	if time > FIRST_BIRD and randf() < birds:
-		var roll := randf()
+	var o := {"x": width + 4.0, "seed": rng.randi() % 1000}
+	if time > FIRST_BIRD and rng.randf() < birds:
+		var roll := rng.randf()
 		var k := 0
 		while k < BIRD_ODDS.size() - 1 and roll >= BIRD_ODDS[k]:
 			roll -= BIRD_ODDS[k]
@@ -111,7 +112,7 @@ func _spawn(v: float) -> void:
 	else:
 		var cols := 1
 		var rows := 1
-		var roll := randf()
+		var roll := rng.randf()
 		if roll < 0.25 and clears(2.0 * BLOCK, BLOCK, v):
 			cols = 2
 		elif roll < 0.4 and clears(BLOCK, 2.0 * BLOCK, v):

@@ -25,6 +25,7 @@ var posture := STAND  ## STAND, SIT, BED, FLOOR
 var riding := false  ## debout sur un Roombot qui le porte (RoombotRide)
 var emote := 0  ## Emotes.WAVE… ; 0 : aucune
 var strikes := 0  ## coups de pioche portés à un bloc, compteur sur 2 bits (Blocks.strikes) : on les entend
+var trial := 0  ## repère de son épreuve commune (TrialSync.tag), 0 : aucune ; seuls ceux de la même s'y voient
 
 
 func copy_from(o: Pose) -> void:
@@ -44,3 +45,4 @@ func copy_from(o: Pose) -> void:
 	riding = o.riding
 	emote = o.emote
 	strikes = o.strikes
+	trial = o.trial

@@ -20,7 +20,8 @@ const TRIAL := 12  ## épreuve commune du groupe (TrialSync) : ordre de tirage, 
 const LOOK := 13  ## skins d'un joueur regardé (WireView.look) : salle, ascenseur, outils, animations, palier de pioche
 const MARKET := 14  ## cotes du cours du marché, de l'hôte (WireMarket.rates)
 const SALES := 15  ## ventes d'un membre et minerais qu'il atteint, à l'hôte (WireMarket.sales)
-const LAST := SALES
+const RANK := 16  ## résultat d'une épreuve commune, à tout le groupe (WireRank, TrialRanking)
+const LAST := RANK
 const ENTRY_MAX := 4  ## saisie au pavé de la cabine : « - » et chiffres seulement
 
 const MAX_SIZE := 2048  ## plus gros message accepté (octets) : une grille 13 × 13 pleine sur 5 (GRID) en fait 1 863
@@ -33,7 +34,7 @@ const FLOORS := Vector2i(-99, 0)  ## étages acceptés (0 : la surface)
 const PHASES := Vector2i(1, 9)
 enum View { ROOM, ELEVATOR, BOSS, TRIAL, SCRAMBLED }
 
-const _POSE_SIZE := 16
+const _POSE_SIZE := 17
 const FRAG_SIZE := 9  ## octets d'une pépite (FRAGS)
 
 static var _materials := PackedStringArray()
@@ -77,6 +78,8 @@ static func valid(data: PackedByteArray) -> bool:
 			return not WireMarket.read_rates(data).is_empty()
 		SALES:
 			return not WireMarket.read_sales(data).is_empty()
+		RANK:
+			return not WireRank.read_rank(data).is_empty()
 	return false
 
 
@@ -134,6 +137,7 @@ static func pose(p: Pose) -> PackedByteArray:
 		| (clampi(p.posture, 0, 3) << 5) | int(p.riding) << 7)
 	b.encode_u8(14, clampi(p.tool, 0, 4) | clampi(p.emote, 0, 4) << 3 | (p.strikes & 3) << 6)  # outil 4 : le panini
 	b.encode_u8(15, clampi(roundi(p.gesture * 255.0), 0, 255))
+	b.encode_u8(16, clampi(p.trial, 0, 255))
 	return b
 
 
@@ -157,6 +161,7 @@ static func read_pose(data: PackedByteArray, into: Pose) -> bool:
 	into.emote = (data[14] >> 3) & 7
 	into.strikes = data[14] >> 6
 	into.gesture = data[15] / 255.0
+	into.trial = data[16]
 	return true
 
 

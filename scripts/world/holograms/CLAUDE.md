@@ -2,9 +2,15 @@
 
 - **Qui** (`Holograms`, monde principal seulement) : chaque autre membre du groupe, quel que soit son étage, à la place
   qu'il occupe dans sa salle (même taille partout) ; nourri de ses `Wire.POSE` (interpolées, `PoseBuffer`). Pur
-  affichage. Teinte : sa place dans `Net.seats` (`HologramShader.tint_of` : 10 teintes, puis plus claires, plus
-  sombres) ; au-dessus de la tête son pseudo Steam, sinon son seul n° de prisonnier, et dessous, plus petit et plus pâle, le
-  titre de son Ascension et son étage (`HologramTag`). Test sans groupe : console `holo`.
+  affichage. Teinte : sa couleur d'hologramme (`NetColors.of` : choisie par lui parmi 30, unique dans le groupe,
+  attribuée par l'hôte ; `HologramShader.tint_of` : 10 teintes, puis plus claires, plus sombres) ; masqué (fondu de
+  départ vers la caméra) si le réglage `holograms` est coupé ou si on l'a masqué pour la session (`Holograms.hidden`,
+  menu Multijoueur) ; au-dessus de la tête son pseudo Steam, sinon son seul n° de prisonnier, et dessous, plus petit et plus pâle, le
+  titre de son Ascension et son étage (`HologramTag`). Test sans groupe : console `holo` (avec `trial group` : en épreuve).
+- **En épreuve commune** (synchrone, `Trials.tag`) : seulement ceux de la même épreuve au même niveau (`TrialSync.meets`
+  sur `Pose.trial`) ; ceux qui ont fini (`DONE`), seulement à ceux qui ont fini aussi ; ni `_in_blocks` ni
+  `HologramSlabs` (les blocs y divergent). Étiquette : le statut s'efface, le pseudo descend se poser à sa place
+  (`HologramTag.SLIDE`, `LOW`), l'inverse au retour en salle.
 - **Corps** (`HologramRig`) : personnage réaliste, jamais de pavés (exception voulue à la DA) : pièces lisses bâties
   en code (`HologramBody`, tête ovale imparfaite `HologramHead`) ; bassin, buste et arrière-bras d'un seul maillage à
   peau sur un squelette (`trunk`, `settle`) : pas de trait aux jonctions ; marche, accroupi (IK des genoux), saut, glissade,
@@ -17,7 +23,8 @@
   suivre ces animations (`reach`, IK ; `Hologram.SWAY`). Toujours à la couleur de l'hologramme, jamais celles des skins.
   Bras sortis du buste, sans épaule.
 - **Roombot** (`HologramBot`) : quand un robot le porte (`Pose.riding`, `RoombotRide.carrier`), sa maquette sous ses
-  pieds, à la couleur de l'hologramme, tournée vers où il file ; apparaît et s'en va en dissolution.
+  pieds, à la couleur de l'hologramme, tournée vers où il file ; apparaît et s'en va en dissolution. Au Roombot volant
+  (repère `flight`, `FlightTrial.carries`) : agrandi, bras et hélices (`HologramBot.flying`).
 - **Blocs** (`HologramSlabs`) : debout sur un bloc de sa grille (celle de son étage, `Net.info` f et p) que la nôtre
   n'a pas, le haut d'un bloc sous ses pieds, son bas effacé en pixels (`BODY`, `cut`) : un bloc quelconque, pépites
   fixes sans couleur, rien de synchronisé ; une case par bloc foulé, en dissolution ; le carré de la projection grandit
@@ -28,7 +35,7 @@
 - **Sons** (`HologramSounds`, synthétisés : `holo_*`) : pas et bourdonnement discrets, tout près seulement ; ses coups
   de pioche (`Pose.strikes`) bien audibles, même caché dans nos blocs : on entend miner tout le groupe.
 - **Fondus** (`Hologram`) : toujours la dissolution en pixels, jamais une simple opacité. `presence` (`FADE` s dans
-  les deux sens) à 0 au 0, sur un boss, en épreuve ou pendant notre trajet (`Holograms.open`), quand il se tait
+  les deux sens) à 0 au 0, sur un boss, en épreuve (sauf commune : ses participants) ou pendant notre trajet (`Holograms.open`), quand il se tait
   (`STALE` : son épreuve, son boss, son 0), dans sa cabine (reportée sur la nôtre), dans nos blocs ; `near` au
   rapprochement, dissous dedans. Arrivée (sa première apparition, ou la nôtre dans le groupe) et départ du groupe (le
   sien ou le nôtre, `leave`) : ses pixels viennent de la caméra de la salle la plus proche ou y repartent

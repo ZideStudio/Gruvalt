@@ -6,3 +6,4 @@
   montre sa caméra (`SpectateView`) : disposition minimale et partagée seulement alors (sinon l'accueil habituel et la
   liste). Sa cabine (portes, écrans, saisie, gaine qui défile : `Wire.LIFT`) se voit ; brouillage croissant pendant la montée vers le 0, total au 0, pendant la
   chute, pendant tout un boss et pendant ses épreuves (« Épreuve en cours » : le groupe a les siennes au même moment) (décidé chez lui, `NetFeed` : il n'envoie plus rien).
+  Classement de fin d'une épreuve commune : page `ranking` (`BoardRanking`, `trials/shared/`), bouton PASSER cliquable de loin.

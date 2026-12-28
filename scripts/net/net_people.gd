@@ -7,6 +7,7 @@ extends RefCounted
 ## Données de membre, bornées : étage, phase, état (Wire.View), n° de prisonnier.
 const INFO := {"f": Vector2i(-99, 0), "p": Vector2i(1, 9), "s": Vector2i(0, 9), "n": Vector2i(1, 99999)}
 const MONEY_DIGITS := 15  ## argent (`m`) : au-delà des entiers 32 bits des autres, lu à part
+const BLOCKS_DIGITS := 12  ## blocs cassés de sa partie (`k`, GroupWatch), lu à part aussi
 
 
 static func info(id: int) -> Dictionary:
@@ -22,6 +23,9 @@ static func info(id: int) -> Dictionary:
 	var m: String = Net.link.member_data(id, "m")
 	if not m.is_empty() and m.length() <= MONEY_DIGITS and m.is_valid_int() and m[0].is_valid_int():
 		out["m"] = m.to_int()
+	var k: String = Net.link.member_data(id, "k")
+	if not k.is_empty() and k.length() <= BLOCKS_DIGITS and k.is_valid_int() and k[0].is_valid_int():
+		out["k"] = k.to_int()
 	return out
 
 
@@ -73,3 +77,30 @@ static func where(id: int) -> String:
 	if i.has("p"):
 		bits.append(rank(i.p))
 	return "  ".join(bits)
+
+
+## Étage et phase d'un ami qui joue (sa présence Steam `gv`, « étage:phase », bornés comme INFO) ; vide sinon.
+static func friend(id: int) -> Dictionary:
+	if not Net.online():
+		return {}
+	var parts: PackedStringArray = Net.link.presence(id, "gv").split(":")
+	if parts.size() != 2:
+		return {}
+	var out := {}
+	for k in 2:
+		var s := parts[k]
+		var lim: Vector2i = INFO["f" if k == 0 else "p"]
+		if s.is_empty() or s.length() > 4 or not s.is_valid_int() or not (s[0] == "-" or s[0].is_valid_int()):
+			return {}
+		var v := s.to_int()
+		if v < lim.x or v > lim.y:
+			return {}
+		out["f" if k == 0 else "p"] = v
+	return out
+
+
+## « Vétéran · Étage -7 », sous un pseudo (menu) : titre de l'Ascension et étage.
+static func status(i: Dictionary) -> String:
+	if not i.has("p") or not i.has("f"):
+		return ""
+	return "%s · %s" % [Net.tr("PHASE_%d" % clampi(i.p, 1, Economy.PHASES)), Net.tr("FLOOR_N") % i.f]

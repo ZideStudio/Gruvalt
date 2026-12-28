@@ -1,8 +1,10 @@
 class_name MenuCursor
 extends Control
-## Curseur du menu : une petite pioche à la place de la souris, sa pointe sur le point cliqué. Au clic elle se lève
-## puis frappe ; onde d'impact et éclats à la pointe. Posé au-dessus du menu, sans fondu. Même dessin que l'icône
-## de la pioche (`Icon`, via `draw_pickaxe`).
+## Curseur du menu : la pioche du palier forgé (et son skin) à la place de la souris, en sprite pixel (CursorSprite),
+## sa pointe sur le point cliqué, une ombre portée dessous. Tout bouge sur des ressorts : le fer traîne derrière la
+## souris comme un pendule, se lève un peu au survol d'un bouton (prêt à frapper) ; au clic, élan en arrière en
+## s'étirant, frappe qui dépasse, écrasement à l'impact (onde, étoile, éclats, son) puis tremblement élastique.
+## Éclats : petites particules à gravité (CursorBits). Même dessin que l'icône de la pioche (`Icon`, `draw_pickaxe`).
 
 const TILT := -0.7  # inclinaison du manche (rad) : bas à droite, haut à gauche
 const SIZE := 1.3  # échelle du dessin
@@ -19,15 +21,38 @@ const HILT_SHADE := 0.35  # poignée plus sombre que le manche
 const EYE_SHADE := 0.3  # œil plus sombre que le fer
 const GRIP := Vector2(0, 21)  # la main, pivot du geste
 const CENTER := Vector2(-0.89, 8.08)  # milieu du dessin une fois penché (icône)
-const RAISE := 0.5  # tête levée avant la frappe (rad)
 const WOOD := Color(0.35, 0.24, 0.13)
-const SHARD_LIFE := 0.45
+## Geste (rad, ressorts : raideur, amortissement).
+const RAISE := 0.75  # tête levée pendant l'élan
+const OVERSHOOT := -0.32  # la frappe dépasse le repos
+const READY := 0.16  # tête un peu levée au survol d'un bouton
+const SWAY := 0.0011  # traîne du fer par px/s de souris
+const SWAY_MAX := 0.4
+const WINDUP := 0.07  # s d'élan
+const SPRING := {"idle": Vector2(260, 16), "windup": Vector2(1100, 34), "swing": Vector2(2800, 18), "wobble": Vector2(520, 7)}
+const SQUASH := Vector2(1.3, 0.76)  # écrasement à l'impact, retour élastique
+const STRETCH := Vector2(0.9, 1.12)  # étirement pendant l'élan
+const SHADOW := Color(0, 0, 0, 0.35)
+const RING_LIFE := 0.25
 
 var world: MineFloor
 var size_k := 1.0  # échelle en plus de SIZE (plus petite devant un écran : Terminal)
+var bits := CursorBits.new()
+var _tex: ImageTexture
+var _origin := Vector2.ZERO  # pointe du bec dans la texture
+var _key := ""  # couleur, skin et taille du sprite en cours
 var _angle := 0.0
+var _spin := 0.0  # vitesse angulaire
+var _scale := Vector2.ONE
+var _scale_v := Vector2.ZERO
+var _phase := "idle"
+var _phase_t := 0.0
+var _hit_at := Vector2.ZERO
+var _mouse := Vector2.ZERO
+var _vel := Vector2.ZERO  # vitesse lissée de la souris (px/s)
+var _time := 0.0
 var _rings: Array[Vector3] = []  # x, y : point d'impact ; z : âge en secondes
-var _tween: Tween
+var _check := 0
 
 
 func _ready() -> void:
@@ -41,7 +66,14 @@ func show_cursor(on: bool) -> void:
 	visible = on
 	set_process(on)
 	_angle = 0.0
+	_spin = 0.0
+	_scale = Vector2.ONE
+	_scale_v = Vector2.ZERO
+	_phase = "idle"
 	_rings.clear()
+	bits.clear()
+	_mouse = get_viewport().get_mouse_position() if is_inside_tree() else Vector2.ZERO
+	_refresh()
 
 
 func _input(e: InputEvent) -> void:
@@ -49,55 +81,128 @@ func _input(e: InputEvent) -> void:
 		strike()
 
 
-## Coup : la tête se lève autour de la main puis retombe, pointe sur le point cliqué ; son, onde et éclats à l'impact.
+## Coup : élan, frappe, impact au point cliqué (le geste suit la souris si elle bouge).
 func strike() -> void:
-	if _tween:
-		_tween.kill()
-	var p := get_viewport().get_mouse_position()
-	_tween = create_tween()
-	_tween.tween_property(self, "_angle", RAISE, 0.05).set_ease(Tween.EASE_OUT)
-	_tween.tween_property(self, "_angle", 0.0, 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	_tween.tween_callback(func():
-		if world:
-			world.sfx.ui("hover", Sfx.HOVER_DB)
-		_rings.append(Vector3(p.x, p.y, 0.0))
-		burst(p, Color(0.85, 0.82, 0.76), 7, 26.0))
+	_phase = "windup"
+	_phase_t = 0.0
+	_hit_at = get_viewport().get_mouse_position()
 
 
-## Éclats carrés projetés puis retombant, en fondu.
+## Éclats carrés projetés depuis at, qui retombent en tournant et s'effacent.
 func burst(at: Vector2, color: Color, count: int, speed: float) -> void:
-	for i in count:
-		var s := ColorRect.new()
-		s.color = color.darkened(randf() * 0.35)
-		s.size = Vector2.ONE * randf_range(2.0, 4.0)
-		s.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		s.position = at
-		add_child(s)
-		var v := Vector2.from_angle(randf_range(-PI, 0.0)) * speed * randf_range(0.5, 1.4)
-		var t := s.create_tween().set_parallel()
-		t.tween_property(s, "position:x", at.x + v.x, SHARD_LIFE)
-		t.tween_property(s, "position:y", at.y + v.y + 30.0, SHARD_LIFE).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		t.tween_property(s, "modulate:a", 0.0, SHARD_LIFE)
-		t.chain().tween_callback(s.queue_free)
+	bits.burst(at, color, count, speed)
+
+
+## Texte cassé : éclats sur toute sa surface, projetés vers le haut, et poussière qui traîne (BreakItem).
+func shatter(r: Rect2, color: Color, count: int) -> void:
+	bits.shatter(r, color, count)
 
 
 func _process(delta: float) -> void:
+	var dt := minf(delta, 1.0 / 20.0)
+	_time += dt
+	var m := get_viewport().get_mouse_position()
+	_vel = _vel.lerp((m - _mouse) / maxf(dt, 0.001), minf(1.0, dt * 12.0))
+	_mouse = m
+	_step_phase(dt)
+	var steps := ceili(dt / (1.0 / 240.0))
+	for i in steps:
+		_springs(dt / steps)
+	bits.update(dt)
 	for i in range(_rings.size() - 1, -1, -1):
-		_rings[i].z += delta
-		if _rings[i].z > 0.25:
+		_rings[i].z += dt
+		if _rings[i].z > RING_LIFE:
 			_rings.remove_at(i)
+	_check += 1
+	if _check % 30 == 0:
+		_refresh()
 	queue_redraw()
 
 
+func _step_phase(dt: float) -> void:
+	_phase_t += dt
+	match _phase:
+		"windup":
+			if _phase_t >= WINDUP:
+				_phase = "swing"
+				_phase_t = 0.0
+		"swing":
+			if _angle <= 0.0 or _phase_t > 0.16:
+				_impact()
+		"wobble":
+			if _phase_t > 0.7:
+				_phase = "idle"
+
+
+func _impact() -> void:
+	_phase = "wobble"
+	_phase_t = 0.0
+	_spin = absf(_spin) * 0.3  # rebond : la tête repart un peu vers le haut
+	_scale = SQUASH
+	_scale_v = Vector2.ZERO
+	var p := _mouse
+	if world:
+		world.sfx.ui("hover", Sfx.HOVER_DB)
+	_rings.append(Vector3(p.x, p.y, 0.0))
+	bits.burst(p, Color(0.85, 0.82, 0.76), 9, 70.0)
+	bits.star(p)
+
+
+## Ressorts de l'angle et de l'échelle, vers la cible de la phase en cours.
+func _springs(dt: float) -> void:
+	var target := 0.0
+	match _phase:
+		"windup":
+			target = RAISE
+		"swing":
+			target = OVERSHOOT
+		_:
+			target = clampf(-_vel.x * SWAY, -SWAY_MAX, SWAY_MAX) + sin(_time * 2.3) * 0.02
+			if _phase == "idle" and _hovering():
+				target += READY
+	var s: Vector2 = SPRING[_phase]
+	_spin += (s.x * (target - _angle) - s.y * _spin) * dt
+	_angle += _spin * dt
+	var want := STRETCH if _phase == "windup" else (Vector2.ONE * 1.08 if _phase == "idle" and _hovering() else Vector2.ONE)
+	_scale_v += (700.0 * (want - _scale) - 12.0 * _scale_v) * dt
+	_scale += _scale_v * dt
+
+
+## Souris sur un bouton actif du même écran (menu) : la pioche se tient prête.
+func _hovering() -> bool:
+	var c := get_viewport().gui_get_hovered_control()
+	return c is BaseButton and not (c as BaseButton).disabled
+
+
+## Sprite refait quand le palier forgé, le skin ou la taille changent.
+func _refresh() -> void:
+	var head := Color.html(Economy.pickaxe(GameState.pickaxe).color)
+	var skin: Dictionary = SkinPalettes.tool("pickaxe")
+	var key := "%s|%s|%s" % [head.to_html(), str(skin), size_k]
+	if key == _key:
+		return
+	_key = key
+	var built := CursorSprite.build(head, skin, SIZE * size_k)
+	_tex = built[0]
+	_origin = built[1]
+
+
 func _draw() -> void:
+	bits.draw(self)
 	for r in _rings:
-		var k := r.z / 0.25
-		draw_arc(Vector2(r.x, r.y), 4.0 + 18.0 * k, 0.0, TAU, 20, Color(1, 1, 1, 1.0 - k), 2.0)
-	# Pointe à la souris ; le geste pivote autour de la main.
-	var xf := Transform2D(TILT, Vector2.ONE * SIZE * size_k, 0.0, get_viewport().get_mouse_position())
-	xf *= Transform2D(0.0, GRIP - TIP) * Transform2D(_angle, Vector2.ZERO) * Transform2D(0.0, TIP - GRIP)
-	xf *= Transform2D(0.0, -TIP)
-	draw_pickaxe(self, xf, Color.html(Economy.pickaxe(GameState.pickaxe).color), SkinPalettes.tool("pickaxe"))
+		var k := r.z / RING_LIFE
+		draw_arc(Vector2(r.x, r.y), 4.0 + 20.0 * k, 0.0, TAU, 20, Color(1, 1, 1, 1.0 - k), 2.0)
+	if not _tex:
+		return
+	# Pointe sur la souris ; le geste pivote autour de la main, l'écrasement autour de la pointe.
+	var grip := Transform2D(TILT, Vector2.ONE * SIZE * size_k, 0.0, Vector2.ZERO) * (GRIP - TIP)
+	var xf := Transform2D(0.0, _scale, 0.0, _mouse.round()) * Transform2D(0.0, grip) * Transform2D(_angle, Vector2.ZERO) \
+		* Transform2D(0.0, -grip)
+	draw_set_transform_matrix(Transform2D(0.0, Vector2(1, 2)) * xf)
+	draw_texture(_tex, -_origin, SHADOW)
+	draw_set_transform_matrix(xf)
+	draw_texture(_tex, -_origin)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 ## Pioche dessinée manche droit (centre de la tête en 0,0, manche vers le bas), placée par xf : dessus de la tête

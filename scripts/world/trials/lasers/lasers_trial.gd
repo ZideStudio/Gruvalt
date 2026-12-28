@@ -50,13 +50,13 @@ func play(delta: float) -> void:
 	if _spawn <= 0.0 and left > 2.0:
 		_spawn = value("gap")
 		var early := _launched < FRONT
-		var side := -1.0 if early or randf() < 0.5 else 1.0  # -1 : du mur du grand écran, face au joueur
-		if not early and randf() < value("curtain"):
+		var side := -1.0 if early or share.rng.randf() < 0.5 else 1.0  # -1 : du mur du grand écran, face au joueur
+		if not early and share.rng.randf() < value("curtain"):
 			_launch(LaserBeam.Kind.CURTAIN, side)
 		else:
-			var k := LaserBeam.Kind.LOW if randf() < 0.5 else LaserBeam.Kind.HIGH
+			var k := LaserBeam.Kind.LOW if share.rng.randf() < 0.5 else LaserBeam.Kind.HIGH
 			_launch(k, side)
-			if not early and randf() < value("double"):  # l'autre hauteur, depuis l'autre bout
+			if not early and share.rng.randf() < value("double"):  # l'autre hauteur, depuis l'autre bout
 				_launch(LaserBeam.Kind.HIGH if k == LaserBeam.Kind.LOW else LaserBeam.Kind.LOW, -side)
 	var p := w.level.to_local(w.player.global_position)
 	var cap := w.player.motion.cap
@@ -75,10 +75,15 @@ func play(delta: float) -> void:
 	_board(p.z)
 
 
+## Classement (TrialScore) : réussie, les vies gardées ; ratée, le temps tenu.
+func result() -> Vector2:
+	return Vector2(lives, 0.0) if won else Vector2(play_time, 0.0)
+
+
 func _launch(k: LaserBeam.Kind, side: float) -> void:
 	var b := LaserBeam.new()
 	add_child(b)
-	b.setup(w, k, _half, side, value("speed"))
+	b.setup(w, k, _half, side, value("speed"), share.rng)
 	beams.append(b)
 	_launched += 1
 	if side > 0.0 and _behind < 0.0:

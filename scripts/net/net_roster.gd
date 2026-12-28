@@ -1,8 +1,9 @@
 class_name NetRoster
 extends RefCounted
 ## Le groupe tenu par Net (n, l'autoload) : entrée (version, partie fermée), membres et exclus relus du groupe,
-## arrivées et départs, places et voisins, ordre des places tenu par l'hôte, nos données de membre publiées,
-## exclusion et sourdine.
+## arrivées et départs, places et voisins, ordre des places et couleurs (NetColors) tenus par l'hôte, nos données de
+## membre et notre présence Steam publiées, exclusion (`y` : on peut revenir), bannissement (`x` : jusqu'au prochain
+## changement d'hôte, qui vide les deux listes) et sourdine.
 
 const MONEY_EVERY := 3000  ## ms entre deux publications de notre argent (données de membre Steam)
 
@@ -13,6 +14,7 @@ static func entered(n: Node, ok: bool, reason: String) -> void:
 	n.pending = false
 	if not ok:
 		n.error = reason
+		n._queued.clear()
 		n.group_changed.emit()
 		return
 	var link: NetLink = n.link
@@ -31,6 +33,9 @@ static func entered(n: Node, ok: bool, reason: String) -> void:
 	publish(n)
 	n._members = present(n)  # ceux déjà là n'« arrivent » pas
 	refresh(n)
+	for id in n._queued:  # amis invités avant d'avoir une partie
+		link.invite(id)
+	n._queued.clear()
 	n.group_changed.emit()
 
 
@@ -40,8 +45,9 @@ static func refresh(n: Node) -> void:
 		return
 	var link: NetLink = n.link
 	n._excluded = Seating.decode(link.data("x"), n.EXCLUDED_MAX)
-	if link.me in n._excluded or link.data("c") == "1":  # exclu, ou partie fermée par l'hôte
-		n.error = "NET_EXCLUDED" if link.me in n._excluded else "NET_CLOSED"
+	n._kicked = Seating.decode(link.data("y"), n.EXCLUDED_MAX)
+	if link.me in n._excluded or link.me in n._kicked or link.data("c") == "1":  # banni, exclu, ou partie fermée
+		n.error = "NET_EXCLUDED" if link.me in n._excluded else ("NET_KICKED" if link.me in n._kicked else "NET_CLOSED")
 		n.leave_group()
 		return
 	var now := present(n)
@@ -60,6 +66,8 @@ static func refresh(n: Node) -> void:
 	n._members = now
 	if n.host():
 		_seat_newcomers(n)
+		_forget_kicked(n)
+		NetColors.assign(n)
 	n.seats = Seating.ring(Seating.decode(link.data("o")), now)
 	var s := Seating.sides(n.seats, link.me)
 	n.left = s[0]
@@ -71,33 +79,49 @@ static func refresh(n: Node) -> void:
 		var first: bool = n._owner == 0
 		n._owner = owner
 		if not first and owner > 0:
+			if owner == link.me:  # nouvel hôte : bannis et exclus de l'ancien sont libres
+				link.set_data("x", "")
+				link.set_data("y", "")
 			n.host_changed.emit(owner)
 	n.members_changed.emit()
 
 
-## Membres du groupe, sans les exclus.
+## Membres du groupe, sans les bannis ni les exclus.
 static func present(n: Node) -> Array[int]:
 	var out: Array[int] = []
 	for id in n.link.members():
-		if id not in n._excluded:
+		if id not in n._excluded and id not in n._kicked:
 			out.append(id)
 	return out
 
 
 ## Nos données de membre, au changement seulement : étage, phase, état, n° de prisonnier, dernière épreuve (TrialSync),
-## argent.
+## argent et blocs cassés de la partie (statistiques du groupe, GroupWatch).
 static func publish(n: Node) -> void:
-	var now := {"f": GameState.floor_num, "p": GameState.phase, "s": n.state, "n": GameState.prisoner, "e": n.trial_mark}
+	var now := {"f": GameState.floor_num, "p": GameState.phase, "s": n.state, "n": GameState.prisoner, "e": n.trial_mark,
+		"h": HoloPalette.encode_favorites(NetColors.mine())}
 	for k in now:
 		var v := str(now[k])
 		if n._published.get(k) != v:
 			n._published[k] = v
 			n.link.set_member_data(k, v)
-	var money := str(clampi(int(GameState.money), 0, 999999999999999))  # argent : liste des joueurs, toutes les 3 s au plus
-	if n._published.get("m") != money and Time.get_ticks_msec() - _money_at >= MONEY_EVERY:
-		_money_at = Time.get_ticks_msec()
-		n._published["m"] = money
-		n.link.set_member_data("m", money)
+	if Time.get_ticks_msec() - _money_at < MONEY_EVERY:  # argent (liste des joueurs) et blocs : toutes les 3 s au plus
+		return
+	var slow := {"m": str(clampi(int(GameState.money), 0, 999999999999999)),
+		"k": str(clampi(int(GameState.journal.overall().b), 0, 999999999999))}
+	for k in slow:
+		if n._published.get(k) != slow[k]:
+			_money_at = Time.get_ticks_msec()
+			n._published[k] = slow[k]
+			n.link.set_member_data(k, slow[k])
+
+
+## Présence Steam (`gv` : « étage:phase »), au changement : nos amis voient où on en est (NetPeople.friend).
+static func presence(n: Node) -> void:
+	var seen := "%d:%d" % [GameState.floor_num, GameState.phase]
+	if n._published.get("gv") != seen:
+		n._published["gv"] = seen
+		n.link.set_presence("gv", seen)
 
 
 static func reset(n: Node) -> void:
@@ -105,6 +129,7 @@ static func reset(n: Node) -> void:
 		n.guard.forget(id)
 	n._members.clear()
 	n._excluded.clear()
+	n._kicked.clear()
 	n.seats.clear()
 	n.left = 0
 	n.right = 0
@@ -125,6 +150,27 @@ static func exclude(n: Node, id: int) -> void:
 		if n._excluded.size() > n.EXCLUDED_MAX:
 			n._excluded.remove_at(0)
 		n.link.set_data("x", Seating.encode(n._excluded))
+
+
+## Hôte : exclut id ; tous les clients honnêtes coupent sa session, lui part ; il pourra revenir (_forget_kicked).
+static func kick(n: Node, id: int) -> void:
+	if n.host() and id != n.link.me and id not in n._kicked:
+		n._kicked.append(id)
+		if n._kicked.size() > n.EXCLUDED_MAX:
+			n._kicked.remove_at(0)
+		n.link.set_data("y", Seating.encode(n._kicked))
+
+
+## Hôte : un exclu parti du groupe sort de la liste, il peut revenir.
+static func _forget_kicked(n: Node) -> void:
+	var kept: Array[int] = []
+	var inside: Array[int] = n.link.members()
+	for id in n._kicked:
+		if id in inside:
+			kept.append(id)
+	if kept.size() != n._kicked.size():
+		n._kicked = kept
+		n.link.set_data("y", Seating.encode(kept))
 
 
 ## Sourdine locale pour la session : plus rien de lui (messages, chat).

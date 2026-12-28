@@ -10,6 +10,9 @@ const PATH := "user://settings.json"
 const DEFAULTS := {
 	"language": "en", "sensitivity": 1.0, "invert_x": false, "invert_y": false, "fov": 75, "shake": true, "scroll_tools": true,
 	"fullscreen": true, "exclusive": false, "vsync": true, "max_fps": 60, "brightness": 1.0, "graphics": 2, "volume": 0.3, "music": 0.5, "background_audio": true, "pause_music": true,
+	"sfx_ui": 1.0, "sfx_world": 1.0, "sfx_blocks": 1.0, "sfx_nuggets": 1.0, "sfx_players": 1.0,  # bus des bruitages (AudioBuses)
+	"holograms": true, "host_open": false,  # multijoueur : hologrammes des autres ; prochaine partie hébergée ouverte aux amis
+	"holo_colors": [],  # couleurs d'hologramme favorites, dans l'ordre (NetColors) : tirée au hasard au premier lancement
 	"crosshair": true, "hints": true, "hud": true, "aberration": true, "autosave": 5, "discord": false, "auto_multiplayer": true, "keys": {},
 	"tips": [],  # astuces déjà montrées (InfoPanel.tip)
 }
@@ -48,6 +51,9 @@ func _ready() -> void:
 			data = d
 	if not data.has("language"):
 		data.language = _system_language()
+		save()
+	if HoloPalette.favorites_of(data.get("holo_colors", [])).is_empty():  # première fois : une couleur au hasard, gardée
+		data.holo_colors = [randi() % HoloPalette.COUNT]
 		save()
 	apply()
 
@@ -95,7 +101,7 @@ func save() -> void:
 
 
 func reset() -> void:
-	data = {"language": _system_language()}
+	data = {"language": _system_language(), "holo_colors": get_value("holo_colors")}
 	apply()
 	save()
 
@@ -122,6 +128,7 @@ func apply() -> void:
 			cfg.save(WINDOW_CFG)
 	var volume: float = get_value("volume")
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.001)))
+	AudioBuses.apply()
 	_mute()
 	var clash := conflicts()
 	for action in REBINDABLE:

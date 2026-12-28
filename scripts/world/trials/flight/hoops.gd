@@ -29,10 +29,13 @@ var _phase := {}  # cerceau mobile -> phase de son oscillation
 var _lit := -1
 var _glow: OmniLight3D
 var _t := 0.0
+var _rng: RandomNumberGenerator  # le hasard de l'épreuve : le même parcours chez tous en épreuve commune
 
 
-func build(world: MineFloor, half: float, count: int, r: float, moving: float, start: Vector3) -> void:
+func build(world: MineFloor, half: float, count: int, r: float, moving: float, start: Vector3,
+		rng: RandomNumberGenerator) -> void:
 	w = world
+	_rng = rng
 	radius = r
 	var loop := _loop(half - WALL, BOB if moving > 0.0 else 0.0)
 	var at := 0  # point de la boucle le plus proche du joueur : la route part de là
@@ -58,8 +61,8 @@ func build(world: MineFloor, half: float, count: int, r: float, moving: float, s
 		var p := loop[j]
 		var tangent := (loop[(j + 1) % n] - loop[(j - 1 + n) % n]).normalized()
 		_hoop(p, tangent, torus)
-		if randf() < moving:
-			_phase[k] = randf() * TAU
+		if _rng.randf() < moving:
+			_phase[k] = _rng.randf() * TAU
 		order.append(k)
 	_glow = OmniLight3D.new()
 	_glow.light_color = GREEN
@@ -77,15 +80,15 @@ static func _flat(a: Vector3, b: Vector3) -> float:
 ## La boucle : un ovale tourné au hasard, bosselé, parcouru dans un sens au hasard, en vagues de hauteur qui laissent
 ## la place d'un cerceau sous le plafond et au-dessus du sol.
 func _loop(room: float, bob: float) -> PackedVector3Array:
-	var a := room * randf_range(SPAN.x, SPAN.y)
-	var b := room * randf_range(SPAN.x, SPAN.y)
-	var spin := randf() * TAU
-	var bump := randf() * TAU
-	var waves := 1 + randi() % 2
-	var wave := randf() * TAU
+	var a := room * _rng.randf_range(SPAN.x, SPAN.y)
+	var b := room * _rng.randf_range(SPAN.x, SPAN.y)
+	var spin := _rng.randf() * TAU
+	var bump := _rng.randf() * TAU
+	var waves := 1 + _rng.randi() % 2
+	var wave := _rng.randf() * TAU
 	var low := radius + FLOOR_GAP + bob
 	var high := MineFloor.HEIGHT - radius - CEIL_GAP - bob
-	var dir := 1.0 if randf() < 0.5 else -1.0
+	var dir := 1.0 if _rng.randf() < 0.5 else -1.0
 	var out := PackedVector3Array()
 	for i in SAMPLES:
 		var u := dir * TAU * i / SAMPLES

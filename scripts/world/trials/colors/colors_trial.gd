@@ -6,6 +6,9 @@ extends RoomTrial
 ## `hold` secondes, ou s'y trouver à la fin du décompte (time) : manche gagnée, la suivante s'enchaîne aussitôt (motif et
 ## couleur nouveaux) ; `rounds` manches gagnées : épreuve réussie, une seule perdue : échec. Dalles et fond de l'écran
 ## rendus pareil (sans brume, même gain que le grand écran) : la couleur au sol est celle de l'écran.
+## En épreuve commune synchrone (share.synced) : mêmes motifs et couleurs pour tous, tirés sans regarder le joueur ; la
+## manche dure son décompte pour tous (tenue hold s : validée, l'écran le dit ; ou sur la couleur à la fin), et la
+## suivante part à la fin du décompte : tout le monde court vers la même couleur au même instant.
 
 ## Couleurs franches de luminosités différentes, que les daltoniens distinguent (palette d'Okabe et Ito).
 const COLORS := [Color("f0e442"), Color("0072b2"), Color("d55e00"), Color("cc79a7")]
@@ -39,6 +42,8 @@ var _order := [0, 1, 2, 3]
 var _center := Vector2.ZERO
 var _second := -1
 var _mm: MultiMesh  # dalles allumées, repeintes à chaque manche
+var _passed := false  # synchrone : manche validée, on attend la fin du décompte
+var _react := 0.0  # temps mis à valider chaque manche, additionnés (classement)
 
 
 func _init(world: MineFloor, lvl: int) -> void:
@@ -59,6 +64,7 @@ func _deal() -> void:
 	_pick()
 	left = value("time")
 	held = 0.0
+	_passed = false
 	_second = -1
 	_paint()
 	if finished > 0:
@@ -67,6 +73,10 @@ func _deal() -> void:
 
 ## Motif et couleur tirés pour qu'aucune case de cette couleur ne soit à moins de `away` mètres du joueur, si possible.
 func _pick() -> void:
+	if share.synced:  # le même tirage chez tous : sans regarder le joueur
+		_pattern()
+		target = share.any(range(COLORS.size()).filter(func(c): return c != target))
+		return
 	var me := to_local(w.player.global_position)
 	var near := []
 	for attempt in TRIES:
@@ -76,8 +86,8 @@ func _pick() -> void:
 			break
 	var free := range(COLORS.size()).filter(func(c): return not c in near)
 	var fresh := free.filter(func(c): return c != target)  # pas deux fois la même couleur de suite, si possible
-	target = fresh.pick_random() if not fresh.is_empty() else free.pick_random() if not free.is_empty() \
-		else randi() % COLORS.size()
+	target = share.any(fresh) if not fresh.is_empty() else share.any(free) if not free.is_empty() \
+		else share.rng.randi() % COLORS.size()
 
 
 ## Couleurs des cases de la salle que touche le disque de rayon r autour du point p (sol : x et z).
@@ -96,10 +106,10 @@ func _near(p: Vector2, r: float) -> Array:
 
 ## Motif tiré au hasard : bandes de 2 à 4 m, centre un peu décalé, couleurs dans un ordre quelconque.
 func _pattern() -> void:
-	_shape = randi() % 7
-	_band = float(randi_range(2, 4))
-	_order.shuffle()
-	_center = Vector2(randi_range(-4, 4), randi_range(-4, 4))
+	_shape = share.rng.randi() % 7
+	_band = float(share.rng.randi_range(2, 4))
+	share.mix(_order)
+	_center = Vector2(share.rng.randi_range(-4, 4), share.rng.randi_range(-4, 4))
 
 
 ## Rang dans la suite des couleurs du point p (m, depuis le centre du motif).
@@ -125,6 +135,32 @@ func rank(p: Vector2) -> int:
 func color_at(p: Vector2) -> int:
 	var cell := p.floor() + Vector2(0.5, 0.5)
 	return _order[posmod(rank(cell - _center), COLORS.size())]
+
+
+## Synchrone : validée une fois tenue hold s, la manche ne finit qu'avec son décompte, pour tous.
+func _lockstep(on: bool) -> void:
+	if not _passed and held >= value("hold"):
+		_passed = true
+		_react += value("time") - left
+		w.sfx.ui("step", -14.0)
+	if left > 0.0:
+		return
+	if not (_passed or on):
+		end(false)
+		return
+	if not _passed:
+		_react += value("time")
+	finished += 1
+	if finished >= rounds:
+		end(true)
+	else:
+		_deal()
+
+
+## Classement (TrialScore) : réussie, le temps moyen pour valider une manche ; ratée, les manches réussies, puis ce temps.
+func result() -> Vector2:
+	var avg := _react / maxf(finished, 1.0)
+	return Vector2(avg, 0.0) if won else Vector2(finished, avg)
 
 
 ## Une dalle allumée par dalle du carrelage, dans un seul MultiMesh, sans éclairage : elles luisent dans le noir.
@@ -177,12 +213,15 @@ func play(delta: float) -> void:
 	held = held + delta if on else 0.0
 	var bg: Color = COLORS[target]
 	var fg := Color.BLACK if bg.get_luminance() > 0.5 else WHITE
-	var sub := tr("TRIAL_HOLD") if on else tr("TRIAL_COLORS") % tr(NAMES[target])
+	var sub := tr("TRIAL_COLORS_DONE") if _passed else tr("TRIAL_HOLD") if on else tr("TRIAL_COLORS") % tr(NAMES[target])
 	screen(str(ceili(maxf(left, 0.0))), bg, fg, false, "%s  ·  %d/%d" % [sub, finished + 1, rounds])
 	if ceili(left) != _second:
 		_second = ceili(left)
 		BoardAlert.pulse(w.board)
-	if held >= value("hold") or (left <= 0.0 and on):
+	if share.synced:
+		_lockstep(on)
+	elif held >= value("hold") or (left <= 0.0 and on):
+		_react += value("time") - maxf(left, 0.0)
 		finished += 1
 		if finished >= rounds:
 			end(true)

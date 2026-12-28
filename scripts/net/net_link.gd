@@ -14,6 +14,7 @@ signal invited(inviter: int, lobby: int)  ## invitation reçue dans le jeu
 signal join_asked(lobby: int)  ## invitation acceptée hors du jeu (Steam) : on rejoint
 signal name_changed(id: int)
 signal presence_changed(friend: int, app: int)  ## présence d'un ami changée (ses parties ouvertes)
+signal avatar_loaded(id: int)  ## avatar de id arrivé de Steam (avatar le rend alors)
 
 var me := 0  ## notre identifiant
 var lobby := 0  ## groupe en cours, 0 : aucun
@@ -135,6 +136,21 @@ func name_of(_id: int) -> String:
 ## Amis : [[id, pseudo, en ligne], …], ceux en ligne d'abord.
 func friends() -> Array:
 	return []
+
+
+## Petit avatar de id (32 px), vérifié ; null tant qu'il manque (avatar_loaded suivra s'il arrive).
+func avatar(_id: int) -> Image:
+	return null
+
+
+## Notre présence lue par nos amis (clé -> texte court), vide : retirée.
+func set_presence(_key: String, _value: String) -> void:
+	pass
+
+
+## Présence d'un ami (texte brut, à lire strictement), redemandée de temps en temps.
+func presence(_id: int, _key: String) -> String:
+	return ""
 
 
 ## Chemin de la connexion avec id (console) : relais, ping.

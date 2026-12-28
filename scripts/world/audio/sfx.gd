@@ -4,6 +4,7 @@ extends Node3D
 ## place dans la salle, sans position sinon (interface). Les sons fréquents ont un débit plafonné (LIMIT). Les chocs
 ## des pépites se devinent à leur vitesse qui change d'un coup : pas de suivi de contacts sur des centaines de corps.
 ## Rien en headless : son pilote audio factice ne libère jamais les lectures (fuites signalées à la fermeture).
+## Chaque son part sur le bus de sa catégorie (AudioBuses.of ; volumes réglés à part dans les paramètres).
 ## Sons générés par tools/synth/render.py : notes du piano (note_<midi>, sounds/piano) et bruitages (synth_<nom>,
 ## sounds/synth). Boucles (loop) : un lecteur à elles, le temps qu'elles servent (sifflement, eau qui coule).
 
@@ -88,8 +89,8 @@ func _allowed(id: String) -> bool:
 
 
 ## Son placé dans le monde ; db : volume, pitch : écart de hauteur tiré au hasard (± fraction), start : départ dans
-## le fichier (s).
-func at(id: String, pos: Vector3, db := 0.0, pitch := 0.0, start := 0.0) -> void:
+## le fichier (s) ; bus : celui de sa catégorie si vide (AudioBuses).
+func at(id: String, pos: Vector3, db := 0.0, pitch := 0.0, start := 0.0, bus := "") -> void:
 	if _mute or not _allowed(id):
 		return
 	var p := _players[_next]  # tous occupés : le plus ancien cède sa place
@@ -102,6 +103,7 @@ func at(id: String, pos: Vector3, db := 0.0, pitch := 0.0, start := 0.0) -> void
 	p.global_position = pos
 	p.volume_db = db
 	p.pitch_scale = 1.0 + randf_range(-pitch, pitch)
+	p.bus = bus if not bus.is_empty() else AudioBuses.of(id)
 	p.play(start)
 
 
@@ -122,6 +124,7 @@ func loop(id: String, pos: Vector3, db := 0.0) -> AudioStreamPlayer3D:
 	p.max_distance = 45.0
 	p.stream = s
 	p.volume_db = db
+	p.bus = AudioBuses.of(id)
 	add_child(p)
 	p.global_position = pos
 	p.play(randf() * s.get_length())  # deux boucles voisines ne battent pas ensemble
@@ -146,6 +149,7 @@ func ui(id: String, db := 0.0) -> void:
 			break
 	p.stream = _stream(id)
 	p.volume_db = db
+	p.bus = AudioBuses.of(id, true)
 	p.play()
 
 

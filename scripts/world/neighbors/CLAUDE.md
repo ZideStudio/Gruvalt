@@ -18,7 +18,7 @@
   leur arrivée), poussière et sons bas sur notre écran (`SpectateFx`), ascenseur lissé (`SpectateLift.step`). Rendu
   (`SpectateRender`) : chaque image et pleine résolution face à l'écran (toute distance), une sur 4 à mi-résolution de
   dos, rien hors de la page ; une sur deux si nos images dépassent le budget. Mesures : console `net spectate`.
-- **Émission** (`NetFeed`, `FeedFrags`) : pose à tout le groupe en salle (hologrammes chez chacun, `Holograms` ;
-  silhouette chez les voisins présents), à ceux qui regardent seulement pendant la montée vers le 0, à personne caché ;
+- **Émission** (`NetFeed`, `FeedFrags`) : pose à tout le groupe en salle et en épreuve commune synchrone (hologrammes
+  chez chacun, `Holograms` ; silhouette chez les voisins présents, sauf pose d'épreuve : `Pose.trial`, ignorée aussi par la vue regardée), à ceux qui regardent seulement pendant la montée vers le 0, à personne caché ;
   skins à tout le groupe (une fois par membre, puis à chaque changement) ; seules les 400 pépites les plus proches de notre caméra (`FeedFrags.KEEP`), celles devant elle d'abord, hors champ un envoi sur 4, rappel de 12
   immobiles par seconde ; grille comparée à 20 Hz par empreinte ; au-delà de 3 spectateurs, pépites moitié moins.

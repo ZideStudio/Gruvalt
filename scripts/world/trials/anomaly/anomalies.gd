@@ -43,6 +43,7 @@ const DEV := {"gone_bed": "le lit a disparu", "gone_toilet": "les toilettes ont 
 
 var w: MineFloor
 var host: Node3D  # l'épreuve : ce qu'on ajoute (tas de blocs) en dépend
+var share: TrialShare  # son hasard : les mêmes anomalies chez tous en épreuve commune
 var _undo: Array[Callable] = []
 var _used := {}  # ce qui est déjà touché
 
@@ -50,6 +51,7 @@ var _used := {}  # ce qui est déjà touché
 func _init(world: MineFloor, trial: Node3D) -> void:
 	w = world
 	host = trial
+	share = trial.share if trial is RoomTrial else TrialShare.new()
 
 
 ## count anomalies, dont hard difficiles ; renvoie, pour chacune, {id, zones}.
@@ -57,7 +59,7 @@ func pick(count: int, hard: int) -> Array:
 	var out := []
 	for pool in [HARD, EASY]:
 		var ids: Array = pool.duplicate()
-		ids.shuffle()
+		share.mix(ids)
 		var want := hard if pool == HARD else count - out.size()
 		for id in ids:
 			if want <= 0:
@@ -126,7 +128,7 @@ func apply(id: String) -> Array[AABB]:
 			var cams: Array = w.cams.room_cams()
 			if cams.is_empty():
 				return []
-			var cam: SecurityCam = cams.pick_random()
+			var cam: SecurityCam = share.any(cams)
 			cam.jam(true)
 			_undo.append(func():
 				if is_instance_valid(cam):
@@ -217,7 +219,7 @@ func _carpet() -> Array[AABB]:
 	if old == null:
 		return []
 	var f := w.level_floor
-	var copy := Carpet.build(w, f, FloorLights.marks(f), MineFloor.ROOM_HALF, CARPETS.pick_random())
+	var copy := Carpet.build(w, f, FloorLights.marks(f), MineFloor.ROOM_HALF, share.any(CARPETS))
 	if copy == null:
 		return []
 	old.visible = false
@@ -238,17 +240,17 @@ func _pile() -> Array[AABB]:
 	q.shape = shape
 	q.collision_mask = 1
 	for attempt in 20:
-		var p := Vector3(signf(randf() - 0.5) * (r - 2.0), 0, randf_range(-r * 0.6, r * 0.6))
+		var p := Vector3(signf(share.rng.randf() - 0.5) * (r - 2.0), 0, share.rng.randf_range(-r * 0.6, r * 0.6))
 		q.transform = Transform3D(Basis(), w.level.to_global(p + Vector3.UP * 1.2))
 		if not host.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
 			continue
 		var pile := Node3D.new()
 		pile.position = p
-		pile.rotation.y = randf_range(-0.3, 0.3)
+		pile.rotation.y = share.rng.randf_range(-0.3, 0.3)
 		host.add_child(pile)
 		for at in [Vector3(-0.5, 0.5, -0.5), Vector3(0.55, 0.5, -0.45), Vector3(0.0, 0.5, 0.55), Vector3(0.05, 1.5, -0.1)]:
 			var body := w.box(pile, Vector3.ONE * MineFloor.CELL, at, w.surface("rock", MineFloor.GREY))
-			body.rotation.y = randf_range(-0.15, 0.15)
+			body.rotation.y = share.rng.randf_range(-0.15, 0.15)
 		_undo.append(func():
 			if is_instance_valid(pile):
 				pile.queue_free())

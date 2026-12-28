@@ -8,7 +8,8 @@ extends RoomTrial
 ## sauter de pile en pile pour rester au sec. Une dalle qui tombe sur le joueur le soulève et le projette hors de la
 ## pile : à lui de s'être placé pour retomber sur une voisine. Les pieds dans l'eau plus de grace secondes : perdu
 ## (UnderWater : marche ralentie, vue troublée sous l'eau, jauge du temps qui reste). À la fin, l'eau se vide, les
-## dalles s'effondrent et le plafond redevient lui-même dans le noir.
+## dalles s'effondrent et le plafond redevient lui-même dans le noir. Épreuve commune : le même plan pour tous
+## (FloodZones.shared).
 
 enum Water { WAIT, RISE, HOLD, DRAIN, DONE }
 
@@ -70,7 +71,9 @@ func play(delta: float) -> void:
 	_wave_in -= delta
 	if zones and _wave_in <= 0.0 and stage != Water.DRAIN:
 		_wave_in = value("every")
-		for k in zones.wave(ceiling, ceiling.cell_at(me), me.y, water.level, int(value("zones")), value("attack")):
+		var picks := zones.shared(ceiling, share, int(value("zones")), value("attack")) if share.synced \
+			else zones.wave(ceiling, ceiling.cell_at(me), me.y, water.level, int(value("zones")), value("attack"))
+		for k in picks:
 			ceiling.warn(k, WARN)
 	_tide(delta)
 	if stage == Water.DONE:

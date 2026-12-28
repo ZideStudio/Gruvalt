@@ -246,13 +246,16 @@ func end(win: bool) -> void:
 	super(win)
 
 
-## Morceau raté sans avoir jamais été réussi : rejoué à la prochaine épreuve, même en groupe ; réussi une fois, un
-## échec ne le fait plus revenir.
+## Morceau raté sans avoir jamais été réussi : rejoué à la prochaine épreuve seule (en commune, le morceau de tous) ;
+## réussi une fois, un échec ne le fait plus revenir. Un morceau en attente le reste après une épreuve commune.
 func _remember(win: bool) -> void:
 	var j := GameState.journal
+	var pending := j.replay
 	if win:
 		j.found["won:echo:" + score.id] = true
 	j.replay = "" if j.found.has("won:echo:" + score.id) else score.id
+	if _shared >= 0 and not pending.is_empty() and pending != score.id:
+		j.replay = pending
 
 
 func stop() -> void:

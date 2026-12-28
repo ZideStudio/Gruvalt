@@ -157,7 +157,8 @@ func _on_message(id: int, kind: int, bytes: PackedByteArray) -> void:
 		if s.get("id") != id or not s.has("room"):
 			continue
 		if kind == Wire.POSE and Wire.read_pose(bytes, _pose):
-			s.avatar.push(_pose)
+			if _pose.trial == 0:  # en épreuve commune : pour ses seuls participants (Holograms)
+				s.avatar.push(_pose)
 		elif kind == Wire.STATUS:
 			var st := Wire.read_status(bytes)
 			if not st.is_empty():

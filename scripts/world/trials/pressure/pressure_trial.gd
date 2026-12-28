@@ -4,6 +4,7 @@ extends RoomTrial
 ## tirée au hasard ; pas la caméra : Player.inverted). Une plaque dorée s'allume au sol, loin du joueur (trials.pressure : entre away et far mètres si
 ## possible), sous un faisceau qui la montre de partout ; y poser les pieds avant la fin du décompte. Le temps se
 ## mesure à la distance : react secondes pour se repérer, puis pace m/s, moins vite qu'à pied (on s'égare d'abord).
+## Épreuve commune synchrone : mêmes touches et même plaque pour tous, à distance du milieu de la salle (pas du joueur).
 
 const SIZE := 1.6  # côté de la plaque (m)
 const GOLD := Color(1.0, 0.72, 0.18)
@@ -35,22 +36,23 @@ func _init(world: MineFloor, lvl: int) -> void:
 
 func begin() -> void:
 	var me := to_local(w.player.global_position)
-	spot = _pick(me)
+	spot = _pick(Vector3.ZERO if share.synced else me)
 	left = value("react") + Vector2(spot.x - me.x, spot.z - me.z).length() / value("pace")
 	_build()
 	w.player.inverted = scramble()
 
 
 ## Directions des touches de Player.MOVES, mélangées : aucune ne garde la sienne.
-static func scramble() -> Array:
+func scramble() -> Array:
 	var dirs := Player.STEPS.duplicate()
 	while range(dirs.size()).any(func(k): return dirs[k] == Player.STEPS[k]):
-		dirs.shuffle()
+		share.mix(dirs)
 	return dirs
 
 
 ## Emplacement libre (rien de solide au-dessus : mobilier, blocs, cabine), hors de la grille et de la porte palière,
-## entre away et far mètres du joueur si possible ; sinon le plus loin possible.
+## entre away et far mètres de me si possible ; sinon le plus loin possible. Toutes les places mélangées d'abord, puis
+## filtrées : la grille (taille selon l'étage) ne change pas le tirage des autres.
 func _pick(me: Vector3) -> Vector3:
 	var n := Economy.grid_size(w.level_floor)
 	var room := MineFloor.ROOM_HALF
@@ -62,10 +64,10 @@ func _pick(me: Vector3) -> Vector3:
 	for i in range(-m, m + 1):
 		for j in range(-m, m + 1):
 			var p := Vector3(i, 0, j)
-			if (absf(p.x) < grid and absf(p.z) < grid) or (absf(p.x) < LANDING and p.z < -room + LANDING):
-				continue
 			spots.append([Vector2(p.x - me.x, p.z - me.z).length(), p])
-	spots.shuffle()
+	share.mix(spots)
+	spots = spots.filter(func(s): return not ((absf(s[1].x) < grid and absf(s[1].z) < grid) \
+		or (absf(s[1].x) < LANDING and s[1].z < -room + LANDING)))
 	var q := PhysicsShapeQueryParameters3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = CLEAR
@@ -81,6 +83,14 @@ func _pick(me: Vector3) -> Vector3:
 	return Vector3(0, 0, room / 2.0)
 
 
+## Classement (TrialScore) : réussie, le temps mis ; ratée, la distance qui restait jusqu'à la plaque.
+func result() -> Vector2:
+	if won:
+		return Vector2(play_time, 0.0)
+	var me := to_local(w.player.global_position)
+	return Vector2(Vector2(spot.x - me.x, spot.z - me.z).length(), 0.0)
+
+
 func _free(q: PhysicsShapeQueryParameters3D, p: Vector3) -> bool:
 	q.transform = Transform3D(Basis(), to_global(p + Vector3.UP * (CLEAR.y / 2.0 + 0.1)))
 	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
@@ -90,7 +100,7 @@ func _free(q: PhysicsShapeQueryParameters3D, p: Vector3) -> bool:
 func _build() -> void:
 	var plate := Node3D.new()
 	plate.position = spot
-	plate.rotation.y = randf_range(-0.08, 0.08)
+	plate.rotation.y = share.rng.randf_range(-0.08, 0.08)
 	add_child(plate)
 	var base := MeshInstance3D.new()
 	base.mesh = Shapes.box(Vector3(SIZE + 0.24, 0.05, SIZE + 0.24))

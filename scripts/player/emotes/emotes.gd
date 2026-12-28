@@ -60,6 +60,8 @@ func play(e: int) -> void:
 		return
 	playing = e
 	current = e
+	if Net.social():
+		GameState.journal.group.add("emotes")  # statistiques du groupe
 	k = 0.0
 	_t = 0.0
 	_pitch = _p.cam.rotation.x

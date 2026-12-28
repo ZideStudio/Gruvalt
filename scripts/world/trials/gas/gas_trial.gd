@@ -47,7 +47,7 @@ func _spawn() -> void:
 		v.transform = t
 		v.close = value("close")
 		v.reopen = valves.size() < marks
-		v.build(w)
+		v.build(w, share.rng)
 		v.closed.connect(_on_closed.bind(v))
 		valves.append(v)
 
@@ -67,16 +67,16 @@ func _spots(n: int) -> Array[Transform3D]:
 	while out.size() < n and tries < 600:
 		tries += 1
 		var t: Transform3D
-		if randf() < FLOOR_SHARE:
-			var p := Vector3(randf_range(-lim, lim), 0.0, randf_range(-lim, lim))
+		if share.rng.randf() < FLOOR_SHARE:
+			var p := Vector3(share.rng.randf_range(-lim, lim), 0.0, share.rng.randf_range(-lim, lim))
 			if absf(p.x) < 4.0 and absf(p.z) < 4.0:
 				continue  # la grille
 			t = Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), p)  # le volant regarde vers le haut
 		else:
-			var side := randi() % 4
+			var side := share.rng.randi() % 4
 			var into: Vector3 = [Vector3.LEFT, Vector3.RIGHT, Vector3.BACK, Vector3.FORWARD][side]  # vers l'intérieur
-			var along := randf_range(-lim, lim)
-			var p: Vector3 = -into * (_half - 0.03) + Vector3.UP * randf_range(0.6, 1.5)
+			var along := share.rng.randf_range(-lim, lim)
+			var p: Vector3 = -into * (_half - 0.03) + Vector3.UP * share.rng.randf_range(0.6, 1.5)
 			if side < 2:
 				p.z = along
 			else:
@@ -94,6 +94,11 @@ func _spots(n: int) -> Array[Transform3D]:
 		if clear:
 			out.append(t)
 	return out
+
+
+## Classement (TrialScore) : réussie, le temps mis ; ratée, les vannes fermées.
+func result() -> Vector2:
+	return Vector2(play_time, 0.0) if won else Vector2(valves.filter(func(v: GasValve) -> bool: return v.shut).size(), 0.0)
 
 
 func _on_closed(v: GasValve) -> void:
@@ -140,7 +145,7 @@ func stop() -> void:
 
 
 func _suck() -> void:
-	_collectors(true)
+	venue.collectors(true)
 	create_tween().tween_method(func(k: float) -> void: ArtStyle.haze(w, HAZE, _thick, k), _k, 0.0, SUCK) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if not is_instance_valid(w.collector):

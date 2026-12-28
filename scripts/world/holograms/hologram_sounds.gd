@@ -19,6 +19,7 @@ func step(h: Hologram, p: Pose, here: bool, dissolve: float, ear: Vector3) -> vo
 	var at := h.center()
 	if here and _strikes >= 0 and p.strikes != _strikes:
 		h.w.sfx.at("synth_holo_hit", at, HIT_DB, 0.06)
+		GameState.journal.group.add("hits")  # statistiques du groupe : coups de pioche entendus
 	_strikes = p.strikes if here else -1
 	var far := at.distance_to(ear)
 	if h.rig.footfall:

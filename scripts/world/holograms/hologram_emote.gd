@@ -13,8 +13,11 @@ const BACK := 0.12  ## m : couché, le dos posé sur le sol
 var state := [Emotes.NONE, 0.0]  ## [emote jouée, avancée] (Emotes.follow)
 
 
-func step(p: Pose, delta: float) -> void:
+## Vrai quand une emote commence (statistiques du groupe : emotes vues).
+func step(p: Pose, delta: float) -> bool:
+	var was: int = state[0]
 	Emotes.follow(state, p.emote, delta)
+	return state[0] != Emotes.NONE and state[0] != was
 
 
 ## Avancée adoucie de e, 0 si une autre se joue.

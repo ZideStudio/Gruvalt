@@ -23,6 +23,7 @@ const SETTLE := 0.4  # du dernier bloc posé à la lumière (s)
 const HOP := 2.5  # petit saut de la poussée (m/s)
 const INSET := 0.9  # caméra décalée de son projecteur vers le milieu de la salle (m)
 const ORE := "gold"
+const READY := 4.0  # épreuve commune : la lumière revient pour tous à cet instant du jeu (s), sauf poussée plus longue
 const GLOW := Color(1.0, 0.74, 0.25)  # lueur des pépites d'or : on voit les blocs de loin, dans le noir
 
 var cams: Array[SweepCam] = []
@@ -51,7 +52,7 @@ func begin() -> void:
 	lives = int(value("lives"))
 	left = value("time")
 	_start = Vector3(0.0, 0.0, -_half + START)
-	_black(true)
+	venue.set_on(true)
 	var p := w.player
 	p.shake(0.8, 0.35)
 	w.sfx.ui("whoosh", -2.0)
@@ -65,7 +66,7 @@ func begin() -> void:
 func _setup() -> void:
 	var b := _half - GridSpots.WALL_GAP
 	var patterns := [SweepCam.Pattern.LINE, SweepCam.Pattern.CIRCLE, SweepCam.Pattern.EIGHT, SweepCam.Pattern.PAUSE]
-	patterns.shuffle()
+	share.mix(patterns)
 	var corners := [Vector3(-b, 0, -b), Vector3(b, 0, -b), Vector3(-b, 0, b), Vector3(b, 0, b)]
 	for k in corners.size():
 		var corner: Vector3 = corners[k]
@@ -73,7 +74,7 @@ func _setup() -> void:
 		var c := SweepCam.new()
 		add_child(c)
 		var middle := corner * 0.5  # le milieu de son quart de salle
-		c.setup(w, at, patterns[k], middle, _half * 0.3, value("cone"), value("sweep"))
+		c.setup(w, at, patterns[k], middle, _half * 0.3, value("cone"), value("sweep"), share.rng)
 		cams.append(c)
 	_place(int(value("blocks")))
 	var loud := 0
@@ -82,14 +83,15 @@ func _setup() -> void:
 		body.position.y = MineFloor.HEIGHT + MineFloor.CELL
 		body.collision_layer = 0
 		var drop := body.create_tween()
-		drop.tween_interval(randf() * RAIN)
+		drop.tween_interval(share.rng.randf() * RAIN)
 		drop.tween_property(body, "position:y", y, FALL).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		drop.tween_callback(_landed.bind(body, loud < 10))
 		loud += 1
 	var tw := create_tween()
-	tw.tween_interval(RAIN + FALL + SETTLE)
+	var wait := RAIN + FALL + SETTLE
+	tw.tween_interval(maxf(wait, READY - _t) if share.synced else wait)  # caméras sur _t : la même horloge pour tous
 	tw.tween_callback(relight)
-	tw.tween_callback(_black.bind(false))
+	tw.tween_callback(venue.set_on.bind(false))
 	tw.tween_callback(func(): _running = true)
 
 
@@ -143,7 +145,7 @@ func _spot(taken: Array) -> Vector3:
 	var lim := _half - WALL
 	var p := Vector3.ZERO
 	for t in 60:
-		p = Vector3(randf_range(-lim, lim), 0.0, randf_range(-lim, lim))
+		p = Vector3(share.rng.randf_range(-lim, lim), 0.0, share.rng.randf_range(-lim, lim))
 		if p.distance_to(_start) < BLOCK_GAP or taken.any(func(o: Vector3) -> bool: return o.distance_to(p) < BLOCK_GAP):
 			continue
 		probe.transform = Transform3D(Basis(), w.level.to_global(p + Vector3.UP * 0.9))
@@ -154,6 +156,11 @@ func _spot(taken: Array) -> Vector3:
 
 func _broken(_body: StaticBody3D) -> void:
 	broken += 1
+
+
+## Classement (TrialScore) : réussie, le temps mis, puis les vies ; ratée, les blocs cassés, puis les vies.
+func result() -> Vector2:
+	return Vector2(value("time") - left, lives) if won else Vector2(broken, lives)
 
 
 func play(delta: float) -> void:

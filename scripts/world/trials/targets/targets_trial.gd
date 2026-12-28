@@ -47,7 +47,7 @@ func begin() -> void:
 func _place(count: int) -> void:
 	var r := MineFloor.ROOM_HALF
 	var walls := [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK]  # normales qui sortent des murs : gauche, droit, gaine
-	walls.shuffle()
+	share.mix(walls)
 	var q := PhysicsShapeQueryParameters3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = CLEAR
@@ -70,10 +70,10 @@ func _spot(n: Vector3, r: float, q: PhysicsShapeQueryParameters3D) -> Vector3:
 	var along := n.cross(Vector3.UP)
 	q.transform = Transform3D(Basis.looking_at(-n), Vector3.ZERO)
 	for attempt in TRIES:
-		var a := randf_range(-r + CORNER, r - CORNER)
+		var a := share.rng.randf_range(-r + CORNER, r - CORNER)
 		if n == Vector3.BACK and absf(a) < DOOR:
 			continue
-		var p := -n * r + along * a + Vector3.UP * randf_range(LOW, HIGH)
+		var p := -n * r + along * a + Vector3.UP * share.rng.randf_range(LOW, HIGH)
 		if targets.any(func(tg): return tg.position.distance_to(p) < SPACING):
 			continue
 		q.transform.origin = to_global(p + n * (CLEAR.z / 2.0 + 0.1))
@@ -121,6 +121,11 @@ func _hit(tg: WallTarget) -> void:
 	w.sfx.ui("upgrade", -8.0)
 	if hits >= targets.size():
 		end(true)
+
+
+## Classement (TrialScore) : réussie, le temps mis ; ratée, les cibles touchées.
+func result() -> Vector2:
+	return Vector2(play_time, 0.0) if won else Vector2(hits, 0.0)
 
 
 func play(delta: float) -> void:

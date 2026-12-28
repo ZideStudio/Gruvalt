@@ -15,13 +15,28 @@ extends Node
 ## Dans les deux cas, l'épreuve commence dès qu'il est hors de l'ascenseur sur un étage qui en tire, sans limite de
 ## temps ; oubliée au 0 (la phase change) ou si la partie change (drop). Une fois reçu, l'ordre ne dépend plus de
 ## personne : déconnexions et départs ne changent rien à l'épreuve prévue ni à celle en cours, toutes deux locales.
+## Graine commune (shared) : la même configuration pour tous (TrialShare). Commencée moins de LATE s après l'ordre (le
+## déclencheur : aussitôt), l'épreuve est synchrone : même déroulé au même instant, à la latence près ; celles de SHARED
+## ont alors un repère (tag) dans nos poses, et ceux qui ont le même se voient en hologrammes (Holograms).
+## Arrivé dans le groupe depuis moins de trials.join_grace s : ni publié, ni déclencheur, ni suiveur (jamais tiré dans
+## une épreuve à peine connecté ; une épreuve déjà en cours ne se rejoint jamais : l'ordre ne part qu'au déclenchement).
+## Deux ordres croisés (deux déclencheurs presque en même temps) : la plus petite graine l'emporte ; qui est encore en
+## PREP d'une autre (synchrone) la quitte sans animation pour celle-là ; au-delà, chacun garde la sienne.
 
 const DRIFT := 3  ## s d'écart avec notre instant publié avant de le republier (peu de données de membre)
+const LATE := 1.0  ## s après l'ordre au-delà desquelles l'épreuve n'est plus synchrone (ascenseur, besoin en cours)
+## Épreuves où l'on voit les autres participants : toutes sauf l'anomalie et Écho (presque immobiles), qui ont pourtant
+## la graine commune.
+const SHARED := ["moves", "dino", "lasers", "colors", "rain", "pressure", "targets", "fill", "gas", "stealth", "freeze", "flood", "flight"]
+const DONE := 0x80  ## bit du repère : le joueur a fini (résultat affiché, classement)
+const KEY := 0x7F
 
 var ev: Trials
 var _order := PackedByteArray()  ## ordre reçu, en attente de pouvoir commencer
 var _phase := 0  ## phase où il est arrivé
 var _mark := 0  ## instant publié, 0 : aucun
+var _at := 0  ## réception de l'ordre (ms, Time.get_ticks_msec)
+var _joined := -1  ## entrée dans le groupe (ms), -1 : hors groupe
 
 
 func _init(trials: Trials) -> void:
@@ -30,6 +45,8 @@ func _init(trials: Trials) -> void:
 
 func _ready() -> void:
 	Net.received.connect(_on_message)
+	_joined = Time.get_ticks_msec() if Net.in_group() else -1  # déjà dedans au chargement : arrivée aussi
+	Net.group_changed.connect(func() -> void: _joined = Time.get_ticks_msec() if Net.in_group() else -1)
 
 
 func _process(_delta: float) -> void:
@@ -42,7 +59,8 @@ func _process(_delta: float) -> void:
 	if GameState.phase != _phase or Economy.is_surface(ev.w.level_floor):
 		_order = PackedByteArray()  # le 0, puis une autre mine : elle n'a plus lieu d'être
 	elif ev.eligible() and ev.blocked().is_empty():
-		ev.start(ev.pick(_order), Economy.trial_level(ev.w.level_floor), 0, shared(_order))
+		var synced := Time.get_ticks_msec() - _at <= LATE * 1000.0
+		ev.start(ev.pick(_order), Economy.trial_level(ev.w.level_floor), 0, shared(_order), synced)
 		_order = PackedByteArray()
 
 
@@ -64,7 +82,7 @@ func active() -> bool:
 ## Largage chez nous, en groupe : chance de déclencher l'épreuve commune, d'après l'attente la plus longue de ceux qui
 ## peuvent en avoir une, divisée par leur nombre ; true si elle commence (le largage attend sa fin).
 func roll() -> bool:
-	if waiting() or ev.since_last() < _gap():
+	if waiting() or ev.since_last() < _gap() or fresh():
 		return false
 	var pool := NetPeople.trial_pool()
 	var oldest := int(pool[1])
@@ -75,8 +93,9 @@ func roll() -> bool:
 
 
 ## Déclenche l'épreuve commune (la chance a parlé, ou la console) : la nôtre, puis l'ordre au groupe ; renvoie ce qui
-## l'en empêche, ou "" (rien n'est envoyé si la nôtre ne peut pas commencer).
-func trigger() -> String:
+## l'en empêche, ou "" (rien n'est envoyé si la nôtre ne peut pas commencer). first (console) : la nôtre, même si notre
+## étage ne la tire pas, et en tête de l'ordre (les autres la prennent si leur étage la tire).
+func trigger(first := "") -> String:
 	var ks := range(Trials.KINDS.size())
 	var keys := {}  # mélange pondéré : la première que chacun peut tirer l'est selon son poids (Economy.trial_weight)
 	for k in ks:
@@ -85,8 +104,12 @@ func trigger() -> String:
 	var i := ks.find(Trials.KINDS.find(ev.last))
 	if i >= 0:
 		ks.append(ks.pop_at(i))  # jamais deux fois la même d'affilée, si l'on a le choix
+	if first in Trials.KINDS:
+		ks.erase(Trials.KINDS.find(first))
+		ks.push_front(Trials.KINDS.find(first))
 	var order := PackedByteArray(ks)
-	var err := ev.start(ev.pick(order), Economy.trial_level(ev.w.level_floor), 0, shared(order))
+	var kind := first if first in Trials.KINDS else ev.pick(order)
+	var err := ev.start(kind, Economy.trial_level(ev.w.level_floor), 0, shared(order), true)
 	if not err.is_empty():
 		return err
 	var bytes := Wire.trial(order)
@@ -100,14 +123,41 @@ func _on_message(from: int, kind: int, bytes: PackedByteArray) -> void:
 	if kind != Wire.TRIAL or not active():
 		return
 	var order := Wire.read_trial(bytes)
-	if order.size() != Trials.KINDS.size() or waiting() or is_instance_valid(ev.current) \
-			or NetPeople.trial_mark(from) == 0 or ev.since_last() < _gap() or not _concerned():
+	if order.size() != Trials.KINDS.size() or fresh() or NetPeople.trial_mark(from) == 0 or _cross(order):
+		return
+	if waiting() or is_instance_valid(ev.current) or ev.since_last() < _gap() or not _concerned():
 		return
 	if ev.eligible():
 		ev.idle = 0.0  # notre part de l'épreuve commune, même si elle attend notre sortie de l'ascenseur
 		_publish(true)
 	_order = order
 	_phase = GameState.phase
+	_at = Time.get_ticks_msec()
+
+
+## Arrivé dans le groupe depuis moins de trials.join_grace s : à l'écart des épreuves communes.
+func fresh() -> bool:
+	return _joined >= 0 and Time.get_ticks_msec() - _joined < float(Economy.data.trials.join_grace) * 1000.0
+
+
+## Ordre croisé avec le nôtre : la plus petite graine l'emporte. Notre ordre en attente est remplacé ; notre épreuve
+## synchrone encore en PREP (rien n'a commencé : grille qui s'effondre) laisse place à la sienne. Vrai s'il est traité.
+func _cross(order: PackedByteArray) -> bool:
+	var theirs := shared(order)
+	if waiting():
+		if theirs < shared(_order):
+			_order = order
+		return true
+	var cur := ev.current
+	if not is_instance_valid(cur) or not cur.share.synced or theirs >= cur.share.common:
+		return false
+	if cur.phase != RoomTrial.Phase.PREP:
+		return true  # trop tard : chacun garde la sienne (repères différents)
+	cur.get_parent().remove_child(cur)  # _exit_tree : rien d'entamé à défaire, sans animation
+	cur.queue_free()
+	ev.current = null
+	ev.start(ev.pick(order), Economy.trial_level(ev.w.level_floor), 0, theirs, true)
+	return true
 
 
 ## L'ordre nous concerne : tutoriel fini, hors du 0 ; là où les épreuves sont possibles (en trajet : l'étage d'arrivée,
@@ -129,7 +179,7 @@ func _gap() -> float:
 ## Notre donnée `e` : instant où notre attente est partie de zéro, republié seulement s'il dérive (hors épreuve : elle
 ## n'avance pas pendant) ; vide si l'on ne peut pas avoir d'épreuve.
 func _publish(now := false) -> void:
-	if not ev.eligible():
+	if not ev.eligible() or fresh():
 		_mark = 0
 		Net.trial_mark = ""
 		return
@@ -145,3 +195,32 @@ static func shared(order: PackedByteArray) -> int:
 	for b in order:
 		h = (h * 31 + b) % 1000003
 	return h
+
+
+## Repère d'une épreuve commune synchrone dans nos poses (Pose.trial) : 1 + son rang × 3 + niveau − 1, décalé d'un bit
+## de la graine (deux ordres successifs ne se confondent pas) ; sous DONE. 0 : aucune.
+static func tag(kind: String, level: int, common: int) -> int:
+	var rank := Trials.KINDS.find(kind)
+	if rank < 0 or common < 0:
+		return 0
+	var span := Trials.KINDS.size() * 3
+	var key := 1 + rank * 3 + clampi(level, 1, 3) - 1
+	return key + (span if common & 1 and key + span <= KEY else 0)
+
+
+## Épreuve d'un repère reçu, "" s'il n'en désigne aucune.
+static func kind_of(t: int) -> String:
+	var key := t & KEY
+	if key == 0:
+		return ""
+	var rank := ((key - 1) % (Trials.KINDS.size() * 3)) / 3
+	return Trials.KINDS[rank] if rank < Trials.KINDS.size() else ""
+
+
+## Un hologramme de repère theirs se montre chez nous (repère mine) : hors épreuve, ceux qui n'en ont pas ; dans une
+## épreuve commune, ceux de la même ; ceux qui ont fini, seulement à ceux qui ont fini aussi (ils regardent les autres
+## finir, puis tous se retrouvent au classement) : un éliminé ne gêne pas ceux qui jouent encore.
+static func meets(mine: int, theirs: int) -> bool:
+	if mine == 0 or theirs == 0:
+		return mine == theirs
+	return mine & KEY == theirs & KEY and (mine & DONE != 0 or theirs & DONE == 0)

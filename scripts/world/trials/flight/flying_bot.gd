@@ -21,8 +21,14 @@ func build(world: MineFloor) -> void:
 	model.scale = Vector3.ONE * SCALE
 	add_child(model)
 	model.setup(w, w.material(NUGGETS))
-	var dark := w.material(Color(0.12, 0.12, 0.13))
-	var blade := w.material(Color(0.28, 0.29, 0.31))
+	rotors = wings(self, w.material(Color(0.12, 0.12, 0.13)), w.material(Color(0.28, 0.29, 0.31)))
+	_buzz = w.sfx.loop("synth_rotor", global_position, -9.0)
+
+
+## Quatre bras et leurs hélices sur parent (aussi l'hologramme d'un joueur en vol, HologramBot) ; renvoie les rotors,
+## à faire tourner.
+static func wings(parent: Node3D, dark: Material, blade: Material) -> Array[Node3D]:
+	var out: Array[Node3D] = []
 	for k in 4:
 		var a := k * TAU / 4.0 + PI / 4.0
 		var d := Vector3(cos(a), 0.0, sin(a))
@@ -31,10 +37,10 @@ func build(world: MineFloor) -> void:
 		arm.material_override = dark
 		arm.position = d * (ARM / 2.0) + Vector3.UP * 0.25
 		arm.rotation.y = -a
-		add_child(arm)
+		parent.add_child(arm)
 		var rotor := Node3D.new()
 		rotor.position = d * ARM + Vector3.UP * 0.33
-		add_child(rotor)
+		parent.add_child(rotor)
 		var hub := MeshInstance3D.new()
 		hub.mesh = Shapes.box(Vector3(0.12, 0.1, 0.12))
 		hub.material_override = dark
@@ -46,8 +52,8 @@ func build(world: MineFloor) -> void:
 			mi.rotation.y = b * PI / 2.0 + randf_range(-0.05, 0.05)
 			mi.position.y = 0.05
 			rotor.add_child(mi)
-		rotors.append(rotor)
-	_buzz = w.sfx.loop("synth_rotor", global_position, -9.0)
+		out.append(rotor)
+	return out
 
 
 func _process(delta: float) -> void:

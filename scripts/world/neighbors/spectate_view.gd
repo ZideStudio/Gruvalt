@@ -116,7 +116,8 @@ func _on_message(from: int, kind: int, bytes: PackedByteArray) -> void:
 	if from != id:
 		return
 	if kind == Wire.POSE and Wire.read_pose(bytes, _in):
-		_poses.push(_in)
+		if _in.trial == 0:  # en épreuve commune : pour ses seuls participants (Holograms) ; sa vue reste brouillée
+			_poses.push(_in)
 	elif kind == Wire.VIEW:
 		var v := WireView.read_view(bytes)
 		if not v.is_empty() and v != view:

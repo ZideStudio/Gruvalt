@@ -28,9 +28,8 @@ const TITLES := {"fill": "TRIAL_NAME_FILL", "colors": "TRIAL_NAME_COLORS", "move
 	"pressure": "TRIAL_NAME_PRESSURE", "targets": "TRIAL_NAME_TARGETS", "dino": "TRIAL_NAME_DINO",
 	"rain": "TRIAL_NAME_RAIN", "freeze": "TRIAL_NAME_FREEZE", "anomaly": "TRIAL_NAME_ANOMALY", "echo": "TRIAL_NAME_ECHO", "lasers": "TRIAL_NAME_LASERS", "flight": "TRIAL_NAME_FLIGHT", "gas": "TRIAL_NAME_GAS", "stealth": "TRIAL_NAME_STEALTH", "flood": "TRIAL_NAME_FLOOD"}
 const GLOOM := 0.03  # plafond pendant un noir : on devine à peine les murs (le panneau EXIT reste allumé)
-const PUFFS := 40  # nuages de poussière au plus, quand les pépites du sol disparaissent (wipe)
 
-enum Phase { PREP, INTRO, RULES, PLAY, OUTRO, DONE }
+enum Phase { PREP, INTRO, RULES, PLAY, OUTRO, RANK, DONE }
 
 signal ended(won: bool)  ## résultat affiché, salle rendue (boss)
 
@@ -40,29 +39,37 @@ var level := 1  # difficulté, de 1 à 3
 var phase := Phase.PREP
 var t := 0.0  # temps écoulé dans la phase (s)
 var won := false
+var stake := 0.0  ## gain ou perte, fixé à la fin du jeu (end) : montré au classement, versé à _finish
 var boss := false  # entre deux faces d'un boss (Trials.for_boss)
 var dim := 0.1  # intensité du plafond pendant l'épreuve : on y voit un peu
 var exiting := false  # l'étage disparaît (console, sauvegarde changée) : stop() sans animation de fin
 var quiet_win := false  # réussie, sans le jingle : l'épreuve joue sa propre musique de succès (Écho)
 var lights: RoomLights
+var share := TrialShare.new()  ## hasard de l'épreuve, graine commune et repère en groupe (Trials.start)
+var venue: TrialRoom  ## la salle : noirs de bascule, poussière, collecteurs
+var ranking: TrialRanking  ## classement de l'épreuve commune synchrone (repère), sinon null
+var play_time := 0.0  ## s jouées (PLAY), à la fin
 var _shown := ""  # dernier état de l'écran appliqué
 var _led := Color(0, 0, 0, 0)  # couleur actuelle des LED de derrière l'écran
-var _dark := false  # noir en cours (blackout)
-var _terminal_on := true  # terminal allumé avant le noir : rendu tel quel
 
 
 func _init(world: MineFloor, lvl: int) -> void:
 	w = world
 	level = lvl
+	venue = TrialRoom.new(self)
 
 
 func _ready() -> void:
 	lights = RoomLights.new(w)
+	if share.key != 0:
+		ranking = TrialRanking.new()
+		ranking.setup(share.key, kind, w.holos.test)
+		add_child(ranking)
 	if is_instance_valid(w.terminal) and w.terminal.view:
 		w.terminal.view.leave()  # devant le terminal : la vue revient au joueur, qui voit l'épreuve venir
 	var crumbling := w.blocks.crumble()  # avant l'alerte : la grille s'effondre d'abord (PREP)
-	_dust(false)  # et les pépites du sol avec elle, même celles qui volent encore
-	if crumbling == 0:
+	venue.dust(false)  # et les pépites du sol avec elle, même celles qui volent encore
+	if crumbling == 0 and not share.synced:  # synchrone : PREP dure toujours autant, chez tous
 		_alert()
 
 
@@ -75,7 +82,7 @@ func _alert() -> void:
 		lights.dim(dim)
 	w.extractor.alarm(true)
 	w.elevator.set_powered(false)
-	_collectors(false)
+	venue.collectors(false)
 	w.sfx.ui("alarm", -4.0)
 
 
@@ -87,7 +94,7 @@ func value(key: String) -> float:
 ## Les pépites du sol et celles du joueur (mains, seau, inventaire) partent en poussière : l'épreuve part de rien
 ## (les pépites viennent de la dalle qu'elle largue).
 func wipe() -> void:
-	_dust(true)
+	venue.dust(true)
 	w.player.held.clear()
 	GameState.inventory = {}
 	GameState.bucket = {}
@@ -99,69 +106,36 @@ func wipe() -> void:
 ## largage retenu, après l'épreuve.
 func sweep() -> void:
 	w.blocks.crumble()
-	_dust(false)
+	venue.dust(false)
 
 
-## Pépites en poussière ; held : celles que le joueur tient aussi.
-func _dust(held: bool) -> void:
-	var puffs := 0
-	for f in w.pool:
-		if f.active and (held or not f in w.player.held):
-			if puffs < PUFFS:
-				w.dust(f.global_position, Economy.color(f.mat))
-				puffs += 1
-			f.deactivate()
-
-
-## Noir pendant dark (s) : plafond presque éteint (GLOOM), écrans et gyrophares coupés, seul le panneau EXIT luit ;
-## swap est appelé au milieu, le décor change sans qu'on le voie ; back : lumière rendue ensuite (relight), sinon
-## c'est _finish qui rallume.
+## Noir pendant dark s, swap au milieu ; back : lumière rendue ensuite, sinon c'est _finish qui rallume (TrialRoom).
 func blackout(swap: Callable, dark := 0.6, back := true) -> void:
-	_black(true)
-	var tw := create_tween()
-	tw.tween_interval(dark / 2.0)
-	tw.tween_callback(swap)
-	if back:
-		tw.tween_interval(dark / 2.0)
-		tw.tween_callback(relight)
-		tw.tween_callback(_black.bind(false))
+	venue.blackout(swap, dark, back)
 
 
-## Noir (on) : lumières de la salle au plus bas, grand écran et ses LED, terminal, gyrophares éteints ; sinon rendus
-## (le plafond, lui, revient par relight ou _finish).
-func _black(on: bool) -> void:
-	if on == _dark:
-		return
-	_dark = on
-	if on:
-		lights.power(false)
-		lights.dim(GLOOM)
-	if is_instance_valid(w.extractor):
-		w.extractor.alarm(not on)
-	if is_instance_valid(w.board):
-		w.board.screen.visible = not on
-		w.board.leds(not on and _led.a > 0.0, _led)
-	var t := w.terminal
-	if is_instance_valid(t):
-		if on:
-			_terminal_on = t.power.on
-		t.power.on = _terminal_on and not on
-		t.power.show()
-
-
-## Décor de l'épreuve défait dans le noir, juste avant que la salle ne se rallume à la fin de l'écran de résultat.
+## Décor de l'épreuve défait dans le noir, juste avant la fin de l'écran de résultat (TrialRoom).
 func undo_at_end(swap: Callable, dark := 0.6) -> void:
-	if not is_inside_tree() or phase == Phase.DONE:
-		return
-	var tw := create_tween()
-	tw.tween_interval(maxf(OUTRO - dark, 0.0))
-	tw.tween_callback(blackout.bind(swap, dark, false))
+	venue.undo_at_end(swap, dark)
 
 
 ## Lumières de l'épreuve, après un noir : le plafond à dim.
 func relight() -> void:
 	if dim > 0.0:
 		lights.dim(dim)
+
+
+## Repère de l'épreuve commune dans nos poses (TrialSync.tag ; DONE une fois le résultat affiché), 0 : aucun.
+func tag() -> int:
+	if share.key == 0 or phase == Phase.DONE:
+		return 0
+	return share.key | (TrialSync.DONE if phase > Phase.PLAY else 0)
+
+
+## Résultat pour le classement d'une épreuve commune (TrialScore : x, le principal ; y, le départage) : par défaut, le
+## temps joué.
+func result() -> Vector2:
+	return Vector2(play_time, 0.0)
 
 
 ## L'épreuve commence (après l'alerte).
@@ -193,6 +167,10 @@ func end(win: bool) -> void:
 	if phase != Phase.PLAY:
 		return
 	won = win
+	play_time = t
+	stake = TrialScore.stake(win)
+	if ranking:
+		ranking.mine(win, result(), stake)  # avant stop() : l'épreuve sait encore où en était le joueur
 	GameState.journal.find("trial:" + kind)
 	if win:
 		GameState.journal.found["won:" + kind] = true  # réussie une fois : ses règles ne s'affichent plus
@@ -219,7 +197,7 @@ func _process(delta: float) -> void:
 		Phase.INTRO:
 			screen(tr("TRIAL_TITLE") + "\n" + tr(TITLES[kind]), SCREEN_ORANGE, WHITE, odd)
 			if t >= INTRO:
-				if GameState.journal.found.has("won:" + kind):
+				if GameState.journal.found.has("won:" + kind) and not share.synced:  # synchrone : même durée pour tous
 					_play()
 				else:
 					_next(Phase.RULES)
@@ -232,7 +210,25 @@ func _process(delta: float) -> void:
 		Phase.OUTRO:
 			screen(tr("TRIAL_WON") if won else tr("TRIAL_LOST"), SCREEN_GREEN if won else SCREEN_RED, WHITE, odd)
 			if t >= OUTRO:
+				if ranking and ranking.others() > 0:
+					_rank()
+				else:
+					_finish()
+		Phase.RANK:
+			ranking.step(delta)
+			if ranking.over():
+				ranking.record()
 				_finish()
+
+
+## Classement (épreuve commune, d'autres y étaient) : la salle reste éteinte, l'écran revient (noir de fin compris),
+## sans gyrophares ; la fin (_finish) attend qu'il se termine ou que le joueur passe.
+func _rank() -> void:
+	_next(Phase.RANK)
+	venue.set_on(false)
+	w.extractor.alarm(false)
+	w.board.leds(false)
+	w.board.show_ranking(ranking)
 
 
 ## L'épreuve commence : sa musique, la salle nette, puis la sous-classe.
@@ -267,20 +263,11 @@ static func clock(left: float) -> String:
 	return "%d s" % ceili(maxf(left, 0.0))
 
 
-## Collecteurs de vente et de stockage coupés ou rendus ; pendant un boss, le stockage reste hors service.
-func _collectors(on: bool) -> void:
-	if is_instance_valid(w.collector):
-		w.collector.set_powered(on)
-	if is_instance_valid(w.storage) and not (on and boss):
-		w.storage.set_powered(on)
-
-
 ## Gain ou perte, salle rendue à la normale, puis le largage retenu.
 func _finish() -> void:
 	phase = Phase.DONE
-	if _dark:
-		_black(false)
-	_collectors(true)
+	venue.set_on(false)
+	venue.collectors(true)
 	if boss:
 		lights.power(true)
 		w.extractor.alarm(false)
@@ -289,11 +276,7 @@ func _finish() -> void:
 		queue_free()
 		return
 	var before := GameState.money
-	var next := Economy.elevator_price(GameState.max_floor)  # prix du prochain étage à débloquer
-	if won:
-		GameState.money += Economy.round_down(next * float(Economy.data.trials.reward_share))
-	else:
-		GameState.money = before * float(Economy.data.trials.lose_keep)
+	GameState.money = maxf(before + stake, 0.0)
 	GameState.save_game()
 	w.board.leds(false)
 	w.board.show_status(GameState.money - before, before, "TRIAL_REWARD" if won else "TRIAL_PENALTY")
@@ -309,11 +292,10 @@ func _finish() -> void:
 func _exit_tree() -> void:
 	exiting = true
 	w.music.trial = ""
-	if _dark:
-		_black(false)
+	venue.set_on(false)
 	if phase == Phase.DONE:
 		return
-	_collectors(true)
+	venue.collectors(true)
 	if phase == Phase.PLAY:
 		stop()
 	w.elevator.hold(false)

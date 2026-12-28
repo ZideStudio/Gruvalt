@@ -51,14 +51,14 @@ static func glow(strength: float) -> ShaderMaterial:
 	return _mats[strength]
 
 
-func setup(w: MineFloor, k: Kind, half: float, from_dir: float, v: float) -> void:
+func setup(w: MineFloor, k: Kind, half: float, from_dir: float, v: float, rng: RandomNumberGenerator) -> void:
 	_w = w
 	kind = k
 	_half = half
 	dir = from_dir
 	speed = v
 	z = -dir * (half - 0.6)  # part du mur d'en face
-	breach = randf_range(-half + 4.0, half - 4.0)
+	breach = rng.randf_range(-half + 4.0, half - 4.0)  # en groupe, la même pour tous (TrialShare)
 	var steel := w.material(Color(0.2, 0.21, 0.24))
 	for s in [-1.0, 1.0]:
 		var e := Node3D.new()

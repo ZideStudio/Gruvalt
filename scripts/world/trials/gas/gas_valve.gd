@@ -55,7 +55,7 @@ var _wrong := false  # ce dernier mouvement était à l'envers
 var _blink := 0.0
 
 
-func build(world: MineFloor) -> void:
+func build(world: MineFloor, rng: RandomNumberGenerator) -> void:
 	w = world
 	var steel := w.material(Color(0.32, 0.34, 0.37))
 	var pipe := MeshInstance3D.new()
@@ -129,7 +129,7 @@ func build(world: MineFloor) -> void:
 	cloud.color_ramp = swell
 	cloud.position = _jet.position
 	add_child(cloud)
-	turn = 1.0 if randf() < 0.5 else -1.0
+	turn = 1.0 if rng.randf() < 0.5 else -1.0  # le même sens chez tous (épreuve commune)
 	_arrows.position = _wheel.position + Vector3.BACK * 0.07
 	_arrows.visible = false
 	add_child(_arrows)
