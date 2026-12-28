@@ -82,6 +82,8 @@ static func build(m: PauseMenu, parent: Control) -> void:
 			_row(rows, m.tr("INVERT_Y"), _toggle(m, "invert_y"))
 			_row(rows, m.tr("INVERT_X"), _toggle(m, "invert_x"))
 			_row(rows, m.tr("SCROLL_TOOLS"), _toggle(m, "scroll_tools"))
+			_row(rows, m.tr("TOOLS_SIDE"), MenuSelect.make(m, [m.tr("RIGHT"), m.tr("LEFT")], int(Settings.get_value("left_tools")),
+					func(i: int): Settings.set_value("left_tools", i == 1)))
 			_row(rows, m.tr("FIELD_OF_VIEW"), _stepper("fov", 5, 60, 100, "%d°"))
 			_row(rows, m.tr("AUTOSAVE"), _slider(m, "autosave", AUTOSAVE, func(v: float) -> String: return m.tr("MINUTES") % v))
 			_row(rows, m.tr("DISCORD"), _toggle(m, "discord"))

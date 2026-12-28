@@ -101,6 +101,7 @@ func _process(delta: float) -> void:
 	var bend := maxf((HIP.y - drop) / HIP.y, 0.3)
 	_upper.position.y = HIP.y - drop
 	_upper.rotation = Vector3(dir.y, 0, -dir.x) * LEAN * pace
+	_upper.scale.x = -1.0 if Settings.get_value("left_tools") else 1.0  # outils à gauche : bras en miroir, comme à l'écran
 	# Jambes balancées le long du déplacement (de côté en pas chassés) ; celle qui avance se replie. Accroupi, les
 	# hanches descendent avec le buste et les jambes raccourcissent : les pieds restent au sol.
 	var s := sin(_step) * SWING * pace

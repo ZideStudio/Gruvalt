@@ -46,6 +46,7 @@
 	"INVERT_Y": "Inverser l'axe vertical",
 	"INVERT_X": "Inverser l'axe horizontal",
 	"SCROLL_TOOLS": "Changer d'outil à la molette",
+	"TOOLS_SIDE": "Position des outils",
 	"FIELD_OF_VIEW": "Champ de vision",
 	"SCREEN_SHAKE": "Secousses de l'écran",
 	"ON": "Activé",

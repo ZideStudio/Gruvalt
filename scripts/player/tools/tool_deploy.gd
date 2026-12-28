@@ -10,7 +10,8 @@ extends Node3D
 ## lancement et au changement de skin, pas au milieu d'une sortie) ; aura (ToolAura) : néon de la Surtension, feu du
 ## skin Forgé. Skin ou animation tirés au hasard (restyle) : l'outil en main rentre comme avant, ressort au nouveau.
 ## Inspection (inspect, touche Y) : variante de l'animation jouée sur l'outil en main, sans le ranger. Emotes : pioche
-## levée, seau sur la tête (emote, emote_k ; Emotes.hand).
+## levée, seau sur la tête (emote, emote_k ; Emotes.hand). Réglage « left_tools » : la main du joueur passe à gauche,
+## en miroir de toute sa pose (jamais celle d'un autre joueur : un hologramme tient tout de la main droite).
 ## Porteur p : le joueur, ou la main de la vue d'un autre joueur (SpectateHand) ; il fournit cam, world, tool, pick,
 ## bucket, vac et reskin() ; skins et palier de pioche lus par worn et tier (les nôtres par défaut).
 
@@ -107,6 +108,9 @@ func _process(delta: float) -> void:
 	apply()
 
 
+const MIRROR := Transform3D(Vector3(-1, 0, 0), Vector3.UP, Vector3.BACK, Vector3.ZERO)
+
+
 ## Visibilité des outils et pose de la main.
 func apply() -> void:
 	if _tools.is_empty():
@@ -124,6 +128,8 @@ func apply() -> void:
 	var tool: Node3D = _tools[shown][0]
 	var e := emote if [emote, shown] in [[Emotes.PICK, Player.Tool.PICKAXE], [Emotes.BUCKET, Player.Tool.BUCKET]] else Emotes.NONE
 	transform = Emotes.hand(e, emote_k, inspect.smooth(DeployAnims.hand(q, c)), tool)
+	if p is Player and Settings.get_value("left_tools"):
+		transform = MIRROR * transform
 	visible = q.shown
 	var key := _old_key if _restyle else _key(shown)
 	var glow := "neon" if anim == "surge" else ("fire" if key.get_slice(":", 1) == "forge" else "")

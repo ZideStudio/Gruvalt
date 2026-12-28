@@ -4,7 +4,8 @@
   compris), ramasser la pépite visée (sauf aspirateur en main) ou lancer celles qu'on tient ; secondaire (`alt`, clic droit) pour aspirer ou ramasser au seau ; E pour utiliser et ramasser. Toutes réglables (souris ou clavier).
   Molette : outil suivant ou précédent (paramètre `scroll_tools`, activé par défaut). Un emplacement par outil sur soi
   (`GameState.carried`), ordre dans `GameState.tools` (sauvegardé) ; barre et inventaire en ont autant ; les touches
-  `tool_1` à `tool_3` visent un emplacement ; un outil ramassé prend le premier libre. **Changer d'outil** (`ToolDeploy`,
+  `tool_1` à `tool_3` visent un emplacement ; un outil ramassé prend le premier libre. Réglage « Position des outils » (`left_tools`, à droite par
+  défaut) : à gauche, pose de `ToolDeploy` en miroir (le joueur seul, jamais `SpectateHand`), ombre aussi. **Changer d'outil** (`ToolDeploy`,
   main de la vue qui porte les trois) : celui en main se range, le nouveau sort (`tool_swap` : [rangement, sortie] en s,
   moins d'une seconde en tout), à l'animation de déploiement de son skin (`scripts/cosmetics/CLAUDE.md`) ; un outil ne
   sert (ni coup, ni aspiration, ni seau, ni lancer) qu'une fois sorti (`steady`) ; lancé ou rendu à la forge, il quitte la

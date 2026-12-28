@@ -46,6 +46,7 @@
 	"INVERT_Y": "Invert vertical axis",
 	"INVERT_X": "Invert horizontal axis",
 	"SCROLL_TOOLS": "Mouse wheel switches tools",
+	"TOOLS_SIDE": "Tools position",
 	"FIELD_OF_VIEW": "Field of view",
 	"SCREEN_SHAKE": "Screen shake",
 	"ON": "On",

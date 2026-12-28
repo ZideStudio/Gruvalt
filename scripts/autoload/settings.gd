@@ -8,7 +8,7 @@ signal changed
 
 const PATH := "user://settings.json"
 const DEFAULTS := {
-	"language": "en", "sensitivity": 1.0, "invert_x": false, "invert_y": false, "fov": 75, "shake": true, "scroll_tools": true,
+	"language": "en", "sensitivity": 1.0, "invert_x": false, "invert_y": false, "fov": 75, "shake": true, "scroll_tools": true, "left_tools": false,
 	"fullscreen": true, "exclusive": false, "vsync": true, "max_fps": 60, "brightness": 1.0, "graphics": 2, "volume": 0.3, "music": 0.5, "background_audio": true, "pause_music": true,
 	"sfx_ui": 1.0, "sfx_world": 1.0, "sfx_blocks": 1.0, "sfx_nuggets": 1.0, "sfx_players": 1.0,  # bus des bruitages (AudioBuses)
 	"holograms": true, "friends_open": true,  # multijoueur : hologrammes des autres ; nos amis peuvent rejoindre notre partie
