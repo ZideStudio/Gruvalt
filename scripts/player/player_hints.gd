@@ -29,11 +29,15 @@ static func for_target(p: Player, c: Object) -> String:
 		return p.tr("BRING_TO_SELL" if sell else "BRING_TO_STORE")
 	# Objet qui donne sa propre aide : au clic s'il se clique, sans touche s'il est inutilisable.
 	if c.has_method("hint"):
+		if c.hint().is_empty():  # rien à dire (portes du 0 avant une première mort) : pas de touche seule
+			return ""
 		var key := click if c.has_method("click") else use
 		return (key if not c.has_method("usable") or c.usable() else "") + c.hint()
 	if c.has_meta("press"):  # boutons : E ; ceux de l'ascenseur sont muets hors tension
 		if not c.has_meta("on_press") and not p.world.elevator.powered:
 			return ""
+		if not PlayerUse.locked(c).is_empty():
+			return PlayerUse.locked(c)
 		return use + p.tr(c.get_meta("hint", Elevator.HINTS.get(c.get_meta("press"), "PRESS")))
 	if c.has_meta("hint"):
 		return use + p.tr(c.get_meta("hint"))

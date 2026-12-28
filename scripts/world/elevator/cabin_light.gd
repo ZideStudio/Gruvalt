@@ -7,9 +7,9 @@ extends RefCounted
 ## éclairés, ils laissent au rendu des liens qu'il ne défait plus (erreurs « unpair », crash à la fermeture du jeu).
 
 const LAMP_ENERGY := 0.8  # plafonnier à pleine puissance
-## Plafonnier par phase : [couleur, part de LAMP_ENERGY]. Jaune tamisé, puis rouge dès la chute vers la phase 2
-## (la cabine est abîmée), puis jaune franc.
-const LAMP := {1: [Color(1.0, 0.84, 0.45), 0.5], 2: [Color(1.0, 0.1, 0.06), 0.5], 3: [Color(1.0, 0.84, 0.45), 1.0]}
+## Plafonnier par phase : [couleur, part de LAMP_ENERGY]. Jaune, rouge dès la chute vers la phase 2, jaune.
+## Pleine puissance : c'est le fusible grillé qui la baisse, même part en phases 1 et 2 (Fuses.light).
+const LAMP := {1: [Color(1.0, 0.84, 0.45), 1.0], 2: [Color(1.0, 0.1, 0.06), 1.0], 3: [Color(1.0, 0.84, 0.45), 1.0]}
 ## Lampes du seuil, porte grande ouverte : part de la lumière d'en face. Vers l'intérieur, à peine : la lampe de la
 ## salle est bien plus forte que le plafonnier, et l'éclairerait tout entière.
 const SPILL_IN := 0.15

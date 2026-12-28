@@ -7,7 +7,7 @@ extends CanvasLayer
 ## versions exportées n'y ont pas accès ; ² et F1 restent alors sans effet. Le code tapé est retenu (DEV_FILE) : la
 ## console reste ouverte d'une session à l'autre, jusqu'à logout.
 
-const COMMANDS := "money [n] · give <minerai> [n] [s|e] · floor [auto] <étage> [phase : 1, 2, 3] · pick <palier> · boss · skipboss · trial [moves|colors|fill|pressure|targets|dino|rain|freeze|anomaly|echo|lasers|flight|gas|stealth|flood] [niveau] · trial group [type] [niveau] [participants] · skiptrial · ascension [phase] [prestige] [bonus] · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>|spectate] · " + ConsoleSkins.HELP + " · " + ConsoleCine.HELP + " · holo [on|off] · logout"
+const COMMANDS := "money [n] · give <minerai> [n] [s|e] · floor [auto] <étage> [phase : 1, 2, 3] [prestige] [supplémentaire] · pick <palier> · boss · skipboss · trial [moves|colors|fill|pressure|targets|dino|rain|freeze|anomaly|echo|lasers|flight|gas|stealth|flood] [niveau] · trial group [type] [niveau] [participants] · skiptrial · ascension [phase] [prestige] [bonus] · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>|spectate] · " + ConsoleSkins.HELP + " · " + ConsoleCine.HELP + " · " + ConsoleStory.HELP + " · holo [on|off] · logout"
 ## SHA-256 du code de l'ascenseur : seule son empreinte est dans le jeu exporté.
 const CODE := "41c8fa7d060badc5618a28326dc00cf07e1ce22a79a94a1fed94f271d3127447"
 ## Code retenu, chiffré comme les sauvegardes : on garde le code lui-même (vérifié par CODE), pas un simple drapeau, pour
@@ -185,10 +185,13 @@ func _command(args: PackedStringArray) -> void:
 			Settings.reset()
 			world.restart()
 			_print("Sauvegarde et paramètres réinitialisés")
-		"floor":  # floor [auto] <étage> [phase : 1, 2, 3]
+		"floor":  # floor [auto] <étage> [phase : 1, 2, 3] [prestige] [supplémentaire] ; au-delà de 3, la phase est omise
 			var auto := args.size() > 2 and args[1] == "auto"
 			var at := args.slice(2 if auto else 1)
-			_floor(int(at[0]) if at.size() > 0 else 0, int(at[1]) if at.size() > 1 else GameState.phase, auto)
+			if at.size() > 1 and int(at[1]) > 3:  # floor auto -33 13 26 : un prestige, donc la phase 3
+				at.insert(1, "3")
+			_floor(int(at[0]) if at.size() > 0 else 0, int(at[1]) if at.size() > 1 else GameState.phase, auto,
+				int(at[2]) if at.size() > 2 else -1, int(at[3].trim_prefix("+")) if at.size() > 3 else 0)
 		"skipboss":
 			var boss := world.level.get_children().filter(func(c): return c is BossTrial)
 			_print("Boss battu" if not boss.is_empty() and boss[0].skip() else "Pas de boss en cours")
@@ -203,6 +206,8 @@ func _command(args: PackedStringArray) -> void:
 			_print(ConsoleHolo.run(world, args))
 		"cine", "respawn", "burst":
 			_print(ConsoleCine.run(world, args))
+		"fuse", "deaths", "die":
+			_print(ConsoleStory.run(world, args))
 		"tips":
 			Settings.data.erase("tips")
 			Settings.save()
@@ -331,7 +336,7 @@ func _who(id: int) -> String:
 
 ## Étage f de la phase p, construit directement, joueur dans la cabine portes ouvertes ; le 0 seul se rejoint en
 ## montant du -1 (sa porte qui force, puis la chute). auto : avec la partie du joueur moyen à cet étage (DevStates).
-func _floor(f: int, p: int, auto := false) -> void:
+func _floor(f: int, p: int, auto := false, prestige := -1, extra := 0) -> void:
 	if not Economy.has_phase(p):
 		_print("Pas de phase %d" % p)
 		return
@@ -341,7 +346,7 @@ func _floor(f: int, p: int, auto := false) -> void:
 	world.elevator.express = null
 	Economy.set_phase(p)  # bornes de la phase demandée
 	var low := int(Economy.data.floor_min)
-	var top := int(Economy.data.last_floor) + (1 if Economy.has_phase(p + 1) else 0)
+	var top := int(Economy.data.last_floor) + (1 if Economy.has_phase(p + 1) or Economy.data.get("reset", false) else 0)
 	Economy.set_phase(GameState.phase)
 	if f < low or f > top:
 		_print("Phase %d : étages %d à %d" % [p, low, top])
@@ -352,6 +357,8 @@ func _floor(f: int, p: int, auto := false) -> void:
 		GameState.start_phase(p)
 		if shaft:
 			world.elevator.build_shaft()
+	if prestige >= 0 and p == 3:
+		GameState.set_prestige(prestige, extra)
 	if auto:
 		var err := DevStates.apply(f)
 		if not err.is_empty():
@@ -375,4 +382,6 @@ func _floor(f: int, p: int, auto := false) -> void:
 		world.elevator.go(f)
 	GameState.save_game()
 	_print(("Phase %d : montée du %d au 0" % [p, at] if surface else "Phase %d, étage %d" % [p, f])
+		+ (", prestige %d" % GameState.prestige if p == 3 and GameState.prestige > 0 else "")
+		+ ("^+%d" % GameState.prestige_extra if p == 3 and GameState.prestige_extra > 0 else "")
 		+ (" (partie simulée)" if auto else "") + (", tombé du 0" if fell else ""))

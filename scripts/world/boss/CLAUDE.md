@@ -21,3 +21,8 @@
   traînée de pixels rouges (`BossTrail`) va de la cassée à la suivante ; pépites
   dorées (`BossNubs`, fluide animé `ArtShaders.GOLD_NUB`, ternes, aux endroits malcommodes) : `gold_time` s de plus au décompte.
   Pas de frappe continue (`PickAuto`) sur le bloc ni ses pépites : métadonnée `manual`.
+  Dernier boss des phases 2 et 3 (`BossVortex`) : au lieu d'exploser, le bloc tourbillonne de plus en plus vite et
+  arrache au joueur tout ce qu'il porte, un objet à la fois (`ToolStrip`, `items/` : sorti de force en main, il
+  tremble, est aspiré en spirale et détruit au contact), pépites de la salle et portées comprises ; arrêt net, silence, explosion sans butin, puis la
+  caisse à outils (`Toolbox`, `items/`) et la carte « Réparer l'ascenseur ». Les outils ne reviennent qu'en phase 3
+  (`GameState.stripped`).

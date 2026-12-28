@@ -9,7 +9,7 @@ extends RigidBody3D
 ## reskin le rhabille s'il change ; l'aura de la main, ToolAura, ne suit pas).
 
 const LAYER := 64
-const LENGTH := {"pickaxe": 1.125, "bucket": 0.68, "vacuum": 0.75, "panini": Snack.LENGTH}  # plus grand côté au sol (m) : grossis, lisibles de loin
+const LENGTH := {"pickaxe": 1.125, "bucket": 0.68, "vacuum": 0.75, "panini": Snack.LENGTH, "screwdriver": 0.5, "fuse": 0.25}  # plus grand côté au sol (m) : grossis, lisibles de loin
 const GROW := 0.25  # sorti réduit de la goulotte, il reprend sa taille (s)
 const GHOST := 0.22  # écrasé : traverse les blocs qui l'écrasent le temps d'en sortir (s)
 const THUD := 2.0  # choc audible (m/s)
@@ -31,14 +31,15 @@ var _hops := 0
 var _kick := 0.0  # depuis le dernier rebond voulu (s, à rebours)
 
 
-## Nouvel outil de type k (palier t pour la pioche), dans les objets de la salle (Items), à placer par l'appelant.
+## Nouvel outil de type k (palier t pour la pioche), dans les objets de la salle (Items), à placer par l'appelant. Au
+## 0, sans objets de salle (ToolStrip : aspiré par les bouches de la cabine) : sous l'étage.
 static func make(world: MineFloor, k: String, t: int) -> ToolItem:
 	var it := ToolItem.new()
 	it.w = world
 	it.kind = k
 	it.tier = t
 	it._build()
-	world.items.add_child(it)
+	(world.items if is_instance_valid(world.items) and not is_instance_valid(world.outdoors) else world.level).add_child(it)
 	return it
 
 
@@ -75,6 +76,10 @@ static func model_of(world: MineFloor, k: String, t: int) -> Node3D:
 			m = world.player.bucket.duplicate(0)  # sans script ni signaux : les maillages seuls
 		"vacuum":
 			m = world.player.vac.duplicate(0)
+		"screwdriver":  # aspiré au 0 (ToolStrip)
+			m = world.player.driver.duplicate(0)
+		"fuse":
+			m = FuseHolder.cartridge(world, "good", false, 1)
 		_:
 			m = Pickaxe.model(world, Color.html(Economy.pickaxe(t).color), Cosmetics.worn("pickaxe"))
 	for n in m.find_children("*", "", true, false):  # sons et particules de la main : ni au sol, ni en hologramme
@@ -88,7 +93,7 @@ static func model_of(world: MineFloor, k: String, t: int) -> Node3D:
 
 ## Skin porté changé : la copie prend ses couleurs.
 func reskin() -> void:
-	if kind == "panini":
+	if kind in ["panini", "screwdriver", "fuse"]:
 		return
 	var m := model.get_child(0) as Node3D
 	if kind == "pickaxe":

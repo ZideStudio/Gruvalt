@@ -36,7 +36,7 @@ var cabin := Node3D.new()
 var lamp := OmniLight3D.new()
 var spill_in := OmniLight3D.new()  # lumière de la salle qui entre par la porte (CabinLight)
 var spill_out := OmniLight3D.new()  # celle du plafonnier qui en sort
-var fuses: FuseBox  # tableau électrique : il fume en phase 2
+var fuses: FuseBox  # tableau électrique (CabinPower : ce qu'il change à la cabine)
 var purge: CabinPurge  # avale les pépites de la cabine avant chaque trajet
 var sound: ElevatorSound  # musique d'attente, carillon, portes
 var fixture_mat := StandardMaterial3D.new()  # plafonnier, qui s'allume comme la lampe
@@ -94,6 +94,8 @@ func build_shaft() -> void:
 		shaft.free()
 	shaft = Node3D.new()
 	add_child(shaft)
+	if fuses:
+		fuses.rebuild()  # partie chargée, nouvelle phase : le tableau d'après la partie
 	var w := world
 	var top := Shaft.floor_y(int(Economy.data.last_floor) + 1)
 	var concrete := w.surface("wall", Color(0.28, 0.27, 0.26))
@@ -268,6 +270,8 @@ func press(k: String) -> void:
 	if typed.is_empty():
 		return
 	var target := typed.to_int()
+	if not CabinPower.may_ride(self, target):
+		return
 	var top: int = GameState.max_floor
 	if target == GameState.floor_num:
 		if not is_open:
@@ -282,10 +286,8 @@ func press(k: String) -> void:
 		elif GameState.money < price:
 			_say(tr("INSUFFICIENT_FUNDS"))
 			world.sfx.ui("error", -6.0)
-		elif Economy.is_last_floor(top) and not Economy.playable(GameState.phase + 1):
-			# TODO phase 3 : le boss du -1 de la phase 2 donnera le kit de réparation de l'ascenseur ; le 0 mènera
-			# alors à la phase 3 au lieu de s'arrêter là.
-			_say(tr("DEMO_END"), 6.0)
+		elif Economy.is_last_floor(top) and not Economy.playable(GameState.phase + 1) and not Economy.data.get("reset", false):
+			_say(tr("DEMO_END"), 6.0)  # la dernière phase (reset) boucle sur elle-même : prestige
 		else:
 			_ride(target, price)
 	else:
@@ -301,6 +303,8 @@ func go(target: int) -> void:
 func _ride(target: int, price: float) -> void:
 	riding = true
 	ride_target = target
+	if Economy.is_surface(target):  # paysage du 0 : fini plus vite, pendant la fermeture, la purge et la montée
+		SurfacePrep.start(world, SurfacePrep.HURRY)
 	_say(tr("GOING_UP") if target > GameState.floor_num else tr("GOING_DOWN"), 999.0)
 	await _set_doors(0.0).finished
 	if not _player_inside():
@@ -408,8 +412,8 @@ func _process(delta: float) -> void:
 ## Plafonnier (couleur de la phase, clignotements d'alarme), lampes du seuil, décor lumineux. Aussi à la pose de la
 ## cabine (place) : le jeu démarre en pause, sous le menu, et la cabine doit déjà avoir sa lumière.
 func _lamp(delta: float) -> void:
-	var tone := CabinLight.tone()
-	var energy: float = CabinLight.LAMP_ENERGY * tone[1]
+	var tone := CabinPower.tone(CabinLight.tone())
+	var energy: float = CabinPower.flicker(CabinLight.LAMP_ENERGY * tone[1])
 	lamp.light_color = tone[0]
 	if _orange > 0.0:
 		_orange -= delta
@@ -424,8 +428,6 @@ func _lamp(delta: float) -> void:
 		lamp.light_color = Color(1, 0.08, 0.05)
 		energy = 1.1 * float(int(_red * 5) % 2)
 	lamp.light_energy = energy if powered and (light_on or _orange > 0.0 or _red > 0.0 or _warn > 0.0) else glow
-	if fuses:
-		fuses.smoking(GameState.phase == 2)  # la cabine abîmée par la chute
 	fixture_mat.albedo_color = lamp.light_color.darkened(0.5)
 	fixture_mat.emission = lamp.light_color
 	fixture_mat.emission_energy_multiplier = lamp.light_energy * 2.5

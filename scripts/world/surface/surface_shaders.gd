@@ -2,11 +2,12 @@ class_name SurfaceShaders
 extends RefCounted
 ## Sources des shaders du 0 (Surface) et de la chute (ElevatorCrash) : herbe, vitres qui mentent, brume, étourdissement.
 
-## Touffes d'herbe du 0 (SurfaceNature, MultiMesh coloré par instance, couleur en sRGB) : elles ondulent au vent,
-## d'autant plus qu'on monte le long du brin ; pied plus sombre.
+## Touffes d'herbe du 0 (SurfaceFlora, MultiMesh coloré par instance, couleur en sRGB) : elles ondulent au vent,
+## d'autant plus qu'on monte le long du brin ; pied un peu plus sombre. Éclairées comme le sol : normale vers le ciel
+## des deux côtés du brin (sinon son revers passe au noir), et ombre toon adoucie (l'ombre garde la moitié du soleil).
 const GRASS := """
 shader_type spatial;
-render_mode diffuse_toon, specular_disabled, cull_disabled;
+render_mode specular_disabled, cull_disabled;
 
 varying float h;
 
@@ -19,8 +20,14 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = pow(COLOR.rgb, vec3(2.2)) * mix(0.45, 1.15, clamp(h * 2.5, 0.0, 1.0));
+	ALBEDO = pow(COLOR.rgb, vec3(2.2)) * mix(0.75, 1.1, clamp(h * 2.5, 0.0, 1.0));
 	ROUGHNESS = 0.9;
+	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+}
+
+void light() {
+	float d = clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION;
+	DIFFUSE_LIGHT += LIGHT_COLOR * mix(0.5, 1.0, smoothstep(0.04, 0.2, d)) / PI;
 }
 """
 
@@ -37,6 +44,26 @@ void fragment() {
 	vec3 c = texture(view, SCREEN_UV).rgb;
 	float f = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
 	ALBEDO = mix(c * vec3(0.94, 0.98, 1.0), vec3(0.78, 0.9, 0.96), 0.06 + 0.3 * f);
+}
+"""
+
+## Mots des vitres de la cabine au 0 (GlassWords), sur un pan collé à l'intérieur de chaque panneau : lettres
+## blanches (canal bleu du texte), bord noir (vert), halo (rouge) : la bordure, qui montre une image figée du cratère
+## vert, posée sur les portes (UV), un peu plus vive que la vitre.
+const GLASS_WORDS := """
+shader_type spatial;
+render_mode unshaded, fog_disabled, cull_disabled, shadows_disabled, depth_draw_never;
+
+uniform sampler2D words : hint_default_black, filter_nearest;
+uniform sampler2D view : source_color, filter_linear;
+instance uniform vec2 part = vec2(0.0, 1.0);
+
+void fragment() {
+	vec2 uv = vec2(part.x + UV.x * part.y, UV.y);
+	vec3 m = texture(words, uv).rgb;
+	vec3 c = mix(texture(view, uv).rgb * 1.12, vec3(0.0), m.g);
+	ALBEDO = mix(c, vec3(1.0), m.b);
+	ALPHA = max(m.r, max(m.g, m.b));
 }
 """
 

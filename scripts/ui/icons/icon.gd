@@ -2,7 +2,7 @@ class_name Icon
 extends Control
 ## Icône dessinée en code, sans image : "glove", "bag", "pickaxe", "bucket", "vacuum", "collector", "slot", "bill", "gear",
 ## "power" (quitter), "crate" (stockage), "left" / "right" / "up" / "down" (flèches, de la couleur color), "cube" (de la
-## couleur color), "lock", "exit" (sortie, rouge) ; terminal : "upgrade", "records", "missions", "guide", "prestige" (couronne),
+## couleur color), "screwdriver", "fuse_burnt" / "fuse_good" (IconFuse), "lock", "exit" (sortie, rouge) ; terminal : "upgrade", "records", "missions", "guide", "prestige" (couronne),
 ## "cosmetics" (palette), "room" / "elevator" (onglets des cosmétiques, ascenseur des améliorations), "random" (dés), "star" / "star_full" (suivi),
 ## "jump" / "crouch" (bonshommes de l'épreuve des mouvements, de la couleur color, cernés de sombre), "wave" /
 ## "starfish" (emotes, de même) ; "mouse_n"
@@ -41,6 +41,29 @@ func _poly(points: Array, c: Color) -> void:
 	draw_colored_polygon(p, c)
 
 
+## Tournevis en diagonale, d'un seul axe du manche (en bas à droite) à la lame (en haut à gauche) : manche rouge
+## ombré d'un côté, bague jaune, tige d'acier, lame plate un peu plus large.
+func _screwdriver() -> void:
+	var a := Vector2(12, 12)
+	var d := Vector2(-1, -1).normalized()
+	var n := Vector2(1, -1).normalized()
+	var strip := func(s0: float, s1: float, lo: float, hi: float) -> Array:  # le long de l'axe, de lo à hi en travers
+		return [a + d * s0 + n * lo, a + d * s1 + n * lo, a + d * s1 + n * hi, a + d * s0 + n * hi]
+	var red := Color(0.78, 0.12, 0.1)
+	var gold := Color(0.95, 0.8, 0.15)
+	var steel := Color(0.72, 0.74, 0.78)
+	_poly(strip.call(-1.0, 0.5, -3.0, 3.0), red.darkened(0.2))  # bout arrondi
+	_poly(strip.call(0.0, 13.0, -4.0, 4.0), red)
+	_poly(strip.call(0.0, 13.0, 1.8, 4.0), red.darkened(0.35))
+	_poly(strip.call(1.5, 11.5, -3.0, -1.8), red.lightened(0.3))
+	_poly(strip.call(13.0, 15.5, -4.4, 4.4), gold)
+	_poly(strip.call(13.0, 15.5, 2.0, 4.4), gold.darkened(0.3))
+	_poly(strip.call(15.5, 29.0, -1.4, 1.4), steel)
+	_poly(strip.call(15.5, 29.0, 0.3, 1.4), steel.darkened(0.35))
+	_poly(strip.call(29.0, 33.0, -2.3, 2.3), steel.lightened(0.15))
+	_poly(strip.call(29.0, 33.0, 0.6, 2.3), steel.darkened(0.25))
+
+
 func _line(points: Array, c: Color, width: float) -> void:
 	var p := PackedVector2Array()
 	for v in points:
@@ -63,6 +86,9 @@ func _draw() -> void:
 	_o = size / 2
 	if kind.begins_with("mouse_"):  # souris : tracé propre, à part
 		IconMouse.paint(self, _o, _k, kind.substr(6).get_slice(":", 0).to_int(), kind.ends_with(":hold"))
+		return
+	if kind.begins_with("fuse_"):
+		IconFuse.draw(self, kind)
 		return
 	match kind:
 		"glove":
@@ -184,6 +210,8 @@ func _draw() -> void:
 			_poly([Vector2(0, -q), Vector2(q, -q / 2), Vector2(0, 0), Vector2(-q, -q / 2)], color.lightened(0.25))
 			_poly([Vector2(-q, -q / 2), Vector2(0, 0), Vector2(0, q), Vector2(-q, q / 2)], color)
 			_poly([Vector2(0, 0), Vector2(q, -q / 2), Vector2(q, q / 2), Vector2(0, q)], color.darkened(0.3))
+		"screwdriver":
+			_screwdriver()
 		"crate":
 			# Caisse de stockage : planches, cornières sombres, croix de renfort.
 			var wood := Color(0.62, 0.46, 0.26)

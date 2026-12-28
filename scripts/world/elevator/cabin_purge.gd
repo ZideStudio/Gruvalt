@@ -118,6 +118,11 @@ func _closest(bits: Array) -> Fragment:
 	return best
 
 
+## Bouche la plus proche de at (repère du monde), dans le repère du monde (ToolStrip au 0).
+func mouth_near(at: Vector3) -> Vector3:
+	return e.cabin.to_global(_nearest(e.cabin.to_local(at)))
+
+
 func _nearest(p: Vector3) -> Vector3:
 	var best := mouths[0]
 	for m in mouths:

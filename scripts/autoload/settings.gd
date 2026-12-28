@@ -20,7 +20,7 @@ const DEFAULTS := {
 }
 const LANG_DIR := "res://data/lang/"
 const SPARE := {"emote": [KEY_B, KEY_V, KEY_X, KEY_J]}  ## touches de repli d'une action nouvelle (code)
-const REBINDABLE := ["forward", "back", "left", "right", "jump", "crouch", "hit", "alt", "grab", "tool_1", "tool_2", "tool_3", "tool_4", "tool_5", "tool_6", "throw", "inspect", "emote", "inventory", "chat", "toggle_hud", "fullscreen"]
+const REBINDABLE := ["forward", "back", "left", "right", "jump", "crouch", "hit", "alt", "grab", "tool_1", "tool_2", "tool_3", "tool_4", "tool_5", "tool_6", "tool_7", "throw", "inspect", "emote", "inventory", "chat", "toggle_hud", "fullscreen"]
 ## Mode de la fenêtre, lu par Godot avant de la créer (application/config/project_settings_override) : elle
 ## s'ouvre directement en plein écran ou agrandie, sans redimensionnement visible au démarrage.
 ## Modes du menu : fenêtré, plein écran fenêtré (sans bordure, multi-fenêtres), plein écran exclusif.

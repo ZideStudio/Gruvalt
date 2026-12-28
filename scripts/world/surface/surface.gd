@@ -3,10 +3,12 @@ extends Node3D
 ## Le 0, la surface, au bout d'une phase (le seul contenu de son étage) : la cabine sort de terre dans un abri de béton,
 ## au fond d'un cratère. Ses vitres mentent : elles montrent un cratère vert (monde à part, rendu dans un SubViewport
 ## au cadrage de la vue du joueur, SurfaceShaders.PORTAL) ; ce qu'il y a vraiment, entrevu par l'entrebâillement de la
-## porte, est mort (SurfaceNature, ciel gris, cendres, brume au sol et sur les crêtes). À l'arrivée, la porte vitrée force, à peine entrouverte (on ne
-## passe pas), trois à cinq fois, lumière rouge et orange et bouches d'aspiration en marche dès la première ; puis
-## l'alarme sonne, la lumière clignote en rouge, et la cabine tombe jusqu'au fond
-## de la phase suivante (ElevatorCrash). Rien n'y est sauvegardé : quitter avant la chute ramène au dernier étage.
+## porte, est mort (SurfaceNature, ciel gris d'orage : SurfaceSky, SurfaceStorm ; cendres, brume au sol et sur les
+## crêtes). À l'arrivée, selon les portes
+## (SurfaceArrival) : elles forcent puis la cabine tombe jusqu'au fond de la phase suivante (ElevatorCrash), ou elles
+## s'ouvrent en grand et l'air du dehors tue (OutsideAir), ou elles ne bougent plus. Sans courant aux portes, les
+## vitres ne mentent plus. Rien n'y est sauvegardé : quitter avant la chute ramène au dernier étage. Le paysage est
+## préparé d'avance, par tranches, dès le -1 (SurfacePrep) : ici, il n'est plus qu'accroché (_land).
 
 const OUTSIDE := 1 << 16  # calque 17 : paysage et abri, les seuls qu'éclaire le soleil de leur monde
 const AJAR := 0.07  # ouverture de la porte qui force (part de sa course) : on ne passe toujours pas
@@ -15,9 +17,6 @@ const ALARM := 3.2  # alarme et lumière rouge, avant la chute (s)
 const HOUSING_H := Elevator.HALF.y + 0.6  # hauteur intérieure de l'abri
 const LIE_FROM := -2.4  # vitres au-dessus de cette hauteur (sous le sol) : elles montrent le cratère vert
 const PRIME := 4.0  # le cratère vert se rend déjà ce temps de montée plus bas (m) : à jour quand les vitres le montrent
-const MIST_SEED := 77
-const GROUND_MIST := 36  # nappes au ras du sol, dans le fond
-const RIM_MIST := 26  # bancs le long de la crête d'en face
 
 var w: MineFloor
 var _vp := SubViewport.new()
@@ -27,10 +26,14 @@ var _lamp := OmniLight3D.new()  # la lampe de la cabine, recopiée dans le monde
 var _portal := ShaderMaterial.new()
 var _glass := {}  # vitre -> son matériau d'origine, tant qu'elle ment
 var _sky := {}  # réglages de l'environnement du jeu, rendus au départ
-var _steps := []  # arrivée : [attente (s), Callable] restants
-var _t := 0.0
 var _left := false
+var words: GlassWords  # mots des vitres, cette arrivée (SurfaceArrival)
 var warming := false  # préchauffe en cours (SurfaceWarm) : elle tient la caméra des vitres
+var landed := false  # paysage accroché (SurfacePrep) : avant, les vitres ne mentent pas, l'arrivée attend
+var _hold: Node3D  # cratère vert préparé, pas encore accroché
+var _land_root: Node3D  # vrai paysage préparé, de même
+
+signal built
 
 
 func _init(world: MineFloor) -> void:
@@ -40,18 +43,14 @@ func _init(world: MineFloor) -> void:
 
 func _ready() -> void:
 	housing(w, self)
-	var land := SurfaceNature.build(w, self, false)
 	add_child(sun(w, Color(0.75, 0.77, 0.8), 0.55))
-	_ash()
-	_mist(land)
 	_vp.own_world_3d = true
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_vp.size = _view_size()  # dès maintenant : redimensionné à l'arrivée, il rendrait une image vide
 	add_child(_vp)
 	_vp.add_child(_green)
 	housing(w, _green)
-	SurfaceNature.build(w, _green, true)
-	green_world(w, _green)
+	SurfaceSky.green_world(w, _green)
 	_green.add_child(_cam)
 	_cam.current = true
 	_lamp.omni_range = w.elevator.lamp.omni_range
@@ -62,6 +61,40 @@ func _ready() -> void:
 	_portal.shader = sh
 	_portal.set_shader_parameter("view", _vp.get_texture())
 	weather()
+	var prep := SurfacePrep.start(w, SurfacePrep.HURRY if w.has_node(SurfacePrep.NODE) else INF)  # sans elle : d'une traite
+	if prep.finished:
+		_land(prep)
+	else:
+		prep.done.connect(_land.bind(prep), CONNECT_ONE_SHOT)
+
+
+## Paysage préparé (SurfacePrep) : accroché une image après l'autre (vrai paysage, cratère vert, puis ce qui en
+## dépend : sol qu'on foule, brume, orage, cendres), puis préchauffé.
+func _land(prep: SurfacePrep) -> void:
+	var land := prep.land
+	var shape := prep.shape
+	var sky := prep.land_sky
+	_hold = prep.green.root
+	_land_root = land.root
+	prep.take()  # libérée : on n'en garde que ce qu'elle a préparé
+	await get_tree().process_frame  # pas dans l'image de la dernière tranche, ni dans celle du départ
+	add_child(land.root)
+	await get_tree().process_frame
+	_green.add_child(_hold)
+	await get_tree().process_frame
+	if Fuses.doors() == "wide":  # les portes s'ouvriront en grand : on pourra sortir
+		SurfaceGround.solid(self, shape)
+	SurfaceSky.mist(self, land)
+	add_child(SurfaceStorm.new(w, sky, land))
+	await get_tree().process_frame
+	_ash()
+	for root in [land.root, _hold]:  # graphismes changés pendant qu'il attendait hors de l'arbre
+		for n in root.get_children():
+			for g in n.get_groups():
+				if str(g).begins_with("detail_"):
+					n.visible = w.look.level() >= int(str(g).trim_prefix("detail_"))
+	landed = true
+	built.emit()
 	SurfaceWarm.start(self)  # tout compilé pendant la montée, pas à l'arrivée
 
 
@@ -112,32 +145,6 @@ static func sun(world: MineFloor, c: Color, energy: float) -> DirectionalLight3D
 	return light
 
 
-## Le monde des vitres : ciel bleu, soleil chaud, brume légère au loin. Sans étalonnage : celui du jeu passe ensuite
-## sur la vitre, comme sur le reste de l'image. Repris par l'image de la phase suivante (InfoShot.green).
-static func green_world(world: MineFloor, parent: Node3D) -> void:
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.22, 0.45, 0.85)
-	sky_mat.sky_horizon_color = Color(0.68, 0.8, 0.93)
-	sky_mat.ground_horizon_color = Color(0.68, 0.8, 0.93)
-	sky_mat.ground_bottom_color = Color(0.3, 0.38, 0.26)
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
-	var env := Environment.new()
-	env.sky = sky
-	env.background_mode = Environment.BG_SKY
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.7
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.7, 0.8, 0.92)
-	env.fog_density = 0.003
-	env.fog_sky_affect = 0.0
-	var we := WorldEnvironment.new()
-	we.environment = env
-	parent.add_child(we)
-	parent.add_child(sun(world, Color(1.0, 0.95, 0.85), 1.25))
-
-
 ## Cendres qui tombent lentement devant l'abri (le vrai paysage).
 func _ash() -> void:
 	var p := CPUParticles3D.new()
@@ -162,43 +169,6 @@ func _ash() -> void:
 	w.look.detail(p, 1)
 
 
-## Brume du vrai paysage seulement (pas dans le monde des vitres) : nappes basses dans le fond du cratère, bancs plus
-## épais en haut de la crête d'en face.
-func _mist(land: SurfaceNature) -> void:
-	var sh := Shader.new()
-	sh.code = SurfaceShaders.MIST
-	var mat := ShaderMaterial.new()
-	mat.shader = sh
-	var quad := QuadMesh.new()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = MIST_SEED
-	for k in GROUND_MIST + RIM_MIST:
-		var p: Vector3
-		var size: Vector2
-		if k < GROUND_MIST:
-			var a := rng.randf_range(-1.2, 1.2)
-			var r := rng.randf_range(7.0, 110.0)
-			p = Vector3(sin(a) * r, 0, cos(a) * r)
-			size = Vector2(rng.randf_range(10, 20), rng.randf_range(2.2, 3.6))
-			p.y = land.height(p.x, p.z) + size.y * 0.3
-		else:
-			var x := lerpf(-300.0, 300.0, (k - GROUND_MIST + rng.randf()) / RIM_MIST)
-			var z := SurfaceNature.CENTER.y + SurfaceNature.BASIN.y + SurfaceNature.SLOPE * rng.randf_range(0.75, 1.05)
-			size = Vector2(rng.randf_range(45, 80), rng.randf_range(12, 20))
-			p = Vector3(x, land.height(x, z) + size.y * rng.randf_range(0.1, 0.35), z)
-		var mi := MeshInstance3D.new()
-		mi.mesh = quad
-		mi.material_override = mat
-		mi.position = p
-		mi.scale = Vector3(size.x, size.y, 1.0)
-		mi.extra_cull_margin = size.x  # tourné vers la caméra : il sort de sa boîte
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.layers = OUTSIDE
-		mi.set_instance_shader_parameter("seed", rng.randf() * 10.0)
-		mi.set_instance_shader_parameter("opacity", rng.randf_range(0.35, 0.6) if k < GROUND_MIST else rng.randf_range(0.55, 0.85))
-		add_child(mi)
-
-
 ## Ciel du vrai paysage, dans l'environnement du jeu : gris, brume de poussière ; rappelé par ArtStyle.apply, qui
 ## remet celui de la mine.
 func weather() -> void:
@@ -218,56 +188,22 @@ func weather() -> void:
 	env.ambient_light_energy = 0.5
 
 
-## La cabine est arrivée : la porte force, l'alarme, puis la chute.
+## La cabine est arrivée : la suite dépend des portes (SurfaceArrival), une fois le paysage accroché.
 func arrived() -> void:
-	var e := w.elevator
-	e.riding = true  # le pavé ne répond plus
-	e._say(tr("DOORS_JAMMED"), 999.0)
-	_steps = [[Elevator.BELL, Callable()]]
-	for k in randi_range(TRIES.x, TRIES.y):
-		_steps.append([randf_range(0.4, 0.9), _ajar.bind(true)])
-		_steps.append([randf_range(0.5, 0.9), _ajar.bind(false)])
-	_steps.append([randf_range(0.8, 1.2), _alarm])
-	_steps.append([ALARM, _fall])
+	if not landed:
+		await built
+	SurfaceArrival.start(self)
 
 
-func _ajar(open: bool) -> void:
-	var e := w.elevator
-	if open and not e.warning():  # dès la première poussée : lumière rouge et orange, bouches qui aspirent dehors
-		e.warn(99.0)
-		_draft(true)
-	e._set_doors(AJAR if open else 0.0, 0.35 if open else 0.25)
-	if open:
-		e.sound.stuck()
-		w.sfx.at("doors", e.cabin.global_position + Vector3(0, 1.2, Elevator.HALF.z), -14.0, 0.15)
-
-
-func _alarm() -> void:
-	var e := w.elevator
-	e.alarm(99.0)
-	e._say(tr("ELEVATOR_FAILURE"), 999.0)
-	w.sfx.at("alarm", e.cabin.global_position + Vector3.UP * 2.0, -2.0)
-	w.player.shake(0.3)
-
-
-func _fall() -> void:
-	leave()
-	ElevatorCrash.start(w)
-
-
-func _process(delta: float) -> void:
-	if not _steps.is_empty():
-		_t += delta
-		if _t >= _steps[0][0]:
-			_t = 0.0
-			var step: Array = _steps.pop_front()
-			if step[1].is_valid():
-				step[1].call()
+func _process(_delta: float) -> void:
 	if _left:
 		return
 	var e := w.elevator
 	var y := e.cabin.position.y - global_position.y
-	_lie(y > LIE_FROM)
+	var lies := Fuses.glass_lies()  # sans courant, ou dès la phase 3, les vitres ne mentent plus
+	if is_instance_valid(words) and not Fuses.fixed():  # la phrase s'écrit : elles scintillent, puis le vrai reste
+		lies = words.lying()
+	_lie(landed and y > LIE_FROM and lies)
 	var live := y > LIE_FROM - PRIME or not _glass.is_empty()
 	if not warming:
 		_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if live else SubViewport.UPDATE_DISABLED
@@ -294,7 +230,7 @@ func _view_size() -> Vector2i:
 
 
 ## Bouches d'aspiration du bas de la cabine (CabinPurge) : elles aspirent l'air du dehors, porte forcée.
-func _draft(on: bool) -> void:
+func draft(on: bool) -> void:
 	for v in w.elevator.purge.vents:
 		v.emitting = on
 
@@ -314,11 +250,23 @@ func _lie(on: bool) -> void:
 		_glass.clear()
 
 
+## Cratère vert, rendu pour les vitres (GlassWords : le halo des mots quand elles ne mentent plus).
+func green() -> Texture2D:
+	return _vp.get_texture()
+
+
+## Monde du cratère vert (GlassWords : son image figée).
+func green_world_3d() -> World3D:
+	return _vp.find_world_3d()
+
+
 ## Départ (la chute, ou étage refait) : vitres, ciel, lumière et bouches de la cabine rendus à la mine.
 func leave() -> void:
+	if is_instance_valid(words):
+		words.clear()
 	_lie(false)
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	_draft(false)
+	draft(false)
 	w.elevator.warn(0.0)
 	_left = true
 	for k in _sky:
@@ -328,5 +276,8 @@ func leave() -> void:
 
 ## Étage reconstruit sans la chute (console, sauvegarde changée).
 func _exit_tree() -> void:
+	for r in [_hold, _land_root]:  # parti avant de les accrocher (console)
+		if is_instance_valid(r) and r.get_parent() == null:
+			r.queue_free()
 	if not _left and is_instance_valid(w):
 		leave()

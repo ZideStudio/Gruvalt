@@ -18,6 +18,7 @@ var _next := {}  # id -> temps avant le prochain gargouillement, prout, flou ou 
 var _blur := 0.0  # flou passager en cours (0 à 1)
 var _desat := 0.0  # noir et blanc montré, qui rejoint la jauge de soif
 var _post: ShaderMaterial
+var override := false  # la mort dehors (OutsideAir) tient le noir et blanc et le flou
 
 
 func _init(world: MineFloor) -> void:
@@ -90,7 +91,7 @@ func _water(delta: float) -> void:
 		t.tween_interval(float(Needs.spec("drink").blur))
 		t.tween_property(self, "_blur", 0.0, 0.8)
 	_desat = move_toward(_desat, lv, DESAT * delta)
-	if _post:
+	if _post and not override:
 		_post.set_shader_parameter("desat", _desat)
 		_post.set_shader_parameter("blur", _blur)
 		_post.set_shader_parameter("edge_blur", smoothstep(0.85, 1.0, _desat))

@@ -70,7 +70,6 @@
 			}
 		},
 		"3": {
-			"dev": true,
 			"reset": true,
 			"block_loot": [6, 10],
 			"floor_min": -33,
@@ -280,6 +279,8 @@
 	"send_start": 0.5,
 	"send_ramp": [0.8, 0.7],
 	"elevator": { "express_after": 2, "express_floors": [1, 0.5] },
+	"surface": { "outside_death": [10, 15] },
+	"prestige": { "max": 13 },
 	"items": { "throw_charge": 0.7, "throw_speed": [1.5, 11.0], "throw_spread": 0.05, "throw_jitter": 0.08, "mass": 2.5, "return_delay": 1.0, "return_wait": 1.0, "forge_fly": 1.2, "deliver_wait": [1.0, 2.0], "mark_time": 30.0 },
 	"upgrades": {
 		"grab": { "name": "GLOVE_GRIP", "base": 1, "per": 1, "cost": 2, "growth": 1.55, "max": 9, "fragments": { "stone": 2 }, "fragment_growth": 1.2, "tiers": [{ "max": 14, "cost": 1800, "growth": 1.5, "fragments": { "thorium": 2 }, "fragment_growth": 1.3 }, { "max": 18, "cost": 40000, "growth": 1.45, "fragments": { "adamantite": 5 }, "fragment_growth": 1.2 }] },

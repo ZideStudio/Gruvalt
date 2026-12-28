@@ -20,19 +20,28 @@ const STEPS := [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]  # leur d
 const PITCH_MIN := -1.5  # regard le plus bas (rad)
 const TARGETS := 8  # calque des cibles de la pioche que rien ne heurte (pépites rouges du boss : on_hit)
 
-enum Tool { NONE, PICKAXE, BUCKET, VACUUM, PANINI }
-const TOOL_IDS := {"pickaxe": Tool.PICKAXE, "bucket": Tool.BUCKET, "vacuum": Tool.VACUUM}
-const SLOTS := 6  # emplacements au plus (touches tool_1 à tool_6)
+enum Tool { NONE, PICKAXE, BUCKET, VACUUM, PANINI, SCREWDRIVER, FUSE }  # le réseau ne connaît que les cinq premiers (Wire)
+const TOOL_IDS := {"pickaxe": Tool.PICKAXE, "bucket": Tool.BUCKET, "vacuum": Tool.VACUUM, "screwdriver": Tool.SCREWDRIVER}
+const SLOTS := 7  # emplacements au plus (touches tool_1 à tool_7 ; le 7e : fusibles de la fin de la phase 2)
 
 
-## Outil d'un emplacement (« panini_3 » : le panini).
+## Outil d'un emplacement (« panini_3 » : le panini, « fuse_good » : un fusible).
 static func tool_of(id: String) -> Tool:
+	if GameState.is_fuse(id):
+		return Tool.FUSE
 	return Tool.PANINI if GameState.is_snack(id) else TOOL_IDS[id]
 
 
 ## Identifiant de base d'un outil (le panini : « panini »).
 static func id_of(t: Tool) -> String:
+	if t == Tool.FUSE:
+		return "fuse"
 	return "panini" if t == Tool.PANINI else str(TOOL_IDS.find_key(t))
+
+
+## Emplacements d'un même genre, entre lesquels slot choisit (paninis, fusibles).
+static func many(id: String) -> bool:
+	return GameState.is_snack(id) or GameState.is_fuse(id)
 
 signal moved(kind: String)  ## saut ("jump") ou accroupissement ("crouch") : les événements les suivent
 
@@ -82,6 +91,8 @@ var cam := Camera3D.new()
 var pick := Pickaxe.new()
 var auto := PickAuto.new()  # frappe continue de la pioche (amélioration)
 var snacker := SnackUse.new()  # panini : modèle en main, le prendre, le manger
+var driver := Screwdriver.new()  # tournevis de la fin de la phase 2 (Toolbox) : vis et fusibles du tableau (FuseBox)
+var fuse_hand := FuseHand.new()  # fusible retiré du tableau (FuseBox), celui de l'emplacement slot
 var thrower := ToolThrow.new()  # lancer l'outil en main (touche « throw »)
 var deploy := ToolDeploy.new()  # main de la vue : porte les outils, les range et les sort (animation de déploiement)
 var emotes := Emotes.new()  # signe, pioche levée, seau sur la tête, étoile au sol (roue : EmoteWheel)
@@ -104,6 +115,10 @@ func _ready() -> void:
 	deploy.add_child(bucket)
 	bucket.build(self)
 	snacker.build(self)
+	deploy.add_child(driver)
+	driver.build(world)
+	deploy.add_child(fuse_hand)
+	fuse_hand.build(self)
 	deploy.setup(self)
 	thrower.p = self
 	add_child(thrower)
@@ -147,15 +162,16 @@ func empty_hands() -> void:
 func _scroll(step: int) -> void:
 	if not Settings.get_value("scroll_tools") or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
-	var tools := unlocked_tools().filter(func(t): return t != Tool.PANINI)  # les paninis : un seul pas à la molette
-	if unlocked_tools().has(Tool.PANINI):
-		tools.append(Tool.PANINI)
+	var tools := unlocked_tools().filter(func(t): return t != Tool.PANINI and t != Tool.FUSE)  # un seul pas chacun
+	for t in [Tool.PANINI, Tool.FUSE]:
+		if unlocked_tools().has(t):
+			tools.append(t)
 	if tools.is_empty():
 		return
 	var i := tools.find(tool)
 	tool = tools[posmod(i + step, tools.size())] if i >= 0 else (tools[0] if step > 0 else tools[-1])
-	if tool == Tool.PANINI:
-		slot = GameState.tool_slots().filter(GameState.is_snack)[0]
+	if tool == Tool.PANINI or tool == Tool.FUSE:
+		slot = GameState.tool_slots().filter(func(id): return tool_of(id) == tool)[0]
 	show_tools(true)
 
 
@@ -169,7 +185,10 @@ func equip_slot(i: int) -> void:
 	var tools := unlocked_tools()
 	if i < tools.size():
 		var id: String = GameState.tool_slots()[i]
-		if GameState.is_snack(id):
+		if many(id):
+			if tool == tools[i] and slot != id:  # un autre panini, un autre fusible : il reste en main
+				slot = id
+				return
 			slot = id
 		equip(tools[i])
 

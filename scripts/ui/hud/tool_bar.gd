@@ -66,7 +66,7 @@ func _process(_delta: float) -> void:
 		_tool = player.tool
 		_slot = player.slot
 		for s in slots:  # des paninis : seul celui en main s'allume
-			s.light(_ids.has(s.id) and Player.tool_of(s.id) == _tool and (not GameState.is_snack(s.id) or s.id == _slot))
+			s.light(_ids.has(s.id) and Player.tool_of(s.id) == _tool and (not Player.many(s.id) or s.id == _slot))
 
 
 ## Chaque emplacement rejoint sa place (now : d'un coup) ; celui d'un outil quitté s'efface.

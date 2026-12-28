@@ -67,7 +67,7 @@ static func build(e: Elevator, w: MineFloor) -> void:
 	fuses.position = Vector3(0.95, 1.55, -h.z + WALL + PANEL + 0.002)  # sur le fond, à droite de l'écran
 	fuses.rotation.z = 0.02
 	cabin.add_child(fuses)
-	fuses.setup(w)
+	fuses.setup(w, e == w.elevator)
 	e.fuses = fuses
 	CabinSkin.apply(e, w)  # décor du skin de l'ascenseur
 	CabinLight.build(e)
@@ -145,7 +145,7 @@ static func _doors(e: Elevator, w: MineFloor) -> void:
 			var closed_x: float = side * (panel / 2 + panel * k)
 			var g := w.box(e.cabin, Vector3(panel, Elevator.DOOR_H, 0.05), Vector3(closed_x, Elevator.DOOR_H / 2, z + 0.02 - 0.035 * k), glass_mat)
 			g.set_meta("closed_x", closed_x)
-			g.set_meta("open_x", side * (Elevator.DOOR_W / 2 + panel / 2))
+			g.set_meta("open_x", side * (Elevator.DOOR_W / 2 + panel / 2 + 0.015))  # rangées dans le montant, sans affleurer
 			e.glass.append(g)
 
 
@@ -208,6 +208,10 @@ static func _keypad(cabin: Node3D, w: MineFloor, metal: Material) -> void:
 			var b := w.box(cabin, Vector3(0.04, 0.1, 0.1), Vector3(face - 0.02, y, z), w.material(c, key == "alarm"))
 			b.set_meta("press", key)
 			b.set_meta("out", Vector3.LEFT)
+			if key in ["close", "open"]:  # au 0, portes grandes ouvertes : plus de courant, elles se tirent à la main
+				b.set_meta("locked", func(): return CabinPower.by_hand(w.elevator) if is_instance_valid(w.elevator) else "")
+			if key == "OK":  # la cabine ne partirait pas (tableau ouvert, fusibles…) : CabinPower.ok_lock
+				b.set_meta("locked", func(): return CabinPower.ok_lock(w.elevator) if is_instance_valid(w.elevator) else "")
 			var l := Label3D.new()
 			l.text = LABELS.get(key, key)
 			_label(b, l, 20, 0.002, Color.WHITE, Vector3(-0.025, 0, 0), -PI / 2)
@@ -278,6 +282,9 @@ static func screens(e: Elevator) -> void:
 	if GameState.objective_seen and not (Economy.is_boss(top) and not GameState.boss_beaten(top)):
 		var cost := GameState.unlock_price(top)  # rien au-dessus d'un boss battu : l'étage est débloqué
 		price = "%d : %s" % [top + 1, UiKit.money(cost) if cost > 0.0 else e.tr("UNLOCKED")]
+	CabinPower.colors(e)
+	if CabinPower.price(e):
+		return
 	if e.price_label.text != price:  # l'écran 2D ne se remet en page qu'au changement
 		e.price_label.text = price
 		e.price_label.get_parent().get_child(1).visible = not price.is_empty() and GameState.unlock_price(top) > 0.0  # le billet

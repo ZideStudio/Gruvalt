@@ -44,7 +44,7 @@ func _process(delta: float) -> void:
 		if e.is_open and not e.riding:
 			_played = true
 			w.board.screen.visible = true  # dans le noir : seul l'écran s'allume
-			BoardPhase.play(w.board, GameState.phase, 0, 0, _ascended)
+			BoardPhase.play(w.board, GameState.phase, GameState.prestige, GameState.prestige_extra, _ascended)
 		return
 	if not _back:
 		if _done and _lit():

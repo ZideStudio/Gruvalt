@@ -17,8 +17,6 @@ const REACH := 3.0  # au-delà, le volant ne tourne plus
 const SQUEAK := 0.42  # grincement, toutes les… (s)
 const RED := Color(0.85, 0.12, 0.08)
 const ARROW := Color(1.0, 0.85, 0.3)
-const ARC := 1.1  # étendue de chaque flèche (rad)
-const CORE := 0.04  # regard trop près du centre : l'angle n'y veut rien dire (m)
 const SEEN := 0.3  # le sens du dernier mouvement compte encore… (s)
 const BLINK := 0.12
 const PUFF := """
@@ -51,7 +49,7 @@ var _rim: Array[MeshInstance3D] = []
 var _squeak := 0.0
 var _hovered := false
 var _angle := NAN  # angle du regard autour du volant à l'image d'avant (NAN : aucun)
-var _arrows := Node3D.new()  # les deux flèches courbes du sens
+var _arrows: Node3D  # les deux flèches courbes du sens (TurnGesture)
 var _moved := 0.0  # temps restant où le dernier mouvement compte (SEEN)
 var _wrong := false  # ce dernier mouvement était à l'envers
 var _blink := 0.0
@@ -132,45 +130,10 @@ func build(world: MineFloor, rng: RandomNumberGenerator) -> void:
 	cloud.position = _jet.position
 	add_child(cloud)
 	turn = 1.0 if rng.randf() < 0.5 else -1.0  # le même sens chez tous (épreuve commune)
+	_arrows = TurnGesture.arrows(WHEEL + 0.13, turn, ARROW)
 	_arrows.position = _wheel.position + Vector3.BACK * 0.07
 	_arrows.visible = false
 	add_child(_arrows)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = ARROW
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for mid in [PI / 2.0, -PI / 2.0]:  # en haut, en bas
-		var mi := MeshInstance3D.new()
-		mi.mesh = _arc(mid, WHEEL + 0.13)
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_arrows.add_child(mi)
-
-
-## Flèche courbe autour du volant, centrée sur l'angle mid, au rayon r, pointée dans le sens turn : un ruban, puis sa
-## pointe.
-func _arc(mid: float, r: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_normal(Vector3.BACK)
-	var go := -turn  # horaire, vu de face : l'angle baisse
-	var a0 := mid - go * ARC / 2.0
-	var a1 := mid + go * ARC / 2.0 - go * 0.22  # le ruban s'arrête où la pointe commence
-	var half := 0.025
-	var n := 12
-	for i in n:
-		var u := lerpf(a0, a1, float(i) / n)
-		var v := lerpf(a0, a1, float(i + 1) / n)
-		var p := [_at(u, r - half), _at(u, r + half), _at(v, r + half), _at(v, r - half)]
-		for k in [0, 1, 2, 0, 2, 3]:
-			st.add_vertex(p[k])
-	for k in [_at(a1, r - half * 3.2), _at(a1, r + half * 3.2), _at(mid + go * ARC / 2.0, r)]:
-		st.add_vertex(k)
-	return st.commit()
-
-
-static func _at(a: float, r: float) -> Vector3:
-	return Vector3(cos(a), sin(a), 0.0) * r
 
 
 ## Matériau des bouffées de gaz (jet, nappe, aspiration de la fin).
@@ -241,26 +204,13 @@ func _unwind(delta: float) -> void:
 		w.sfx.at("synth_valve", _wheel.global_position, -12.0, 0.1)
 
 
-## Rotation du regard autour du volant depuis l'image d'avant (rad, sens horaire vu de face : négatif), NAN si le
-## regard ne croise pas son plan ou passe trop près du centre.
+## Rotation du regard autour du volant depuis l'image d'avant (rad, sens horaire vu de face : positif), NAN si le
+## regard ne croise pas son plan ou passe trop près du centre (TurnGesture).
 func _spin() -> float:
-	var cam := w.player.cam
-	var dir := -cam.global_basis.z
-	var n := _wheel.global_basis.z
-	var along := dir.dot(n)
-	if absf(along) < 0.05:
-		_angle = NAN
-		return NAN
-	var hit := cam.global_position + dir * (_wheel.global_position - cam.global_position).dot(n) / along
-	var local := _wheel.global_transform.affine_inverse() * hit
-	local = local.rotated(Vector3.BACK, _wheel.rotation.z)  # le volant tourne avec : l'angle se lit dans son support
-	if Vector2(local.x, local.y).length() < CORE:
-		_angle = NAN
-		return NAN
-	var a := atan2(local.y, local.x)
-	var d := NAN if is_nan(_angle) else wrapf(a - _angle, -PI, PI)
+	var a := TurnGesture.angle(w.player.cam, _wheel, _wheel.rotation.z)
+	var d := TurnGesture.step(_angle, a)
 	_angle = a
-	return -d
+	return d
 
 
 ## Fermée (on) : plus de jet ni de sifflement ; rouverte : tout repart, le volant revient en arrière.

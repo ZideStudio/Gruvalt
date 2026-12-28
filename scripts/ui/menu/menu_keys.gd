@@ -8,7 +8,7 @@ extends RefCounted
 const SECTIONS := {
 	"KEYS_MOVEMENT": {"forward": "FORWARD", "back": "BACKWARD", "left": "LEFT", "right": "RIGHT", "jump": "JUMP", "crouch": "CROUCH"},
 	"KEYS_ACTIONS": {"hit": "MAIN_ACTION", "alt": "SECONDARY_ACTION", "grab": "USE_PICK_UP", "throw": "THROW_TOOL", "inspect": "INSPECT_TOOL"},
-	"KEYS_SLOTS": {"tool_1": "SLOT_1", "tool_2": "SLOT_2", "tool_3": "SLOT_3", "tool_4": "SLOT_4", "tool_5": "SLOT_5", "tool_6": "SLOT_6"},
+	"KEYS_SLOTS": {"tool_1": "SLOT_1", "tool_2": "SLOT_2", "tool_3": "SLOT_3", "tool_4": "SLOT_4", "tool_5": "SLOT_5", "tool_6": "SLOT_6", "tool_7": "SLOT_7"},
 	"KEYS_SOCIAL": {"inventory": "INVENTORY", "emote": "EMOTE", "chat": "CHAT", "toggle_hud": "TOGGLE_HUD", "fullscreen": "FULLSCREEN"},
 }
 const MOUSE := 22  # icône d'un bouton de souris

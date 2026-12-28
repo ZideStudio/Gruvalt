@@ -16,3 +16,5 @@
   déjà là (jamais avant : `InfoPanel.group`). Les faits suivis passent par
   `GameState.happened` (`break`, `sell`, `store`). Astuces hors tutoriel (`InfoTips`, une fois par joueur : `Settings` `tips`) :
   premier groupe (après le tutoriel), premier boss vaincu, premier boss perdu, arrivée en phase 2 (après « Déjà de retour ? », `Comeback`), suivie de ses nouveautés (image : l'écran d'Ascension animé, `BoardPhase.art`) ; le principe des besoins vitaux ouvre leur première leçon au -22 (leurs gestes sont un tutoriel forcé : `NeedsTutorial`, `scripts/world/needs/CLAUDE.md`), s'accroupir (2 min de jeu après le tutoriel), premier bloc de cuivre posé (`BlockFall._landed`, au -12 : il ouvre la Bourse de la partie, `Journal` « market »), premier versement du seau avec « vitesse de vidage » achetée (`Bucket.pour` : le secouer le vide plus vite).
+  Fin de la phase 2 (`InfoTips.story`) : « Réparer l'ascenseur » (caisse du boss, après le tourbillon ; repère sur le
+  tableau électrique), « Tu as compris » (deuxième mort dehors : refermer les portes là-haut ; repère sur les portes) ; arrivée en phase 3 sans prestige : « Ils te mentent ».

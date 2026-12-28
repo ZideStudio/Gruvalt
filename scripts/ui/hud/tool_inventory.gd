@@ -95,6 +95,9 @@ func open() -> void:
 	UiKit.label(_head, tr("TOOLS_REORDER"), 13, UiKit.DIM).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for i in _keys.size():
 		var action := "tool_%d" % (i + 1)
+		if not GameState.KEYS.has(action):  # une étiquette par sorte d'emplacement (SLOT_IDS), six touches seulement
+			_keys[i].text = ""
+			continue
 		var button := Settings.mouse_button(action)
 		_keys[i].text = "" if button else Settings.key_label(action)
 		for c in _keys[i].get_children():

@@ -62,3 +62,11 @@
   inchangée) ; rien à frapper ni à utiliser au réticule : coup dans le vent, qui siffle (`whoosh`).
 - **Tremblement** (`Player.shake`) : le plus fort l'emporte, sans cumul.
 - **Panini** (`SnackUse`) : des emplacements d'inventaire comme les outils, placés n'importe où dans l'ordre (six emplacements au plus : trois outils, trois paninis ; touches `tool_1` à `tool_6` = 1er à 6e emplacement), en main droite, mangé par l'action principale, jeté par le lancer ; voir `scripts/world/needs/CLAUDE.md`.
+- **Tournevis** (`Screwdriver`, `Player.Tool.SCREWDRIVER`) : seulement en fin de phase 2 (`GameState.owns` : caisse du
+  boss prise) ; il tourne les vis du tableau électrique (`twist`) ; on ne le lance pas. Le tourbillon du boss du -1
+  vide l'inventaire (`GameState.stripped`, phases 2 et 3) jusqu'à la chute suivante ; au 0, portes grandes ouvertes, les bouches de la
+  cabine aspirent ce qu'il porte (`ToolStrip`).
+- **Fusibles** (`FuseHand`, `Player.Tool.FUSE`, emplacements `fuse_burnt`, `fuse_good` ; celui du moteur ne se retire pas) : retirés du
+  tableau de la cabine (`FuseBox.tap`), ils prennent un emplacement et passent en main (`Player.slot`, comme les
+  paninis : un seul pas de molette pour tous) ; reposés, ils quittent l'inventaire. Jamais lancés. Une mort, une
+  nouvelle phase : remis au tableau, revissé (`Fuses.reset`). Septième touche `tool_7` (`Player.SLOTS`).

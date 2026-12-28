@@ -75,8 +75,8 @@ static func green(world: MineFloor) -> InfoShot:
 	var root := Node3D.new()
 	s._vp.add_child(root)
 	Surface.housing(world, root)
-	SurfaceNature.build(world, root, true)
-	Surface.green_world(world, root)
+	SurfaceNature.build.call(world, root, true)  # d'une traite : rien n'y attend
+	SurfaceSky.green_world(world, root)
 	CelShading.outlines(world, root)
 	s._cam.fov = 48.0
 	var eye := Vector3(0, 1.55, Elevator.CABIN_Z + 0.2)

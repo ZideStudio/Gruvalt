@@ -4,7 +4,7 @@ extends RefCounted
 ## le premier boss vaincu, le premier boss perdu, l'arrivée dans la phase 2 (puis ses nouveautés), s'accroupir (2 min de jeu après le tutoriel),
 ## le premier bloc de cuivre (il ouvre le cours du marché du collecteur, MarketScreens : repère sur son premier écran),
 ## le premier versement du seau après un achat de « vitesse de vidage » (le secouer le vide plus vite : Bucket.rate),
-## les premières lunettes RA (ArOverlay).
+## les premières lunettes RA (ArOverlay) ; fin de la phase 2 : la caisse du boss, la deuxième mort dehors, la phase 3.
 
 const CROUCH_AFTER := 120.0  # temps de jeu après le tutoriel avant l'astuce de l'accroupi (s)
 const CROUCH := 15.0
@@ -15,11 +15,12 @@ const PHASE := 15.0
 const COPPER := 15.0
 const SHAKE := 12.0
 const GLASSES := 15.0
+const STORY := 18.0  # fin de la phase 2 : réparer, comprendre, la vérité
 
 
 const NEEDS := 21.0  # durée des cartes des besoins vitaux (s)
 
-const IDS := ["copper", "bucket_shake", "group", "boss_won", "boss_lost", "phase_2", "phase_2_news", "needs", "needs_food", "needs_toilet", "needs_sleep", "ar_glasses", "crouch"]  # dans l'ordre de l'onglet Tutoriels du terminal
+const IDS := ["copper", "bucket_shake", "group", "boss_won", "boss_lost", "phase_2", "phase_2_news", "needs", "needs_food", "needs_toilet", "needs_sleep", "ar_glasses", "repair", "understood", "phase_3", "crouch"]  # dans l'ordre de l'onglet Tutoriels du terminal
 
 
 ## Carte de l'astuce id (aussi relue au terminal, TerminalGuide).
@@ -44,6 +45,12 @@ static func card(w: MineFloor, id: String) -> Dictionary:
 		"ar_glasses":
 			return InfoPanel.card(w.tr("TIP_AR_GLASSES"), w.tr("TIP_AR_GLASSES_TEXT") % Settings.key_label("toggle_hud"),
 				InfoArt.icon("glasses"), GLASSES, true)
+		"repair":
+			return InfoPanel.card(w.tr("TIP_REPAIR"), w.tr("TIP_REPAIR_TEXT"), InfoArt.icon("screwdriver"), STORY, true)
+		"understood":
+			return InfoPanel.card(w.tr("TIP_UNDERSTOOD"), w.tr("TIP_UNDERSTOOD_TEXT"), InfoShot.green(w), STORY, true)
+		"phase_3":
+			return InfoPanel.card(w.tr("TIP_PHASE_3"), w.tr("TIP_PHASE_3_TEXT"), InfoShot.green(w), STORY, true)
 	if id.begins_with("needs"):
 		return _needs_card(w, id)
 	return InfoPanel.card(w.tr("TIP_CROUCH"), w.tr("TIP_CROUCH_TEXT") % Settings.key_label("crouch"), InfoArt.icon("crouch"), CROUCH, true)
@@ -101,6 +108,23 @@ static func phase(w: MineFloor) -> void:
 		w.hud.info.tip("phase_2", func(): return card(w, "phase_2"))
 		w.hud.info.tip("phase_2_news", func(): return card(w, "phase_2_news"))  # nouvelles améliorations et mécaniques
 		# Le principe des besoins attend leur arrivée (-22) : il ouvre la première leçon (NeedsTutorial).
+	elif GameState.phase == 3 and GameState.prestige == 0:
+		w.hud.info.tip("phase_3", func(): return card(w, "phase_3"))
+
+
+## Fin de la phase 2 : la caisse du boss (repair, repère sur le tableau électrique de la cabine), la deuxième mort
+## dehors (understood, repère sur ses portes), le temps de la carte.
+static func story(w: MineFloor, id: String) -> void:
+	w.hud.info.tip(id, func(): return card(w, id))
+	var at := func():
+		if id == "understood":
+			return w.elevator.cabin.global_position + Vector3(0, 1.3, Elevator.HALF.z)
+		var f := w.elevator.fuses
+		return f.global_position if is_instance_valid(f) else null
+	w.hud.marker.point(at)
+	w.get_tree().create_timer(STORY).timeout.connect(func():
+		if is_instance_valid(w) and w.hud.marker.target == at:
+			w.hud.marker.point(Callable()))
 
 
 ## Mot de la fin du tutoriel : les hologrammes attendent qu'il s'en aille (Holograms.hush), puis reviennent avec l'info

@@ -270,6 +270,7 @@ func build_level(f: int, keep := false) -> void:
 		GameState.leave_kicked()  # étage changé sans l'ascenseur (console, sauvegarde)
 	if boss and (GameState.boss_beaten(f) or GameState.kicked == f):
 		BossTrial.idle(self)
+		Toolbox.place(self, f)  # phase 2, -1 : le cœur du boss, la caisse à outils
 	elif boss:
 		level.add_child(BossTrial.new(self))
 	if not keep:
@@ -294,6 +295,8 @@ func build_level(f: int, keep := false) -> void:
 		level.add_child(Arrival.new(self))  # après Comeback : son message attend l'allumage, écran noir
 	if not boss and not intro and not dark:  # premier bloc à l'entrée du joueur (Tutorial, Arrival)
 		blocks.drop(blocks.field.empty_cells())
+	if f == int(Economy.data.last_floor) and rival.is_empty():  # le 0 se prépare déjà, par tranches (SurfacePrep)
+		_after(2.0, func(): SurfacePrep.start(self))
 	if not keep:
 		_after(4.0, func(): SaveShot.take(self))  # vignette de la sauvegarde, une fois les blocs tombés
 		Missions.arrive()

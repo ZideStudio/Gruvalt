@@ -5,8 +5,12 @@ extends RefCounted
 ## sans feuilles. Le cratère : un grand rectangle aux coins arrondis, fond à peu près plat mais bosselé, puis des
 ## pentes jusqu'à sa crête ; si large qu'on n'en voit pas les côtés depuis la cabine, seulement le bord d'en face.
 ## L'abri de l'ascenseur est au fond, la vue de la cabine part vers +z (sa droite : -x). Trois arbres près de l'abri
-## (deux à droite, un à gauche), les autres épars, plus loin : on sortira dehors en phase 2. Tout passe sur le calque Surface.OUTSIDE, le seul
-## qu'éclaire le soleil de chaque monde. Les tirages communs aux deux mondes se font dans le même ordre, ce qui ne
+## (deux à droite, un à gauche), les autres épars, plus loin, tout autour (derrière l'abri aussi). Mort : arbres nus,
+## buissons d'épines noircis, rien de coloré. Forêt des pentes et pierres : SurfaceForest ; herbe : SurfaceFlora ;
+## abris des autres prisonniers : SurfaceShelters ; tout cela aussi aux mêmes places dans les deux mondes.
+## Tout est posé sur le maillage du terrain
+## (ground), pas sur sa hauteur exacte : au loin, ses sommets s'espacent. Tout passe sur le calque Surface.OUTSIDE, le
+## seul qu'éclaire le soleil de chaque monde. Les tirages communs aux deux mondes se font dans le même ordre, ce qui ne
 ## sert qu'à l'un est tiré quand même : les places restent les mêmes.
 
 const SEED := 2077
@@ -23,16 +27,12 @@ const SHELTER := Vector3(2.2, -3.9, 1.7)  # abri : demi-largeur, fond et avant (
 const SILL := Vector2(1.9, 2.1)  # seuil de l'abri (demi-largeur, avant) : rien n'y pousse
 ## Les trois arbres près de l'abri (x, z) : deux à droite, un à gauche.
 const NEAR_TREES := [Vector2(-8.5, 13.0), Vector2(-15.0, 24.0), Vector2(12.0, 18.0)]
-const FAR_TREES := 55  # épars, plus loin
-const STONES := 60
-const PEBBLES := 500
-const FLOWERS := 260
-const GRASS := 9000
-const DEAD_STONES := 170  # le vrai paysage : bien plus de pierres
-const DEAD_PEBBLES := 1300
+const FAR_TREES := 110  # épars, plus loin, tout autour
+const STONES := 120
+const PEBBLES := 900
+const FLOWERS := 480
 
 static var _paint: StandardMaterial3D  # couleurs de sommet ou d'instance (sRGB), en toon
-static var _grass: ShaderMaterial
 
 var w: MineFloor
 var alive := true
@@ -43,27 +43,40 @@ var _trunks := []  # [Transform3D, Color] par instance
 var _blobs := []
 var _cones := []
 var _rocks := []
+var trees := []  # [pied, rayon, hauteur du tronc] : collisions du dehors (SurfaceGround)
+var boulders := []  # [centre, taille] des grosses pierres
+var shelters: Array[Vector2] = []  # abris des autres prisonniers (SurfaceShelters)
+var mesh := SurfaceGround.new()  # hauteurs des sommets du terrain
+var pace: SurfacePrep  # construit par tranches (SurfacePrep.tick) ; null : d'une traite
 
 
-## Construit le paysage dans parent ; renvoyé pour sa hauteur du sol (height).
-static func build(world: MineFloor, parent: Node3D, green: bool) -> SurfaceNature:
+## Construit le paysage dans parent ; renvoyé pour sa hauteur du sol (height). by : par tranches (SurfacePrep), sinon
+## d'une traite (sans by, rien n'y attend : Callable.call le prend tel quel, InfoShot).
+static func build(world: MineFloor, parent: Node3D, green: bool, by: SurfacePrep = null) -> SurfaceNature:
 	var n := SurfaceNature.new()
 	n.w = world
 	n.alive = green
 	n.root = parent
+	n.pace = by
 	n.rng.seed = SEED
 	n.noise.seed = SEED
 	n.noise.frequency = 0.035
-	n._terrain()
+	await n.mesh.build(n)
 	n._trees()
-	n._scatter()
-	if green:
-		n._meadow()
-	n._multi(_mesh("trunk"), n._trunks)
-	n._multi(_mesh("blob"), n._blobs)
-	n._multi(_mesh("cone"), n._cones)
-	n._multi(_mesh("rock"), n._rocks)
+	await SurfaceShelters.build(n)  # avant les arbres morts en plus : à l'écart des seuls arbres communs
+	await n._scatter()
+	await SurfaceFlora.build(n)
+	await n.multi(_mesh("trunk"), n._trunks)
+	await n.multi(_mesh("blob"), n._blobs)
+	await n.multi(_mesh("cone"), n._cones)
+	await n.multi(_mesh("rock"), n._rocks)
 	return n
+
+
+## Dans les longues boucles : au-delà du budget de l'image, la suite à la prochaine (SurfacePrep.tick).
+func tick() -> void:
+	if pace:
+		await pace.tick()
 
 
 ## Distance au fond du cratère (rectangle aux coins arrondis) : négative dedans, la largeur des pentes à la crête.
@@ -83,61 +96,14 @@ func height(x: float, z: float) -> float:
 	return lerpf(-0.04, h, smoothstep(0.5, 5.0, Vector2(dx, dz).length()))
 
 
-func _ground(x: float, z: float) -> Color:
-	var n := noise.get_noise_2d(x * 1.7 + 40.0, z * 1.7) * 0.5 + 0.5
-	var d := outside(x, z)
-	if alive:
-		var c := Color(0.38, 0.6, 0.22).lerp(Color(0.24, 0.45, 0.16), n)
-		if n > 0.72:  # terre à nu
-			c = c.lerp(Color(0.48, 0.38, 0.25), 0.65)
-		return c.lerp(Color(0.46, 0.64, 0.3), smoothstep(SLOPE * 0.3, SLOPE, d) * 0.5)
-	var g := Color(0.43, 0.42, 0.4).lerp(Color(0.3, 0.29, 0.28), n)
-	return g.darkened(0.3) if n > 0.7 else g  # cendre, crevasses
+## Hauteur du maillage du terrain sous (x, z) (SurfaceGround) : ce qu'on y pose ne flotte pas.
+func ground(x: float, z: float) -> float:
+	return mesh.at(x, z)
 
 
-## Terrain en anneaux autour de l'abri (fin de près, large au loin), normales tirées de la pente ; troué à l'aplomb de
-## la gaine : la cabine qui monte n'y traverse pas le sol.
-func _terrain() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var at := PackedVector2Array()  # (x, z) de chaque sommet
-	var radii := [0.0]
-	for k in RINGS:
-		radii.append(NEAR * pow(EDGE / NEAR, float(k) / (RINGS - 1)))
-	for r in radii.size():
-		for s in (1 if r == 0 else SEGMENTS):
-			var a := TAU * s / SEGMENTS
-			var x: float = sin(a) * radii[r]
-			var z: float = cos(a) * radii[r]
-			var e := 0.4
-			st.set_normal(Vector3(height(x - e, z) - height(x + e, z), 2.0 * e, height(x, z - e) - height(x, z + e)).normalized())
-			st.set_color(_ground(x, z))
-			st.add_vertex(Vector3(x, height(x, z), z))
-			at.append(Vector2(x, z))
-	var tris := []  # sens horaire vu d'en haut : faces tournées vers le ciel
-	for s in SEGMENTS:
-		tris.append([0, 1 + (s + 1) % SEGMENTS, 1 + s])
-	for r in range(1, radii.size() - 1):
-		var a0 := 1 + (r - 1) * SEGMENTS
-		var a1 := a0 + SEGMENTS
-		for s in SEGMENTS:
-			var s1 := (s + 1) % SEGMENTS
-			tris.append([a0 + s, a1 + s1, a1 + s])
-			tris.append([a0 + s, a0 + s1, a1 + s1])
-	var shaft := Rect2(-Elevator.SHAFT_X - 0.25, Elevator.CABIN_Z - Elevator.HALF.z - 0.3, Elevator.SHAFT_X * 2 + 0.5, -(Elevator.CABIN_Z - Elevator.HALF.z - 0.3))
-	for t in tris:
-		if not shaft.has_point((at[t[0]] + at[t[1]] + at[t[2]]) / 3.0):
-			for i in t:
-				st.add_index(i)
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = paint()
-	_put(mi)
-
-
-## Place au sol tirée entre rmin et rmax, à moins de spread (rad) de l'axe de la vue ; jamais sur le seuil de béton
+## Place au sol tirée entre rmin et rmax, à moins de spread (rad) de l'axe de la vue (PI : tout autour) ; jamais sur le seuil de béton
 ## devant la porte (repoussée juste devant), ni dans l'abri.
-func _spot(rmin: float, rmax: float, spread: float) -> Vector3:
+func spot(rmin: float, rmax: float, spread: float) -> Vector3:
 	var a := rng.randf_range(-spread, spread)
 	var r := rng.randf_range(rmin, rmax)
 	var x := sin(a) * r
@@ -146,16 +112,18 @@ func _spot(rmin: float, rmax: float, spread: float) -> Vector3:
 		z = SILL.y + absf(z) * 0.5
 	elif absf(x) < SHELTER.x and z < SILL.y and z > SHELTER.y:
 		x = signf(x) * (SHELTER.x + 0.3)
-	return Vector3(x, height(x, z), z)
+	return Vector3(x, ground(x, z), z)
 
 
 ## Arbres ronds (boules de feuillage) ou sapins (cônes) ; morts, troncs noirs et branches nues. Les trois proches
 ## sont ronds.
 func _trees() -> void:
 	for spot in NEAR_TREES:
-		_tree(Vector3(spot.x, height(spot.x, spot.y), spot.y), true)
+		_tree(Vector3(spot.x, ground(spot.x, spot.y), spot.y), true)
 	for k in FAR_TREES:
-		_tree(_spot(45.0, 200.0, 1.45), false)
+		var p := spot(45.0, 200.0, PI)
+		if not SurfaceShelters.covers(p, 3.0):
+			_tree(p, false)
 
 
 func _tree(p: Vector3, near: bool) -> void:
@@ -167,6 +135,7 @@ func _tree(p: Vector3, near: bool) -> void:
 	var shade := rng.randf() * 0.2  # tiré dans les deux mondes
 	var bark := Color(0.36, 0.25, 0.15).darkened(shade) if alive else Color(0.05, 0.045, 0.04)
 	_trunks.append([Transform3D(lean * Basis.from_scale(Vector3(r * 2.0, trunk_h, r * 2.0)), p + lean * Vector3.UP * trunk_h / 2.0), bark])
+	trees.append([p, r, trunk_h])
 	var top := p + lean * Vector3.UP * trunk_h
 	for b in 5:  # feuillage
 		var tint := Color(0.2, 0.46, 0.15).lerp(Color(0.42, 0.62, 0.2), rng.randf()).darkened(rng.randf() * 0.15)
@@ -185,36 +154,46 @@ func _tree(p: Vector3, near: bool) -> void:
 		var dir := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(0.5, 1.15)) * Vector3.UP
 		var length := rng.randf_range(0.18, 0.4) * h
 		var thick := r * rng.randf_range(0.25, 0.45)
+		rng.randf()  # tirage des feuilles d'autrefois : les places qui suivent ne bougent pas
 		if not alive:
 			var basis := Basis(Quaternion(Vector3.UP, dir)) * Basis.from_scale(Vector3(thick * 2.0, length, thick * 2.0))
 			_trunks.append([Transform3D(basis, from + dir * length / 2.0), bark])
 
 
-## Buissons, pierres, cailloux et fleurs ; le paysage mort n'a que les pierres et les cailloux, en bien plus grand
-## nombre.
+## Buissons (morts : des épines sèches, rameaux nus en étoile), pierres, cailloux et fleurs ; le paysage mort a bien
+## plus de pierres et de cailloux.
 func _scatter() -> void:
-	for k in 55:  # buissons, jusque devant l'ascenseur
-		var p := _spot(2.6, 45.0, 1.4)
+	for k in 100:  # buissons, jusque devant l'ascenseur
+		if k % 20 == 0:
+			await tick()
+		var p := spot(2.6, 45.0, PI)
 		var s := Vector3(rng.randf_range(0.8, 1.9), rng.randf_range(0.6, 1.1), rng.randf_range(0.8, 1.9))
 		var tint := Color(0.22, 0.48, 0.17).lerp(Color(0.36, 0.56, 0.2), rng.randf())
-		if alive:
+		var bare := SurfaceShelters.covers(p, 0.8)
+		if alive and not bare:
 			_blobs.append([Transform3D(Basis.from_scale(s), p + Vector3.UP * s.y * 0.3), tint])
+		for t in 7:  # rameaux, tirés dans les deux mondes
+			var dir := Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(0.2, 1.3)) * Vector3.UP
+			var length := rng.randf_range(0.5, 1.0) * s.y * 1.3
+			if not alive and not bare:
+				var twig := Basis(Quaternion(Vector3.UP, dir)) * Basis.from_scale(Vector3(0.05, length, 0.05))
+				_trunks.append([Transform3D(twig, p + dir * length / 2.0), Color(0.05, 0.048, 0.045).lerp(Color(0.13, 0.125, 0.12), float(t) / 7.0)])
 	for k in STONES:
-		_stone(_spot(4.0, 90.0, 1.6), rng.randf_range(0.25, 1.3))
+		_stone(spot(4.0, 90.0, PI), rng.randf_range(0.25, 1.3))
+	await tick()
 	for k in PEBBLES:
-		_stone(_spot(1.5, 30.0, 1.5), rng.randf_range(0.04, 0.14))
+		if k % 200 == 0:
+			await tick()
+		_stone(spot(1.5, 30.0, PI), rng.randf_range(0.04, 0.14))
 	for k in FLOWERS:
-		var p := _spot(2.0, 32.0, 1.4)
+		if k % 200 == 0:
+			await tick()
+		var p := spot(2.0, 32.0, PI)
 		var tint: Color = [Color(0.95, 0.95, 0.9), Color(1.0, 0.85, 0.2), Color(0.75, 0.5, 0.95), Color(1.0, 0.55, 0.6)][rng.randi() % 4]
 		var lift := rng.randf_range(0.2, 0.4)
-		if alive:
+		if alive and not SurfaceShelters.covers(p):
 			_blobs.append([Transform3D(Basis.from_scale(Vector3.ONE * 0.09), p + Vector3.UP * lift), tint])
-	if alive:
-		return
-	for k in DEAD_STONES:
-		_stone(_spot(2.5, 120.0, PI), rng.randf_range(0.3, 1.8))
-	for k in DEAD_PEBBLES:
-		_stone(_spot(1.2, 40.0, 1.7), rng.randf_range(0.04, 0.2))
+	await SurfaceForest.build(self)
 
 
 ## Pierre aplatie, tournée au hasard, enfoncée d'un tiers.
@@ -222,42 +201,31 @@ func _stone(p: Vector3, size: float) -> void:
 	var s := Vector3(rng.randf_range(0.8, 1.3), rng.randf_range(0.45, 0.8), rng.randf_range(0.8, 1.3)) * size
 	var b := Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3)))
 	var grey := Color(0.55, 0.54, 0.5).darkened(rng.randf_range(0.0, 0.35))
-	_rocks.append([Transform3D(b * Basis.from_scale(s), p + Vector3.UP * s.y * 0.2), grey if alive else grey.darkened(0.15)])
-
-
-## Herbe en touffes, dense devant l'abri, plus rare au loin ; pas sur la terre à nu.
-func _meadow() -> void:
-	var at := []
-	for k in GRASS:
-		var p := _spot(1.0, 6.0 + 50.0 * pow(rng.randf(), 1.8), 1.5)
-		if noise.get_noise_2d(p.x * 1.7 + 40.0, p.z * 1.7) * 0.5 + 0.5 > 0.72:
-			continue
-		var s := Vector3(1, rng.randf_range(0.25, 0.55), 1) * rng.randf_range(0.8, 1.3)
-		var tint := Color(0.42, 0.68, 0.24).lerp(Color(0.3, 0.52, 0.18), rng.randf())
-		at.append([Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(s), p), tint])
-	if _grass == null:
-		var sh := Shader.new()
-		sh.code = SurfaceShaders.GRASS
-		_grass = ShaderMaterial.new()
-		_grass.shader = sh
-	_multi(_mesh("tuft"), at, _grass)
-
-
-func _multi(mesh: Mesh, items: Array, mat: Material = null) -> void:
-	if items.is_empty():
+	if SurfaceShelters.covers(p):
 		return
+	_rocks.append([Transform3D(b * Basis.from_scale(s), p + Vector3.UP * s.y * 0.2), grey if alive else grey.darkened(0.15)])
+	if size > 0.7:
+		boulders.append([p + Vector3.UP * s.y * 0.2, s])
+
+
+func multi(mesh: Mesh, items: Array, mat: Material = null) -> MultiMeshInstance3D:
+	if items.is_empty():
+		return null
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.mesh = mesh
 	mm.instance_count = items.size()
 	for k in items.size():
+		if k % 1000 == 999:
+			await tick()
 		mm.set_instance_transform(k, items[k][0])
 		mm.set_instance_color(k, items[k][1])
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = mat if mat else paint()
 	_put(mmi)
+	return mmi
 
 
 func _put(v: VisualInstance3D) -> void:
@@ -301,17 +269,5 @@ static func _mesh(kind: String) -> Mesh:
 			s.radial_segments = 9 if kind == "blob" else 6
 			s.rings = 5 if kind == "blob" else 3
 			return s
-	return _tuft()
+	return null
 
-
-## Touffe d'herbe : quatre brins (un triangle chacun) en éventail, normales vers le ciel (éclairée d'un bloc).
-static func _tuft() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_normal(Vector3.UP)
-	for k in 4:
-		var yaw := Basis(Vector3.UP, k * PI / 4.0 + 0.3 * k)
-		var lean := yaw * Vector3(0.25, 0, 0) * (1.0 if k % 2 == 0 else -0.6)
-		for v in [Vector3(-0.035, 0, 0), Vector3(0.035, 0, 0), Vector3(0, 1, 0) + lean]:
-			st.add_vertex(yaw * v if v.y == 0.0 else v)
-	return st.commit()

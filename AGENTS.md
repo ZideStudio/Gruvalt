@@ -63,7 +63,8 @@ affichés) = `phase` (code) · groupe (multijoueur) `Net` · salles voisines `Ne
   écran, ou vue écran (`ScreenUI.focus`, `key_handler`, `wheel_handler`) ; `grab()` + `release()` pour ce qui se tient,
   jusqu'au relâchement de sa touche (l'objet lit lui-même la vue du joueur) ; `hint() -> String`, `usable() -> bool`
   (facultatif : faux, l'aide sans touche) ; ou métadonnées d'un corps statique : `press`, `on_press` (Callable), `hint`,
-  `out` (normale de l'effet poussoir), `on_hit` (Callable qui reçoit le point touché).
+  `out` (normale de l'effet poussoir), `on_hit` (Callable qui reçoit le point touché), `locked` (Callable : raison
+  affichée sans touche, "" s'il ne l'est pas ; verrouillé, il ne s'enfonce pas).
 - **Équilibrage** : jamais de chiffre de jeu en dur, tout dans `data/balance.json` (`data/CLAUDE.md`).
 - **Sauvegarde** : un champ qui change de forme ou de sens → `SaveMigrations.CURRENT` + 1 et une étape de migration.
 - **Textes** : toujours `tr("CLE")` (MAJUSCULES_SNAKE_CASE), clé dans `data/lang/en.json` et traduite dans les autres

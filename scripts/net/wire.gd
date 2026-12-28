@@ -138,7 +138,7 @@ static func pose(p: Pose) -> PackedByteArray:
 	b.encode_u8(12, clampi(roundi(p.crouch * 255.0), 0, 255))
 	b.encode_u8(13, int(p.on_floor) | int(p.sliding) << 1 | int(p.in_cabin) << 2 | int(p.inspecting) << 3 | int(p.acting) << 4 \
 		| (clampi(p.posture, 0, 3) << 5) | int(p.riding) << 7)
-	b.encode_u8(14, clampi(p.tool, 0, 4) | clampi(p.emote, 0, 4) << 3 | (p.strikes & 3) << 6)  # outil 4 : le panini
+	b.encode_u8(14, (clampi(p.tool, 0, 4) if p.tool <= 4 else 0) | clampi(p.emote, 0, 4) << 3 | (p.strikes & 3) << 6)  # outil 4 : le panini ; au-delà (tournevis), rien en main
 	b.encode_u8(15, clampi(roundi(p.gesture * 255.0), 0, 255))
 	b.encode_u8(16, clampi(p.trial, 0, 255))
 	b.encode_u8(17, int(p.glasses) | int(p.rules) << 1 | (p.poke & 31) << 2 | int(p.settled) << 7)

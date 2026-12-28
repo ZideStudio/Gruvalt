@@ -25,7 +25,13 @@
 - **Améliorations (argent)** : aiguisage, vitesse, aimant, chance de minerai, vitesse des dalles, diablotins, tapis roulants.
 - **Économie v0** (`data/balance.json`, i = étage + 13) : PV = 3 × dureté × 1,35^i · fragment = valeur × 1,25^i (3–5 par bloc) · ascenseur = 40 × 3^i · dégâts 1 → ~250. Rythme : ~2 min au -13, 3–4 h jusqu'à l'évasion, 1 h–1 h 30 par Cercle.
 - **Boss (-1)** : bloc 7×7×7 ; sous-blocs rouges clignotants sur une face qui tourne (= dégâts, le reste = armure) ; phases plus rapides, ondes de choc, stalactites ; le cœur révélé à la fin, le dernier coup ouvre l'ascenseur.
-- **Fin et Cercles** : cinématique et générique au 0 ; retour au -13 dans le Cercle suivant (9 au total, 3–5 à la sortie), un modificateur par Cercle, des Âmes pour l'arbre de talents (Force, Avidité, Automatisation, Chance). Vraie fin : battre Gruvalt et devenir **Gruvalt II**.
+- **Fin de la phase 2** : le boss du -1 arrache tous les outils et laisse un tournevis ; le joueur inverse les fusibles
+  du tableau de la cabine, les portes s'ouvrent en grand au 0, les bouches aspirent ses outils, l'air du dehors tue ;
+  il faut refermer les portes à la main, de l'intérieur, sans sortir (sorti, il meurt quand même) : leur fusible cède,
+  chute douce au fond de la phase 3, remise à zéro. Les vitres de la cabine mentaient (cratère vert) : le monde est
+  mort. Fin de la phase 3 : au 0, mêmes portes à refermer, message des vitres en deux moitiés, « Bravo… », prestige (13 au plus, puis prestige supplémentaire : 13⁺¹…),
+  recommencer.
+- **Fin et Cercles (ancienne idée)** : cinématique et générique au 0 ; retour au -13 dans le Cercle suivant (9 au total, 3–5 à la sortie), un modificateur par Cercle, des Âmes pour l'arbre de talents (Force, Avidité, Automatisation, Chance). Vraie fin : battre Gruvalt et devenir **Gruvalt II**.
 - **Asynchrone Steam** : classements (temps et compteurs en int32), étage des amis dans l'ascenseur, Rich Presence, succès, Steam Cloud. Coop P2P après la sortie.
 - **DA** : look PSX par le code (basse résolution, textures 32–64 px sans filtrage, vertex snapping, brouillard). Blockbench, Pixelorama, packs CC0 (Kenney, Quaternius, KayKit, ambientCG), jsfxr. Budget prioritaire : la capsule Steam. L'usage d'IA générative se déclare à Steam.
 - **Cosmétiques** : skins de la salle, de l'ascenseur et des outils (terminal). Saisons gagnées en jouant pendant leur période (Noël, Nouvel An, Pâques, Halloween), portées d'elles-mêmes le temps de la saison ; pack DLC payant « Néon » (Steam, plus tard).

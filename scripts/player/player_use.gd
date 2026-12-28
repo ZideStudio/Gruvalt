@@ -7,7 +7,13 @@ extends RefCounted
 ## Bouton, poste, écran ou levier.
 static func usable(c: Object) -> bool:
 	return is_instance_valid(c) and (c.has_meta("press") or c.has_method("click") or c.has_method("interact")
-		or c.has_method("grab"))
+		or c.has_method("grab")) and locked(c).is_empty()
+
+
+## Bouton verrouillé (métadonnée « locked » : Callable qui rend pourquoi, "" s'il ne l'est pas) : ni E, ni clic ;
+## l'aide montre la raison, sans touche.
+static func locked(c: Object) -> String:
+	return str(c.get_meta("locked").call()) if c.has_meta("locked") else ""
 
 
 ## Se sert de c ; un levier reste tenu jusqu'au relâchement de la touche (key) qui l'a saisi. Faux : rien à utiliser.

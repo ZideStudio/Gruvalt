@@ -14,12 +14,13 @@ const SAVE_KEY := "zide-gruvalt-7f3c91ab"
 const TOOLS := ["pickaxe", "bucket", "vacuum"]
 const SNACKS := 3  # paninis sur soi au plus : trois outils et trois paninis remplissent les six emplacements
 ## Tous les emplacements possibles : les outils, puis un par panini (panini_1 à panini_3), chacun à la place qu'on lui donne.
-const SLOT_IDS := ["pickaxe", "bucket", "vacuum", "panini_1", "panini_2", "panini_3"]
+## Fin de la phase 2 : le tournevis (Toolbox) et les fusibles du tableau de la cabine, retirés (FuseBox).
+const SLOT_IDS := ["pickaxe", "bucket", "vacuum", "panini_1", "panini_2", "panini_3", "screwdriver", "fuse_burnt", "fuse_good"]
 const KEYS := {
 	"forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "jump": KEY_SPACE,
 	"grab": KEY_E, "tool_1": KEY_1, "tool_2": KEY_2, "tool_3": KEY_3, "crouch": KEY_C, "toggle_hud": KEY_H, "fullscreen": KEY_F11,
 	"inventory": KEY_TAB, "chat": KEY_ENTER, "throw": KEY_Q, "inspect": KEY_Y, "emote": KEY_G,
-	"tool_4": KEY_4, "tool_5": KEY_5, "tool_6": KEY_6,
+	"tool_4": KEY_4, "tool_5": KEY_5, "tool_6": KEY_6, "tool_7": KEY_7,
 	"hit": -MOUSE_BUTTON_LEFT, "alt": -MOUSE_BUTTON_RIGHT,  # actions principale et secondaire
 	"debug_reset": KEY_F9, "console": KEY_QUOTELEFT,
 }
@@ -65,6 +66,14 @@ var carried: Array = ["pickaxe"]  # outils sur soi (dans leur emplacement) ; un 
 ## Forge : 1 achetée, l'ancienne pioche reste à rendre au stockage ; 2 rendue (pépites remboursées), la nouvelle reste à
 ## sortir de la livraison ; 0 rien en cours.
 var forge_stage := 0
+var fuses := Fuses.START.duplicate()  # tableau électrique de la cabine (Fuses) : porte-fusible -> fusible tenu
+var broken: Array = []  # fusibles cassés au tournevis (« big », « small », « motor ») : tous réparés à la mort
+var toolbox := ""  # caisse du boss du -1 (phase 2, BossVortex) : "" pas encore, "closed", "open", "taken" (tournevis pris)
+var screws := 4  # vis encore sur le capot du tableau électrique
+var outside_deaths := 0  # morts au 0 : l'aide des portes s'affiche dès la première, la carte à la deuxième
+var glass_said := 0  # phase 3 : 1 + rang du dernier message des vitres au 0 (GlassWords), 0 : aucun
+var prestige := 0  # phases 3 finies, jusqu'à prestige.max (balance.json) : chacune repart du fond
+var prestige_extra := 0  # prestige supplémentaire : celles finies au-delà (13, puis 13⁺¹, 13⁺²…)
 var journal := Journal.new()  # notifications vues, trouvailles, missions, chiffres par étage
 var _autosave := Timer.new()
 
@@ -133,6 +142,14 @@ func reset() -> void:
 	carried = ["pickaxe"]
 	tools_changed.emit()
 	forge_stage = 0
+	fuses = Fuses.START.duplicate()
+	broken = []
+	toolbox = ""
+	screws = 4
+	outside_deaths = 0
+	glass_said = 0
+	prestige = 0
+	prestige_extra = 0
 	roombots_off = false
 	upgrade_tab = "glove"
 	switched_off = []
@@ -276,9 +293,26 @@ func start_phase(p: int) -> void:
 	boss_fails = {}
 	kicked = 0
 	comeback = true
+	toolbox = ""
+	Fuses.reset()
 	if Economy.data.get("reset", false):
 		_reset_progress()
 	save_game()
+
+
+## Phase 3 finie : un prestige de plus ; au maximum, du prestige supplémentaire.
+func climb_prestige() -> void:
+	if prestige < int(Economy.base.prestige.max):
+		prestige += 1
+	else:
+		prestige_extra += 1
+
+
+## Le supplémentaire n'existe qu'au prestige maximum.
+func set_prestige(n: int, extra := 0) -> void:
+	var top := int(Economy.base.prestige.max)
+	prestige = clampi(n, 0, top)
+	prestige_extra = maxi(extra, 0) if prestige == top else 0
 
 
 ## Phase qui repart de zéro (balance.json « reset », la 3) : toute la progression (argent, améliorations, pioche,
@@ -295,7 +329,7 @@ func _reset_progress() -> void:
 	market = {}
 	slot = {"used": 0, "until": 0.0}
 	tools = SLOT_IDS.duplicate()
-	carried = ["pickaxe"]
+	carried = []  # la pioche tombe de l'extracteur au premier largage (Items) : le tourbillon l'avait prise
 	roombots_off = false
 	switched_off = []
 	tools_changed.emit()
@@ -312,13 +346,29 @@ func bucket_unlocked() -> bool:
 
 ## Outil acheté (la pioche l'est toujours), sur soi ou non.
 func owns(t: String) -> bool:
+	if t == "screwdriver":
+		return toolbox == "taken" and phase == 2
+	if is_fuse(t):  # sorti du tableau : on l'a sur soi jusqu'à le reposer
+		return Fuses.open()
+	if stripped():
+		return is_snack(t)
 	return is_snack(t) or t == "pickaxe" or (t == "bucket" and bucket_unlocked()) or (t == "vacuum" and vacuum_unlocked())
+
+
+## Le tourbillon du boss du -1 a détruit les outils (BossVortex, phases 2 et 3) ; ils reviennent après la chute.
+func stripped() -> bool:
+	return phase >= 2 and not toolbox.is_empty()
 
 
 ## Emplacements : les outils qu'on a sur soi, dans l'ordre de tools ; autant d'emplacements que d'outils.
 ## Emplacement de panini (« panini_3 ») ?
 static func is_snack(id: String) -> bool:
 	return id.begins_with("panini")
+
+
+## Emplacement de fusible (« fuse_burnt » : le grillé), retiré du tableau électrique (FuseBox).
+static func is_fuse(id: String) -> bool:
+	return id.begins_with("fuse_")
 
 
 ## Genre d'un emplacement (« panini_3 » : « panini »), pour l'icône et le modèle.
@@ -494,7 +544,7 @@ func _remove(d: Dictionary, m: String) -> float:
 func save_game() -> void:
 	if _frozen:
 		return
-	_write_save(save_path(current), {SaveMigrations.KEY: SaveMigrations.CURRENT, "name": save_name, "phase": phase, "comeback": comeback, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "needs": needs, "needs_tuto": needs_tuto, "records": records, "guide": guide, "stone": stone_blocks, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "market": market, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot, "tools": tools, "carried": carried, "forge": forge_stage, "roombots_off": roombots_off, "upgrade_tab": upgrade_tab, "switched_off": switched_off, "journal": journal.to_dict()})
+	_write_save(save_path(current), {SaveMigrations.KEY: SaveMigrations.CURRENT, "name": save_name, "phase": phase, "comeback": comeback, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "needs": needs, "needs_tuto": needs_tuto, "records": records, "guide": guide, "stone": stone_blocks, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "market": market, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot, "tools": tools, "carried": carried, "forge": forge_stage, "fuses": fuses, "broken": broken, "toolbox": toolbox, "screws": screws, "outside_deaths": outside_deaths, "glass_said": glass_said, "prestige": prestige, "prestige_extra": prestige_extra, "roombots_off": roombots_off, "upgrade_tab": upgrade_tab, "switched_off": switched_off, "journal": journal.to_dict()})
 
 
 ## Charge l'emplacement en cours ; vide ou illisible, une nouvelle partie y commence.
@@ -547,6 +597,18 @@ func load_game() -> void:
 	roombots_off = d.get("roombots_off", false)
 	upgrade_tab = str(d.get("upgrade_tab", "glove"))
 	switched_off = d.get("switched_off", [])
+	fuses = Fuses.START.duplicate()
+	var fz = d.get("fuses")
+	if fz is Dictionary:
+		for h in Fuses.HOLDERS:
+			fuses[h] = str(fz.get(h, ""))
+	broken = d.get("broken", []).filter(func(f): return f in Fuses.FUSES)
+	toolbox = str(d.get("toolbox", ""))
+	screws = clampi(int(d.get("screws", 4)), 0, 4)
+	outside_deaths = int(d.get("outside_deaths", 0))
+	glass_said = int(d.get("glass_said", 0))
+	set_prestige(int(d.get("prestige", 0)), int(d.get("prestige_extra", 0)))
+	Fuses.tidy()
 	tools = d.get("tools", []).filter(func(t): return t in SLOT_IDS)
 	for t in SLOT_IDS:  # ancienne sauvegarde : les emplacements de paninis suivent
 		if not t in tools:

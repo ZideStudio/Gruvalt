@@ -15,6 +15,8 @@ extends Node3D
 ## Porteur p : le joueur, ou la main de la vue d'un autre joueur (SpectateHand) ; il fournit cam, world, tool, pick,
 ## bucket, vac et reskin() ; skins et palier de pioche lus par worn et tier (les nôtres par défaut).
 
+const PLAIN := [Player.Tool.PANINI, Player.Tool.SCREWDRIVER, Player.Tool.FUSE]  # sans skin ni animation de déploiement
+
 var p  ## Player, ou SpectateHand
 var worn: Callable = Cosmetics.worn  ## skin porté d'une liste (Cosmetics)
 var tier := func() -> int: return GameState.pickaxe  ## palier de la pioche (couleur de sa tête)
@@ -39,6 +41,9 @@ func setup(player) -> void:
 	_tools = {Player.Tool.PICKAXE: [p.pick, Pickaxe.AT], Player.Tool.BUCKET: [p.bucket, Bucket.REST],
 		Player.Tool.VACUUM: [p.vac, VacuumGun.REST]}
 	_tools[Player.Tool.PANINI] = [p.snacker.model if p is Player else p.snack, SnackUse.REST]
+	if p is Player:  # le tournevis n'existe que chez soi : le réseau ne le montre pas
+		_tools[Player.Tool.SCREWDRIVER] = [p.driver, Screwdriver.REST]
+		_tools[Player.Tool.FUSE] = [p.fuse_hand, FuseHand.REST]
 	for t in _tools:  # milieu de l'outil au repos, d'après ses maillages
 		var n: Node3D = _tools[t][0]
 		_tools[t].append(n.transform * ToolItem.bounds(n).get_center())
@@ -149,7 +154,7 @@ func apply() -> void:
 
 ## Clé des cubes et des copies d'un outil : son nœud, son skin, le palier de la pioche (couleur de sa tête).
 func _key(t: Player.Tool) -> String:
-	return "%s:%s:%d" % [_tools[t][0].name, "" if t == Player.Tool.PANINI else worn.call(Player.id_of(t)), tier.call()]
+	return "%s:%s:%d" % [_tools[t][0].name, "" if t in PLAIN else worn.call(Player.id_of(t)), tier.call()]
 
 
 ## Sommets, voxels et copies des outils qui en auront besoin, calculés d'avance.
@@ -163,4 +168,4 @@ func _prepare() -> void:
 
 
 func _anim_of(t: Player.Tool) -> String:
-	return "rise" if t in [Player.Tool.NONE, Player.Tool.PANINI] else worn.call(Player.id_of(t) + "_deploy")
+	return "rise" if t == Player.Tool.NONE or t in PLAIN else worn.call(Player.id_of(t) + "_deploy")

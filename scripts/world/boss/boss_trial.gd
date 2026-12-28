@@ -14,7 +14,8 @@ extends Node
 ## en vert et blanc, puis « BOSS VAINCU » ; l'étage du dessus est débloqué (pas d'argent). Décompte écoulé : le bloc remonte, « je ne veux plus vous voir ici », et l'étage se reverrouille
 ## (GameState.kick) : on y remonte en payant, moins cher à chaque échec (balance.json : boss_retry).
 ## Pendant le combat, le stockage personnel est hors service. Phase 2 : une pépite rouge à la fois (single), des
-## pépites dorées qui rendent du temps (gold, gold_time), et au -1 le bloc lâche des pépites en explosant (loot).
+## pépites dorées qui rendent du temps (gold, gold_time), et au -1 le bloc tourbillonne et arrache tout au joueur
+## avant d'exploser (BossVortex) ; ailleurs, au -1, il lâche des pépites en explosant (loot).
 
 const RED := Color(1.0, 0.12, 0.08)
 const ORANGE := Color(1.0, 0.48, 0.06)
@@ -35,7 +36,7 @@ const FLASH := 5  # dernières secondes du décompte : elles clignotent et bipen
 const BONUS := 1.6  # « +N s » d'une pépite dorée, sous le décompte (s)
 const SPOTS := 0.5  # projecteurs de la grille (GridSpots) en rouge faible pendant le combat, hors épreuves
 
-enum Phase { WAIT, LIGHT, TITLE, FIGHT, TRIAL, RETURN, CHEER, FAIL, DONE }
+enum Phase { WAIT, LIGHT, TITLE, FIGHT, TRIAL, RETURN, VORTEX, CHEER, FAIL, DONE }
 
 var w: MineFloor
 var floor_num := 0
@@ -91,7 +92,7 @@ func _process(delta: float) -> void:
 			w.elevator.set_powered(false)
 			lights.ignite(self, _start, RED)
 		return
-	if phase == Phase.DONE or phase == Phase.TRIAL or phase == Phase.LIGHT:
+	if phase == Phase.DONE or phase == Phase.TRIAL or phase == Phase.LIGHT or phase == Phase.VORTEX:
 		return
 	t += delta
 	var step := floori(t / CHASE)
@@ -205,9 +206,20 @@ func _on_cleared() -> void:
 ## Dernière pépite cassée (ou console) : le bloc explose, félicitations.
 func _win() -> void:
 	GameState.journal.record("boss", "", left / maxf(1.0, float(spec.time)))  # part du temps restant
+	if BossVortex.due(floor_num) and is_instance_valid(block):  # fin de la phase 2 : le tourbillon, puis won
+		_next(Phase.VORTEX)
+		w.hud.cue.point(Callable())
+		BossVortex.run(self)
+		return
+	won(true)
+
+
+## Le bloc explose (loot : il lâche ses pépites), « FÉLICITATIONS ».
+func won(loot: bool) -> void:
 	if is_instance_valid(block):
 		block.explode()
-		block.loot(int(spec.loot), floor_num)
+		if loot:
+			block.loot(int(spec.loot), floor_num)
 	_next(Phase.CHEER)
 	lights.grid(null)
 	w.sfx.ui("boss_won")
