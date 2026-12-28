@@ -36,7 +36,7 @@
   et brouillés (pas de vrais pas), tout près seulement ; ses coups de pioche (`Pose.strikes`) audibles même caché dans
   nos blocs, mais bas : ils ne doivent jamais gêner.
 - **Fondus** (`Hologram`) : toujours la dissolution en pixels, jamais une simple opacité. `presence` (`FADE` s dans
-  les deux sens) à 0 au 0, sur un boss, en épreuve (sauf commune : ses participants) ou pendant notre trajet (`Holograms.open`), quand il se tait
+  les deux sens) à 0 au 0, pendant le tutoriel (jusqu'à la fin de son mot de la fin : `hush`), sur un boss, en épreuve (sauf commune : ses participants) ou pendant notre trajet (`Holograms.open`), quand il se tait
   (`STALE` : son épreuve, son boss, son 0), dans sa cabine (reportée sur la nôtre), dans nos blocs ; `near` au
   rapprochement, dissous dedans. Arrivée (sa première apparition, ou la nôtre dans le groupe) et départ du groupe (le
   sien ou le nôtre, `leave`) : ses pixels viennent de la caméra de la salle la plus proche ou y repartent

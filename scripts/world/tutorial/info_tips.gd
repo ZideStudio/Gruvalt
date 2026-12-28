@@ -91,6 +91,19 @@ static func phase(w: MineFloor) -> void:
 		w.hud.info.tip("needs", func(): return card(w, "needs"))  # le principe ; les gestes sont des leçons forcées (NeedsTutorial)
 
 
+## Mot de la fin du tutoriel : les hologrammes attendent qu'il s'en aille (Holograms.hush), puis reviennent avec l'info
+## Multijoueur si un ami est déjà là. Statique : le lambda ne retient pas le Tutorial, libéré aussitôt.
+static func tutorial_end(w: MineFloor) -> void:
+	var c := TutorialSteps.card(w, "END")
+	w.holos.hush = true
+	c.on_end = func():
+		if is_instance_valid(w):
+			w.holos.hush = false
+			w.hud.info.group()
+	w.hud.info.push(c)
+	crouch_later(w)
+
+
 ## Tutoriel fini : l'astuce de l'accroupi attend CROUCH_AFTER s de jeu (minuteur de la racine : il survit aux
 ## changements d'étage, s'arrête avec la partie en pause).
 static func crouch_later(w: MineFloor) -> void:

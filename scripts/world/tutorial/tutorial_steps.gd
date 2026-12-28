@@ -1,16 +1,16 @@
 class_name TutorialSteps
 extends RefCounted
 ## Contenu des étapes du tutoriel (Tutorial) : leur carte d'information (titre, texte, image, durée), ce que pointe
-## le repère, et leur condition de réussite. Les touches citées sont celles des paramètres.
+## le repère, et leur condition de réussite. Les touches citées sont celles des paramètres. Argent et pépites se
+## comptent depuis l'affichage de la carte (Tutorial.start) : rien d'amassé avant ne la valide d'office.
 
 const UNLOCK := "grab"  # amélioration à acheter au terminal : la prise des gants (niveau 1 : deux pépites à la fois)
+const TAB := "glove"  # son onglet, ouvert à POWER pour en voir le prix
 ## Repère dans l'écran du terminal (TerminalCue), par étape : ce qu'il faut cliquer, le plus proche du but d'abord.
-const SCREEN_CUES := {"UNLOCK": ["buy:" + UNLOCK, "tab:glove", "upgrades", "back"]}
-const PRICE := 10.0  # durée de la carte du prix des gants (s)
-const LINGER := 10.0  # objectif regardé : sa carte reste encore ce temps (s)
+const SCREEN_CUES := {"POWER": ["tab:" + TAB, "upgrades", "back"], "UNLOCK": ["buy:" + UNLOCK, "tab:" + TAB, "upgrades", "back"]}
 const END := 15.0  # durée du mot de la fin (s)
-const GAZE := 0.93  # cosinus de l'écart entre la vue et l'écran de l'objectif
-const NEAR := 3.5  # distance à l'écran de l'objectif
+const LOOK_MARGIN := 0.1  # autour de l'écran de l'objectif, le regard compte encore (m)
+const LOOK_SHORT := 0.15  # le rayon de vue s'arrête avant l'écran : son propre cadre ne le cache pas (m)
 
 
 ## Ce que coûte la première amélioration des gants (UNLOCK au niveau 0) : « gagnez » et « stockez » en reprennent les chiffres exacts.
@@ -55,24 +55,17 @@ static func card(w: MineFloor, step: String) -> Dictionary:
 			return InfoPanel.card(w.tr("TUTO_EARN") % UiKit.money(cost()), w.tr("TUTO_EARN_TEXT"), InfoTips.board(w))
 		"POWER":
 			return InfoPanel.card(w.tr("TUTO_POWER"), w.tr("TUTO_POWER_TEXT") % key("grab"), _terminal_shot(w))
-		"PRICE":
-			return InfoPanel.card(w.tr("TUTO_PRICE"), w.tr("TUTO_PRICE_TEXT") % [UiKit.money(cost()), frags_text()],
-				InfoArt.icon("glove"), PRICE, true)
 		"STORE":
 			var bin := w.storage
 			return InfoPanel.card(w.tr("TUTO_STORE") % frags_text(), w.tr("TUTO_STORE_TEXT"),
 				InfoShot.at(w, bin.to_global(Vector3(-0.9, 1.75, 2.4)), bin.to_global(Vector3(0.2, 1.1, 0))))
 		"UNLOCK":
 			return InfoPanel.card(w.tr("TUTO_UNLOCK"), w.tr("TUTO_UNLOCK_TEXT"), InfoArt.icon("glove"))
-		"ELEVATOR":
+		"OBJECTIVE":  # la porte et son bouton d'appel : ouvrir, puis l'écran de la cabine
 			var door := w.level.to_global(Vector3(0, 1.25, -MineFloor.ROOM_HALF))
 			var look := door.lerp(w.call_button.global_position, 0.35)
-			return InfoPanel.card(w.tr("TUTO_ELEVATOR"), w.tr("TUTO_ELEVATOR_TEXT") % key("grab"),
+			return InfoPanel.card(w.tr("TUTO_OBJECTIVE"), w.tr("TUTO_OBJECTIVE_TEXT") % [key("grab"), top + 1],
 				InfoShot.at(w, door + Vector3(0.7, 0.45, 4.2), look))
-		"OBJECTIVE":
-			var sp := w.elevator.screen_price
-			return InfoPanel.card(w.tr("TUTO_OBJECTIVE"), w.tr("TUTO_OBJECTIVE_TEXT") % [top + 1],
-				InfoShot.at(w, sp.to_global(Vector3(0.1, -0.15, 1.1)), sp.global_position, 38.0), 0.0, false, LINGER)
 	var r := MineFloor.ROOM_HALF  # END : la salle vue d'en haut, depuis l'ascenseur
 	return InfoPanel.card(w.tr("TUTO_END"), w.tr("TUTO_END_TEXT"),
 		InfoShot.at(w, w.level.to_global(Vector3(r * 0.6, MineFloor.HEIGHT * 0.55, -r + 1.0)), w.level.to_global(Vector3(-r * 0.15, 0.5, r * 0.25)), 50.0),
@@ -83,6 +76,13 @@ static func card(w: MineFloor, step: String) -> Dictionary:
 static func _terminal_shot(w: MineFloor) -> InfoShot:
 	var term := w.terminal
 	return InfoShot.at(w, term.to_global(Vector3(0.75, 1.5, 1.9)), term.to_global(Vector3(0.12, 1.2, 0)))
+
+
+## Le terminal : son bouton de marche s'il est éteint, sinon son écran.
+static func _terminal_target(t: Tutorial) -> Variant:
+	if not is_instance_valid(t.terminal):
+		return null
+	return t.terminal.screen.global_position if t.terminal.power.on else t.terminal.power.button.global_position
 
 
 ## Ce que pointe le repère (position globale), ou null.
@@ -97,14 +97,13 @@ static func target(t: Tutorial, step: String) -> Variant:
 			return _loop(w, w.collector.mouth())
 		"STORE":
 			return _loop(w, w.storage.mouth_point())
-		"POWER":
-			return t.terminal.power.button.global_position if t.terminal else null
-		"PRICE", "UNLOCK":
-			return t.terminal.screen.global_position if t.terminal else null
-		"ELEVATOR":
-			return w.call_button.global_position if is_instance_valid(w.call_button) else null
-		"OBJECTIVE":
-			return w.elevator.screen_price.global_position
+		"POWER", "UNLOCK":
+			return _terminal_target(t)
+		"OBJECTIVE":  # portes closes, joueur dehors : le bouton d'appel ; sinon l'écran du prix
+			var e := w.elevator
+			if not e.is_open and not e._player_near() and is_instance_valid(w.call_button):
+				return w.call_button.global_position
+			return e.screen_price.global_position
 	return null
 
 
@@ -122,23 +121,40 @@ static func done(t: Tutorial, step: String) -> bool:
 		"SELL":
 			return t.fired.has("sell")
 		"EARN":
-			return GameState.money >= cost()
-		"POWER":
-			return t.terminal == null or t.terminal.power.on
+			return t.start.has("money") and GameState.money >= t.start.money + cost()
+		"POWER":  # allumé, sur l'onglet des gants : le prix de leur amélioration est sous ses yeux
+			var term := t.terminal
+			return term == null or (term.power.on and term.path == ["upgrades"] and term.tab == TAB)
 		"STORE":
+			if not t.start.has("stored"):
+				return false
 			for m in frags():
-				if GameState.stored(m) < int(frags()[m]):
+				if GameState.stored(m) < int(t.start.stored.get(m, 0)) + int(frags()[m]):
 					return false
 			return true
 		"UNLOCK":
 			return GameState.level(UNLOCK) > 0
-		"ELEVATOR":
-			return w.elevator.is_open
-		"OBJECTIVE":  # l'écran de l'objectif, regardé de près
-			var cam := w.player.cam
-			var to := w.elevator.screen_price.global_position - cam.global_position
-			return GameState.objective_seen and to.length() < NEAR and -cam.global_basis.z.dot(to.normalized()) > GAZE
-	return false  # PRICE, END : minutée ou passée
+		"OBJECTIVE":  # l'écran du prix regardé, d'où qu'on soit : inutile d'entrer dans la cabine
+			return GameState.objective_seen and _looks_at(t, w.elevator.screen_price)
+	return false  # END : minutée ou passée
+
+
+## La vue du joueur tombe sur l'écran (son cadre, à LOOK_MARGIN près), sans mur, porte ni bloc entre eux.
+static func _looks_at(t: Tutorial, s: ScreenUI) -> bool:
+	var cam := t.w.player.cam
+	var inv := s.global_transform.affine_inverse()
+	var eye := inv * cam.global_position
+	var dir := inv.basis * -cam.global_basis.z
+	if eye.z <= 0.0 or dir.z >= 0.0:  # derrière l'écran (il regarde vers +z), ou regard qui s'en détourne
+		return false
+	var hit := eye + dir * (-eye.z / dir.z)
+	var half := s.screen_size * 0.5 + Vector2(LOOK_MARGIN, LOOK_MARGIN)
+	if absf(hit.x) > half.x or absf(hit.y) > half.y:
+		return false
+	var to := s.to_global(hit)
+	var from := cam.global_position
+	var q := PhysicsRayQueryParameters3D.create(from, to - (to - from).normalized() * LOOK_SHORT, 1)
+	return t.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 ## Pépites en main : leur destination ; sinon la pépite la plus proche, ou à défaut un bloc à casser.

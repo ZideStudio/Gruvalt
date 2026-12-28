@@ -5,12 +5,13 @@ extends Node3D
 ## joueur commence dans la cabine éclairée, portes closes (GameState.intro) : il apprend à se déplacer, puis les
 ## portes s'ouvrent sur une salle éteinte, sans bloc, écrans noirs. Il y entre : les lumières se relancent par
 ## à-coups (RoomLights.ignite), le grand écran lui souhaite la bienvenue, le premier bloc tombe (les premiers sont de pierre : GameState.stone_blocks). Suivent la
-## casse, la vente, le terminal à allumer, le stockage, les gants, l'ascenseur et son objectif, et le mot de la fin.
+## casse, la vente, le terminal à consulter (prix des gants), l'argent, le stockage, l'achat des gants, l'ascenseur et
+## son objectif, et le mot de la fin. Aucune carte minutée avant celui-ci : chaque étape attend son geste.
 ## L'étape en cours est sauvegardée (GameState.tutorial) et reprend au chargement ; avant l'entrée dans la salle,
 ## tout recommence. Contenu des étapes (textes, images, repères, conditions) : TutorialSteps.
 
-const STEPS := ["MOVE", "ENTER", "BREAK", "SELL", "EARN", "POWER", "PRICE", "STORE", "UNLOCK", "ELEVATOR", "OBJECTIVE", "END"]
-const SELLING := ["SELL", "EARN"]  # une pépite jetée au stockage y vaut un « Non, pas ici ! »
+const STEPS := ["MOVE", "ENTER", "BREAK", "SELL", "POWER", "EARN", "STORE", "UNLOCK", "OBJECTIVE", "END"]
+const SELLING := ["SELL", "EARN"]  # une pépite jetée au stockage y vaut un « Non, pas ici ! » (STORE ne la compterait pas)
 const MOVES := ["forward", "back", "left", "right"]
 const LOOK := 300.0  # souris bougée pour « regarder autour » (px d'écran)
 const DROP := 1.2  # de l'allumage au premier bloc (s)
@@ -23,6 +24,7 @@ var card := {}  # carte de l'étape en cours
 var keys := {}  # touches de déplacement pressées (MOVE)
 var looked := 0.0  # souris bougée (MOVE)
 var fired := {}  # faits survenus pendant l'étape (GameState.happened)
+var start := {}  # argent et stockage à l'affichage de la carte : EARN et STORE comptent à partir de là
 var terminal: Terminal
 var _lights: RoomLights
 var _held := false  # carte de l'étape retenue : son image attend que le bloc soit posé
@@ -100,6 +102,7 @@ func _welcomed() -> void:
 ## Étape en cours : sa carte au panneau, son repère.
 func _begin() -> void:
 	fired.clear()
+	start = {}
 	if step().is_empty():
 		queue_free()
 		return
@@ -107,10 +110,9 @@ func _begin() -> void:
 	if _held:
 		return
 	if step() == "END":  # le mot de la fin reste encore son temps, mais le tutoriel est fini : musique, épreuves
-		w.hud.info.push(TutorialSteps.card(w, step()))
 		GameState.tutorial = STEPS.size()
 		GameState.save_game()
-		InfoTips.crouch_later(w)
+		InfoTips.tutorial_end(w)
 		queue_free()
 		return
 	card = TutorialSteps.card(w, step())
@@ -134,6 +136,11 @@ func _block_ready() -> bool:
 func _process(_delta: float) -> void:
 	if _held and _block_ready():
 		_begin()
+	if start.is_empty() and not card.is_empty() and is_same(w.hud.info.current, card):
+		var stored := {}
+		for m in TutorialSteps.frags():
+			stored[m] = GameState.stored(m)
+		start = {"money": GameState.money, "stored": stored}
 	if card.is_empty() or card.done or not TutorialSteps.done(self, step()):
 		return
 	w.hud.info.complete(card)

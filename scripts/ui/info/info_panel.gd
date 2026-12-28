@@ -154,7 +154,12 @@ func warn(text: String) -> void:
 
 
 func _on_members() -> void:
-	if Net.social() and world:
+	group()
+
+
+## Info Multijoueur, une fois : seulement en groupe, jamais avant la fin du mot de la fin du tutoriel (InfoTips.tutorial_end).
+func group() -> void:
+	if Net.social() and world and GameState.tutorial >= Tutorial.STEPS.size() and not world.holos.hush:
 		tip("group", func(): return InfoTips.group(world))
 
 

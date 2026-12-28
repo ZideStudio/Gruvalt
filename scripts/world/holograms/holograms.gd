@@ -25,6 +25,7 @@ const ECHO_DT := 0.05
 
 var w: MineFloor
 var open := false
+var hush := false  ## mot de la fin du tutoriel encore affiché : pas encore d'hologramme (InfoTips.tutorial_end)
 var test: Hologram
 var _by := {}  ## id -> Hologram
 var _gone: Array[Hologram] = []  ## partis : leurs pixels repartent encore vers la caméra
@@ -194,8 +195,10 @@ func _process(delta: float) -> void:
 
 
 ## Notre salle montre les hologrammes : ni le 0, ni un boss, ni une épreuve (sauf commune et synchrone : ses
-## participants), ni un trajet en cabine.
+## participants), ni un trajet en cabine, ni le tutoriel (jusqu'à la fin de son mot de la fin : hush).
 func _shows() -> bool:
+	if hush or GameState.tutorial < Tutorial.STEPS.size():
+		return false
 	if is_instance_valid(w.outdoors) or not is_instance_valid(w.level) or w.elevator.riding:
 		return false
 	if is_instance_valid(w.trials.current) and w.trials.tag() == 0:
