@@ -1,4 +1,5 @@
 """Bruitages des épreuves et des hologrammes, tous synthétisés (sounds/synth/<nom>.wav, mono) : détecteur, gaz, inondation, lasers, vol.
+Tri, sortie au 0 et machine à sous : sfx_sort.py, sfx_death.py, sfx_slots.py.
 Les boucles se referment sans couture (seamless) ou durent un nombre entier de périodes.
 """
 
@@ -6,6 +7,7 @@ import math
 import random
 
 import sfx_death
+import sfx_slots
 import sfx_sort
 from dsp import RATE, add, envelope, hz, noise, samples, seamless, sine, svf, rng
 
@@ -294,3 +296,4 @@ SOUNDS = {"hiss": hiss, "valve": valve, "water": water, "splash": splash,
 	"terminal_news": terminal_news}
 SOUNDS.update(sfx_sort.SOUNDS)
 SOUNDS.update(sfx_death.SOUNDS)
+SOUNDS.update(sfx_slots.SOUNDS)

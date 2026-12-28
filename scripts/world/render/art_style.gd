@@ -46,8 +46,10 @@ const SURFACES := {
 	"cabin": {"tint": Color(0.86, 0.86, 0.84), "pattern": 3, "grime": 0.45, "metallic": 0.1, "roughness": 0.45, "rust": 0.12, "world": false, "pixel": 2.0, "speckle": 0.03},
 	"plate": {"tint": Color(0.4, 0.41, 0.42), "pattern": 4, "grime": 0.4, "metallic": 0.35, "roughness": 0.5, "rust": 0.15, "world": false},  # tôle larmée lisse : le sol de la cabine
 	"door": {"pattern": 3, "grime": 0.35, "metallic": 0.6, "roughness": 0.5, "rust": 0.2, "world": false, "pixel": 2.0, "speckle": 0.04},
-	# Laque de la caisse de la machine à sous : usure discrète en pixels fins, sans motif.
+	# Laque des meubles : usure discrète en pixels fins, sans motif ; celle de la machine à sous, propre et brillante : ses
+	# reflets dessinent les volumes d'une caisse noire.
 	"enamel": {"grime": 0.25, "mottle": 0.5, "metallic": 0.0, "roughness": 0.5, "pixel": 2.0, "speckle": 0.04},
+	"lacquer": {"grime": 0.1, "mottle": 0.25, "metallic": 0.0, "roughness": 0.12, "pixel": 2.0, "speckle": 0.05},
 	# Carcasse peinte du collecteur : teinte de l'appelant, panneaux de 0,5 m, pixels fins ; mate (le métal renvoie moins
 	# de lumière diffuse : la carcasse sombre paraissait noire).
 	"machine": {"pattern": 5, "tile": 0.5, "grime": 0.25, "drips": 0.1, "metallic": 0.0, "roughness": 0.6, "rust": 0.12, "pixel": 2.0, "speckle": 0.04},

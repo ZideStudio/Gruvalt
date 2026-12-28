@@ -80,6 +80,67 @@ static func arc_slab(radius: float, half: float, h: float, depth: float, segment
 	return st.commit()
 
 
+## Joue bombée : segment de disque plein, épais de h, dans le repère d'une bande bombée (arc_strip, radius < 0) ; à
+## facettes, sans dos (sa corde se colle contre un meuble).
+static func arc_plug(radius: float, half: float, h: float, segments := 10) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var no_uv := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+	var chord := arc_point(radius, half, 0.0).z
+	for i in segments:
+		var a := lerpf(-half, half, float(i) / segments)
+		var b := lerpf(-half, half, float(i + 1) / segments)
+		var front := _arc_n((a + b) / 2.0)
+		_quad(st, [arc_point(radius, a, h / 2), arc_point(radius, b, h / 2), arc_point(radius, b, -h / 2), arc_point(radius, a, -h / 2)],
+			no_uv, [front, front, front, front])
+		for y in [h / 2, -h / 2]:
+			var n := Vector3.UP * signf(y)
+			var pa := arc_point(radius, a, y)
+			var pb := arc_point(radius, b, y)
+			_quad(st, [pa, pb, Vector3(pb.x, y, chord), Vector3(pa.x, y, chord)], no_uv, [n, n, n, n])
+	return st.commit()
+
+
+## Haut de meuble arrondi, posé sur y = 0, dos en z = 0 : vus de face, ses deux coins du haut ont le rayon corner ; son arête
+## de devant s'arrondit (lip) à mesure qu'elle monte dans ces coins. En bas et aux flancs, arêtes franches.
+static func crown(size: Vector3, corner: float, lip: float, segments := 8) -> ArrayMesh:
+	var line := [[Vector2(-size.x / 2, 0), Vector2.LEFT, 0.0]]  # contour, de gauche à droite : point, normale, arrondi de l'arête
+	for s in [-1.0, 1.0]:
+		for i in segments + 1:
+			var k := float(i) / segments if s < 0.0 else 1.0 - float(i) / segments  # 0 : flanc, 1 : dessus
+			var n := Vector2(s * cos(k * PI / 2), sin(k * PI / 2))
+			line.append([Vector2(s * (size.x / 2 - corner), size.y - corner) + n * corner, n, lip * smoothstep(0.0, 1.0, k)])
+	line.append([Vector2(size.x / 2, 0), Vector2.RIGHT, 0.0])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var no_uv := [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+	var rounds := 4  # facettes de l'arête
+	for i in line.size():
+		var a: Array = line[i]
+		var b: Array = line[(i + 1) % line.size()]  # le dernier referme le dessous
+		var ends := [a, b]
+		var rows := []  # du dos à la façade : [point, normale] à chaque bout
+		for r in range(-1, rounds + 1):
+			var row := []
+			for e in ends:
+				var n3 := Vector3(e[1].x, e[1].y, 0) if b != line[0] else Vector3.DOWN
+				var t := PI / 2 * maxf(r, 0) / rounds
+				var p: Vector2 = e[0] - e[1] * e[2] * (1.0 - cos(t))
+				row.append([Vector3(p.x, p.y, 0.0 if r < 0 else size.z - e[2] * (1.0 - sin(t))), n3 * cos(t) + Vector3.BACK * sin(t) if e[2] > 0.0 else n3])
+			rows.append(row)
+		for r in rows.size() - 1:
+			if r == 0 or a[2] + b[2] > 0.0:
+				var q := [rows[r][0], rows[r][1], rows[r + 1][1], rows[r + 1][0]]
+				_quad(st, q.map(func(v): return v[0]), no_uv, q.map(func(v): return v[1]))
+		for z in [0.0, size.z]:  # dos, puis façade, en éventail
+			var n3 := Vector3.BACK if z > 0.0 else Vector3.FORWARD
+			var tips := ends.map(func(e: Array) -> Vector3:
+				var p: Vector2 = e[0] - e[1] * (e[2] if z > 0.0 else 0.0)
+				return Vector3(p.x, p.y, z))
+			_quad(st, [Vector3(0, size.y / 2, z), tips[0], tips[1], tips[1]], no_uv, [n3, n3, n3, n3])
+	return st.commit()
+
+
 ## Point de l'arc d'angle a, à la distance rho de l'axe placé en (0, ·, radius).
 static func arc_point(rho: float, a: float, y: float, radius := NAN) -> Vector3:
 	var axis := rho if is_nan(radius) else radius

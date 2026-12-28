@@ -115,6 +115,8 @@ static func _lights(w: MineFloor, k: float) -> void:
 	var rig := w.rig
 	if not rig.has("strip"):
 		return
+	if rig.has("show"):  # machine à sous (SlotShow) : la salle d'abord rendue à ses couleurs
+		rig.show.stop()
 	if not rig.has("lux"):
 		rig.lux = {"strip": rig.strip.emission_energy_multiplier, "lights": rig.strip_lights.map(func(l): return l.light_energy),
 			"spots": rig.get("grid_spots", []).map(func(l): return l.light_energy)}

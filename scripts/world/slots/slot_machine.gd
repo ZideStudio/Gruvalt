@@ -1,38 +1,45 @@
 class_name SlotMachine
 extends StaticBody3D
-## Machine à sous (construction : SlotCabinet). Éteinte, vitre noire, tant qu'on ne l'a pas activée au terminal.
-## Ensuite, seul le levier tiré à la main la lance, contre la mise ; quelques coups par période (balance.json,
-## "slot"), après quoi elle surchauffe : tout s'éteint (elle fume) jusqu'à la fin de la période. Le tirage est
-## fait d'avance (SlotOdds) ; les rouleaux s'arrêtent sur une face qui le montre. Le corps de la machine n'est
-## que la collision de sa vitre ; les autres pièces sont des corps à part, sans interaction.
+## Machine à sous (caisse : SlotCabinet ; rouleaux et vitre : SlotReels ; lumières : SlotShow). Éteinte tant qu'on ne l'a
+## pas activée au terminal. Ensuite, seul le levier tiré à la main la lance, contre la mise ; quelques coups par période
+## (balance.json, "slot"). À l'arrêt du dernier, elle surchauffe aussitôt, jusqu'à la fin de la période : elle fume, tout
+## s'éteint, sauf l'afficheur et son compte à rebours. Le tirage est fait d'avance (SlotOdds) ; les rouleaux s'arrêtent sur
+## une face qui le montre. Le corps de la machine n'est que la collision de sa vitre ; les autres pièces sont des corps à
+## part, sans interaction.
 
-const RESULT_TIME := 4.0  # affichage du résultat
-const FLASH_TIME := 2.5  # clignotement des ampoules après un gain (doublé pour un gros lot)
-const BIG_WIN := 40.0  # multiplicateur d'un gros lot
-const IDLE := Color(1.0, 0.82, 0.55)  # ampoules au repos
-const CHASE := 0.22  # battement des ampoules qui courent au repos (s)
+enum State { OFF, IDLE, SPIN, HOT }
+
+const RESULT_TIME := 4.0  # affichage du gain, une fois compté
+const BET_SIZE := 36  # taille de la mise ; celle du gain, seul à l'afficheur
+const GAIN_SIZE := 50
+const GAIN := Color(1.0, 0.82, 0.35)  # gain affiché
+const SMOKE := Color(0.55, 0.55, 0.56)
+const MOTOR := -22.0  # volume du ronronnement (dB)
 
 var world: MineFloor
+var state := State.OFF
 var strips := []  # rouleau -> STOPS symboles, du haut vers le bas de sa bande
+var forced := []  # ligne imposée au prochain coup (console)
+var lights: SlotShow
+var lever: SlotLever
+# Pièces animées, remplies par SlotCabinet et SlotReels.
 var reels: Array[MeshInstance3D] = []
-var reel_mat: StandardMaterial3D
+var reel_mat: ShaderMaterial  # SlotReels.CRISP
+var sheet_mat: ShaderMaterial  # table des gains
 var bulbs: Array[StandardMaterial3D] = []
-var bet_label: Label  # afficheur (SlotCabinet) : mise ou gain, suivis du billet
-var bet_bill: Icon
-var info_label: Label
+var neon: StandardMaterial3D
 var lamp: OmniLight3D
 var smoke: CPUParticles3D
-var lever: SlotLever
-var spinning := false
+var bet_label: Label  # afficheur : mise ou gain, suivis du billet ; compte à rebours de la surchauffe
+var bet_bill: Icon
+var info_label: Label  # « en surchauffe », dessous
 var _line := []
 var _bet := 0.0
 var _gain := 0.0
-var _combo := ""
+var _climbing := false  # le montant du gain grimpe encore
 var _result_left := 0.0
-var _flash_left := 0.0
-var _blink := 0.0
-var _lights := ""  # état affiché des lumières : "off", "idle" ou "flash"
-var _chase := 0  # au repos, une ampoule sur trois plus vive, qui avance d'un cran à chaque battement
+var _faces := [0, 0, 0]  # face de chaque rouleau devant la ligne de gain
+var _motor: AudioStreamPlayer3D  # ronronnement, le temps du tirage
 
 
 func setup(w: MineFloor) -> void:
@@ -41,7 +48,7 @@ func setup(w: MineFloor) -> void:
 	rng.seed = 11  # bandes fixes, différentes d'un rouleau à l'autre
 	var names := SlotOdds.symbols()
 	for j in 3:
-		var strip: Array = names + names.slice(0, SlotCabinet.STOPS - names.size())
+		var strip: Array = names + names.slice(0, SlotReels.STOPS - names.size())
 		for k in range(strip.size() - 1, 0, -1):
 			var r := rng.randi_range(0, k)
 			var swap = strip[k]
@@ -50,10 +57,15 @@ func setup(w: MineFloor) -> void:
 		strips.append(strip)
 	SlotCabinet.build(self, w)
 	for reel in reels:
-		reel.rotation.x = w.rng.randi_range(0, SlotCabinet.STOPS - 1) * SlotCabinet.STEP
+		reel.rotation.x = w.rng.randi_range(0, SlotReels.STOPS - 1) * SlotReels.STEP
+	lights = SlotShow.new(self)
 	if not w.rival.is_empty():  # salle voisine : allumée, figée
 		set_process(false)
-		_light(true, 0.0)
+		lights.snap(true)
+		return
+	state = _rest()
+	smoke.emitting = state == State.HOT
+	lights.snap(state == State.IDLE)
 
 
 func activated() -> bool:
@@ -65,14 +77,14 @@ func bet() -> float:
 
 
 func usable() -> bool:
-	return activated() and not spinning and spins_left() > 0 and GameState.money >= bet()
+	return activated() and state != State.SPIN and spins_left() > 0 and GameState.money >= bet()
 
 
 ## Aide du levier.
 func lever_hint() -> String:
 	if not activated():
 		return tr("SLOT_OUT_OF_ORDER")
-	if spinning:
+	if state == State.SPIN:
 		return ""
 	if spins_left() == 0:
 		return tr("OVERHEATED")
@@ -81,119 +93,165 @@ func lever_hint() -> String:
 	return tr("PULL_LEVER") % int(bet())
 
 
-func spin() -> void:
+## Lance les rouleaux ; faux si la machine ne peut pas jouer.
+func spin() -> bool:
 	if not usable():
-		return
-	spinning = true
+		return false
+	lights.stop()  # un gain encore fêté : place au coup suivant
+	_enter(State.SPIN)
 	_bet = bet()
 	GameState.money -= _bet
 	use_spin()
 	_result_left = 0.0
-	_line = SlotOdds.roll(world.rng)
+	_climbing = false
+	_line = SlotOdds.roll(world.rng) if forced.is_empty() else forced
+	forced = []
+	_sound("coin", -11.0)
+	_motor = world.sfx.loop("synth_slot_motor", to_global(SlotCabinet.AXIS), MOTOR)
 	var time: float = Economy.data.slot.spin_time / GameState.value("slot_speed")
 	for j in 3:
 		var faces := []
-		for k in SlotCabinet.STOPS:
+		for k in SlotReels.STOPS:
 			if strips[j][k] == _line[j]:
 				faces.append(k)
 		var reel := reels[j]
 		var from := fposmod(reel.rotation.x, TAU)
-		var stop: float = faces.pick_random() * SlotCabinet.STEP
+		var stop: float = faces.pick_random() * SlotReels.STEP
 		var goal := stop + TAU * ceilf((from - stop) / TAU + 2 + j)  # au moins 2 + j tours : arrêts en cascade
 		reel.rotation.x = from
+		_faces[j] = _face(reel)
 		var t := reel.create_tween()
 		t.tween_property(reel, "rotation:x", goal + 0.12, time * (0.6 + 0.2 * j)).set_trans(Tween.TRANS_CUBIC) \
 			.set_ease(Tween.EASE_OUT)
+		t.tween_callback(_brake.bind(j))
 		t.tween_property(reel, "rotation:x", goal, 0.15).set_trans(Tween.TRANS_SINE)  # léger rebond
 		if j == 2:
 			t.tween_callback(_stopped)
+	return true
+
+
+## Levier bloqué : la machine le fait savoir tout de suite.
+func jam() -> void:
+	world.sfx.at("synth_slot_jam", lever.global_position, -8.0, 0.05)
+	if state == State.HOT:
+		world.dust(lever.global_position, SMOKE)
+
+
+## Le rouleau j s'arrête : son frein claque, le ronronnement baisse d'un cran et s'éteint avec le dernier.
+func _brake(j: int) -> void:
+	_sound("stop_%d" % (j + 1), -13.0)
+	if j == 2:
+		world.sfx.stop_loop(_motor, 0.6)
+	elif is_instance_valid(_motor):
+		_motor.create_tween().tween_property(_motor, "volume_db", MOTOR - 3.0 * (j + 1), 0.25)
 
 
 func _stopped() -> void:
-	spinning = false
 	for reel in reels:
 		reel.rotation.x = fposmod(reel.rotation.x, TAU)
-	var pay := SlotOdds.payout(_line)
-	_gain = _bet * pay.mult
-	GameState.money += _gain
-	_combo = _combo_text(pay)
+	var mult := SlotOdds.payout(_line)
+	var tier := SlotOdds.tier(mult)
+	_gain = _bet * mult
+	GameState.money += _gain  # versé tout de suite : partir pendant la fête ne fait rien perdre
 	GameState.journal.record("spin")
-	if pay.mult >= BIG_WIN:
+	if tier == SlotOdds.Tier.JACKPOT:
 		GameState.journal.record("jackpot")
-	_result_left = RESULT_TIME
-	if pay.mult > 1.0:
-		_flash_left = FLASH_TIME * (2.0 if pay.mult >= BIG_WIN else 1.0)
+	_result_left = SlotShow.climb(tier) + RESULT_TIME
+	_enter(_rest())  # c'était le dernier coup : la surchauffe se voit et s'entend avec le résultat, pas après
+	if tier != SlotOdds.Tier.NONE:
+		lights.play(tier)
+		_climbing = true
+	_texts()
 	GameState.save_game()
-
-
-func _combo_text(pay: Dictionary) -> String:
-	match pay.kind:
-		"three":
-			return "3× " + tr(Economy.data.slot.symbols[pay.symbol].name).to_upper()
-		"bars":
-			return tr("ANY_3_BARS")
-		"cherries":
-			return "%d× %s" % [pay.count, tr("CHERRY").to_upper()]
-	return tr("NO_WIN")
 
 
 func _process(delta: float) -> void:
 	_result_left -= delta
-	_flash_left -= delta
-	# Allumée tant qu'il reste des coups, et jusqu'au bout du dernier (rouleaux puis résultat). Éteinte ou en
-	# surchauffe : afficheur noir, vitre et ampoules éteintes.
-	var on := activated() and (spins_left() > 0 or spinning or _result_left > 0.0)
-	smoke.emitting = activated() and not on
+	if state == State.SPIN:
+		_ticks()
+	else:
+		_enter(_rest())
+	lights.advance(delta, state == State.IDLE or state == State.SPIN, state == State.SPIN)
+	_texts()  # après : le montant suit leur horloge
+
+
+## Étage quitté (la cabine s'en va, il se fige) ou défait : ni ronronnement, ni lumières de fête derrière soi.
+func _notification(what: int) -> void:
+	if (what == NOTIFICATION_DISABLED or what == NOTIFICATION_EXIT_TREE) and lights != null:
+		lights.stop()
+		world.sfx.stop_loop(_motor)
+
+
+## État de la machine, rouleaux arrêtés.
+func _rest() -> State:
+	return State.OFF if not activated() else State.HOT if spins_left() == 0 else State.IDLE
+
+
+## Passe à l'état to, avec ce qui n'arrive qu'une fois : bruit et fumée de la surchauffe, bruit du rallumage.
+func _enter(to: State) -> void:
+	if to == state:
+		return
+	if to == State.HOT:
+		_sound("hot", -10.0)
+	elif to == State.IDLE and state != State.SPIN:
+		_sound("ready", -16.0)
+	state = to
+	smoke.emitting = to == State.HOT
+
+
+func _sound(id: String, db: float) -> void:
+	world.sfx.at("synth_slot_" + id, to_global(SlotCabinet.AXIS), db)
+
+
+func _face(reel: Node3D) -> int:
+	return roundi(reel.rotation.x / SlotReels.STEP)
+
+
+## Un cran par symbole qui passe la ligne de gain : le bruit ralentit avec les rouleaux.
+func _ticks() -> void:
+	for j in 3:
+		var k := _face(reels[j])
+		if k != _faces[j]:
+			_faces[j] = k
+			world.sfx.at("synth_slot_tick", reels[j].global_position, -12.0, 0.08)
+
+
+## Afficheur : la mise ; après un coup gagnant, le montant seul, qui grimpe avec la sonnerie ; en surchauffe, le temps qu'il
+## reste (le gain du dernier coup d'abord), « en surchauffe » dessous dès l'arrêt des rouleaux.
+func _texts() -> void:
+	var hot := state == State.HOT
+	var win := _result_left > 0.0 and state != State.SPIN and _gain > 0.0
 	var big := ""
-	var small := ""
-	if on and _result_left > 0.0:
-		big = "+" + UiKit.money(_gain) if _gain > 0.0 else tr("BET_AMOUNT") % int(bet())
-		small = _combo
-	elif on:
+	if win:
+		big = "+" + UiKit.money(_gain * lights.rise())
+	elif hot:
+		var left := ceili(cooldown())
+		big = "%d:%02d" % [floori(left / 60.0), left % 60]
+	elif state != State.OFF:
 		big = tr("BET_AMOUNT") % int(bet())
+	if info_label.visible != hot:
+		info_label.visible = hot
+		info_label.text = tr("OVERHEATED").to_upper()
 	if bet_label.text != big:
+		var px := UiKit.size(GAIN_SIZE if win and not hot else BET_SIZE)
 		bet_label.text = big
-		bet_bill.visible = not big.is_empty()
-	if info_label.text != small:
-		info_label.text = small
-	_light(on, delta)
+		bet_label.add_theme_font_size_override("font_size", px)
+		bet_label.add_theme_color_override("font_color", GAIN if win else SlotCabinet.RED)
+		# Place du montant final, calé à droite : ses chiffres défilent sans faire bouger le billet.
+		bet_label.custom_minimum_size.x = bet_label.get_theme_font("font").get_string_size("+" + UiKit.money(_gain), HORIZONTAL_ALIGNMENT_LEFT, -1, px).x if win else 0.0
+		bet_bill.visible = win or state == State.IDLE or state == State.SPIN
+	if _climbing and lights.rise() == 1.0:
+		_climbing = false
+		_land()
 
 
-## Vitre et ampoules : noires éteinte, chaudes au repos, couleurs au hasard qui clignotent après un gain.
-func _light(on: bool, delta: float) -> void:
-	var state := "off" if not on else "flash" if _flash_left > 0.0 else "idle"
-	if state == "flash":
-		_blink -= delta
-		if _blink > 0.0:
-			return
-		_blink = 0.09
-		for b in bulbs:
-			var c := Color.from_hsv(randf(), 0.85, 1.0)
-			b.albedo_color = c
-			b.emission = c
-			b.emission_energy_multiplier = 2.5
-		lamp.light_color = bulbs.pick_random().emission
-		lamp.light_energy = 1.6
-		lamp.visible = true
-	elif state != _lights or state == "idle":
-		if state == "idle":
-			_blink -= delta
-			if _blink > 0.0 and state == _lights:
-				return
-			_blink = CHASE
-			_chase += 1
-		for i in bulbs.size():
-			var b := bulbs[i]
-			b.albedo_color = IDLE if on else Color(0.15, 0.14, 0.13)
-			b.emission = IDLE
-			b.emission_energy_multiplier = (1.3 if (i + _chase) % 3 == 0 else 0.45) if on else 0.0
-		lamp.light_color = IDLE
-		lamp.light_energy = 0.25 if on else 0.0
-		lamp.visible = on
-	if state != _lights:
-		reel_mat.albedo_color = Color.WHITE if on else Color(0.2, 0.2, 0.2)
-		reel_mat.emission_energy_multiplier = 0.9 if on else 0.0
-	_lights = state
+## Le montant arrive au total, sur la dernière note : il bondit et s'éclaire.
+func _land() -> void:
+	var row: Control = bet_label.get_parent()
+	row.pivot_offset = row.size / 2.0
+	var t := row.create_tween().set_parallel()
+	t.tween_property(row, "scale", Vector2.ONE, 0.5).from(Vector2.ONE * 1.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(bet_label, "modulate", Color.WHITE, 0.7).from(Color(3.0, 3.0, 3.0))
 
 
 ## Coups de machine à sous restants avant la surchauffe. Une période commence au premier coup ; le temps

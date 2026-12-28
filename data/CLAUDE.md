@@ -30,6 +30,8 @@
   Bourse le fait monter. Phase 2 : pierre et cuivre jusqu'au -16, fer -12, cobalt -8, thorium -6 (en haut : or et
   adamantite). Phase 3 : pierre -24, cuivre -22, fer -21, cobalt -17, thorium -12, or -7 (en haut : adamantite, mithril). Le boss du -1 débloque le 0. **Boss** : le premier de
   chaque phase en 1 tour (`rounds`, les 4 faces), celui du -1 en 3, tous les autres en 2.
+- **Machine à sous** (`slot`, `SlotOdds`) : `shows` : gains (× la mise) à partir desquels la salle fête : trois pulsations dorées, toutes les
+  couleurs, gros lot (celui que comptent les missions).
 - **Bourse** (`market`, `Market`) : `cycle` (s de jeu entre deux cours), `amplitude` par phase ([baisse, hausse] : écart
   de prix pour une cote de -1, de +1 ; hausse plus forte, sans quoi un minerai du bas ne vaudrait jamais celui du
   haut), `recovery` (retour vers le cours de base à chaque cycle : lent, une baisse dure), `demand` (hausse d'un

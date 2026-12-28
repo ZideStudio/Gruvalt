@@ -24,7 +24,8 @@ const POOL := 16  # lecteurs 3D
 const FLAT := 3  # lecteurs d'interface
 const HOVER_DB := -4.0  # survol d'un texte ou d'un bouton (menu, écrans du jeu)
 const LIMIT := {"clink": 0.035, "pick": 0.05, "whoosh": 0.07, "synth_sell_1": 0.03, "synth_sell_2": 0.03,
-	"synth_sell_3": 0.03, "synth_sell_4": 0.03, "synth_sell_5": 0.03, "synth_holo_step": 0.06, "synth_holo_hit": 0.04}  # écart minimal entre deux lectures (s)
+	"synth_sell_3": 0.03, "synth_sell_4": 0.03, "synth_sell_5": 0.03, "synth_holo_step": 0.06, "synth_holo_hit": 0.04,
+	"synth_slot_tick": 0.035}  # écart minimal entre deux lectures (s)
 const IMPACT := 1.2  # saut de vitesse d'une pépite entre deux passages qui fait un choc (m/s)
 const EAR := 10.0  # m autour du joueur : chocs de pépites suivis (au-delà, à peine audibles ; des milliers en phase 3)
 const HEARD := 384  # pépites suivies au plus à chaque passage
@@ -33,7 +34,6 @@ var w: MineFloor
 var _streams := {}
 var _players: Array[AudioStreamPlayer3D] = []
 var _flat: Array[AudioStreamPlayer] = []
-var _next := 0
 var _last := {}  # son -> instant de sa dernière lecture (s)
 var _tick := 0
 var _mute := DisplayServer.get_name() == "headless"
@@ -93,18 +93,27 @@ func _allowed(id: String) -> bool:
 func at(id: String, pos: Vector3, db := 0.0, pitch := 0.0, start := 0.0, bus := "") -> void:
 	if _mute or not _allowed(id):
 		return
-	var p := _players[_next]  # tous occupés : le plus ancien cède sa place
-	for k in POOL:
-		if not _players[(_next + k) % POOL].playing:
-			p = _players[(_next + k) % POOL]
-			break
-	_next = (_players.find(p) + 1) % POOL
+	var p := _free()
 	p.stream = _stream(id)
 	p.global_position = pos
 	p.volume_db = db
 	p.pitch_scale = 1.0 + randf_range(-pitch, pitch)
 	p.bus = bus if not bus.is_empty() else AudioBuses.of(id)
 	p.play(start)
+
+
+## Lecteur libre ; tous occupés, celui dont le son est le plus près de finir : jamais une sonnerie coupée en plein élan.
+func _free() -> AudioStreamPlayer3D:
+	var best := _players[0]
+	var least := INF
+	for p in _players:
+		if not p.playing:
+			return p
+		var left := p.stream.get_length() - p.get_playback_position()
+		if left < least:
+			least = left
+			best = p
+	return best
 
 
 ## Son en boucle placé dans le monde, jusqu'à stop_loop ; db : volume. null en headless.
@@ -131,11 +140,31 @@ func loop(id: String, pos: Vector3, db := 0.0) -> AudioStreamPlayer3D:
 	return p
 
 
-## Arrête la boucle p (sans effet si elle l'est déjà : la poignée peut être libérée).
-func stop_loop(p) -> void:
-	if is_instance_valid(p):
+## Arrête la boucle p (sans effet si elle l'est déjà : la poignée peut être libérée) ; fade : en autant de secondes, comme un
+## moteur qui ralentit, de plus en plus grave et faible.
+func stop_loop(p, fade := 0.0) -> void:
+	if not is_instance_valid(p):
+		return
+	if fade <= 0.0 or not p.is_inside_tree():
 		p.stop()
 		p.queue_free()
+		return
+	var tw: Tween = p.create_tween().set_parallel()
+	tw.tween_property(p, "volume_db", p.volume_db - 45.0, fade).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(p, "pitch_scale", 0.6, fade)
+	tw.chain().tween_callback(p.queue_free)
+
+
+## Coupe en fondu un son long (id) lancé par at et qui joue encore : une sonnerie interrompue.
+func cut(id: String, fade := 0.7) -> void:
+	var s: AudioStream = _streams.get(id)
+	for p in _players:
+		if p.playing and p.stream == s:
+			var tw := p.create_tween()
+			tw.tween_property(p, "volume_db", -60.0, fade).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.tween_callback(func() -> void:
+				if p.stream == s:  # sinon, déjà repris par un autre son
+					p.stop())
 
 
 ## Son d'interface, sans position.

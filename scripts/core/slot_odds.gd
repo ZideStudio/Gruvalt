@@ -3,6 +3,8 @@ extends RefCounted
 ## Machine à sous, sans nœuds : tirage pondéré des trois rouleaux et gain de la ligne (balance.json, "slot").
 ## Ordre des gains : brelan, puis trois barres mêlées, puis une ou deux cerises n'importe où.
 
+enum Tier { NONE, SMALL, BIG, JACKPOT }  # spectacle d'un gain (SlotShow)
+
 
 static func data() -> Dictionary:
 	return Economy.data.slot
@@ -32,16 +34,19 @@ static func roll(rng: RandomNumberGenerator) -> Array:
 	return line
 
 
-## Gain de la ligne : {"mult" (× la mise, 0 = perdu), "kind" ("three", "bars", "cherries" ou ""), "symbol",
-## "count"}.
-static func payout(line: Array) -> Dictionary:
+## Gain de la ligne, × la mise (0 : perdu).
+static func payout(line: Array) -> float:
 	var d := data()
 	if line[0] == line[1] and line[1] == line[2]:
-		return {"mult": float(d.symbols[line[0]].three), "kind": "three", "symbol": line[0], "count": 3}
+		return d.symbols[line[0]].three
 	if line.all(func(s): return String(s).begins_with("bar")):
-		return {"mult": float(d.any_bars), "kind": "bars", "symbol": "bar", "count": 3}
-	var n := line.count("cherry")
-	return {"mult": float(d.cherries[n]), "kind": "cherries" if n > 0 else "", "symbol": "cherry", "count": n}
+		return d.any_bars
+	return d.cherries[line.count("cherry")]
+
+
+## Spectacle que vaut un gain de mult × la mise (balance.json, slot.shows : le plus petit gain de chacun).
+static func tier(mult: float) -> Tier:
+	return data().shows.filter(func(least: float) -> bool: return mult >= least).size() as Tier
 
 
 ## Table des gains affichée sur la machine : [[trois symboles ("" = n'importe lequel)], multiplicateur].
