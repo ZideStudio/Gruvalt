@@ -218,6 +218,17 @@ def market_news() -> list:
 	return envelope(x, 0.003, 0.08)
 
 
+def terminal_news() -> list:
+	"""Nouveauté au terminal : même timbre que le cours du marché (market_news), mais deux notes qui sautent d'une
+	quinte puis reviennent d'une tierce, comme un carillon d'ordinateur : on ne les confond pas."""
+	n = samples(0.6)
+	x = [0.0] * n
+	for k, f in enumerate((1047.0, 1568.0, 1319.0)):
+		add(x, sine(f, n, 0.0, 0.12), samples(0.1 * k), 0.5)
+		add(x, sine(f * 2.0, n, 0.0, 0.05), samples(0.1 * k), 0.15)
+	return envelope(x, 0.003, 0.08)
+
+
 def _crush(x: list, hold: int, bits: int) -> list:
 	"""Grain numérique des hologrammes : échantillons tenus hold fois et quantifiés sur bits."""
 	q = 2 ** (bits - 1)
@@ -278,5 +289,6 @@ SOUNDS = {"hiss": hiss, "valve": valve, "water": water, "splash": splash,
 	"laser_charge": laser_charge, "laser_hum": laser_hum, "laser_zap": laser_zap, "hoop": hoop, "rotor": rotor, "tile": tile,
 	"rumble": rumble, "holo_step": holo_step, "holo_hit": holo_hit, "fart": fart, "gulp": gulp, "flush": flush,
 	"sell_1": lambda: _sell(1), "sell_2": lambda: _sell(2), "sell_3": lambda: _sell(3), "sell_4": lambda: _sell(4),
-	"sell_5": lambda: _sell(5), "market_news": market_news}
+	"sell_5": lambda: _sell(5), "market_news": market_news,
+	"terminal_news": terminal_news}
 SOUNDS.update(sfx_sort.SOUNDS)

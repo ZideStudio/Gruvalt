@@ -122,3 +122,8 @@ static func seen(t: Terminal, id: String, dot: Object = null) -> void:  # Object
 	var tab_dot = t.get_meta("tab_dot", null)
 	if is_instance_valid(tab_dot) and not _news(t.tab, TerminalNews.pending(["up:", "cap:"])):
 		tab_dot.queue_free()
+	t.refresh_alert()  # c'était peut-être la dernière nouveauté : le voyant de la coque et la flèche de retour suivent
+	if TerminalNews.pending().is_empty():
+		for d in t.bar.find_children("*", "", true, false):
+			if d is NotifDot:
+				d.queue_free()

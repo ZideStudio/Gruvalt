@@ -8,7 +8,10 @@
   éteint, accueil au retour. Barre du bas : description de ce que vise le curseur, sinon « Maintenir Échap » à 20 % ; « Tout marquer comme lu » à droite, à l'accueil. Tutoriels : rouverts sur la première fiche nouvelle, sinon la dernière lue (`GameState.guide`). Seul le panneau
   d'information du HUD reste (`Hud.screen_view`). Ce qui n'est pas encore trouvé : silhouette noire, texte brouillé (`Scramble`).
   Fil d'Ariane en haut. Tout titre de section (`TerminalKit.title`) qui suit déjà quelque chose dans sa colonne a un écart `GAP` au-dessus. Notifications (`TerminalNews`, `Journal.seen`) : pastille rouge qui pulse (`NotifDot`), sur la flèche
-  de retour s'il en reste ailleurs, voyant rouge de la coque, un bip une fois par nouveauté près du terminal. Allumé à
+  de retour s'il en reste ailleurs, voyant rouge de la coque, un bip une fois par nouveauté près du terminal
+  (`synth_terminal_news`, même timbre que le cours du marché). Pastille d'une ligne (amélioration, mission, skin) : jusqu'à
+  la sortie de son survol (`TerminalNews.dot`), sinon jusqu'à la sortie de la page. Une clé n'existe (`TerminalNews.current`)
+  que si une ligne peut la montrer : rien des améliorations d'une phase suivante, ni des skins d'un onglet fermé. Allumé à
   l'arrivée dans une salle, son bouton l'éteint ou le rallume (`TerminalPower`) ; hors tension sur un étage de boss.
 - **Améliorations** : les onglets de la phase en cours seulement (rien des suivantes : onglets, lignes, crans) ; des
   fermés, seul le prochain à s'ouvrir (ou ceux du même étage) en silhouette noire, cliquable : « Rendez-vous à l'étage

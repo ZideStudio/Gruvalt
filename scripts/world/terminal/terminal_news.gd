@@ -19,6 +19,8 @@ static func current() -> Dictionary:
 			continue
 		out["up:" + tab] = 1
 		for id in TerminalUpgrades.ROWS[tab]:
+			if TerminalTabs.later(id):  # rien n'en paraît dans l'onglet : pas de pastille qu'on ne pourrait lire
+				continue
 			var cap := GameState.cap(id)
 			if cap > 0:
 				out["cap:" + id] = cap
@@ -36,8 +38,9 @@ static func current() -> Dictionary:
 		out["page:missions"] = 1
 		for m in j.missions:
 			out["mission:%d" % int(m.id)] = 2 if Missions.done(m) else 1
-	for k in Cosmetics.news_keys():  # skins gagnés (saison) ou obtenus (DLC)
-		out["cos:" + k] = 1
+	for k in Cosmetics.news_keys():  # skins gagnés (saison) ou obtenus (DLC), des onglets ouverts (outil acheté)
+		if TerminalCosmetics.is_open(k.get_slice(":", 0).trim_suffix("_deploy")):
+			out["cos:" + k] = 1
 	return out
 
 
@@ -65,6 +68,16 @@ func see(k: String, value := 1) -> bool:
 	if GameState.journal.see(k, value):
 		shown[k] = true
 	return shown.has(k)
+
+
+## Pastille de la ligne line (clé k, nouvelle à l'entrée de la page), sur anchor : comme celles des améliorations,
+## elle s'éteint à la sortie du survol (Terminal, « on_leave ») et ne revient pas quand la page se refait.
+func dot(line: Control, anchor: Control, k: String, r := 3.5) -> void:
+	var d := NotifDot.on(anchor, r)
+	line.set_meta("on_leave", func() -> void:
+		shown.erase(k)
+		if is_instance_valid(d):
+			d.queue_free())
 
 
 func fresh(k: String) -> bool:

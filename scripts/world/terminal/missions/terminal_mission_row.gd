@@ -35,7 +35,7 @@ static func add(t: Terminal, box: Control, m: Dictionary) -> void:
 	var icon := UiKit.icon(row, TerminalMissions.ICONS.get(m.kind, "missions"), 16)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if t.news.see("mission:%d" % int(m.id), 2 if finished else 1):
-		NotifDot.on(icon, 3.0)
+		t.news.dot(line, icon, "mission:%d" % int(m.id), 3.0)
 	var name := UiKit.rich(row, TerminalMissions.title(t, m), Terminal.ICON)
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name.clip_contents = true

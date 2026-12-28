@@ -105,6 +105,9 @@ static func _backpack(t: Terminal) -> void:
 	TerminalKit.title(t, t.tr("BACKPACK").to_upper())
 	if not GameState.vacuum_unlocked():
 		TerminalKit.state(t, t.tr("UNLOCK_VACUUM_FIRST"))
+		for id in ["backpack", "backpack_size"]:  # aucune ligne : leurs plafonds passent pour vus, comme brouillées
+			if TerminalUpgrades.row_news(id):
+				GameState.journal.see("cap:" + id, GameState.cap(id))
 		return
 	if not GameState.backpack_unlocked():
 		upgrade(t, "backpack", "+%d %s" % [int(GameState.value("backpack_size")), t.tr("UNIT_NUGGETS")])

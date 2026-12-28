@@ -65,7 +65,7 @@ static func make(t: Terminal, parent: Control, slot: String, s: Dictionary, dot:
 		art.add_child(lock)
 		lock.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT if anim else Control.PRESET_CENTER)
 	if dot:
-		NotifDot.on(art, 4.0)
+		t.news.dot(b, art, "cos:%s:%s" % [slot, id], 4.0)
 	var name := t.tr("SKIN_" + id.to_upper()).to_upper()
 	if hidden:
 		Scramble.make(col, name).size_flags_horizontal = Control.SIZE_SHRINK_CENTER
