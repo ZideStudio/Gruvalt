@@ -5,9 +5,9 @@ extends RefCounted
 ## qui ne montre que la phase en cours.
 
 
-## Réglages de la phase p (la phase 1 à la racine), sans changer la vue d'Economy.
+## Réglages propres à la phase p (phases.<n>), sans changer la vue d'Economy.
 static func root(p: int) -> Dictionary:
-	return Economy.base if p == 1 else Economy.base.phases[str(p)]
+	return Economy.base.phases[str(p)]
 
 
 ## Étages de mine de la phase p, du plus profond au plus haut.
@@ -42,11 +42,10 @@ static func of(p: int, f: int) -> Dictionary:
 	var out := {}
 	Economy.within(p, func() -> void:
 		var n := Economy.grid_size(f)
-		var top := Economy.top_cells(f).size()
-		var high := Economy.high_cells(f).size()
+		var hs := Economy.heights(f)
 		out.grid = n
-		out.blocks = n * n + top + high
-		out.layers = 3 if high > 0 else 2 if top > 0 else 1
+		out.blocks = hs.reduce(func(a, h): return a + h, 0)
+		out.layers = hs.max()
 		out.ores = Economy.floor_spec(f).ores.duplicate()
 		out.trial = Economy.trial_level(f)
 		out.kinds = Economy.trial_kinds(f).duplicate() if out.trial > 0 else []
@@ -72,7 +71,8 @@ static func unlocks_at(p: int, f: int) -> Array:
 	for id in Economy.data.unlocks:
 		var at := Economy.unlock_at(id)
 		if at[0] == p and at[1] == f:
-			out.append([TerminalUpgrades.TAB_NAMES.get(id, ("TERM_" + id).to_upper()), ""])
+			var up: Dictionary = Economy.data.upgrades.get(id, {})
+			out.append([TerminalUpgrades.TAB_NAMES.get(id, up.get("name", ("TERM_" + id).to_upper())), ""])
 	for id in Economy.data.upgrades:
 		var u: Dictionary = Economy.data.upgrades[id]
 		if u.has("caps") and Economy.unlock_at(id)[0] == p and u.caps.has(str(f)):

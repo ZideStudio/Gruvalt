@@ -2,7 +2,7 @@ class_name InfoArt
 extends Control
 ## Images dessinées des cartes d'information (InfoPanel), sans asset et figées : "keys" (les quatre touches de
 ## déplacement, celles des paramètres, et la souris entourée de flèches), "group" (trois prisonniers et une bulle de
-## chat), ou une icône d'Icon en grand (icon()).
+## chat), ou une icône d'Icon en grand (icon()) ; "shake" : la même, entre deux flèches gauche et droite.
 
 const KEY := Vector2(22, 20)  # touche
 const GAP := 3.0
@@ -45,10 +45,18 @@ func _draw() -> void:
 			_keys()
 		"group":
 			_group()
-		"glow":
+		"glow", "shake":
 			var c := size / 2
 			for k in 4:
 				draw_circle(c, 40.0 - k * 8.0, Color(1, 0.85, 0.6, 0.035 * (k + 1)))
+			if kind == "shake":
+				for s in [-1, 1]:  # flèches pleines, cernées de sombre
+					var tip := c + Vector2(s * 66.0, 0)
+					var shaft := Rect2(tip.x - (26.0 if s > 0 else -13.0), c.y - 4, 13, 8)
+					draw_rect(shaft.grow(2), CAP_EDGE)
+					draw_colored_polygon(PackedVector2Array([tip + Vector2(s * 2, 0), tip - Vector2(s * 16, 13), tip - Vector2(s * 16, -13)]), CAP_EDGE)
+					draw_rect(shaft, LIT)
+					draw_colored_polygon(PackedVector2Array([tip, tip - Vector2(s * 14, 11), tip - Vector2(s * 14, -11)]), LIT)
 
 
 func _keys() -> void:

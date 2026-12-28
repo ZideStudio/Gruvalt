@@ -17,6 +17,7 @@ const GAUGE := 6  # LED de la jauge, sur la bande orange du flanc tourné vers l
 const TIP := Vector3(0, 0, -0.33)  # bout du pavillon, dans le repère de la buse
 const POPS := 11  # sons d'expulsion (sounds/vacuum_pop)
 const LOOP_FROM := 3.0  # vacuum_on.wav : démarrage du moteur, puis boucle jusqu'au bout (s)
+const TANK_SAMPLES := 100  # couleurs du contenu échantillonnées pour le réservoir
 
 var p: Player
 var tank: Array[MeshInstance3D] = []
@@ -32,6 +33,7 @@ var _pops: Array[AudioStream] = []
 var _pop := 0  # dernier pop joué
 var _popper: AudioStreamPlayer3D  # polyphonique : les pops se chevauchent à pleine cadence
 var _mute := DisplayServer.get_name() == "headless"  # voir Sfx
+var stream := VacuumStream.new(self)  # pépites tirées vers la buse
 
 
 func build(player: Player) -> void:
@@ -121,48 +123,10 @@ func _tube(back: float, front: float, length: float, pos: Vector3, mat: Material
 
 
 ## Action secondaire maintenue : attire les pépites du cône, les range dans le sac à bout de buse. Seules les plus
-## proches, autant qu'il reste de place, viennent : plein, il ne soulève plus toute la salle.
+## proches, autant qu'il reste de place, viennent : plein, il ne soulève plus toute la salle (VacuumStream).
 func suck() -> void:
 	_sucking = 0.12
-	var fwd := -p.cam.global_basis.z
-	var tip := p.cam.global_position + fwd * 0.5
-	var reach := GameState.value("range")
-	var pull := GameState.value("suction")
-	var room := GameState.bag_capacity() - GameState.bag_count()
-	var cone := []  # [distance, pépite]
-	var lift := p.world.elevator
-	var shut := lift.glass_shut()  # rien n'est aspiré au travers de la porte vitrée fermée
-	var inside := lift.in_cabin(p.cam.global_position)
-	for f in p.world.pool:
-		if not f.active or f in p.held:
-			continue
-		if shut and lift.in_cabin(f.global_position) != inside:
-			if Engine.get_physics_frames() - f.claimed < 3:  # lancée juste avant la fermeture : elle ne passe pas
-				f.linear_velocity = Vector3.ZERO
-			continue
-		var to := tip - f.global_position
-		var d := to.length()
-		if d < 0.5 or (d < reach and fwd.dot(-to / d) > CONE):
-			cone.append([d, f])
-	if cone.size() > room:
-		cone.sort_custom(func(a, b): return a[0] < b[0])
-	for k in cone.size():
-		var f: Fragment = cone[k][1]
-		if k >= room:
-			_jiggle(f)
-		elif cone[k][0] < 0.5:
-			if GameState.store(f.mat, f.value):
-				p.world.sfx.at("pick", f.global_position, -10.0, 0.15)
-				f.deactivate()
-		else:
-			f.linear_velocity = (tip - f.global_position).normalized() * pull
-			f.claimed = Engine.get_physics_frames()  # le collecteur la laisse à l'aspirateur
-
-
-## Pépite sans place dans le sac : un frémissement de temps en temps, sans venir.
-static func _jiggle(f: Fragment) -> void:
-	if randf() < 0.06 and f.linear_velocity.length_squared() < 0.05:
-		f.linear_velocity += Vector3(randf_range(-0.3, 0.3), randf_range(0.4, 0.8), randf_range(-0.3, 0.3))
+	stream.tick()
 
 
 ## Clic droit : expulse une pépite tirée au hasard dans le sac.
@@ -178,7 +142,11 @@ func expel() -> void:
 	var hit := p.get_world_3d().direct_space_state.intersect_ray(q)
 	var aim: Vector3 = hit.position if hit and cam.global_position.distance_to(hit.position) > 1.2 else cam.global_position + fwd * 40.0
 	var dir := (aim - muzzle).normalized()
-	var f := p.world.spawn_fragment(m, GameState.take(m), muzzle, dir * Player.THROW + p.velocity * 0.5)
+	var n := mini(GameState.fuse(), GameState.count(m))  # fusion : jusqu'à k pépites du minerai en une
+	var v := 0.0
+	for k in n:
+		v += GameState.take(m)
+	var f := p.world.spawn_fragment(m, v, muzzle, dir * Player.THROW + p.velocity * 0.5, n)
 	if f:
 		expelled.emit(f)
 	# Portée d'envoi : distance parcourue avant d'être tombée d'un mètre ; la gravité s'y plie le temps de la couvrir.
@@ -198,6 +166,8 @@ func _process(delta: float) -> void:
 		return
 	_sucking -= delta
 	var on := _sucking > 0.0
+	if not on and not stream.towed.is_empty():  # aspiration lâchée : le flot retombe
+		stream.release()
 	nozzle.position.x = randf_range(-0.003, 0.003) if on else 0.0
 	lamp.emission_energy_multiplier = 3.0 if on else 0.4
 	var full := GameState.bag_count() >= GameState.bag_capacity()
@@ -241,11 +211,15 @@ func _sounds() -> void:
 
 ## Réservoir : autant de pépites que de dixièmes de l'inventaire remplis, dans les couleurs de son contenu.
 func _fill_tank() -> void:
-	var colors: Array[Color] = []
-	for m in Stash.order(GameState.inventory):
-		for k in GameState.count(m):
+	var order := Stash.order(GameState.inventory)
+	var total := 0
+	for m in order:
+		total += GameState.count(m)
+	var colors: Array[Color] = []  # chaque minerai à sa part, sur au plus TANK_SAMPLES (des milliers avec la fusion)
+	for m in order:
+		for k in ceili(float(GameState.count(m)) * TANK_SAMPLES / maxi(total, TANK_SAMPLES)):
 			colors.append(Economy.color(m))
-	show_tank(colors, float(colors.size()) / maxi(GameState.bag_capacity(), 1), p.world)
+	show_tank(colors, float(GameState.bag_count()) / maxi(GameState.bag_capacity(), 1), p.world)
 
 
 ## Réservoir et jauge : colors, le contenu dans l'ordre ; fill, la part remplie (0 à 1).

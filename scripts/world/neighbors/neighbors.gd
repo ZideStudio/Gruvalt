@@ -70,7 +70,7 @@ func _construct(k: int, s: Dictionary) -> void:
 	var home := w.level
 	var doors := w.outer_doors
 	var n := Economy.grid_size(f)
-	var half := MineFloor.room_half(n)
+	var half := MineFloor.ROOM_HALF
 	var boss := Economy.is_boss(f)
 	var room := Node3D.new()
 	room.position = Vector3(side * (r + half + 0.5), 0, 0)
@@ -214,14 +214,13 @@ static func fill(mmi: MultiMeshInstance3D, n: int, stacks: Array) -> void:
 
 ## Grille d'un faux voisin : des blocs (pas tous, couches du dessus comprises), au hasard.
 func _random_stacks(n: int) -> Array:
-	var top := Economy.top_cells(f)
-	var high := Economy.high_cells(f)
+	var hs := Economy.heights(f)
 	var mats := Wire.materials()
 	var out := []
 	for i in n * n:
 		var stack := []
-		for h in 3:
-			if (h == 1 and i not in top) or (h == 2 and i not in high) or w.rng.randf() >= 0.75:
+		for h in mini(int(hs[i]), Wire.MAX_STACK):
+			if h > 0 and w.rng.randf() >= 0.75:
 				break
 			stack.append([maxi(mats.find(Economy.roll_material(f, w.rng)), 0), 0])
 		out.append(stack)

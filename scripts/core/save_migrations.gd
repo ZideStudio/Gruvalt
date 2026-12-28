@@ -2,7 +2,7 @@ class_name SaveMigrations
 ## Version des sauvegardes et chaîne de migrations : une sauvegarde est remise à la version du jeu, étape par étape
 ## (une fonction par version, de N à N + 1), avant que GameState n'en lise les champs. Sans champ : version 0.
 
-const CURRENT := 4  ## version écrite par ce jeu ; l'augmenter ajoute une étape à STEPS
+const CURRENT := 5  ## version écrite par ce jeu ; l'augmenter ajoute une étape à STEPS
 const KEY := "save_version"
 
 
@@ -18,7 +18,7 @@ static func too_new(d: Dictionary) -> bool:
 
 ## Sauvegarde remise à la version CURRENT (à n'appeler que si too_new() est faux).
 static func migrate(d: Dictionary) -> Dictionary:
-	var steps := [_v0_to_v1, _v1_to_v2, _v2_to_v3, _v3_to_v4]
+	var steps := [_v0_to_v1, _v1_to_v2, _v2_to_v3, _v3_to_v4, _v4_to_v5]
 	for v in range(maxi(version(d), 0), CURRENT):
 		d = steps[v].call(d)
 		d[KEY] = v + 1
@@ -56,6 +56,23 @@ static func _v3_to_v4(d: Dictionary) -> Dictionary:
 		d["needs"] = {}
 		d["records"] = {}
 	return _v2_to_v3(d)
+
+
+## Rééquilibrage : pioche fournie d'emblée (son achat « pick » disparaît), collecteur sans amélioration ni switch
+## vente/stockage (prestige, plus tard) ; les autres niveaux ramenés au maximum de leur phase (le seau s'arrête en
+## phase 2 : aucun palier en phase 3), sans remboursement. Les nouvelles améliorations du seau partent de 0.
+static func _v4_to_v5(d: Dictionary) -> Dictionary:
+	d.erase("pull_storage")
+	var p := int(d.get("phase", 1))
+	if not Economy.has_phase(p):
+		p = 1
+	var ups: Dictionary = d.get("upgrades", {})
+	for id in ups.keys():
+		if Economy.data.upgrades.has(id):
+			ups[id] = mini(int(ups[id]), Economy.upgrade_max(id, p))
+		else:
+			ups.erase(id)
+	return d
 
 
 ## Ancien nom d'épreuve remplacé, dans une chaîne, et récursivement dans les clés et valeurs d'un tableau ou d'un

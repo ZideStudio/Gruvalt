@@ -1,7 +1,9 @@
 class_name InfoTips
 extends RefCounted
 ## Cartes d'information hors tutoriel, chacune montrée une seule fois par joueur (InfoPanel.tip) : le premier groupe,
-## le premier boss vaincu, le premier boss perdu, l'arrivée dans la phase 2, s'accroupir (2 min de jeu après le tutoriel).
+## le premier boss vaincu, le premier boss perdu, l'arrivée dans la phase 2, s'accroupir (2 min de jeu après le tutoriel),
+## le premier bloc de cuivre (il ouvre le cours du marché du collecteur, MarketScreens : repère sur son premier écran),
+## le premier versement du seau après un achat de « coup de poignet » (le secouer le vide plus vite : Bucket.rate).
 
 const CROUCH_AFTER := 120.0  # temps de jeu après le tutoriel avant l'astuce de l'accroupi (s)
 const CROUCH := 15.0
@@ -9,11 +11,13 @@ const GROUP := 10.0  # durées (s)
 const WON := 10.0
 const LOST := 15.0
 const PHASE := 15.0
+const COPPER := 15.0
+const SHAKE := 12.0
 
 
 const NEEDS := 14.0  # durée des cartes des besoins vitaux (s)
 
-const IDS := ["group", "boss_won", "boss_lost", "phase_2", "needs", "needs_food", "needs_sleep", "needs_toilet", "crouch"]  # dans l'ordre de l'onglet Tutoriels du terminal
+const IDS := ["copper", "bucket_shake", "group", "boss_won", "boss_lost", "phase_2", "needs", "needs_food", "needs_sleep", "needs_toilet", "crouch"]  # dans l'ordre de l'onglet Tutoriels du terminal
 
 
 ## Carte de l'astuce id (aussi relue au terminal, TerminalGuide).
@@ -25,8 +29,14 @@ static func card(w: MineFloor, id: String) -> Dictionary:
 			return InfoPanel.card(w.tr("TIP_BOSS_WON"), w.tr("TIP_BOSS_WON_TEXT"), board(w), WON, true)
 		"boss_lost":
 			return InfoPanel.card(w.tr("TIP_BOSS_LOST"), w.tr("TIP_BOSS_LOST_TEXT"), board(w), LOST, true)
+		"copper":
+			return InfoPanel.card(w.tr("TIP_COPPER"), w.tr("TIP_COPPER_TEXT"), collector(w), COPPER, true)
 		"phase_2":
 			return InfoPanel.card(w.tr("TIP_PHASE_2"), w.tr("TIP_PHASE_2_TEXT"), InfoShot.green(w), PHASE, true)
+		"bucket_shake":
+			var art := InfoArt.icon("bucket")
+			art.kind = "shake"  # flèches gauche et droite autour du seau
+			return InfoPanel.card(w.tr("TIP_BUCKET_SHAKE"), w.tr("TIP_BUCKET_SHAKE_TEXT"), art, SHAKE, true)
 	if id.begins_with("needs"):
 		return _needs_card(w, id)
 	return InfoPanel.card(w.tr("TIP_CROUCH"), w.tr("TIP_CROUCH_TEXT") % Settings.key_label("crouch"), InfoArt.icon("crouch"), CROUCH, true)
@@ -45,12 +55,34 @@ static func group(w: MineFloor) -> Dictionary:
 	return card(w, "group")
 
 
+static func bucket_shake(w: MineFloor) -> void:
+	w.hud.info.tip("bucket_shake", func(): return card(w, "bucket_shake"))
+
+
 static func boss_won(w: MineFloor) -> void:
 	w.hud.info.tip("boss_won", func(): return card(w, "boss_won"))
 
 
 static func boss_lost(w: MineFloor) -> void:
 	w.hud.info.tip("boss_lost", func(): return card(w, "boss_lost"))
+
+
+## Premier bloc de cuivre posé dans notre salle : le cours du marché s'ouvre pour cette partie, la carte une fois par
+## joueur, et le repère du HUD pointe le premier écran (page 1, flanc gauche) le temps de la carte.
+static func copper(w: MineFloor) -> void:
+	if GameState.journal.has("market"):
+		return
+	GameState.journal.find("market")
+	w.hud.info.tip("copper", func(): return card(w, "copper"))
+	var at := func():
+		var c := w.collector
+		if not is_instance_valid(c) or not is_instance_valid(c.screens) or c.screens.screens.is_empty():
+			return null
+		return c.screens.screens[0].global_position
+	w.hud.marker.point(at)
+	w.get_tree().create_timer(COPPER).timeout.connect(func():
+		if is_instance_valid(w) and w.hud.marker.target == at:
+			w.hud.marker.point(Callable()))
 
 
 static func phase(w: MineFloor) -> void:
@@ -73,6 +105,12 @@ static func crouch_later(w: MineFloor) -> void:
 		t.queue_free()
 		w.hud.info.tip("crouch", func(): return card(w, "crouch")))
 	w.add_child(t)
+
+
+## Le collecteur de biais, son flanc droit (écran du cours du marché) bien en vue.
+static func collector(w: MineFloor) -> InfoShot:
+	var c := w.collector
+	return InfoShot.at(w, c.to_global(Vector3(2.6, 1.9, 2.8)), c.to_global(Vector3(0.4, 1.3, 0)))
 
 
 ## Le grand écran, vu de face, d'assez loin pour qu'il tienne dans l'image avec un peu de salle autour.

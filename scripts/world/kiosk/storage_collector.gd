@@ -126,25 +126,17 @@ func _area(size: Vector3, pos: Vector3) -> Area3D:
 	return area
 
 
-## Les pépites devant la bouche y sont tirées, sauf celles que le joueur porte ou aspire ; avec la puissance du
-## collecteur (switch du terminal), aussi celles à sa portée, comme lui.
+## Les pépites devant la bouche y sont tirées, sauf celles que le joueur porte ou aspire.
 func _physics_process(_delta: float) -> void:
 	var near := suck.get_overlapping_bodies()
-	var power := GameState.value("collector_power") if GameState.pull_storage else 0.0
-	if near.is_empty() and power <= 0.0:
+	if near.is_empty():
 		_stuck.clear()
 		return
 	var target := mouth_point()
-	var speed: float = Economy.data.storage_speed * (1.0 + power * Economy.data.collector_speed_bonus)
+	var speed: float = Economy.data.storage_speed
 	var frame := Engine.get_physics_frames()
-	var bodies: Array = near
-	if power > 0.0:
-		var span: float = world.collector.span
-		bodies = world.pool.filter(func(f: Fragment) -> bool:
-			var d := f.global_position.distance_to(target)
-			return power >= 1.0 or d < power * span or near.has(f))
 	var stuck := {}
-	for body in bodies:
+	for body in near:
 		var f := body as Fragment
 		if f == null or not f.active or f in world.player.held or frame - f.claimed < 3:
 			continue
@@ -205,7 +197,7 @@ func _on_body_entered(body: Node3D) -> void:
 	if f == null or not f.active:
 		return
 	f.active = false
-	GameState.deposit(f.mat, f.value)
+	GameState.deposit(f.mat, f.value, f.count)
 	GameState.happened.emit("store")
 	GameState.journal.record("store", f.mat)
 	world.sfx.at("whoosh", f.global_position, -14.0, 0.1)

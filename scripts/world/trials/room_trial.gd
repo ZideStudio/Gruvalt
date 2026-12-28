@@ -91,7 +91,7 @@ func wipe() -> void:
 	w.player.held.clear()
 	GameState.inventory = {}
 	GameState.bucket = {}
-	GameState.items_changed.emit()
+	GameState.items()
 
 
 ## Salle nette, au départ de chaque épreuve : la grille s'est effondrée avant l'alerte (PREP ; ici, ce qui serait

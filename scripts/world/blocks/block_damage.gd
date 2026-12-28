@@ -54,6 +54,8 @@ static func crumble(w: MineFloor, bodies: Array, within := CRUMBLE) -> void:
 		tw.tween_interval(randf() * within)
 		tw.tween_callback(_crumbled.bind(w, body, loud < 6))  # quelques bruits suffisent
 		loud += 1
+	if is_instance_valid(w.blocks):  # leur appui disparu : les pépites posées dessus retombent
+		w.blocks.wake_all()
 
 
 static func _crumbled(w: MineFloor, body: Node3D, loud: bool) -> void:

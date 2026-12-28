@@ -2,7 +2,8 @@ class_name IconMouse
 extends RefCounted
 ## Souris en pixels, vue de dessus, le bouton lié allumé en orange : gauche, droit, molette ; molette vers le haut / le
 ## bas (flèche à droite) ; boutons latéraux avant / arrière (flèche à gauche). Remplace « Clic gauche » & co. partout où
-## une touche s'affiche (Settings.key_label rend le jeton « {mouse:n} », UiKit le dessine ; Icon "mouse_n").
+## une touche s'affiche (Settings.key_label rend le jeton « {mouse:n} », UiKit le dessine ; Icon "mouse_n"). Bouton à
+## maintenir (« {mouse:n:hold} », Icon "mouse_n:hold") : un petit chrono orange en bas à droite.
 
 const SHOWN := [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN,
 		MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2]
@@ -13,7 +14,7 @@ const LIT := Color(0.95, 0.68, 0.3)  # UiKit.ACCENT
 
 
 ## Dessinée pour une boîte de 34 px de centre o, à l'échelle k.
-static func paint(ci: CanvasItem, o: Vector2, k: float, button: int) -> void:
+static func paint(ci: CanvasItem, o: Vector2, k: float, button: int, hold := false) -> void:
 	ci.draw_set_transform(o + Vector2(1.5, 0) * k, 0.0, Vector2(k, k))  # décalée : place des boutons latéraux
 	var lit := func(b: int) -> Color: return LIT if button == b else BODY
 	# Cerne sombre (corps et boutons latéraux), pour se lire sur tout fond.
@@ -45,7 +46,17 @@ static func paint(ci: CanvasItem, o: Vector2, k: float, button: int) -> void:
 			_arrow(ci, Vector2(12.5, -11), -1)
 		MOUSE_BUTTON_WHEEL_DOWN:
 			_arrow(ci, Vector2(12.5, -3), 1)
+	if hold:
+		_clock(ci, Vector2(11, 10))
 	ci.draw_set_transform(Vector2.ZERO)
+
+
+## Chrono de pixels (clic maintenu) : cadran orange cerné, aiguilles sombres à midi et trois heures.
+static func _clock(ci: CanvasItem, c: Vector2) -> void:
+	_chamfer(ci, Rect2(c - Vector2(5.5, 5.5), Vector2(11, 11)), 2, INK)
+	_chamfer(ci, Rect2(c - Vector2(4, 4), Vector2(8, 8)), 2, LIT)
+	ci.draw_rect(Rect2(c.x - 0.75, c.y - 3, 1.5, 3.5), INK)
+	ci.draw_rect(Rect2(c.x - 0.75, c.y - 0.75, 3, 1.5), INK)
 
 
 ## Pavé aux coins coupés (pixel-art) ; top : seuls les coins du haut, côté extérieur (les boutons).

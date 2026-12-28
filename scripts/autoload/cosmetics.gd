@@ -24,8 +24,11 @@ var rolled := {}  # onglet -> skin tiré, porté tant que l'onglet est en aléat
 var dlc_forced := false  # console : DLC possédé
 
 
-func _ready() -> void:
+func _init() -> void:  # avant tout _ready : une nouvelle partie (GameState, chargé avant) lit déjà les listes
 	data = JSON.parse_string(FileAccess.get_file_as_string("res://data/cosmetics.json"))
+
+
+func _ready() -> void:
 	var d = GameState._read_save(PATH)
 	if d is Dictionary:
 		owned = d.get("owned", [])

@@ -76,7 +76,9 @@ func _samples() -> Array[PackedByteArray]:
 		Wire.bare(Wire.WATCH), Wire.bare(Wire.UNWATCH), WireView.view(Wire.View.ELEVATOR, -1, 0, 128),
 		WireView.view(Wire.View.TRIAL, -7, 0, 255), WireView.lift(0.5, 1.0, -123.4, -7, "-12"), WireView.lift(0.0, 0.0, 0.0, 0, ""),
 		Wire.trial(PackedByteArray([3, 0, 8, 1, 7, 2, 6, 4, 5])),
-		WireView.look({"pickaxe": "neon", "room": "christmas", "pickaxe_deploy": "spin"}, 2)]
+		WireView.look({"pickaxe": "neon", "room": "christmas", "pickaxe_deploy": "spin"}, 2),
+		WireMarket.rates(true, {"stone": -1.0, "copper": 0.25, "mithril": 2.0}), WireMarket.rates(false, {}),
+		WireMarket.sales(["stone", "iron"], {"copper": [40, 260.0], "gold": [3, 96.0]}), WireMarket.sales([], {})]
 
 
 func _roundtrips() -> void:
@@ -98,6 +100,13 @@ func _roundtrips() -> void:
 	if st.is_empty() or st.money != 1234.5 or st.bag != {"iron": 3} or st.storage != {"stone": 70} \
 			or absf(st.fill - 0.5) > 0.01:
 		_fail("aller-retour STATUS", PackedByteArray())
+	var full := []  # la plus grosse grille : 13 × 13, piles de 5
+	for i in Wire.MAX_GRID * Wire.MAX_GRID:
+		full.append([[1, 2], [2, 3], [3, 4], [4, 5], [5, 6]])
+	var big := Wire.grid(-30, 3, Wire.MAX_GRID, full)
+	var gb := Wire.read_grid(big)
+	if big.size() > Wire.MAX_SIZE or gb.is_empty() or gb.n != Wire.MAX_GRID or gb.cells[168] != full[168]:
+		_fail("aller-retour GRID 13 × 13 × 5", big)
 	var g := Wire.read_grid(Wire.grid(-3, 1, 2, [[[1, 9]], [], [[2, 0], [3, 255]], []]))
 	if g.is_empty() or g.floor != -3 or g.n != 2 or g.cells != [[[1, 9]], [], [[2, 0], [3, 255]], []]:
 		_fail("aller-retour GRID", PackedByteArray())
@@ -115,6 +124,22 @@ func _roundtrips() -> void:
 	for bad in [[Wire.TRIAL, 2, 0, 0], [Wire.TRIAL, 2, 0, 2], [Wire.TRIAL, 0], [Wire.TRIAL, 3, 0, 1]]:
 		if Wire.valid(PackedByteArray(bad)):
 			_fail("ordre d'épreuves invalide accepté", PackedByteArray(bad))
+	var mk := WireMarket.read_rates(WireMarket.rates(true, {"stone": -1.0, "copper": 0.25}))
+	if mk.is_empty() or not mk.turn or mk.x.size() != 2 or absf(mk.x.copper - 0.25) > 0.0001 or mk.x.stone != -1.0:
+		_fail("aller-retour MARKET", PackedByteArray())
+	var sa := WireMarket.read_sales(WireMarket.sales(["iron"], {"copper": [40, 260.0]}))
+	if sa.is_empty() or sa.reach != ["iron"] or sa.sold.copper != [40, 260.0]:
+		_fail("aller-retour SALES", PackedByteArray())
+	var dup := WireMarket.rates(false, {"stone": 0.0})
+	dup.append_array(dup.slice(3))
+	dup[2] = 2
+	var high := WireMarket.rates(false, {"stone": 0.0})
+	high.encode_s16(4, 30000)
+	var far := WireMarket.sales([], {})
+	far.encode_u32(1, 0xFFFFFFFF)
+	for bad in [dup, high, far]:
+		if Wire.valid(bad):
+			_fail("cours du marché invalide accepté", bad)
 	var lists := WireView.look_lists()
 	var worn := {}
 	for k in lists:

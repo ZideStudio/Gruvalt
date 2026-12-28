@@ -1,11 +1,11 @@
 class_name Collector
 extends StaticBody3D
-## Collecteur : machine d'aspiration murale (CollectorModel, conduit : CollectorPipe). Il attire les pépites devant sa gueule (puis dans
-## une part croissante de la salle avec la puissance d'aspiration), les avale (→ argent) : elles filent au fond de la
-## gueule en noircissant (Engulf), puis on les voit remonter le conduit, qui se gonfle à leur passage (plus large pour
-## un outil jeté dedans, avalé sans vente) ; l'inventaire s'y vend en expulsant ses pépites à l'aspirateur. La taille
-## achetée au terminal l'agrandit tout entier : il se reconstruit alors. Origine = contre le mur, la gueule
-## s'ouvre vers +z local. Coupé pendant une épreuve (set_powered) : il n'aspire ni ne vend plus rien.
+## Collecteur : machine d'aspiration murale (CollectorModel, conduit : CollectorPipe). Il attire les pépites devant sa
+## gueule, là seulement, et les avale (→ argent) : elles filent au fond de la gueule en noircissant (Engulf), puis on
+## les voit remonter le conduit, qui se gonfle à leur passage (plus large pour un outil jeté dedans, avalé sans vente) ;
+## l'inventaire s'y vend en expulsant ses pépites à l'aspirateur. Sans amélioration : taille et puissance reviendront en
+## prestige (_k garde l'échelle). Origine = contre le mur, la gueule s'ouvre vers +z local. Coupé pendant une épreuve
+## (set_powered) : il n'aspire ni ne vend plus rien.
 
 const W := 1.8  # largeur, le long du mur
 const H := 1.9
@@ -20,17 +20,17 @@ var world: MineFloor
 var pipe: CollectorPipe
 var leds: Array[StandardMaterial3D] = []  # voyants : sous tension, vente, coupé (CollectorModel)
 var suck: Area3D
-var span := 0.0  # distance de la gueule au coin le plus lointain : la puissance 1 couvre toute la salle
-var _k := 0.0  # échelle construite (taille du collecteur)
+var _k := 1.0  # échelle de la machine : 1, taille fixe (une amélioration de prestige la fera grandir)
 var powered := true
 var _draft: CPUParticles3D  # poussière qui s'engouffre : elle s'arrête quand il est coupé
 var _stuck := {}  # pépite → frames passées freinée contre lui (au-delà de SLIP : elle le traverse)
+var screens: MarketScreens  # écrans de la Bourse, sur ses flancs
+var tally: CollectorTally  # petit écran des ventes en cours, sur la façade
 var _flash := 0.0  # voyant de vente encore allumé (s)
 
 
 func setup(w: MineFloor) -> void:
 	world = w
-	span = Vector2(2, 1).length() * MineFloor.room_half(Economy.grid_size(w.level_floor))
 	_build()
 	if not w.rival.is_empty():  # salle voisine : décor, il n'aspire rien
 		set_process(false)
@@ -40,7 +40,6 @@ func setup(w: MineFloor) -> void:
 func _build() -> void:
 	for c in get_children():
 		c.free()
-	_k = GameState.value("collector_size")
 	CollectorModel.build(self)
 	pipe = CollectorPipe.new()
 	add_child(pipe)
@@ -52,6 +51,8 @@ func _build() -> void:
 	suck = _area(Vector3(MOUTH.x, MOUTH.y + 0.2, 1.8), Vector3(0, 0.8, D + 0.8))
 	_draft = CollectorModel.draft(self)
 	CollectorSkins.dress(self)
+	screens = MarketScreens.attach(self)
+	tally = CollectorTally.attach(self)
 	_show_power()
 
 
@@ -95,19 +96,20 @@ func _show_power() -> void:
 
 
 func _process(delta: float) -> void:
-	if GameState.value("collector_size") != _k:
-		_build()
+	if GameState.market.get("news", false) and world.rival.is_empty() and is_instance_valid(world.player) \
+			and world.player.global_position.distance_to(global_position) < float(Market.cfg().notice) * _k:
+		_notice()
 	if _flash > 0.0:
 		_flash -= delta
 		if _flash <= 0.0:
 			_show_power()
 
 
-## Puissance d'aspiration : la sienne, sauf si le terminal l'a donnée au collecteur de stockage (en service).
-func reach() -> float:
-	if GameState.pull_storage and is_instance_valid(world.storage) and world.storage.powered:
-		return 0.0
-	return GameState.value("collector_power")
+## Le cours a changé depuis notre dernier passage : un signal, une fois, quand on approche ou qu'on vend.
+func _notice() -> void:
+	GameState.market.news = false
+	if Market.is_open():
+		world.sfx.at("synth_market_news", to_global(Vector3(0, MarketScreens.Y, D / 2) * _k), -4.0)
 
 
 ## Fond de la gueule, là où vont les pépites (position globale).
@@ -115,27 +117,22 @@ func mouth() -> Vector3:
 	return to_global(Vector3(0, LIP + MOUTH.y / 2, D - RECESS) * _k)
 
 
-## Aspiration : les pépites devant la gueule, celles à portée (puissance × span), toutes au niveau maximal.
-## Celles que le joueur porte ou aspire lui restent.
+## Aspiration : les pépites devant la gueule (zone suck) ; celles que le joueur porte ou aspire lui restent.
 func _physics_process(_delta: float) -> void:
+	var near := suck.get_overlapping_bodies()
+	if near.is_empty():
+		_stuck.clear()
+		return
 	var target := mouth()
-	var power := reach()
-	var speed: float = Economy.data.collector_speed * (1.0 + GameState.value("collector_power") * Economy.data.collector_speed_bonus)
-	var near := {}  # dictionnaires : recherche directe, plutôt qu'un parcours par pépite
-	for b in suck.get_overlapping_bodies():
-		near[b] = true
-	var held := {}
-	for h in world.player.held:
-		held[h] = true
+	var speed: float = Economy.data.collector_speed
 	var frame := Engine.get_physics_frames()
 	var stuck := {}
-	for f in world.pool:
-		if not f.active or held.has(f) or frame - f.claimed < 3 or frame - f.pulled < 3:
+	for body in near:
+		var f := body as Fragment
+		if f == null or not f.active or f in world.player.held or frame - f.claimed < 3 or frame - f.pulled < 3:
 			continue
 		var to := target - f.global_position
 		var d := to.length()
-		if absf(to.y) > MineFloor.HEIGHT or not (power >= 1.0 or d < power * span or near.has(f)):
-			continue
 		var n: int = _stuck.get(f, 0)
 		if n >= SLIP or (d < 2.0 * _k and f.linear_velocity.length() < speed * 0.3):
 			n += 1
@@ -204,16 +201,22 @@ func _on_body_entered(body: Node3D) -> void:
 	if f == null or not f.active or not powered:
 		return
 	f.active = false
-	GameState.money += f.value
+	var paid := Market.price(f.mat, f.value / f.count) * f.count  # au cours du marché, prix rond par pépite
+	var tier := Market.tier(f.mat)
+	Market.sold(f.mat, paid, f.count)
+	GameState.money += paid
+	tally.add(paid)
 	GameState.happened.emit("sell")
-	GameState.journal.record("sell", f.mat)
-	GameState.journal.record("earn", "", f.value)
-	GameState.journal.count_sale(GameState.phase, GameState.floor_num, f.value)
+	GameState.journal.record("sell", f.mat, f.count)
+	GameState.journal.record("earn", "", paid)
+	GameState.journal.count_sale(GameState.phase, GameState.floor_num, paid)
 	if f.gravity_scale < 1.0 and world.player.global_position.distance_to(global_position) >= float(Missions.cfg().trick_range):
 		GameState.journal.record("trick")  # expulsée à l'aspistolet (encore en vol plané), de loin
 	_flash = 0.15
 	_show_power()
-	world.sfx.at("whoosh", f.global_position, -14.0, 0.1)
+	world.sfx.at("synth_sell_%d" % tier, f.global_position, -9.0, 0.04)  # son du cours de la pépite
+	if GameState.market.get("news", false):
+		_notice()
 	world.dust(f.global_position, Economy.color(f.mat))
 	_engulf.call_deferred(f, Economy.color(f.mat))
 

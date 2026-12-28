@@ -1,6 +1,6 @@
 # Roombots
 
-- **Roombot** (`Roombots`, onglet du terminal entre la machine à sous et le collecteur, débloqué au -3) : robots ronds qui
+- **Roombot** (`Roombots`, onglet du terminal entre la machine à sous et l'ascenseur, débloqué au -19 de la phase 2) : robots ronds qui
   ramassent les pépites au sol et les vident au collecteur (« explosion » : couvercle soufflé, gerbe de pépites qui filent
   ensuite à sa gueule ; les autres attendent en file derrière, dans l'ordre d'arrivée). Antenne verte, rouge clignotante
   une fois plein. Ils ramassent jusqu'au pied des murs, jamais en hauteur (meubles, blocs). Améliorations : nombre (5 au plus, chaque achat

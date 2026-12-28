@@ -11,10 +11,11 @@ static func for_target(p: Player, c: Object) -> String:
 	# Pépites en main : de quoi les lancer, où que porte le regard (rien de visé compris).
 	if not p.held.is_empty() and not PlayerUse.usable(c) and not (c is Fragment and p.held.size() < int(GameState.value("grab"))):
 		return click + p.tr("THROW") + "   " + use + p.tr("DROP")
+	if p.tool == Player.Tool.BUCKET and not PlayerUse.usable(c) and not (c is Collector or c is StorageCollector) \
+			and not p.bucket.reachable().is_empty():  # des pépites autour du point visé
+		return p.tr("BUCKET_FULL") if p.bucket.full() else _hold(p, "alt") + p.tr("SCOOP_UP")
 	if c == null:
 		return "[%s]  %s   [%s]  %s" % [Settings.key_label("hit"), p.tr("EAT_SNACK"), Settings.key_label("throw"), p.tr("THROW")] if p.tool == Player.Tool.PANINI else ""
-	if c is Fragment and p.tool == Player.Tool.BUCKET:
-		return p.tr("BUCKET_FULL") if p.bucket.full() else _hold(p, "alt") + p.tr("SCOOP_UP")
 	if c is Fragment:
 		return _hold(p, "alt") + p.tr("SUCK_UP") if p.tool == Player.Tool.VACUUM else use + p.tr("PICK_UP")
 	if c.has_method("hovering"):
@@ -24,7 +25,7 @@ static func for_target(p: Player, c: Object) -> String:
 		if p.tool == Player.Tool.VACUUM and GameState.bag_count() > 0:
 			return _hold(p, "hit") + p.tr("SELL_NUGGETS" if sell else "STORE_NUGGETS")
 		if p.tool == Player.Tool.BUCKET and GameState.bucket_count() > 0:
-			return click + p.tr("POUR_BUCKET")
+			return _hold(p, "hit") + p.tr("POUR_BUCKET")
 		return p.tr("BRING_TO_SELL" if sell else "BRING_TO_STORE")
 	# Objet qui donne sa propre aide : au clic s'il se clique, sans touche s'il est inutilisable.
 	if c.has_method("hint"):
@@ -44,5 +45,9 @@ static func for_target(p: Player, c: Object) -> String:
 
 
 ## « [touche (maintenu)]  » pour une action qu'on maintient.
+## Touche à maintenir : un bouton de souris se dessine avec son petit chrono (IconMouse), une touche dit « maintenu ».
 static func _hold(p: Player, action: String) -> String:
+	var b := Settings.mouse_button(action)
+	if b > 0:
+		return "{mouse:%d:hold}  " % b
 	return "[%s]  " % (p.tr("HOLD_KEY") % Settings.key_label(action))

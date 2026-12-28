@@ -53,7 +53,7 @@ static func scramble() -> Array:
 ## entre away et far mètres du joueur si possible ; sinon le plus loin possible.
 func _pick(me: Vector3) -> Vector3:
 	var n := Economy.grid_size(w.level_floor)
-	var room := MineFloor.room_half(n)
+	var room := MineFloor.ROOM_HALF
 	var grid := n * MineFloor.CELL / 2.0 + GRID
 	var near := value("away")
 	var far := value("far")

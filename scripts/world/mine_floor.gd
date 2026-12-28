@@ -7,6 +7,9 @@ extends Node3D
 
 const CELL := 1.0
 const ROOM_SCALE := 3.0  # salles trois fois plus grandes au sol
+## Demi-côté de la salle, le même dans toutes les phases : celle de la phase 1 (grille 3 et sa marge, ×ROOM_SCALE). Les
+## grilles plus grandes des phases suivantes (jusqu'à 13×13) y prennent la place, volontairement.
+const ROOM_HALF := (3 * CELL / 2.0 + 5.0) * ROOM_SCALE
 const HEIGHT := 10.0  # hauteur sous plafond
 const ROOF := HEIGHT + 3.5  # haut de l'étage de maintenance, au-dessus du plafond (plus haut sur un boss : Shaft.roof)
 ## Calque visuel de l'étage de maintenance, noir : seule sa lampe l'éclaire. Les lampes de la salle ont le
@@ -27,7 +30,9 @@ var player := Player.new()
 var hud := Hud.new()
 var elevator := Elevator.new()
 var menu := PauseMenu.new()  # menu d'Échap, ouvert au lancement (partie en pause derrière)
-var pool: Array[Fragment] = []
+var pool: Array[Fragment] = []  # toutes les pépites créées : pool[f.slot] == f (FragmentPool)
+var free_slots: Array[Fragment] = []  # libres, prêtes à resservir
+var frags := FragmentPool.new(self)  # sortie plafonnée, recherches par requête physique
 var rng := RandomNumberGenerator.new()
 var _old_level: Node3D
 var lamps := []  # lampes de l'étage de maintenance, qui grésillent
@@ -83,6 +88,7 @@ func _ready() -> void:
 	build_level(GameState.floor_num)
 	add_child(music)  # après l'étage : elle lit la salle et le joueur
 	add_child(trials)
+	add_child(MarketSync.new(self))  # cours du marché, commun au groupe
 	add_child(needs)
 	add_child(feed)
 	feed.setup(self)
@@ -142,11 +148,9 @@ func light_call_button(on: bool) -> void:
 		(call_button.get_child(0) as MeshInstance3D).material_override = material(c, true) if on else material(c.darkened(0.75))
 
 
-## Pépites tombées hors du monde : rendues au pool (un seul passage, plutôt qu'un rappel par pépite).
+## Pépites tombées hors du monde : rendues au pool, par tranches (FragmentPool.check_falls).
 func _physics_process(_delta: float) -> void:
-	for f in pool:
-		if f.active and f.global_position.y < -5.0:
-			f.deactivate()
+	frags.check_falls()
 
 
 ## Lampe orange de l'étage de maintenance, en panne : presque éteinte, elle clignote sans cesse, par salves irrégulières.
@@ -172,11 +176,6 @@ func material(c: Color, glow := false, dark := false) -> StandardMaterial3D:
 ## Surface texturée (voir Look et ArtStyle.SURFACES) ; dark : sans lumière ambiante (étage de maintenance).
 func surface(kind: String, c: Color, vertex := false, dark := false) -> ShaderMaterial:
 	return look.surface(kind, c, vertex, dark)
-
-
-## Demi-côté de la salle d'un étage à grille n×n : la grille plus une large marge, le tout ×ROOM_SCALE.
-static func room_half(n: int) -> float:
-	return (n * CELL / 2.0 + 5.0) * ROOM_SCALE
 
 
 func cube(size: float) -> BoxMesh:
@@ -237,7 +236,7 @@ func build_level(f: int, keep := false) -> void:
 		outer_doors = []
 		return
 	var n := Economy.grid_size(f)
-	var r := room_half(n)
+	var r := ROOM_HALF
 	var boss := Economy.is_boss(f)
 	var intro := GameState.intro and f == int(Economy.data.floor_min) and GameState.phase == 1 and not keep
 	var dark := not intro and Arrival.pending(f)  # étage découvert : éteint jusqu'à la sortie de la cabine (Arrival)
@@ -304,7 +303,7 @@ func prepare_floor(f: int) -> void:
 func build_shell(f: int) -> Node3D:
 	var keep := [level, outer_doors, call_button, rig]  # le constructeur de salle les remplace
 	var n := Economy.grid_size(f)
-	var r := room_half(n)
+	var r := ROOM_HALF
 	level = Node3D.new()
 	level.position = Vector3(0, Shaft.floor_y(f), r)
 	add_child(level)
@@ -356,59 +355,23 @@ func _after(sec: float, fn: Callable) -> void:
 	level.add_child(t)
 
 
-func spawn_fragment(m: String, value: float, pos: Vector3, vel: Vector3) -> Fragment:
-	var cap := Economy.fragment_cap()
-	var f: Fragment = null
-	var live := 0
-	for p in pool:
-		if p.active:
-			live += 1
-		elif f == null:
-			f = p
-	if f == null or live >= cap:  # graphismes baissés : des pépites inactives en trop restent au pool, inutilisées
-		f = null
-		if pool.size() < cap:
-			f = Fragment.new()
-			f.slot = pool.size()
-			add_child(f)
-		else:  # monde plein : la plus ancienne (hors des mains) part en poussière
-			for p in pool:
-				if p.active and not p in player.held:
-					f = p
-					break
-			dust(f.global_position, Economy.color(f.mat))
-	pool.erase(f)
-	pool.append(f)
-	f.activate(m, value, material(Economy.color(m)), pos, vel)
-	return f
+## Nouvelle pépite (n fusionnées en elle, de valeur totale value) ; null si, plafond atteint, elle s'est fondue dans
+## une autre (FragmentPool.spawn).
+func spawn_fragment(m: String, value: float, pos: Vector3, vel: Vector3, n := 1) -> Fragment:
+	return frags.spawn(m, value, pos, vel, n)
 
 
 ## Pépites actives dans le rayon, de la plus proche à la plus lointaine.
-func fragments_near(pos: Vector3, radius: float) -> Array:
-	var near: Array = []
-	for f in pool:
-		if f.active:
-			var d := f.global_position.distance_squared_to(pos)
-			if d < radius * radius:
-				near.append([d, f])
-	near.sort_custom(func(a, b): return a[0] < b[0])
-	return near.map(func(e): return e[1])
+func fragments_near(pos: Vector3, radius: float, most := 512) -> Array:
+	return frags.near(pos, radius, most)
+
+
+## Plafond abaissé (graphismes) : les pépites en trop, les plus anciennes d'abord, partent en poussière.
+func trim_fragments() -> void:
+	frags.trim()
 
 
 ## Poussière à une position globale.
-## Plafond abaissé (graphismes) : les pépites en trop, les plus anciennes d'abord, partent en poussière.
-func trim_fragments() -> void:
-	var live := pool.filter(func(p: Fragment) -> bool: return p.active).size()
-	var cap := Economy.fragment_cap()
-	for p in pool:
-		if live <= cap:
-			return
-		if p.active and not p in player.held:
-			dust(p.global_position, Economy.color(p.mat))
-			p.deactivate()
-			live -= 1
-
-
 func dust(pos: Vector3, c: Color) -> void:
 	var p := CPUParticles3D.new()
 	p.mesh = cube(0.05)

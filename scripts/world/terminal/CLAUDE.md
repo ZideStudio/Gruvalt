@@ -10,6 +10,17 @@
   Fil d'Ariane en haut. Notifications (`TerminalNews`, `Journal.seen`) : pastille rouge qui pulse (`NotifDot`), sur la flèche
   de retour s'il en reste ailleurs, voyant rouge de la coque, un bip une fois par nouveauté près du terminal. Allumé à
   l'arrivée dans une salle, son bouton l'éteint ou le rallume (`TerminalPower`) ; hors tension sur un étage de boss.
+- **Améliorations** : les onglets de la phase en cours seulement (rien des suivantes : onglets, lignes, crans) ; des
+  fermés, seul le prochain à s'ouvrir (ou ceux du même étage) en silhouette noire, cliquable : « Rendez-vous à l'étage
+  X » (`TAB_GO_FLOOR`) ; dernier onglet choisi retenu dans la sauvegarde (`GameState.upgrade_tab`) ; machines dans
+  `TerminalMachineTabs`. Interrupteur (`"toggle"`, frappe continue) : au maximum, « ACTIVÉ » (vert) au lieu de « MAX »,
+  un clic le coupe : « DÉSACTIVÉ » (rouge), sans effet (`TerminalRow.switch`, `GameState.switched_off`). Dans un onglet, ce qui n'est pas encore accessible (déblocage plus loin dans la phase, achat
+  d'abord) a sa ligne brouillée (`TerminalRow.hidden`), avec l'étage de son déblocage (en phase 3, toujours un étage : le
+  sien ou celui de l'objet à acheter d'abord) ; la jauge compte les niveaux de la phase, crans rouges pour ceux qu'un
+  étage plus loin débloquera (`caps`, `TerminalRow.CAP`), sans texte. Pastilles : une ligne au plafond relevé garde la
+  sienne jusqu'à la sortie de son survol ou au clic (`Terminal._aimed`, méta `on_leave`, `TerminalUpgrades.seen`), son
+  onglet aussi tant qu'une de ses lignes en a une (les lignes brouillées passent pour vues). Montants : `UiKit.money`
+  (exact sous 10 000, puis 12,3K, 1,23M, 12,3B ; `DECIMAL_SEP`, `NUM_K`…).
 - **Machine** (`TerminalDesk`, coque `Kiosk.shell` partagée par le stockage et la livraison) : acier peint en
   pixels, sans quadrillage (surface `iron`, teinte du skin de la salle : `SkinPalettes.KIOSKS`, repeinte par `RoomSkin.refresh` via la
   marque `skin_paint`), marche en retrait autour des ouvertures, bandes « danger » au socle, montants carrés, conduites

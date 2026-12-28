@@ -3,7 +3,7 @@ extends RefCounted
 ## Contenu des étapes du tutoriel (Tutorial) : leur carte d'information (titre, texte, image, durée), ce que pointe
 ## le repère, et leur condition de réussite. Les touches citées sont celles des paramètres.
 
-const UNLOCK := "grab"  # objet à débloquer au terminal : les gants
+const UNLOCK := "grab"  # amélioration à acheter au terminal : la prise des gants (niveau 1 : deux pépites à la fois)
 ## Repère dans l'écran du terminal (TerminalCue), par étape : ce qu'il faut cliquer, le plus proche du but d'abord.
 const SCREEN_CUES := {"UNLOCK": ["buy:" + UNLOCK, "tab:glove", "upgrades", "back"]}
 const PRICE := 10.0  # durée de la carte du prix des gants (s)
@@ -13,7 +13,7 @@ const GAZE := 0.93  # cosinus de l'écart entre la vue et l'écran de l'objectif
 const NEAR := 3.5  # distance à l'écran de l'objectif
 
 
-## Ce que coûtent les gants (UNLOCK au niveau 0) : « gagnez » et « stockez » en reprennent les chiffres exacts.
+## Ce que coûte la première amélioration des gants (UNLOCK au niveau 0) : « gagnez » et « stockez » en reprennent les chiffres exacts.
 static func cost() -> float:
 	return Economy.upgrade_cost(UNLOCK, 0)
 
@@ -65,7 +65,7 @@ static func card(w: MineFloor, step: String) -> Dictionary:
 		"UNLOCK":
 			return InfoPanel.card(w.tr("TUTO_UNLOCK"), w.tr("TUTO_UNLOCK_TEXT"), InfoArt.icon("glove"))
 		"ELEVATOR":
-			var door := w.level.to_global(Vector3(0, 1.25, -MineFloor.room_half(w.blocks.field.size)))
+			var door := w.level.to_global(Vector3(0, 1.25, -MineFloor.ROOM_HALF))
 			var look := door.lerp(w.call_button.global_position, 0.35)
 			return InfoPanel.card(w.tr("TUTO_ELEVATOR"), w.tr("TUTO_ELEVATOR_TEXT") % key("grab"),
 				InfoShot.at(w, door + Vector3(0.7, 0.45, 4.2), look))
@@ -73,7 +73,7 @@ static func card(w: MineFloor, step: String) -> Dictionary:
 			var sp := w.elevator.screen_price
 			return InfoPanel.card(w.tr("TUTO_OBJECTIVE"), w.tr("TUTO_OBJECTIVE_TEXT") % [top + 1],
 				InfoShot.at(w, sp.to_global(Vector3(0.1, -0.15, 1.1)), sp.global_position, 38.0), 0.0, false, LINGER)
-	var r := MineFloor.room_half(w.blocks.field.size)  # END : la salle vue d'en haut, depuis l'ascenseur
+	var r := MineFloor.ROOM_HALF  # END : la salle vue d'en haut, depuis l'ascenseur
 	return InfoPanel.card(w.tr("TUTO_END"), w.tr("TUTO_END_TEXT"),
 		InfoShot.at(w, w.level.to_global(Vector3(r * 0.6, MineFloor.HEIGHT * 0.55, -r + 1.0)), w.level.to_global(Vector3(-r * 0.15, 0.5, r * 0.25)), 50.0),
 		END, true)
@@ -145,7 +145,7 @@ static func done(t: Tutorial, step: String) -> bool:
 static func _loop(w: MineFloor, dest: Vector3) -> Variant:
 	if not w.player.held.is_empty():
 		return dest
-	for f in w.fragments_near(w.player.global_position, MineFloor.room_half(w.blocks.field.size) * 2.0):
+	for f in w.fragments_near(w.player.global_position, MineFloor.ROOM_HALF * 2.0):
 		if not f in w.player.held:
 			return f.global_position + Vector3(0, 0.25, 0)
 	var b: Variant = _block(w)
@@ -172,7 +172,7 @@ static func _block(w: MineFloor) -> Variant:
 
 ## Cellule montrée : la plus proche de l'ascenseur (la seule, au premier étage).
 static func _cell(w: MineFloor) -> int:
-	var lift := Vector3(0, 0, -MineFloor.room_half(w.blocks.field.size))
+	var lift := Vector3(0, 0, -MineFloor.ROOM_HALF)
 	var best := 0
 	for i in w.blocks.field.cells.size():
 		if w.blocks.cell_center(i).distance_squared_to(lift) < w.blocks.cell_center(best).distance_squared_to(lift):

@@ -1,7 +1,7 @@
 class_name ElevatorExpress
 extends Node
 ## Trajet express (améliorations elevator_down, elevator_up) : au-delà de express_after étages, la cabine fait le
-## trajet en express_floors fois la durée d'un étage, en accélérant jusqu'au bout (Elevator.ease). Descente : chute
+## trajet en express_floors fois la durée d'un étage (selon le niveau du sens : 2, puis 1 en phase 2), en accélérant jusqu'au bout (Elevator.ease). Descente : chute
 ## libre, le joueur décolle jusque sous le plafond (comme ElevatorCrash). Montée : il est forcé de s'accroupir puis
 ## plaqué au sol (PlayerMovement.squash). Au freinage, choc : il retombe, tout tremble, flou et vision double brefs.
 ## Enfant de l'ascenseur le temps du trajet et de l'effet ; l'ascenseur bouge la cabine et lui confie le joueur.
@@ -45,9 +45,11 @@ static func ease(t: float) -> float:
 	return t * t
 
 
-## Durée du trajet : express_floors fois celle d'un étage, à la vitesse de la cabine.
-static func duration(speed: float) -> float:
-	return float(Economy.data.elevator.express_floors) * Elevator.SPACING / speed
+## Durée du trajet : express_floors (au niveau de l'amélioration du sens) fois celle d'un étage, à la vitesse de la cabine.
+func duration(speed: float) -> float:
+	var floors: Array = Economy.data.elevator.express_floors
+	var lv := GameState.level("elevator_down" if down else "elevator_up")
+	return float(floors[clampi(lv - 1, 0, floors.size() - 1)]) * Elevator.SPACING / speed
 
 
 ## Le joueur suit la cabine (dy) ; en descente il flotte, en montée il est écrasé au sol.

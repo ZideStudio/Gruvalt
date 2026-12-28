@@ -10,6 +10,7 @@ const JUMP := 4.5
 const SHORT_HOP := 3.0  # gravité × en montée, saut relâché : hauteur selon l'appui, maximum inchangé
 const FALL := 2.0  # gravité × en chute : retomber vite sans changer la hauteur
 const REACH := 3.5
+const SEND_BURST := 4  # tirs de l'aspirateur par image physique, au plus
 const SENS := 0.0025
 const THROW := 9.0
 const SHAKE_FADE := 1.5  # amortissement par défaut du tremblement (par seconde)
@@ -68,13 +69,15 @@ var pointer := Callable()
 ## Vol pris par une épreuve (FlightTrial) : drive(direction, montée, pas) rend la vitesse, à la place de la marche.
 var drive := Callable()
 var cooldown := 0.0
-var _send_hold := 0.0  # durée de l'action principale maintenue : l'envoi accélère
+var _shots := 0  # tirs de l'aspirateur depuis l'appui : la cadence monte (send_gap)
+var _send_t := 0.0  # temps depuis le premier tir de l'appui : la cadence monte (send_gap)
 var _grab_hold := 0.0  # durée de E maintenu : les gants continuent de ramasser
 var trauma := 0.0
 var _fade := SHAKE_FADE  # amortissement du tremblement en cours (par seconde)
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var cam := Camera3D.new()
 var pick := Pickaxe.new()
+var auto := PickAuto.new()  # frappe continue de la pioche (amélioration)
 var snacker := SnackUse.new()  # panini : modèle en main, le prendre, le manger
 var thrower := ToolThrow.new()  # lancer l'outil en main (touche « throw »)
 var deploy := ToolDeploy.new()  # main de la vue : porte les outils, les range et les sort (animation de déploiement)
@@ -191,10 +194,16 @@ func swing_cooldown() -> float:
 	return Economy.data.swing_cooldown / GameState.value("swing")
 
 
-## Cadence d'envoi de l'aspirateur en fragments/s : x au début du clic maintenu, y à pleine vitesse.
-func send_rates() -> Vector2:
+## Attente après un tir de l'aspirateur parti t s après le premier de l'appui (lui part tout de suite) : la cadence
+## monte de 1 / send_start à send d'un même facteur par seconde, elle double à intervalle régulier (une montée qu'on
+## sent jusqu'au bout, même vers 40 tirs/s : jamais lente puis d'un coup rapide), en send_ramp[0] + send_ramp[1] s par
+## doublement ; au niveau de base, 500, 410, 350, 310 ms.
+func send_gap(t: float) -> float:
 	var top := GameState.value("send")
-	return Vector2(top * Economy.data.send_min_ratio, top)
+	var low := minf(1.0 / float(Economy.data.send_start), top)
+	var span: Array = Economy.data.send_ramp
+	var ramp := float(span[0]) + float(span[1]) * log(top / low) / log(2.0)
+	return 1.0 / (low * pow(top / low, clampf(t / ramp, 0.0, 1.0)))
 
 
 ## Tremblement : le plus fort l'emporte, sans cumul (casser pendant une chute ne l'amplifie pas). amount de 0 à 1,
@@ -233,6 +242,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		else:
+			auto.press(self)
 			_use(true)
 	elif e.is_action_pressed("grab"):
 		_grab()
@@ -240,8 +250,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif _slot_key(e) >= 0:
 		equip_slot(_slot_key(e))
 	elif e.is_action_pressed("alt") and tool == Tool.BUCKET and deploy.steady():
-		var nub: Fragment = target as Fragment if is_instance_valid(target) else null
-		bucket.scoop(nub, true)  # maintenu : voir _physics_process
+		bucket.scoop(true)  # maintenu : voir _physics_process
 	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		_scroll(1 if e.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
 
@@ -263,10 +272,12 @@ func _use(from_press := false) -> void:
 			pointer.call()
 		return
 	# Pépite visée : l'action principale la ramasse aussi (pas avec l'aspirateur, qui expulse ; avec la pioche, seulement
-	# la pépite touchée par le rayon, pas celle qu'aide à viser la détection, pour ne pas voler les coups aux blocs).
+	# la pépite touchée par le rayon, pas celle qu'aide à viser la détection, et jamais devant un bloc à portée : la
+	# frappe passe au travers des pépites, PickAuto.block ; E la ramasse toujours).
 	var nub: Fragment = target as Fragment if is_instance_valid(target) else null  # le bloc visé a pu être cassé
 	if from_press and nub and not tool in [Tool.VACUUM, Tool.BUCKET] and (tool == Tool.NONE or not held.is_empty() \
-			or _ray(1 | Fragment.LAYER | Roombot.LAYER).get("collider") == nub) and Gloves.collect(self, nub):
+			or (_ray(1 | Fragment.LAYER | Roombot.LAYER).get("collider") == nub \
+				and not (tool == Tool.PICKAXE and PickAuto.block(self)))) and Gloves.collect(self, nub):
 		return
 	var hit := _ray(1 | TARGETS | Roombot.LAYER | ToolItem.LAYER)
 	var c: Object = hit.get("collider")
@@ -296,21 +307,22 @@ func _use(from_press := false) -> void:
 
 
 ## Ce que vise le réticule. Avec la détection des gants, une pépite proche du rayon (jusqu'au premier obstacle)
-## compte comme visée ; sans elle, il faut viser la pépite elle-même.
+## compte comme visée ; sans elle, il faut viser la pépite elle-même. Elle ne sert qu'aux gants, jamais au seau.
 func _aim() -> Object:
 	var hit := _ray(1 | Fragment.LAYER | Roombot.LAYER | ToolItem.LAYER)
 	var c: Object = hit.get("collider")
 	var assist := GameState.value("grab_assist")
-	if c is Fragment or c is ToolItem or assist <= 0.0 or held.size() >= int(GameState.value("grab")):
+	if c is Fragment or c is ToolItem or assist <= 0.0 or tool == Tool.BUCKET or held.size() >= int(GameState.value("grab")):
 		return c
 	var from := cam.global_position
 	var fwd := -cam.global_basis.z
 	var limit: float = from.distance_to(hit.position) if c else REACH
 	var best: Fragment = null
-	for f in world.pool:
+	var box := Vector3(assist, assist, maxf(limit - 0.2, 0.0) / 2.0)  # le long du rayon, assist autour
+	for f in world.frags.in_box(from + fwd * (limit + 0.2) / 2.0, box, cam.global_basis, 256):
 		var v := f.global_position - from
 		var along := v.dot(fwd)
-		if f.active and not f in held and along > 0.2 and along < limit and (v - fwd * along).length() < assist:
+		if not f in held and along > 0.2 and along < limit and (v - fwd * along).length() < assist:
 			assist = (v - fwd * along).length()
 			best = f
 	return best if best else c
@@ -327,10 +339,10 @@ func _grab() -> void:
 	if PlayerUse.activate(self, c if c else PlayerUse.far_screen(self), "grab"):  # comme l'action principale
 		return
 	if tool == Tool.BUCKET:
-		if c is Fragment:
-			bucket.scoop(c, true)
-		else:
+		if bucket.catch().is_empty():
 			bucket.pour()
+		else:
+			bucket.scoop(true)
 	elif not Gloves.collect(self, c):  # rien de visé, ou pas une pépite : les mains se vident
 		held.clear()
 
@@ -401,22 +413,33 @@ func _physics_process(delta: float) -> void:
 	else:
 		_walk(delta)
 	move_and_slide()
+	auto.tick(self, delta)
 	# Clics maintenus : aspirer, expulser en rafale, ou frapper au rythme du cooldown (comme en cliquant).
 	if not Input.is_action_pressed("hit"):
-		_send_hold = 0.0
+		_shots = 0
 	if not locked and not is_instance_valid(grabbed) and not pointer.is_valid() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		if not deploy.steady():
 			pass  # outil en train de sortir ou de rentrer
 		elif tool == Tool.VACUUM and Input.is_action_pressed("alt"):
 			vac.suck()
 		elif tool == Tool.VACUUM and Input.is_action_pressed("hit") and held.is_empty() and not PlayerUse.usable(target):
-			_send_hold += delta
-			if cooldown <= 0.0:
-				var rates := send_rates()
-				cooldown = 1.0 / lerpf(rates.x, rates.y, minf(_send_hold / float(Economy.data.send_ramp), 1.0))
+			if _shots == 0:
+				cooldown = maxf(cooldown, 0.0)  # au repos le compte a filé : pas de rafale de rattrapage
+				_send_t = 0.0
+			var burst := 0
+			while cooldown <= 0.0 and burst < SEND_BURST:  # plusieurs tirs par image si la cadence dépasse les images
 				vac.expel()
+				var gap := send_gap(_send_t)
+				cooldown += gap
+				_send_t += gap
+				_shots += 1
+				burst += 1
 		elif tool == Tool.PICKAXE and held.is_empty() and Input.is_action_pressed("hit"):
 			_use()
+		elif tool == Tool.BUCKET and Input.is_action_pressed("hit") and held.is_empty() and not PlayerUse.usable(target):
+			bucket.pour()  # maintenu : il reste renversé, lâché il se redresse
+		elif tool == Tool.BUCKET and bucket.pouring and Input.is_action_pressed("grab"):
+			bucket.pour()  # E sans rien à prendre : versement maintenu de même
 		elif tool == Tool.BUCKET and (Input.is_action_pressed("alt") or Input.is_action_pressed("grab")):
 			bucket.hold(delta)
 		# E maintenu : les gants continuent de ramasser ce qu'on vise, toutes les 0,15 s.

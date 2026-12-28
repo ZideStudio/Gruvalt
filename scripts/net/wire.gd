@@ -18,12 +18,14 @@ const LIFT := 11  ## ascenseur d'un joueur regardé : portes, hauteur de la cabi
 const VIEW := 10  ## état d'un joueur regardé : salle, ascenseur (cible : étage visé), boss, épreuve, brouillé
 const TRIAL := 12  ## épreuve commune du groupe (TrialSync) : ordre de tirage, une permutation des rangs d'Trials.KINDS
 const LOOK := 13  ## skins d'un joueur regardé (WireView.look) : salle, ascenseur, outils, animations, palier de pioche
-const LAST := LOOK
+const MARKET := 14  ## cotes du cours du marché, de l'hôte (WireMarket.rates)
+const SALES := 15  ## ventes d'un membre et minerais qu'il atteint, à l'hôte (WireMarket.sales)
+const LAST := SALES
 const ENTRY_MAX := 4  ## saisie au pavé de la cabine : « - » et chiffres seulement
 
-const MAX_SIZE := 1200  ## plus gros message accepté (octets)
-const MAX_GRID := 8  ## côté de grille le plus grand accepté
-const MAX_STACK := 3  ## blocs empilés sur une case
+const MAX_SIZE := 2048  ## plus gros message accepté (octets) : une grille 13 × 13 pleine sur 5 (GRID) en fait 1 863
+const MAX_GRID := 13  ## côté de grille le plus grand accepté
+const MAX_STACK := 5  ## blocs empilés sur une case (Blocks.MAX_H)
 const MAX_FRAGS := 100  ## pépites par message
 const MAX_KINDS := 32  ## épreuves dans un ordre de tirage (TRIAL) ; le destinataire exige le compte d'Trials.KINDS
 const GONE := 255  ## matériau d'une pépite retirée (FRAGS)
@@ -71,6 +73,10 @@ static func valid(data: PackedByteArray) -> bool:
 			return not read_trial(data).is_empty()
 		LOOK:
 			return not WireView.read_look(data).is_empty()
+		MARKET:
+			return not WireMarket.read_rates(data).is_empty()
+		SALES:
+			return not WireMarket.read_sales(data).is_empty()
 	return false
 
 

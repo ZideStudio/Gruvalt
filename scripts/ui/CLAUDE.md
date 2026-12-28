@@ -12,8 +12,13 @@
   libellé anglais) et sa traduction dans les autres fichiers de langue (`fr.json`…). Les écrans 3D ne retraduisent pas
   leurs textes (`auto_translate_mode` désactivé) ; un `Label3D` qui affiche un texte traduit fait de même. Une langue = un fichier
   `data/lang/<code>.json` avec `"_language"` (son nom dans la liste des paramètres). Les noms de `balance.json`
-  sont des clés. Les montants s'affichent via `UiKit.money()` (chiffres groupés : 1 000), suivis de l'icône billet, jamais
+  sont des clés. Les montants s'affichent via `UiKit.money()` (exacts et groupés sous 10 000, puis trois chiffres et un suffixe :
+  12,3K, 1,23M, 12,3B, zéros finaux ôtés : 63K, 1,2M ; `DECIMAL_SEP`, `NUM_K`…), suivis de l'icône billet, jamais
   de « $ » : `{bill}` dans les textes du terminal, de l'aide (HUD) et des objectifs du tutoriel. En français, on tutoie
   le joueur partout.
+- **Chiffres qui roulent** (`Roll.to`) : un compteur qui change glisse de l'ancienne valeur à la nouvelle (argent du
+  grand écran et du terminal, ventes du collecteur, progression des missions du grand écran) ; un libellé refait repart
+  de la valeur affichée par l'ancien (méta « roll »).
 - **Touches** : toujours `Settings.key_label(action)` ; un bouton de souris y rend le jeton `{mouse:n}`, dessiné en
   icône (`IconMouse`) par `UiKit.rich` / `flow` (crochets autour ôtés) ; un texte simple teste `Settings.mouse_button()`.
+  Bouton à maintenir : `{mouse:n:hold}`, la souris et un petit chrono, sans « (maintenu) » (`PlayerHints._hold`).

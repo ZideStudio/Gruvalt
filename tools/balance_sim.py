@@ -26,9 +26,11 @@ from pathlib import Path
 BALANCE = Path(__file__).resolve().parent.parent / "data" / "balance.json"
 STATES = BALANCE.parent / "dev_states.json"
 
-# Durée visée par étage de mine (minutes), par phase ; les boss durent leur combat.
-TARGETS = {1: {-13: 4, -12: 4, -11: 5}, 2: {}}
-TARGET_DEFAULT = {1: 6, 2: 4.5}
+# Durée visée par étage de mine (minutes), par phase ; les boss durent leur combat. Phases visées : 1 h à 1 h 30,
+# 2 h à 3 h, 7 h à 8 h (la 3 de 8 min par étage au début à ~18 en haut).
+TARGETS = {1: {-13: 4, -12: 4, -11: 5}, 2: {},
+	3: {-33: 8, -32: 8, -31: 9, -29: 10, -28: 11, -27: 12, -26: 13, -24: 14, -23: 15, -22: 15, -21: 16}}
+TARGET_DEFAULT = {1: 6.5, 2: 5.5, 3: 17.5}
 
 # Joueur moyen, pas optimal (secondes, mètres).
 PLAYER = {
@@ -38,7 +40,11 @@ PLAYER = {
 	"pick": 0.45,  # ramasser une pépite à la main
 	"throw_reach": 4.0,  # lancer à la main dans le collecteur, de cette distance
 	"throw": 0.6,  # lancer ce qu'on tient
-	"scoop": 0.12,  # seau : par pépite (un coup en ramasse plusieurs)
+	"scoop_aim": 0.2,  # seau : viser le prochain coup d'écope, en plus de bucket_scoop
+	"pile": 3.0,  # pépites par m² autour du point visé : un coup d'écope en prend au plus pile × π × bucket_reach²
+	"suck": 0.5,  # aspiration : pépites par seconde pour 1 m de portée et 1 m/s de force (VacuumGun.suck : le cône
+	# couvre ~portée², chaque pépite y met portée / force à venir)
+	"suck_cap": 200,  # et au plus, quel que soit l'aspirateur
 	"drop": 1.5,  # largage d'une dalle, en plus de slab_delay
 	"doors": 8,  # ascenseur : portes, carillon, avalage des pépites, en plus du trajet (Elevator)
 	"intro": 60,  # nouvelle partie : montée du -14, bienvenue, tutoriel lu
@@ -47,33 +53,51 @@ PLAYER = {
 	"boss_gap": 25,  # entre deux faces d'un boss : remontée du bloc, épreuve
 	"horizon": 600,  # un achat doit se rembourser avant la fin de l'étage, plus ce délai
 	"stock": 3,  # redescente : pépites rapportées, en nombre d'achats pareils à celui qui les demande
+	"cheap_idle": 0.1,  # ce qui ne rapporte rien (machine à sous, seau quand l'aspirateur fait mieux) : bien moins
+	"bundle": 1,  # et de quoi faire une fois les autres achats qui coûtent au plus ces minutes de revenu, tant qu'à descendre
 	"forge": 240,  # une pioche est forgée dès qu'elle coûte au plus ce temps de revenu (s), pépites comprises
 	"local": 120,  # au-delà de ce temps de minage ici (s), des pépites demandées valent une redescente
-	"cheap": 0.25,  # et tout ce qui coûte moins que cette part du prix de l'étage s'achète
+	"cheap": 0.5,  # et tout ce qui coûte moins que ces minutes de revenu s'achète (pas une part du prix de l'étage :
+	# la durée trouvée par --solve sauterait d'un coup, une rafale d'achats devenus « pas chers »)
 	"contracts_done": 0.6,  # part des contrats d'un étage menés à bien (Missions), payés à l'étage suivant
 	"feats_done": 0.7,  # part des missions globales ouvertes à un étage, finies et payées à l'étage suivant
+	"market_margin": 1.05,  # Bourse : il ne redescend vendre plus bas que si ça rapporte au moins ça de plus qu'ici
+	"market_stay": 2,  # cycles de Bourse passés en bas par redescente : l'aller-retour s'y répartit
+	"auto_block": 0.7,  # frappe continue : part du temps de visée et de placement par bloc qui reste
+	"splash_side": 2.0,  # amplitude : voisins (côtés) encore là en moyenne, frappés à la chance de l'amélioration
+	"splash_corner": 1.6,  # et diagonales (phase 3)
+	"column_rest": 0.6,  # percée : part de la colonne encore debout au coup qui la brise (hauteur moyenne - 1)
+	"layer_rest": 0.35,  # séisme : part des cases de la grille qui ont un bloc à la hauteur du coup
+	"shake": 0.5,  # seau : part du versement où il est secoué (débit plein de bucket_pour, sinon mi-chemin du niveau d'avant)
 }
 ## Par épreuve (Trials.KINDS) : durée moyenne, alerte, préparation et résultat compris (s), part gagnée.
 TRIALS = {
 	"moves": (32, 0.85), "colors": (22, 0.8), "fill": (47, 0.75), "pressure": (16, 0.75), "targets": (37, 0.65),
 	"dino": (37, 0.6), "rain": (40, 0.55), "freeze": (55, 0.6), "anomaly": (40, 0.6), "echo": (85, 0.6), "lasers": (50, 0.6), "flight": (45, 0.6), "gas": (55, 0.6), "stealth": (100, 0.55), "flood": (60, 0.55),
 }
-NUGGETS = 7  # pépites par bloc (Blocks : 5 à 9)
+NUGGETS = 7  # pépites par bloc, par défaut (Blocks : block_loot de la phase, voir nuggets())
 SPACING = 16.0  # Elevator.SPACING : hauteur d'un étage dans la gaine (m)
 ROOM_SCALE, MOUTH = 3.0, 1.3  # MineFloor.ROOM_SCALE, profondeur du collecteur (Collector.D)
-TABS = {"bucket": "bucket", "bucket_size": "bucket", "vacuum": "vacuum", "suction": "vacuum", "range": "vacuum",
+TABS = {"bucket": "bucket", "bucket_size": "bucket", "bucket_grab": "bucket", "bucket_reach": "bucket", "bucket_pour": "bucket", "vacuum": "vacuum", "suction": "vacuum", "range": "vacuum",
 	"send": "vacuum", "throw_range": "vacuum", "backpack": "backpack", "backpack_size": "backpack",
-	"collector_size": "collector", "collector_power": "collector", "slot": "slot", "slot_speed": "slot",
+	"slot": "slot", "slot_speed": "slot",
 	"slot_bet": "slot", "slot_heat": "slot", "elevator_speed": "elevator", "elevator_down": "elevator",
-	"elevator_up": "elevator", "roombot": "roombot", "roombot_count": "roombot",
+	"elevator_up": "elevator", "roombot": "roombot", "roombot_count": "roombot", "pick_auto": "pick_auto",
+	"splash": "splash", "fuse": "fuse", "pick_column": "pick_column", "pick_layer": "pick_layer",
 	"roombot_size": "roombot", "roombot_speed": "roombot", "roombot_brain": "roombot"}
-NEEDS = {"grab_assist": "grab", "swing": "pick", "bucket_size": "bucket", "suction": "vacuum", "range": "vacuum",
+NEEDS = {"fuse": "vacuum", "bucket_grab": "bucket", "bucket_reach": "bucket", "bucket_pour": "bucket", "bucket_size": "bucket", "suction": "vacuum", "range": "vacuum",
 	"send": "vacuum", "throw_range": "vacuum", "backpack": "vacuum", "backpack_size": "backpack",
 	"slot_speed": "slot", "slot_bet": "slot", "slot_heat": "slot", "roombot_count": "roombot", "roombot_size": "roombot",
 	"roombot_speed": "roombot", "roombot_brain": "roombot"}
 # Roombots : part des pépites qui retombent hors des croix (le reste est au joueur), écart moyen entre deux pépites
 # ramassées selon l'intelligence (m), arrêt au collecteur (s).
 BOT_SHARE, BOT_GAP, BOT_DUMP = 0.6, [3.0, 2.2, 1.9, 1.6], 1.5
+
+
+def nuggets(eco):
+	"""Pépites par bloc en moyenne : milieu de block_loot de la phase."""
+	lo, hi = eco.d.get("block_loot", [NUGGETS, NUGGETS])
+	return (lo + hi) / 2.0
 
 
 def roundi(x):  # roundi de GDScript : la moitié s'éloigne de zéro
@@ -90,16 +114,19 @@ class Eco:
 	def set_phase(self, p):
 		self.phase = p
 		self.d = dict(self.base)
-		if p > 1:
-			self.d.update(self.base["phases"][str(p)])
+		self.d.update(self.base["phases"][str(p)])  # chaque phase, la 1 comprise, dans phases.<n>
+		self.d["floor_min0"] = self.base["phases"]["1"]["floor_min"]
 
 	def spec(self, f):
 		return self.d["floors"][str(f)]
 
-	def cells(self, f, key):
-		v = self.spec(f).get(key, [])
-		n = self.spec(f)["grid"]
-		return n * n if v == "all" else len(v)
+	def heights(self, f):
+		"""Economy.heights : blocs de chaque case (carte « heights », un chiffre par case ; sans carte, 1 partout)."""
+		n, rows = self.spec(f)["grid"], self.spec(f).get("heights", [])
+		return [int(rows[i // n][i % n]) if i // n < len(rows) else 1 for i in range(n * n)]
+
+	def blocks(self, f):
+		return sum(self.heights(f))
 
 	def up(self, i, pick=0):
 		"""Réglages d'une amélioration ; per_pickaxe (cadence) : complétés par ceux de la pioche pick (Economy._with_pickaxe)."""
@@ -110,6 +137,8 @@ class Eco:
 
 	def value(self, i, lvl, pick=0):
 		u = self.up(i, pick)
+		if "steps" in u:  # Economy.upgrade_value : valeurs posées niveau par niveau
+			return u["steps"][max(0, min(lvl, len(u["steps"]) - 1))]
 		return u["base"] + u["per"] * lvl
 
 	def umax(self, i, p):
@@ -119,14 +148,17 @@ class Eco:
 		return top
 
 	def unlock_at(self, i):
-		u = self.d["unlocks"].get(i, self.base["floor_min"])
+		u = self.d["unlocks"].get(i, self.d["floor_min0"])
 		return (u[0], u[1]) if isinstance(u, list) else (1, u)
 
 	def cap(self, i, p, top):
-		most, u = self.umax(i, p), self.up(i)
-		if "caps" not in u or p > self.unlock_at(i)[0]:
+		"""Economy.upgrade_cap : plafond de la phase, retenu par ses caps (étage atteint -> niveau maximal)."""
+		most, ph = self.umax(i, p), self.base["phases"][str(p)]
+		caps = ph.get("caps", {}).get(i, {})
+		if not caps:
 			return most
-		return min(most, max([v for f, v in u["caps"].items() if top >= int(f)], default=0))
+		start = 0 if p == 1 or ph.get("reset") else self.umax(i, p - 1)
+		return min(most, max([start] + [v for f, v in caps.items() if top >= int(f)]))
 
 	def tier(self, i, lvl, pick=0):
 		u = self.up(i, pick)
@@ -165,6 +197,7 @@ class State:
 	def __init__(self):
 		self.money, self.tier, self.phase, self.top, self.idle, self.trips, self.trips_phase = 0.0, 0, 1, -999, 0.0, 0, 0
 		self.lv, self.store = {}, {}
+		self.x, self.mk, self.mtrips = {}, 1.0, 0  # Bourse : cotes, facteur de revenu de l'étage, redescentes pour vendre
 		self.tally = {"earn": 0.0, "sell": 0.0, "mined": 0.0, "trial": 0.0}  # pour --missions
 
 	def l(self, i):
@@ -172,7 +205,7 @@ class State:
 
 	def clone(self):  # bien plus rapide que copy.deepcopy, appelé à chaque achat envisagé
 		s = copy.copy(self)
-		s.lv, s.store, s.tally = dict(self.lv), dict(self.store), dict(self.tally)
+		s.lv, s.store, s.tally, s.x = dict(self.lv), dict(self.store), dict(self.tally), dict(self.x)
 		return s
 
 
@@ -192,33 +225,43 @@ def rates(eco, st, f):
 	P, d, spec = PLAYER, eco.d, eco.spec(f)
 	v = lambda i: eco.value(i, st.l(i), st.tier)
 	n = spec["grid"]
-	blocks = n * n + eco.cells(f, "top") + eco.cells(f, "high")
+	blocks = eco.blocks(f)
 	total = sum(spec["ores"].values())
 	ores = {m: q / total for m, q in spec["ores"].items()}
 	mats = d["materials"]
 	hits = sum(q * max(1, mats[m]["hits"] - st.tier) for m, q in ores.items())
-	worth = sum(q * mats[m]["value"] for m, q in ores.items())
-	mine = hits * d["swing_cooldown"] / v("swing") + P["block"]
-	# Distances : la grille au centre, le collecteur contre le mur ; sa puissance tire les pépites de plus loin.
-	r = (n / 2.0 + 5.0) * ROOM_SCALE
+	worth = sum(q * mats[m]["value"] for m, q in ores.items()) * st.mk  # cours de la Bourse : market()
+	sp = v("splash") if "splash" in d["upgrades"] else 0.0  # chaque coup frappe aussi des voisins (BlockSplash)
+	spread = 1.0 + min(sp, 1.0) * P["splash_side"] + min(max(sp - 1.0, 0.0), 1.0) * P["splash_corner"]
+	aim = P["block"] * (P["auto_block"] if st.l("pick_auto") > 0 else 1.0)
+	col = v("pick_column") if "pick_column" in d["upgrades"] else 0.0  # percée : un coup brise parfois toute la colonne
+	rest = P["column_rest"] * max(blocks / float(n * n) - 1.0, 0.0)
+	lay = v("pick_layer") if "pick_layer" in d["upgrades"] else 0.0  # séisme : toute la couche
+	mine = d["swing_cooldown"] / v("swing") / (spread / hits + col * (1.0 + rest) + lay * P["layer_rest"] * n * n) + aim
+	NUG = nuggets(eco)
+	# Distances : la grille au centre, le collecteur contre le mur ; salle de la phase 1 partout (MineFloor.ROOM_HALF), et
+	# collecteur sans amélioration : il n'aspire que devant sa bouche, tout s'y porte.
+	r = (3 / 2.0 + 5.0) * ROOM_SCALE
 	far = r - MOUTH
-	reach = v("collector_power") * math.sqrt(5) * r
-	mouth = v("collector_size")
-	near_n, far_n = far - n / 2.0 - 1.0, far + n / 2.0 + 1.0
-	auto = 1.0 if v("collector_power") >= 1.0 else min(1.0, max(0.0, (reach - near_n) / (far_n - near_n)))
-	walk = lambda dist: 2.0 * max(0.0, dist - reach) / P["walk"]
+	mouth, auto = 1.0, 0.0
+	walk = lambda dist: 2.0 * max(0.0, dist) / P["walk"]
 	c = int(v("grab"))
 	pick = P["pick"] * (1.0 - v("grab_assist"))
 	best = (walk(far - P["throw_reach"] * mouth) + c * pick + P["throw"]) / c
 	if st.l("bucket") > 0:
 		c = int(v("bucket_size"))
-		best = min(best, (walk(far - 1.5) + c * (P["scoop"] + 1.0 / d["bucket_pour"]) + 1.0) / c)
+		per = max(1, min(int(v("bucket_grab")), int(P["pile"] * math.pi * v("bucket_reach") ** 2)))  # pépites par coup d'écope
+		fill = math.ceil(c / per) * (d["bucket_scoop"] + P["scoop_aim"])
+		lp = st.l("bucket_pour")
+		low = (eco.value("bucket_pour", lp - 1, st.tier) + v("bucket_pour")) / 2.0 if lp > 0 else v("bucket_pour")
+		pour = low + (v("bucket_pour") - low) * P["shake"]
+		best = min(best, (walk(far - 1.5) + fill + c / pour + 1.0) / c)
 	if st.l("vacuum") > 0:
-		c = d["vacuum_bag"] + (int(v("backpack_size")) if st.l("backpack") > 0 else 0)
-		suck = min(40.0, v("range") * math.sqrt(v("suction")))
-		top, ramp = v("send"), d["send_ramp"]
-		first = top * (d["send_min_ratio"] + 1.0) / 2.0 * ramp  # pépites expulsées pendant la montée en cadence
-		expel = ramp * c / first if c <= first else ramp + (c - first) / top
+		places = d["vacuum_bag"] + (int(v("backpack_size")) if st.l("backpack") > 0 else 0)
+		k = max(1, int(v("fuse"))) if "fuse" in d["upgrades"] else 1  # fusion : k pépites par place, sorties en une
+		c = places * k
+		suck = min(P["suck_cap"], P["suck"] * v("range") * v("suction"))
+		expel = send_time(d, v("send"), places)
 		shot = v("throw_range") * 1.3 * mouth
 		best = min(best, (walk(far - shot) + c / suck + expel + 0.8) / c)
 	slab = d["slab_delay"] + P["drop"]
@@ -226,11 +269,22 @@ def rates(eco, st, f):
 	if st.l("roombot") > 0:
 		c, speed = v("roombot_size"), v("roombot_speed")
 		trip = c * BOT_GAP[int(v("roombot_brain"))] / speed + 2.0 * far / speed + BOT_DUMP
-		made = NUGGETS / mine  # pépites tirées par seconde de minage
+		made = NUG / mine  # pépites tirées par seconde de minage
 		bots = min(BOT_SHARE, v("roombot_count") * c / trip / made)
-	t = blocks * (mine + NUGGETS * best * (1.0 - auto) * (1.0 - bots)) + slab
-	per_s = blocks * NUGGETS / t * P["efficiency"]
+	t = blocks * (mine + NUG * best * (1.0 - auto) * (1.0 - bots)) + slab
+	per_s = blocks * NUG / t * P["efficiency"]
 	return per_s * worth, {m: per_s * q for m, q in ores.items()}
+
+
+def send_time(d, top, shots):
+	"""Player.send_gap : temps pour expulser shots pépites ; cadence de 1 / send_start à top, d'un même facteur par
+	seconde, en send_ramp[0] + send_ramp[1] s par doublement."""
+	low = min(1.0 / d["send_start"], top)
+	ramp = d["send_ramp"][0] + d["send_ramp"][1] * math.log2(top / low)
+	t = 0.0
+	for _ in range(int(shots)):
+		t += 1.0 / (low * (top / low) ** min(1.0, t / ramp))
+	return t
 
 
 def candidates(eco, st):
@@ -239,7 +293,7 @@ def candidates(eco, st):
 		if can_upgrade(eco, st, i):
 			out.append(("up", i, eco.cost(i, st.l(i), st.tier), eco.frags(i, st.l(i), st.tier)))
 	nxt = eco.d["pickaxes"][st.tier + 1] if st.tier + 1 < len(eco.d["pickaxes"]) else None
-	if st.l("pick") > 0 and nxt:
+	if nxt:
 		out.append(("forge", nxt["name"], nxt["cost_money"], nxt["cost_fragments"]))
 	return out
 
@@ -256,15 +310,56 @@ def bought(st, c):
 
 def is_unlock(eco, st, c):
 	"""Nouvel objet, nouvel onglet, pioche suivante : le joueur l'achète dès qu'il le peut. L'ascenseur ne rapporte rien, il raccourcit
-	les redescentes : nouvel onglet, il en prend la vitesse (4 niveaux) et la descente express, puis la montée express
+	les redescentes : nouvel onglet, il en prend la vitesse (2 niveaux) et la descente express, puis la montée express
 	dès qu'il a dû redescendre une fois dans la phase."""
 	if c[0] == "forge":  # nouvelle pioche : forgée dès qu'elle ne coûte plus que PLAYER["forge"] de revenu
 		return True
 	if c[1] == "elevator_speed":
-		return st.l(c[1]) < 4
+		return st.l(c[1]) < 2
 	if c[1] == "elevator_up":
 		return st.trips > st.trips_phase
 	return eco.up(c[1])["max"] == 1 or c[1] == "grab"
+
+
+def market(eco, st, f):
+	"""Bourse (Market) : facteur de revenu sur l'étage f, aux cours du moment, redescentes pour vendre comprises ; avance
+	les cotes (st.x) d'autant de cycles que l'étage en dure (durée visée). À chaque cycle, le joueur vend ce qu'il mine
+	ici, ou redescend un cycle sur l'étage qui rapporte le plus (aller-retour compté), s'il bat ici de market_margin."""
+	c, mats = eco.base["market"], eco.d["materials"]
+	if st.phase == 1 and f < eco.base["unlocks"]["market"]:
+		return 1.0
+	amp, cyc = c["amplitude"][min(st.phase, len(c["amplitude"])) - 1], c["cycle"]
+	st.mk = 1.0
+	low = [g for g in range(eco.d["floor_min"], f + 1) if not eco.spec(g).get("boss")]
+	base = {}
+	for g in low:
+		mr = rates(eco, st, g)[1]
+		base[g] = {m: r * mats[m]["value"] for m, r in mr.items()}  # argent par seconde, au prix de base
+	reach = {m for g in low for m in base[g]}
+	trip = {g: 2 * ride(eco, st, f, g) / PLAYER["market_stay"] for g in low}
+	x = st.x
+	earned = 0.0
+	n = max(1, round(target(st.phase, f) / cyc))
+	for _ in range(n):
+		mult = lambda m: 1.0 + x.get(m, 0.0) * amp[0 if x.get(m, 0.0) < 0.0 else 1]
+		inc = {g: sum(v * mult(m) for m, v in base[g].items()) for g in low}
+		at, best = f, inc[f] * cyc
+		for g in low:
+			v = inc[g] * max(0.0, cyc - trip[g])
+			if g != f and v > best * PLAYER["market_margin"] and v > (inc[at] * max(0.0, cyc - trip[at]) if at != f else 0.0):
+				at = g
+		got = inc[at] * max(0.0, cyc - trip[at]) if at != f else inc[f] * cyc
+		earned += got
+		st.mtrips += at != f
+		paid = {m: v * mult(m) for m, v in base[at].items()}
+		total = sum(paid.values())
+		for m in set(x) | reach:
+			part = paid.get(m, 0.0) / total
+			v = x.get(m, 0.0) * (1.0 - c["recovery"]) - c["saturation"] * max(0.0, part - c["share"])
+			if m in reach and m not in paid:
+				v += c["demand"]
+			x[m] = min(2.0, max(-1.0, v))
+	return earned / (sum(base[f].values()) * cyc * n)
 
 
 def mined(eco, m, f):
@@ -284,8 +379,9 @@ def ride(eco, st, a, b):
 	n = abs(b - a)
 	speed = eco.value("elevator_speed", st.l("elevator_speed"))
 	el = eco.base["elevator"]
-	if n > el["express_after"] and st.l("elevator_down" if b < a else "elevator_up") > 0:
-		n = el["express_floors"]
+	lv = st.l("elevator_down" if b < a else "elevator_up")
+	if n > el["express_after"] and lv > 0:
+		n = el["express_floors"][min(lv, len(el["express_floors"])) - 1]
 	return PLAYER["doors"] + n * SPACING / speed
 
 
@@ -306,15 +402,21 @@ def source(eco, st, f, m, n, mr, inc):
 
 def fetch(eco, st, f, frags, inc, mr, stock):
 	"""Redescentes : les pépites demandées qui abondent plus bas y sont minées, de quoi tenir stock achats pareils (le
-	reste attend au stockage) ; un trajet par étage visité, le plus profond d'abord. Temps passé."""
+	reste attend au stockage), et, tant qu'à descendre, celles des autres achats proches (au plus PLAYER["bundle"] min
+	de revenu, une fois chacun) ; un trajet par étage visité, le plus profond d'abord. Temps passé."""
 	worth = lambda m: eco.d["materials"][m]["value"]
-	need = missing(eco, st, f, frags) or {}
-	far = {m: g for m, g in ((m, source(eco, st, f, m, n * stock, mr, inc)) for m, n in need.items()) if g is not None and g != f}
+	need = {m: n * stock for m, n in (missing(eco, st, f, frags) or {}).items()}
+	if need:
+		for c in candidates(eco, st):
+			if c[2] <= PLAYER["bundle"] * 60.0 * inc:
+				for m, n in (missing(eco, st, f, c[3]) or {}).items():
+					need[m] = need.get(m, 0) + n
+	far = {m: g for m, g in ((m, source(eco, st, f, m, n, mr, inc)) for m, n in need.items()) if g is not None and g != f}
 	total = 0.0
 	while far:
 		g = min(far.values())
 		inc_g, mr_g = rates(eco, st, g)
-		here = {m: need[m] * stock for m in far if mr_g.get(m, 0.0) > 0.0}
+		here = {m: need[m] for m in far if mr_g.get(m, 0.0) > 0.0}
 		tg = max(n / mr_g[m] for m, n in here.items())
 		kept = sum(n * worth(m) for m, n in here.items())
 		st.money += inc_g * tg - kept
@@ -339,24 +441,30 @@ def choose(eco, st, f, price, inc, mr, blocked):
 		trip = 0.0  # pépites longues à miner ici : une redescente probable, comptée en temps
 		if any(mr.get(m, 0.0) <= 0.0 or n / mr[m] > PLAYER["local"] for m, n in need.items()):
 			trip = 2 * ride(eco, st, f, eco.d["floor_min"]) + PLAYER["local"]
+			if c[0] == "up" and eco.up(c[1])["max"] > 1:  # amélioration à niveaux : une redescente en rapporte pour plusieurs
+				trip /= PLAYER["stock"]
 		feas.append((c, c[2] + sum(n * worth(m) for m, n in need.items()), trip))
 	if not feas:
 		return None
+	near = sum(1 for c, k, trip in feas if trip and k <= PLAYER["bundle"] * 60.0 * inc)  # une descente les sert tous (fetch)
+	feas = [(c, k, trip / max(1, near)) for c, k, trip in feas]
 	unl = [(c, k) for c, k, _ in feas if is_unlock(eco, st, c) and (st.l(c[1]) == 0 or c[1] == "elevator_speed"
 		if c[0] == "up" else k <= PLAYER["forge"] * inc)]
 	if unl:
 		return min(unl, key=lambda x: x[1])[0]
 	rest = max(0.0, price - st.money) + PLAYER["horizon"] * inc
-	best, gain = None, 0.0
+	best, gain, useful = None, 0.0, set()
 	for c, k, trip in feas:
 		inc2 = rates(eco, bought(st, c), f)[0]
 		if inc2 > inc:
+			useful.add(c[1])
 			g = rest * (1.0 / inc - 1.0 / inc2) - k / inc - trip  # temps gagné, coût et redescente compris
 			if g > gain:
 				best, gain = c, g
 	if best:
 		return best
-	cheap = [(c, k) for c, k, trip in feas if not trip and k <= PLAYER["cheap"] * max(price, 120.0 * inc)]  # ou 2 min de revenu
+	cheap = [(c, k) for c, k, trip in feas
+		if k + trip * inc <= PLAYER["cheap" if c[1] in useful else "cheap_idle"] * 60.0 * inc]
 	return min(cheap, key=lambda x: x[1])[0] if cheap else None
 
 
@@ -401,6 +509,7 @@ def play_floor(eco, st, f, price, log=None, blocked=None, limit=math.inf):
 	if eco.spec(f).get("boss"):
 		return eco.boss_time(f) + ride(eco, st, f, f + 1)
 	eco.d["elevator_prices"][str(f)] = price  # le gain d'une épreuve en dépend (prix essayé par --solve)
+	st.mk = market(eco, st, f)
 	t, blocked = 0.0, blocked if blocked is not None else set()
 	for _ in range(2000):
 		inc, mr = rates(eco, st, f)
@@ -432,7 +541,7 @@ def solve_price(eco, st, f, extra=0.0, floor=1.0):
 	STEP, depuis floor, le prix de l'étage d'avant : les prix ne baissent pas en montant) qui tient la durée. La durée ne
 	croît pas toujours avec le prix (un gros achat devient rentable), d'où un balayage plutôt qu'une dichotomie."""
 	goal, best, p, over = target(st.phase, f) - extra, max(1.0, floor), max(1.0, floor), 0
-	while p < 1e10 and over < 8:
+	while p < 1e10 and over < OVER:
 		t = play_floor(eco, st.clone(), f, p, limit=2 * goal)
 		if t <= goal:
 			best, over = p, 0
@@ -443,6 +552,7 @@ def solve_price(eco, st, f, extra=0.0, floor=1.0):
 
 
 STEP = 1.1
+OVER = 24  # prix essayés au-delà du dernier qui tenait : un gros achat devenu rentable allonge l'étage un temps
 
 
 def nice(x):  # deux chiffres significatifs, arrondi vers le bas : le prix trouvé tient encore la durée
@@ -463,8 +573,11 @@ def missions_bonus(eco, st, phase, f):
 		price = eco.price(g)
 	out = PLAYER["contracts_done"] * m["per_floor"] * m["share"] * price
 	for c in m["feats"].values():
-		fr = c.get("from", eco.base["floor_min"])
-		if (tuple(fr) if isinstance(fr, list) else (1, fr)) != (phase, f) or ("needs" in c and st.l(c["needs"]) <= 0):
+		fr = c.get("from", eco.d["floor_min0"])
+		at = tuple(fr) if isinstance(fr, list) else (1, fr)
+		if c["tier"] >= 6:  # de fin de phase (tous les minerais, boss en vitesse) : payées à son dernier étage
+			at = (at[0], eco.d["last_floor"] - 1)
+		if at != (phase, f) or ("needs" in c and st.l(c["needs"]) <= 0):
 			continue
 		r = m["feat_rewards"][str(c["tier"])]
 		out += PLAYER["feats_done"] * (r.get("money", 0) + r.get("count", 0) * eco.base["materials"].get(r.get("ore"), {"value": 0})["value"])
@@ -481,19 +594,19 @@ def snapshot(eco, st, phase, f, floors):
 	played = {k: d for k, d in floors.items() if k < (phase, f)}
 	tot = lambda key: sum(d[key] for d in played.values())
 	claims = sum(1 for (p, g), d in played.items() if not d["boss"] and (p, g) >= feat_from(eco, {"from": eco.base["unlocks"]["missions"]}))
-	totals = {"break": tot("mined") / NUGGETS, "sell": tot("sell"), "earn": tot("earn"), "trial": tot("trial"),
+	totals = {"break": tot("mined") / nuggets(eco), "sell": tot("sell"), "earn": tot("earn"), "trial": tot("trial"),
 		"boss": tot("boss"), "buy": tot("buy"), "clear": sum(d["clear"] for d in played.values()),
 		"claim": roundi(claims * PLAYER["contracts_done"] * m["per_floor"]) + len(feats)}
 	return {"money": max(0, int(st.money)), "pickaxe": st.tier, "upgrades": {k: v for k, v in sorted(st.lv.items()) if v > 0},
 		"storage": {m: int(n) for m, n in sorted(st.store.items()) if int(n) > 0}, "feats": feats,
 		"totals": {k: roundi(v) for k, v in totals.items() if v >= 0.5},
-		"floors": {"%d:%d" % k: {"b": roundi(d["mined"] / NUGGETS), "s": roundi(d["sell"]), "m": roundi(d["earn"]), "t": roundi(d["time"])}
+		"floors": {"%d:%d" % k: {"b": roundi(d["mined"] / nuggets(eco)), "s": roundi(d["sell"]), "m": roundi(d["earn"]), "t": roundi(d["time"])}
 			for k, d in sorted(played.items()) if not d["boss"]}}
 
 
 def feat_from(eco, c):
 	"""Étage d'ouverture d'une mission globale (Missions.feat_from) : (phase, étage)."""
-	fr = c.get("from", eco.base["floor_min"])
+	fr = c.get("from", eco.d["floor_min0"])
 	return (fr[0], fr[1]) if isinstance(fr, list) else (1, fr)
 
 
@@ -510,8 +623,8 @@ def _count(st, sold, mr, t, won):
 NATURAL = {
 	"earn": lambda d, eco, f: d["earn"],
 	"sell": lambda d, eco, f: d["sell"],
-	"break": lambda d, eco, f: d["mined"] / NUGGETS,
-	"clear": lambda d, eco, f: d["mined"] / NUGGETS / max(1, eco.spec(f)["grid"] ** 2 + eco.cells(f, "top") + eco.cells(f, "high")),
+	"break": lambda d, eco, f: d["mined"] / nuggets(eco),
+	"clear": lambda d, eco, f: d["mined"] / nuggets(eco) / max(1, eco.blocks(f)),
 	"trial": lambda d, eco, f: d["trial"],
 	"boss": lambda d, eco, f: d["boss"],
 	"buy": lambda d, eco, f: d["buy"],
@@ -526,7 +639,7 @@ def missions_report(base, floors):
 	print("\nmission      tier  ouverte    but        naturel     but/naturel")
 	for fid, c in base["missions"]["feats"].items():
 		kind = c.get("kind", fid)
-		fr = c.get("from", base["floor_min"])
+		fr = c.get("from", base["phases"]["1"]["floor_min"])
 		ph, f0 = (fr[0], fr[1]) if isinstance(fr, list) else (1, fr)
 		eco.set_phase(ph)
 		nat = sum(NATURAL[kind](d, eco, f) for (p, f), d in floors.items() if p == ph and f >= f0) if kind in NATURAL else None
@@ -540,14 +653,17 @@ def run(base, solve=False, buys=False, states=None, floors=None):
 	eco, st = Eco(base), State()
 	prices, total = {}, 0.0
 	print("étage  prix ascenseur  temps (visé)   revenu/min  argent  achats")
-	for phase in range(1, 3):
+	for phase in range(1, 4):
 		if phase > 1:
-			if not eco.base.get("phases", {}).get(str(phase)):
+			if not eco.base["phases"].get(str(phase)):
 				break
 			total += PLAYER["surface"]
 			st.phase, st.top, st.idle, st.trips_phase = phase, -999, 0.0, st.trips
 			eco.set_phase(phase)
-		prices[phase], gift, start, trips0, earn0 = {}, 0.0, total, st.trips, st.tally["earn"]
+			st.x = {}
+			if eco.d.get("reset"):  # la progression repart de zéro (GameState._reset_progress)
+				st.lv, st.tier, st.store, st.money = {}, 0, {}, 0.0
+		prices[phase], gift, start, trips0, earn0, mtrips0 = {}, 0.0, total, st.trips, st.tally["earn"], st.mtrips
 		for f in range(eco.d["floor_min"], eco.d["last_floor"] + 1):
 			bonus = missions_bonus(eco, st, phase, f - 1) if f > eco.d["floor_min"] else 0.0
 			st.money += bonus
@@ -570,8 +686,8 @@ def run(base, solve=False, buys=False, states=None, floors=None):
 			floors[(phase, f)]["boss"] = 1 if boss else 0
 			floors[(phase, f)]["buy"] = len(log)
 			floors[(phase, f)]["time"] = t
-			cells = eco.spec(f)["grid"] ** 2 + eco.cells(f, "top") + eco.cells(f, "high")
-			floors[(phase, f)]["clear"] = 0 if boss else floors[(phase, f)]["mined"] / NUGGETS / cells
+			cells = eco.blocks(f)
+			floors[(phase, f)]["clear"] = 0 if boss else floors[(phase, f)]["mined"] / nuggets(eco) / cells
 			total += t
 			inc = rates(eco, st, f)[0] * 60 if not boss else 0
 			goal = "boss" if boss else "%5.1f" % (target(phase, f) / 60)
@@ -579,14 +695,15 @@ def run(base, solve=False, buys=False, states=None, floors=None):
 				goal += " TROP LONG : achats trop chers pour cet étage"
 			print("P%d %3d  %12s  %5.1f (%s)  %10s  %6d  %s" % (phase, f, "-" if boss else "{:,}".format(int(price)).replace(",", " "),
 				t / 60, goal, "{:,}".format(int(inc)).replace(",", " "), st.money, ", ".join(log) if buys else len(log))
-				+ ("  (redescentes : %d)" % (st.trips - trips) if st.trips > trips else ""))
+				+ ("  (redescentes : %d)" % (st.trips - trips) if st.trips > trips else "")
+				+ ("" if boss or st.mk == 1.0 else "  bourse ×%.2f" % st.mk))
 			if blocked and buys:
 				print("         bloqués faute de minerai : " + ", ".join(sorted("%s (%s)" % b for b in blocked)))
 		if states is not None:
 			states[str(phase)]["0"] = snapshot(eco, st, phase, 0, floors)
 		earned = st.tally["earn"] - earn0 + gift
-		print("Phase %d : %.0f min (cumul %.0f), %d redescentes, argent gagné %s (missions : %s), cumul %s" % (phase,
-			(total - start) / 60, total / 60, st.trips - trips0, "{:,}".format(int(earned)).replace(",", " "),
+		print("Phase %d : %.0f min (cumul %.0f), %d redescentes (+ %d cycles vendus plus bas), argent gagné %s (missions : %s), cumul %s" % (phase,
+			(total - start) / 60, total / 60, st.trips - trips0, st.mtrips - mtrips0, "{:,}".format(int(earned)).replace(",", " "),
 			"{:,}".format(int(gift)).replace(",", " "), "{:,}".format(int(st.tally["earn"])).replace(",", " ")))
 	print("Niveaux finaux : " + ", ".join("%s %d" % (k, v) for k, v in sorted(st.lv.items())) + ", pioche %d" % st.tier)
 	return prices

@@ -195,15 +195,17 @@ func _drive(delta: float, want: Vector2, carried: bool) -> void:
 	_collect()
 
 
-## Avale les pépites visables sous lui (Roombots.targets), jusqu'à être plein ; arrêté au terminal, plus rien.
+## Avale les pépites visables sous lui (Roombots.takes), jusqu'à être plein ; arrêté au terminal, plus rien.
 func _collect() -> void:
 	if full() or GameState.roombots_off:
 		return
-	var p := global_position - w.level.global_position
+	var origin := w.level.global_position
+	var p := global_position - origin
 	var at := Vector2(p.x, p.z)
-	for t in fleet.targets:
-		var f: Fragment = t[0]
-		if not f.active or at.distance_squared_to(t[1]) > PICKUP * PICKUP:
+	var frame := Engine.get_physics_frames()
+	for f in w.frags.in_sphere(global_position + Vector3.UP * HEIGHT / 2.0, PICKUP + HEIGHT, 64):
+		var q := f.global_position - origin
+		if at.distance_squared_to(Vector2(q.x, q.z)) > PICKUP * PICKUP or not fleet.takes(f, frame):
 			continue
 		var dy := f.global_position.y - global_position.y
 		if dy < -0.3 or dy > HEIGHT + 0.4:

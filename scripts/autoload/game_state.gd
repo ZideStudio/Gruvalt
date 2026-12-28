@@ -4,7 +4,7 @@ extends Node
 ## en touches physiques (KEY_W = Z sur un clavier AZERTY) ; un code négatif désigne un bouton de souris.
 
 signal money_changed  ## l'argent a bougé (écrans qui l'affichent, terminal qui grise ses achats)
-signal items_changed  ## l'inventaire ou le stockage a bougé
+signal items_changed  ## l'inventaire ou le stockage a bougé (une fois par frame au plus : items())
 signal tools_changed  ## outils sur soi ou leur ordre (barre d'outils)
 signal happened(what: String)  ## faits que suit le tutoriel : "break" (bloc cassé), "sell" (vendue), "store" (stockée)
 
@@ -24,6 +24,7 @@ const KEYS := {
 	"debug_reset": KEY_F9, "console": KEY_QUOTELEFT,
 }
 
+var _items_due := false  # items_changed attendu en fin de frame
 var money := 0.0:
 	set(v):
 		money = v
@@ -38,6 +39,7 @@ var pickaxe := 0
 var upgrades := {}  # amélioration -> niveau
 var inventory := {}  # l'inventaire (aspirateur, puis sac à dos) : matériau -> {"n": nombre, "v": valeur totale}
 var storage := {}  # le stockage personnel, rempli par le collecteur de stockage ; même format, sans limite
+var market := {}  # Bourse (Market) : « t » temps du cycle en cours, « ores » minerai -> {x : cote, sold, hist}
 var bucket := {}  # le seau (outil 2) : même format, borné par sa capacité ; vidé seulement en le renversant
 var bosses := []  # étages dont le boss est battu
 var boss_fails := {}  # étage -> boss ratés : on y remonte moins cher (unlock_price)
@@ -55,8 +57,9 @@ var tutorial := 0  # étape du tutoriel en cours (Tutorial.STEPS) ; au-delà de 
 var guide := ""  # dernière fiche lue aux Tutoriels du terminal (TerminalGuide) : la page s'y rouvre
 var current := 1  # emplacement de sauvegarde en cours
 var _frozen := false  # aucun emplacement lisible par cette version (tous plus récents) : la partie n'est jamais écrite
-var pull_storage := false  # puissance d'aspiration du collecteur donnée au collecteur de stockage (switch du terminal)
 var roombots_off := false  # Roombots arrêtés au terminal : rangés, éteints
+var upgrade_tab := "glove"  # dernier onglet des Améliorations choisi au terminal : il s'y rouvre
+var switched_off: Array = []  # améliorations interrupteurs (« toggle ») coupées au terminal : achetées, sans effet
 var tools: Array = SLOT_IDS.duplicate()  # ordre des emplacements (outils et paninis mêlés, touches tool_1 à tool_6 dans cet ordre), réglé dans l'inventaire
 var carried: Array = ["pickaxe"]  # outils sur soi (dans leur emplacement) ; un outil possédé absent est au sol ou perdu (Items)
 ## Forge : 1 achetée, l'ancienne pioche reste à rendre au stockage ; 2 rendue (pépites remboursées), la nouvelle reste à
@@ -115,6 +118,7 @@ func reset() -> void:
 	inventory = {}
 	storage = {}
 	bucket = {}
+	market = {}
 	bosses = []
 	boss_fails = {}
 	kicked = 0
@@ -123,8 +127,9 @@ func reset() -> void:
 	carried = ["pickaxe"]
 	tools_changed.emit()
 	forge_stage = 0
-	pull_storage = false
 	roombots_off = false
+	upgrade_tab = "glove"
+	switched_off = []
 	journal.clear()
 	save_name = Time.get_datetime_string_from_system(false, true).left(16)
 	rivals = Rivals.generate()
@@ -138,7 +143,7 @@ func reset() -> void:
 	stone_blocks = int(Economy.data.tutorial_stone)
 	TerminalNews.ack_existing()  # ce qui est ouvert d'emblée n'a rien de nouveau
 	save_game()
-	items_changed.emit()
+	items()
 
 
 static func save_path(i: int) -> String:
@@ -232,6 +237,11 @@ func level(id: String) -> int:
 	return int(upgrades.get(id, 0))
 
 
+## Achetée et pas coupée au terminal (interrupteur : « toggle » dans balance.json).
+func enabled(id: String) -> bool:
+	return level(id) > 0 and not id in switched_off
+
+
 func value(id: String) -> float:
 	return Economy.upgrade_value(id, level(id))
 
@@ -260,7 +270,30 @@ func start_phase(p: int) -> void:
 	boss_fails = {}
 	kicked = 0
 	comeback = true
+	if Economy.data.get("reset", false):
+		_reset_progress()
 	save_game()
+
+
+## Phase qui repart de zéro (balance.json « reset », la 3) : toute la progression (argent, améliorations, pioche,
+## outils, stockage, machine à sous, cours de la Bourse) ; le connu reste : carnet (Registre, statistiques, missions
+## réclamées), besoins et leurs leçons, records, cosmétiques, cartes d'info vues.
+func _reset_progress() -> void:
+	money = 0.0
+	pickaxe = 0
+	forge_stage = 0
+	upgrades = {}
+	inventory = {}
+	storage = {}
+	bucket = {}
+	market = {}
+	slot = {"used": 0, "until": 0.0}
+	tools = SLOT_IDS.duplicate()
+	carried = ["pickaxe"]
+	roombots_off = false
+	switched_off = []
+	tools_changed.emit()
+	items()
 
 
 func vacuum_unlocked() -> bool:
@@ -371,8 +404,18 @@ func stored(m: String) -> int:
 	return int(storage[m].n) if storage.has(m) else 0
 
 
+## Places prises dans le sac : avec la fusion, k pépites d'un même minerai n'en prennent qu'une.
 func bag_count() -> int:
-	return Stash.total(inventory)
+	var k := fuse()
+	var n := 0
+	for m in inventory:
+		n += ceili(float(inventory[m].n) / k)
+	return n
+
+
+## Pépites d'un même minerai par place du sac (fusion de l'aspistolet, phase 2) : elles en sortent ensemble.
+func fuse() -> int:
+	return maxi(1, int(value("fuse")))
 
 
 ## Réserve fixe de l'aspirateur, plus le sac à dos une fois débloqué.
@@ -380,11 +423,14 @@ func bag_capacity() -> int:
 	return int(Economy.data.vacuum_bag) + (int(value("backpack_size")) if backpack_unlocked() else 0)
 
 
-## Met une pépite dans l'inventaire ; false s'il est plein.
-func store(m: String, v: float) -> bool:
-	if bag_count() >= bag_capacity():
+## Met n pépites de valeur totale v dans l'inventaire (une pépite fusionnée en compte plusieurs) ; false s'il est plein.
+func store(m: String, v: float, n := 1) -> bool:
+	var k := fuse()
+	if bag_count() - ceili(float(count(m)) / k) + ceili(float(count(m) + n) / k) > bag_capacity():
 		return false
-	_add(inventory, m, v)
+	for i in n:
+		Stash.add(inventory, m, v / n)
+	items()
 	return true
 
 
@@ -400,7 +446,9 @@ func bucket_capacity() -> int:
 func scoop(m: String, v: float, n := 1) -> bool:
 	if bucket_count() + n > bucket_capacity():
 		return false
-	_add(bucket, m, v)
+	for i in n:
+		Stash.add(bucket, m, v / n)
+	items()
 	return true
 
 
@@ -409,9 +457,11 @@ func spill(m: String) -> float:
 	return _remove(bucket, m)
 
 
-## Range une pépite dans le stockage personnel (sans limite).
-func deposit(m: String, v: float) -> void:
-	_add(storage, m, v)
+## Range n pépites de valeur totale v dans le stockage personnel (sans limite).
+func deposit(m: String, v: float, n := 1) -> void:
+	for i in n:
+		Stash.add(storage, m, v / n)
+	items()
 
 
 ## Retire une pépite de l'inventaire et renvoie sa valeur.
@@ -426,19 +476,19 @@ func withdraw(m: String) -> float:
 
 func _add(d: Dictionary, m: String, v: float) -> void:
 	Stash.add(d, m, v)
-	items_changed.emit()
+	items()
 
 
 func _remove(d: Dictionary, m: String) -> float:
 	var v := Stash.remove(d, m)
-	items_changed.emit()
+	items()
 	return v
 
 
 func save_game() -> void:
 	if _frozen:
 		return
-	_write_save(save_path(current), {SaveMigrations.KEY: SaveMigrations.CURRENT, "name": save_name, "phase": phase, "comeback": comeback, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "needs": needs, "needs_tuto": needs_tuto, "records": records, "guide": guide, "stone": stone_blocks, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot, "tools": tools, "carried": carried, "forge": forge_stage, "pull_storage": pull_storage, "roombots_off": roombots_off, "journal": journal.to_dict()})
+	_write_save(save_path(current), {SaveMigrations.KEY: SaveMigrations.CURRENT, "name": save_name, "phase": phase, "comeback": comeback, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "needs": needs, "needs_tuto": needs_tuto, "records": records, "guide": guide, "stone": stone_blocks, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "market": market, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot, "tools": tools, "carried": carried, "forge": forge_stage, "roombots_off": roombots_off, "upgrade_tab": upgrade_tab, "switched_off": switched_off, "journal": journal.to_dict()})
 
 
 ## Charge l'emplacement en cours ; vide ou illisible, une nouvelle partie y commence.
@@ -480,17 +530,17 @@ func load_game() -> void:
 	max_floor = clampi(int(d.get("max_floor", floor_num)), floor_num, int(Economy.data.last_floor))
 	objective_seen = d.get("objective_seen", false)
 	upgrades = d.get("upgrades", {})
-	if pickaxe > 0 or level("swing") > 0:  # ancienne sauvegarde : la pioche déjà améliorée est débloquée
-		upgrades.pick = maxi(level("pick"), 1)
 	inventory = d.get("inventory", {})
 	storage = d.get("storage", {})
 	bucket = d.get("bucket", {})
+	market = d.get("market", {})
 	bosses = d.get("bosses", []).map(func(f): return int(f))
 	boss_fails = d.get("boss_fails", {})
 	kicked = int(d.get("kicked", 0))
 	slot = d.get("slot", slot)
-	pull_storage = d.get("pull_storage", false)
 	roombots_off = d.get("roombots_off", false)
+	upgrade_tab = str(d.get("upgrade_tab", "glove"))
+	switched_off = d.get("switched_off", [])
 	tools = d.get("tools", []).filter(func(t): return t in SLOT_IDS)
 	for t in SLOT_IDS:  # ancienne sauvegarde : les emplacements de paninis suivent
 		if not t in tools:
@@ -504,7 +554,7 @@ func load_game() -> void:
 	else:
 		journal.clear()
 		journal.adopt()
-	items_changed.emit()
+	items()
 
 
 ## Emplacement en cours écrit par une version plus récente du jeu : laissé intact, la partie passe au premier
@@ -518,3 +568,16 @@ func _refuse() -> void:
 			return
 	_frozen = true
 	reset()
+
+
+## Inventaire ou stockage changé : signalé une fois par frame, à la fin (l'aspistolet range des centaines de pépites
+## d'un coup ; chaque écran ne se refait qu'une fois).
+func items() -> void:
+	if not _items_due:
+		_items_due = true
+		_items_now.call_deferred()
+
+
+func _items_now() -> void:
+	_items_due = false
+	items_changed.emit()

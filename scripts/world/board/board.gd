@@ -128,7 +128,7 @@ func _process(_delta: float) -> void:
 
 func _on_money() -> void:
 	if page == "status" and not counting and is_instance_valid(money_label):
-		money_label.text = UiKit.money(GameState.money)
+		Roll.to(money_label, GameState.money, UiKit.money)
 
 
 func _on_journal() -> void:

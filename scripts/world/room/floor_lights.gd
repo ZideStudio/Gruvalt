@@ -23,7 +23,7 @@ static func build(w: MineFloor, n: int) -> void:
 ## Côté du carré des croix de l'étage f : la grille, ou l'ouverture de l'extracteur géant d'un boss.
 static func marks(f: int) -> int:
 	var n := Economy.grid_size(f)
-	return roundi(Extractor.reach(f, n, MineFloor.room_half(n)) * 2) if Economy.is_boss(f) else n
+	return roundi(Extractor.reach(f, n, MineFloor.ROOM_HALF) * 2) if Economy.is_boss(f) else n
 
 
 ## Centres des croix autour d'une grille n×n : aux coins, plus une toutes les deux cellules sur chaque côté.

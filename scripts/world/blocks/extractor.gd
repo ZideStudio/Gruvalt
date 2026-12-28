@@ -134,7 +134,7 @@ func _beacons(outer: float) -> void:
 		body.add_child(pivot)
 		var beam := SpotLight3D.new()
 		beam.rotation.x = -0.3
-		beam.spot_range = MineFloor.room_half(Economy.grid_size(w.level_floor)) * 1.2
+		beam.spot_range = MineFloor.ROOM_HALF * 1.2
 		beam.spot_angle = 18.0
 		beam.light_energy = 7.0
 		beam.light_color = BEACON

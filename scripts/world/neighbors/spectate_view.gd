@@ -187,7 +187,7 @@ func _build(floor_num: int) -> void:
 	if Economy.is_surface(floor_num):
 		return
 	var n := Economy.grid_size(floor_num)
-	var half := MineFloor.room_half(n)
+	var half := MineFloor.ROOM_HALF
 	var boss := Economy.is_boss(floor_num)
 	var home := w.level
 	var doors := w.outer_doors

@@ -268,7 +268,7 @@ func press(k: String) -> void:
 		elif GameState.money < price:
 			_say(tr("INSUFFICIENT_FUNDS"))
 			world.sfx.ui("error", -6.0)
-		elif Economy.is_last_floor(top) and not Economy.has_phase(GameState.phase + 1):
+		elif Economy.is_last_floor(top) and not Economy.playable(GameState.phase + 1):
 			# TODO phase 3 : le boss du -1 de la phase 2 donnera le kit de réparation de l'ascenseur ; le 0 mènera
 			# alors à la phase 3 au lieu de s'arrêter là.
 			_say(tr("DEMO_END"), 6.0)
@@ -303,7 +303,7 @@ func _ride(target: int, price: float) -> void:
 	_target_y = world.level.position.y
 	var speed := SPEED * GameState.value("elevator_speed")
 	express = ElevatorExpress.start(self, GameState.floor_num, target)
-	_duration = ElevatorExpress.duration(speed) if express else absf(_target_y - _from_y) / speed
+	_duration = express.duration(speed) if express else absf(_target_y - _from_y) / speed
 	_ride_t = 0.0
 	moving = true
 	sound.ride()

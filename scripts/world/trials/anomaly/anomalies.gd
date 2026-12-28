@@ -217,7 +217,7 @@ func _carpet() -> Array[AABB]:
 	if old == null:
 		return []
 	var f := w.level_floor
-	var copy := Carpet.build(w, f, FloorLights.marks(f), MineFloor.room_half(Economy.grid_size(f)), CARPETS.pick_random())
+	var copy := Carpet.build(w, f, FloorLights.marks(f), MineFloor.ROOM_HALF, CARPETS.pick_random())
 	if copy == null:
 		return []
 	old.visible = false
@@ -231,7 +231,7 @@ func _carpet() -> Array[AABB]:
 
 ## Un tas de blocs de pierre qui n'a rien à faire là, contre un mur latéral, là où le sol est libre.
 func _pile() -> Array[AABB]:
-	var r := MineFloor.room_half(Economy.grid_size(w.level_floor))
+	var r := MineFloor.ROOM_HALF
 	var q := PhysicsShapeQueryParameters3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(2.4, 2.2, 2.4)

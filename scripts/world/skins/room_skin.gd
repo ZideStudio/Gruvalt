@@ -66,7 +66,7 @@ static func refresh(w: MineFloor) -> void:
 	if not is_instance_valid(w.level) or Economy.is_surface(w.level_floor) or not w.rival.is_empty():
 		return
 	var f := w.level_floor
-	var r := MineFloor.room_half(Economy.grid_size(f))
+	var r := MineFloor.ROOM_HALF
 	var old := w.level.get_node_or_null(NODE)
 	if old:
 		old.free()

@@ -336,10 +336,10 @@ func _floor(f: int, p: int, auto := false) -> void:
 		if not err.is_empty():
 			_print(err)
 			return
-		world.player.pick.refresh()
-		if not world.player.tool in world.player.unlocked_tools():
-			world.player.tool = Player.Tool.PICKAXE
-			world.player.show_tools(true)
+	world.player.pick.refresh()  # partie simulée ou progression remise à zéro (phase 3)
+	if not world.player.tool in world.player.unlocked_tools():
+		world.player.tool = Player.Tool.PICKAXE
+		world.player.show_tools(true)
 	var surface := Economy.is_surface(f)
 	var at := f - 1 if surface else f
 	if at > GameState.max_floor:  # nouvel étage : son objectif attend que la porte s'y referme, comme en montant

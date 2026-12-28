@@ -55,18 +55,20 @@ func _landed(cells: Array, bodies: Array) -> void:
 	if not w.elevator.riding:
 		w.player.shake(0.6)
 	w.sfx.at("land", w.level.to_global(Vector3.UP * 0.5), -6.0, 0.08)
-	var fresh := []  # tous les blocs du largage : les pépites écrasées les traversent, pas les autres
+	var fresh := []  # tous les blocs du largage : les outils écrasés les traversent, pas les autres
 	for i in cells:
 		fresh.append_array(b.views[i].filter(func(v): return is_instance_valid(v)))
 	for i in cells:
 		var c := b.cell_center(i)
 		var h: float = b.views[i].size() * MineFloor.CELL
 		w.dust(w.level.to_global(c + Vector3.UP * 0.1), Color(0.5, 0.5, 0.5))
-		crush(c + Vector3.UP * h / 2, Vector3(0.5, h / 2, 0.5) * MineFloor.CELL, fresh)
+		crush(c + Vector3.UP * h / 2, Vector3(0.5, h / 2, 0.5) * MineFloor.CELL, fresh, true)
 		_eject(c, h)
 	for body in bodies:
 		airborne(body, -1)
 	b.blend()
+	if w.rival.is_empty() and cells.any(func(i): return b.field.cells[i].any(func(x): return x != null and x.mat == "copper")):
+		InfoTips.copper(w)
 
 
 ## Le bloc du dessus de la cellule i (déjà rangé à la place du bloc cassé) retombe d'une case.
@@ -82,12 +84,22 @@ func _settled(i: int, s: int, body: Node3D) -> void:
 	var w := b.w
 	var c := b.cell_center(i) + Vector3.UP * s * MineFloor.CELL
 	w.dust(w.level.to_global(c + Vector3.UP * 0.1), MineFloor.GREY)
-	crush(c + Vector3.UP * 0.5 * MineFloor.CELL, Vector3.ONE * 0.5 * MineFloor.CELL, b.views[i].filter(func(v): return v != null))
+	var col: Array = b.views[i].filter(func(v): return is_instance_valid(v))
+	# le bas de sa nouvelle place seulement : celles qui le suivaient, posées dessus, ne sont pas écrasées
+	crush(c + Vector3.UP * 0.3 * MineFloor.CELL, Vector3(0.5, 0.3, 0.5) * MineFloor.CELL, col)
 	_eject(c, MineFloor.CELL)
 	if w.player.global_position.distance_to(w.level.to_global(c)) < 4.0:
 		w.player.shake(0.2)
 	airborne(body, -1)
-	b.blend()
+	b.blend(i)
+	b.wake(i)  # endormies sur la pile pendant sa chute
+
+
+## Pépites endormies dans la colonne de centre c (globale, au sol), de demi-largeurs half (x, z) : réveillées.
+static func wake(w: MineFloor, c: Vector3, half: Vector3) -> void:
+	for f in w.frags.in_box(c, Vector3(half.x, MineFloor.HEIGHT, half.z), Basis(), 8192):
+		if f.sleeping and absf(f.global_position.x - c.x) < half.x and absf(f.global_position.z - c.z) < half.z:
+			f.sleeping = false
 
 
 ## Bloc qui tombe (n = 1) ou se pose (n = -1) : ses franges attendent qu'il soit posé (RockFringes).
@@ -96,15 +108,17 @@ static func airborne(body, n: int) -> void:
 		body.set_meta("airborne", int(body.get_meta("airborne", 0)) + n)
 
 
-## Pépites dans la boîte (centre en coordonnées de l'étage, demi-tailles) : écrasées, elles traversent tout un
-## instant les blocs fresh (ceux qui viennent de tomber) et filent vers les murs, à l'opposé du centre de la grille
-## (celui de la salle). Les Roombots dessous sont éjectés de même.
-func crush(center: Vector3, half: Vector3, fresh: Array) -> void:
+## Pépites dans la boîte (centre en coordonnées de l'étage, demi-tailles) : écrasées, elles filent vers les murs, à
+## l'opposé du centre de la grille (celui de la salle), au travers des blocs fresh (ceux qui viennent de tomber, un
+## instant). lift (dalle entière) : elles ressortent plutôt au haut de la boîte, sans exception de collision : des
+## milliers à la fois restent légères. Les Roombots dessous sont éjectés, les outils projetés comme elles.
+func crush(center: Vector3, half: Vector3, fresh: Array, lift := false) -> void:
 	var w := b.w
 	var g := w.level.to_global(center)
 	var mid := w.level.global_position
-	for f in w.pool:
-		if not f.active or f in w.player.held:
+	var up := w.level.to_global(center + Vector3.UP * half.y).y + Fragment.SIZE
+	for f in w.frags.in_box(g, half + Vector3.ONE * 0.05, Basis(), 4096):
+		if f in w.player.held:
 			continue
 		var d := f.global_position - g
 		if absf(d.x) < half.x + 0.05 and absf(d.y) < half.y + 0.05 and absf(d.z) < half.z + 0.05:
@@ -113,7 +127,9 @@ func crush(center: Vector3, half: Vector3, fresh: Array) -> void:
 			if out.length_squared() < 0.01:
 				out = Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
 			out = out.normalized().rotated(Vector3.UP, randf_range(-SPREAD, SPREAD))
-			f.fling(out * randf_range(FLING.x, FLING.y) + Vector3.UP * randf_range(FLING_UP.x, FLING_UP.y), fresh)
+			if lift:
+				f.global_position.y = up + randf() * 0.3
+			f.fling(out * randf_range(FLING.x, FLING.y) + Vector3.UP * randf_range(FLING_UP.x, FLING_UP.y), [] if lift else fresh)
 	if is_instance_valid(w.roombots):  # un Roombot dessous est éjecté
 		w.roombots.crush(g, half)
 	if is_instance_valid(w.items):  # un outil aussi, comme les pépites

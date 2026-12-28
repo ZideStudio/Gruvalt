@@ -8,7 +8,7 @@ const SIZE := Vector2i(256, 144)
 
 
 static func take(w: MineFloor) -> void:
-	var r := MineFloor.room_half(Economy.grid_size(w.level_floor))
+	var r := MineFloor.ROOM_HALF
 	var vp := SubViewport.new()
 	vp.size = SIZE
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE

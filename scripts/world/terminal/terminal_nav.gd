@@ -10,6 +10,7 @@ const FILL := Color(1, 0.6, 0.55, 0.55)  # remplissage du bouton rouge, Échap t
 
 
 static func build(t: Terminal) -> void:
+	var was := float(t.money.get_meta("roll", GameState.money)) if is_instance_valid(t.money) else GameState.money
 	for c in t.bar.get_children():
 		c.free()
 	var back := Button.new()
@@ -48,8 +49,8 @@ static func build(t: Terminal) -> void:
 			t.bar.add_child(l)
 	UiKit.spacer(t.bar)
 	t.money = Label.new()
-	t.money.text = UiKit.money(GameState.money)
 	t.bar.add_child(t.money)
+	Roll.to(t.money, GameState.money, UiKit.money, was)  # page refaite : il roule depuis ce qu'affichait l'ancienne
 	UiKit.rich(t.bar, "{bill}", Terminal.ICON)
 	var quit := Button.new()
 	t.quit = quit

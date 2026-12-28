@@ -34,7 +34,7 @@ func _spawn() -> void:
 	w.extractor.visible = false
 	ceiling = RainCeiling.new()
 	add_child(ceiling)
-	ceiling.setup(w, MineFloor.room_half(Economy.grid_size(w.level_floor)))
+	ceiling.setup(w, MineFloor.ROOM_HALF)
 
 
 func play(delta: float) -> void:

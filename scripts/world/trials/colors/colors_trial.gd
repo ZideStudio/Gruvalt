@@ -48,7 +48,7 @@ func _init(world: MineFloor, lvl: int) -> void:
 
 
 func begin() -> void:
-	room = MineFloor.room_half(Economy.grid_size(w.level_floor))
+	room = MineFloor.ROOM_HALF
 	rounds = maxi(int(value("rounds")), 1)
 	_build()
 	_deal()

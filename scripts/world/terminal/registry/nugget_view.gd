@@ -9,6 +9,7 @@ const PX := Vector2i(220, 220)  # plus fin que sa place à l'écran : l'écran c
 var _vp := SubViewport.new()
 var _pivot := Node3D.new()
 var _t := 0.0
+var spin := 0.9  # vitesse de rotation (rad/s) ; la Bourse la ralentit beaucoup (MarketScreens)
 
 
 static func make(w: MineFloor, id: String) -> NuggetView:
@@ -65,5 +66,5 @@ static func material(w: MineFloor, id: String) -> Material:
 
 func _process(delta: float) -> void:
 	_t += delta
-	_pivot.rotation.y = _t * 0.9
+	_pivot.rotation.y = _t * spin
 	_pivot.position.y = sin(_t * 1.6) * 0.025  # elle flotte

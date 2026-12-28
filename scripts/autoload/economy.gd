@@ -6,6 +6,7 @@ extends Node
 
 var base: Dictionary
 var data: Dictionary
+const PHASES := 3  # phases prévues : la jauge des améliorations montre déjà leurs niveaux (crans noirs)
 var phase := 1
 var _bosses: Array[int] = []  # étages de boss, du plus profond au plus haut (lus une fois : la gaine les demande souvent)
 
@@ -19,8 +20,7 @@ func _init() -> void:
 func set_phase(p: int) -> void:
 	phase = p if has_phase(p) else 1
 	data = base.duplicate()
-	if phase > 1:
-		data.merge(base.phases[str(phase)], true)
+	data.merge(base.phases[str(phase)], true)  # chaque phase, la 1 comprise, dans phases.<n>
 	_bosses.clear()
 	for k in data.floors:
 		if data.floors[k].get("boss", false):
@@ -41,7 +41,12 @@ func within(p: int, fn: Callable) -> void:
 
 
 func has_phase(p: int) -> bool:
-	return p == 1 or base.get("phases", {}).has(str(p))
+	return base.phases.has(str(p))
+
+
+## Phase qu'on rejoint en jouant (le 0 de la phase d'avant y mène) ; « dev » : seulement par la console (floor).
+func playable(p: int) -> bool:
+	return has_phase(p) and not base.get("phases", {}).get(str(p), {}).get("dev", false)
 
 
 ## Le 0 : la surface, au-dessus du dernier étage ; pas un étage de mine (Surface).
@@ -65,22 +70,16 @@ func grid_size(f: int) -> int:
 	return int(floor_spec(f).grid)
 
 
-## Cellules qui portent un second bloc par-dessus le premier ("all" : toutes). En entiers : le JSON donne des
-## flottants, et `in` ne confond pas 4 et 4.0.
-func top_cells(f: int) -> Array:
-	return _cells(f, "top")
-
-
-## Cellules qui portent un troisième bloc (parmi celles à deux).
-func high_cells(f: int) -> Array:
-	return _cells(f, "high")
-
-
-func _cells(f: int, key: String) -> Array:
-	var v = floor_spec(f).get(key, [])
-	if v is String:  # "all"
-		return range(grid_size(f) * grid_size(f))
-	return v.map(func(c): return int(c))
+## Blocs empilés sur chaque case de l'étage f à chaque largage : la carte `heights` (une chaîne par rangée, un chiffre
+## par case, de 0 : case vide, à 5) dessine des structures (pyramides, croix, anneaux…) ; sans carte, un bloc partout.
+func heights(f: int) -> Array:
+	var n := grid_size(f)
+	var rows: Array = floor_spec(f).get("heights", [])
+	var out := []
+	for i in n * n:
+		var r := floori(float(i) / n)
+		out.append(int(rows[r][i % n]) if r < rows.size() and i % n < rows[r].length() else 1)
+	return out
 
 
 func is_boss(f: int) -> bool:
@@ -157,7 +156,7 @@ func trial_weight(kind: String) -> float:
 ## que de la console.
 func drawn_trials() -> Array:
 	var out: Array = []
-	for ph in [base] + base.get("phases", {}).values():
+	for ph in base.phases.values():
 		var lists: Array = [ph.get("trial_kinds", [])]
 		for b in ph.get("bosses", {}).values():
 			lists.append(b.get("trials", []))
@@ -191,7 +190,7 @@ func materials_until(f: int) -> Array:
 ## Matériau présent dans une phase passée.
 func _met_before(m: String) -> bool:
 	for p in range(1, phase):
-		var floors: Dictionary = base.floors if p == 1 else base.phases[str(p)].floors
+		var floors: Dictionary = base.phases[str(p)].floors
 		if floors.values().any(func(spec): return spec.ores.has(m)):
 			return true
 	return false
@@ -250,7 +249,7 @@ func upgrade(id: String) -> Dictionary:
 ## Phase et étage qui débloquent un onglet (unlocks : un étage de la phase 1, ou [phase, étage]) ; [1, floor_min] s'il
 ## n'y en a pas.
 func unlock_at(id: String) -> Array:
-	var u = data.unlocks.get(id, int(base.floor_min))
+	var u = data.unlocks.get(id, int(base.phases["1"].floor_min))
 	return [int(u[0]), int(u[1])] if u is Array else [1, int(u)]
 
 
@@ -265,24 +264,31 @@ func upgrade_max(id: String, p: int) -> int:
 	return top
 
 
-## Niveau maximal d'une amélioration en phase p, étage top atteint : celui de la phase ; dans la phase où elle se
-## débloque, ses caps (étage atteint -> niveau maximal) le retiennent jusqu'au dernier.
+## Niveau maximal d'une amélioration en phase p, étage top atteint : celui de la phase, retenu par les caps de la
+## phase (phases.<n>.caps.<id> : étage atteint -> niveau maximal), qui dosent l'avancée du joueur. Avant le premier
+## cap : ce que permettait la phase d'avant (rien après un reset).
 func upgrade_cap(id: String, p: int, top: int) -> int:
 	var most := upgrade_max(id, p)
-	var u := upgrade(id)
-	if not u.has("caps") or p > unlock_at(id)[0]:
+	var caps: Dictionary = _caps(id, p)
+	if caps.is_empty():
 		return most
-	var reached := 0
-	for f in u.caps:
+	var ph: Dictionary = base.phases[str(p)]
+	var reached := 0 if p == 1 or ph.get("reset", false) else upgrade_max(id, p - 1)
+	for f in caps:
 		if top >= int(f):
-			reached = maxi(reached, int(u.caps[f]))
+			reached = maxi(reached, int(caps[f]))
 	return mini(most, reached)
 
 
-## Prochain étage, au-dessus de top, qui relève le plafond d'une amélioration (caps) ; 0 s'il n'y en a plus.
+func _caps(id: String, p: int) -> Dictionary:
+	return base.phases[str(p)].get("caps", {}).get(id, {})
+
+
+## Prochain étage de la phase en cours, au-dessus de top, qui relève le plafond d'une amélioration (caps) ; 0 s'il
+## n'y en a plus.
 func next_cap(id: String, top: int) -> int:
 	var best := 0
-	for f in upgrade(id).get("caps", {}):
+	for f in _caps(id, phase):
 		if int(f) > top and (best == 0 or int(f) < best):
 			best = int(f)
 	return best
@@ -315,6 +321,8 @@ func _with_pickaxe(id: String) -> Dictionary:
 ## Valeur d'une stat améliorable au niveau donné : base + per × niveau.
 func upgrade_value(id: String, lvl: int) -> float:
 	var u := _with_pickaxe(id) if upgrade(id).get("per_pickaxe", false) else upgrade(id)
+	if u.has("steps"):  # valeurs posées niveau par niveau (fusion : 1, 2, 4, 8, 16, 36)
+		return float(u.steps[clampi(lvl, 0, u.steps.size() - 1)])
 	return u.base + u.per * lvl
 
 

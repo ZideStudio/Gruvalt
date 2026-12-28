@@ -52,9 +52,12 @@ func _init(blocks: Blocks) -> void:
 	set_process(false)
 
 
-## Voisins posés de chaque bloc posé, d'après la grille : à refaire dès qu'elle change et quand un bloc se pose.
-func blend() -> void:
-	for i in b.views.size():
+## Voisins posés de chaque bloc posé, d'après la grille : à refaire dès qu'elle change et quand un bloc se pose ;
+## around : seulement autour de cette cellule (3 × 3), là où un bloc vient de casser ou de se poser (845 blocs en
+## phase 3 : tout refaire à chaque coup se sentirait). Un bloc enfermé de toutes parts (voisins posés sur ses faces,
+## sol ou bloc dessous) n'est jamais vu : ni rendu, ni ombre.
+func blend(around := -1) -> void:
+	for i in _cells(around):
 		if b.views[i] is not Array:
 			continue
 		for s in b.views[i].size():
@@ -83,7 +86,24 @@ func blend() -> void:
 				f.goal_tex[k] = tex
 			if changed:
 				_moving[rock] = f
+			rock.get_parent().visible = not (placed and f.here[0] + f.here[1] + f.here[2] + f.here[3] + f.here[5] == 5 \
+				and (s == 0 or f.here[4] == 1))
 	set_process(not _moving.is_empty())
+
+
+## Cellules à revoir : toutes, ou le carré 3 × 3 autour de around.
+func _cells(around: int) -> Array:
+	if around < 0:
+		return range(b.views.size())
+	var n := b.field.size
+	var out := []
+	for dz in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			var x: int = around % n + dx
+			var z: int = floori(float(around) / n) + dz
+			if x >= 0 and x < n and z >= 0 and z < n:
+				out.append(z * n + x)
+	return out
 
 
 ## Bloc posé à l'écart d de la cellule i, couche s (null hors de la grille, s'il n'y en a pas ou s'il tombe encore).

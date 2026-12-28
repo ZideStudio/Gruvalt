@@ -77,7 +77,7 @@ affichés) = `phase` (code) · groupe (multijoueur) `Net` · salles voisines `Ne
   32 tapis (`Carpet.LAYER` : seules les pépites s'y posent), 64 outils posés (`ToolItem.LAYER`).
 - **Salles voisines** : mêmes constructeurs, `w.rival` rempli ; tout ce qui tourne (process, écran, lumières) s'y fige de lui-même.
 - **Réseau** : il ne fait que montrer les autres, rien de ce qu'il apporte ne modifie la partie locale (sauf le départ
-  d'une épreuve commune) ; tout ce qui arrive passe par `Net`, jamais de décodage générique ni d'appel piloté par le
+  d'une épreuve commune et le cours du marché, commun au groupe) ; tout ce qui arrive passe par `Net`, jamais de décodage générique ni d'appel piloté par le
   réseau (`scripts/net/CLAUDE.md`).
 - Debug seulement dans `AdminConsole` et F9 (`scripts/ui/console/CLAUDE.md`). Export : `make build`, `make deploy`
   (en-tête du `Makefile`).

@@ -32,7 +32,7 @@ func _init(world: MineFloor, lvl: int) -> void:
 
 
 func begin() -> void:
-	_half = MineFloor.room_half(Economy.grid_size(w.level_floor))
+	_half = MineFloor.ROOM_HALF
 	_help = CrouchHelp.new(w)
 	lives = int(value("lives"))
 	left = value("time")

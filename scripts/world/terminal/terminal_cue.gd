@@ -25,8 +25,10 @@ func mark(key: String, c: Control) -> void:
 
 func _target() -> Control:
 	for key in wanted:
-		var c: Control = _spots.get(key)
-		if is_instance_valid(c) and not c.is_queued_for_deletion() and c.is_visible_in_tree():
+		var c = _spots.get(key)  # sans type : la page reconstruite a pu libérer le Control repéré
+		if not is_instance_valid(c):
+			_spots.erase(key)
+		elif not c.is_queued_for_deletion() and c.is_visible_in_tree():
 			return c
 	return null
 

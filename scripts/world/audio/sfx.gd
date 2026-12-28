@@ -22,8 +22,11 @@ const HITS := 5  # coups de pioche enregistrés (sounds/pickaxe)
 const POOL := 16  # lecteurs 3D
 const FLAT := 3  # lecteurs d'interface
 const HOVER_DB := -4.0  # survol d'un texte ou d'un bouton (menu, écrans du jeu)
-const LIMIT := {"clink": 0.035, "pick": 0.05, "whoosh": 0.07}  # écart minimal entre deux lectures (s)
+const LIMIT := {"clink": 0.035, "pick": 0.05, "whoosh": 0.07, "synth_sell_1": 0.03, "synth_sell_2": 0.03,
+	"synth_sell_3": 0.03, "synth_sell_4": 0.03, "synth_sell_5": 0.03}  # écart minimal entre deux lectures (s)
 const IMPACT := 1.2  # saut de vitesse d'une pépite entre deux passages qui fait un choc (m/s)
+const EAR := 10.0  # m autour du joueur : chocs de pépites suivis (au-delà, à peine audibles ; des milliers en phase 3)
+const HEARD := 384  # pépites suivies au plus à chaque passage
 
 var w: MineFloor
 var _streams := {}
@@ -147,8 +150,8 @@ func ui(id: String, db := 0.0) -> void:
 
 
 ## Coup de pioche n sur un bloc (1 au premier) : au-delà des coups enregistrés, le dernier.
-func hit(n: int, pos: Vector3) -> void:
-	at("hit_%d" % clampi(n, 1, HITS), pos, -3.0, 0.03)
+func hit(n: int, pos: Vector3, db := 0.0) -> void:
+	at("hit_%d" % clampi(n, 1, HITS), pos, -3.0 + db, 0.03)
 
 
 ## Chocs des pépites, une frame physique sur deux : un saut de vitesse que ne leur imposent ni les mains, ni
@@ -159,11 +162,11 @@ func _physics_process(_delta: float) -> void:
 		return
 	var frame := Engine.get_physics_frames()
 	var held := w.player.held
-	for f in w.pool:
-		if not f.active:
-			continue
+	for f in w.frags.in_sphere(w.player.global_position, EAR, HEARD):
 		var v := f.linear_velocity
 		var dv := (v - f.last_v).length()
+		var fresh := frame - f.heard <= 2  # suivie au passage d'avant : sinon sa vitesse gardée est trop vieille
 		f.last_v = v
-		if dv > IMPACT and frame - f.towed > 3 and frame - f.claimed > 3 and frame - f.pulled > 3 and not f in held:
+		f.heard = frame
+		if fresh and dv > IMPACT and frame - f.towed > 3 and frame - f.claimed > 3 and frame - f.pulled > 3 and not f in held:
 			at("clink", f.global_position, clampf(-22.0 + dv * 1.5, -22.0, -6.0), 0.15)

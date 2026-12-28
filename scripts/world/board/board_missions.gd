@@ -82,6 +82,12 @@ static func refresh(b: Board) -> void:
 static func _paint(m: Dictionary, parts: Array) -> void:
 	var k := clampf(float(m.n) / maxf(1.0, float(m.goal)), 0.0, 1.0)
 	var front: ColorRect = parts[0]
-	front.size.x = parts[2] * k
+	var label: Label = parts[1]
+	if label.has_meta("roll"):  # déjà affichée : la barre et le compte roulent (Roll)
+		front.create_tween().tween_property(front, "size:x", parts[2] * k, Roll.TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	else:
+		front.size.x = parts[2] * k
 	front.color = DONE if k >= 1.0 else FILL
-	parts[1].text = TerminalMissions.count(m)
+	var kind: String = m.kind
+	var goal: float = m.goal
+	Roll.to(label, float(m.n), func(v: float) -> String: return TerminalMissions.count({"kind": kind, "n": v, "goal": goal}))

@@ -45,7 +45,7 @@ func begin() -> void:
 ## Cibles à tour de rôle sur les trois murs (gaine, côtés ; dans un ordre tiré au hasard), hors des coins, de la porte
 ## palière et de tout ce qui dépasse du mur, assez loin les unes des autres ; un mur plein, le suivant.
 func _place(count: int) -> void:
-	var r := MineFloor.room_half(Economy.grid_size(w.level_floor))
+	var r := MineFloor.ROOM_HALF
 	var walls := [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK]  # normales qui sortent des murs : gauche, droit, gaine
 	walls.shuffle()
 	var q := PhysicsShapeQueryParameters3D.new()

@@ -17,5 +17,5 @@
   leur arrivée), poussière et sons bas sur notre écran (`SpectateFx`), ascenseur lissé (`SpectateLift.step`). Rendu
   (`SpectateRender`) : chaque image et pleine résolution face à l'écran (toute distance), une sur 4 à mi-résolution de
   dos, rien hors de la page ; une sur deux si nos images dépassent le budget. Mesures : console `net spectate`.
-- **Émission** (`NetFeed`, `FeedFrags`) : pépites devant notre caméra d'abord, hors champ un envoi sur 4, rappel de 12
+- **Émission** (`NetFeed`, `FeedFrags`) : seules les 400 pépites les plus proches de notre caméra (`FeedFrags.KEEP`), celles devant elle d'abord, hors champ un envoi sur 4, rappel de 12
   immobiles par seconde ; grille comparée à 20 Hz par empreinte ; au-delà de 3 spectateurs, pépites moitié moins.

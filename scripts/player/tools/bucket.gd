@@ -1,12 +1,14 @@
 class_name Bucket
 extends Node3D
 ## Seau blanc en main (outil 2, entre la pioche et l'aspirateur), avec sa propre réserve (GameState.bucket), bornée
-## par sa capacité. Action principale ou E, maintenus : il ramasse la pépite visée et ses voisines, à la portée des
-## gants ; action secondaire (ou E sans pépite visée) : il se renverse vers l'avant et les pépites en tombent une à
-## une, plus lentement que l'aspirateur n'expulse (balance.json, "bucket_pour") : on le vide au-dessus du collecteur
-## ou du stockage. Penché vers l'avant, on ne voit presque pas dedans : les pépites qui dépassent du bord, à leurs
-## couleurs, disent qu'il est presque plein ; trois petites LED sur la poignée de l'anse aussi, comme la jauge de
-## l'aspirateur.
+## par sa capacité (« compactage », bucket_size). Action secondaire ou E, maintenus : un coup d'écope toutes les
+## bucket_scoop s prend les bucket_grab pépites les plus proches du point visé (le sol, un bloc, une pépite, à portée
+## des mains), dans bucket_reach autour ; elles filent dans le seau (BucketAnim). Action principale (ou E sans rien à
+## prendre) maintenue : il se renverse vers l'avant, secoué, et les pépites en tombent une à une (« coup de poignet »,
+## bucket_pour par seconde en secouant la vue de gauche à droite, sinon la moitié du dernier niveau en moins : rate) ;
+## lâchée, il se redresse. On le vide au-dessus du collecteur ou du stockage. Penché vers l'avant, on ne voit presque
+## pas dedans : les pépites qui dépassent du bord, à leurs couleurs, disent qu'il est presque plein ; trois petites
+## LED sur la poignée de l'anse aussi, comme la jauge de l'aspirateur.
 
 const SIZE := 1.7  # grossi comme s'il était tout près (les pépites dedans avec)
 const REST := Vector3(0.45, -0.4, -0.6)
@@ -21,22 +23,29 @@ const BOTTOM := 0.066  # rayon au fond
 ## jusqu'à la paroi et presque plat : un dôme bas, pas une pyramide.
 const PILE := [[9, -0.012, 0.055], [5, -0.007, 0.03], [1, -0.003, 0.0], [8, 0.006, 0.046], [4, 0.013, 0.02]]
 const FROM := 0.6  # remplissage où la première couche affleure ; plein, tout le tas dépasse
-const RADIUS := 0.6  # voisines ramassées avec la pépite visée (comme les gants)
 const SPEED := 2.5  # élan des pépites qui en tombent, vers où l'on regarde (m/s)
 
 var p: Player
-var _nugs: Array[MeshInstance3D] = []
-var _leds: Array[MeshInstance3D] = []  # jauge, sur la poignée
+var nugs: Array[MeshInstance3D] = []  # tas qui affleure (BucketModel)
+var leds: Array[MeshInstance3D] = []  # jauge, sur la poignée
+var anim: BucketAnim  # coup d'écope, pépites qui filent dedans, secousse du versement (seau du joueur seulement)
+var pouring := false
 var _tween: Tween
-var _pouring := false
 var _next := 0.0  # avant la prochaine pépite versée (s)
 var _hold := 0.0  # action maintenue depuis le dernier coup de seau (s)
 var _held_at := 0  # dernière frame physique où elle l'était
+var _pour_at := 0  # dernière frame physique où le versement était maintenu
+var _yaw := 0.0  # lacet du joueur à l'image d'avant (secousse)
+var _swing := 0.0  # rotation (rad) depuis le dernier changement de sens
+var _shook := -INF  # instant (s) du dernier aller-retour assez ample
 
 
 func build(player: Player) -> void:
 	p = player
 	shape(p.world)
+	anim = BucketAnim.new()
+	anim.setup(self)
+	p.world.add_child.call_deferred(anim)
 	visibility_changed.connect(_on_visibility)
 	GameState.items_changed.connect(_fill)
 	GameState.money_changed.connect(_fill)  # un achat peut agrandir le seau
@@ -45,159 +54,165 @@ func build(player: Player) -> void:
 
 ## Le seau seul, sans joueur ni réserve (vue d'un autre joueur : SpectateHand), au skin porté (tag).
 func shape(w: MineFloor, skin := "") -> void:
-	position = REST
-	rotation = LOOK
-	scale = Vector3.ONE * SIZE
-	var white := w.material(Color(0.93, 0.93, 0.9))
-	var steel := w.material(Color(0.6, 0.62, 0.65))
-	_cone(TOP, BOTTOM, H, 0.0, white, false)  # paroi, ouverte en haut
-	var inner := w.material(Color(0.78, 0.78, 0.76))
-	_cone(TOP - 0.006, BOTTOM - 0.006, H - 0.006, 0.003, inner, true)  # dedans, à l'ombre
-	_ring(TOP - 0.001, 0.012, H / 2, white)  # bord roulé, par-dessus les deux parois
-	_ring(lerpf(BOTTOM, TOP, 0.25) + 0.004, 0.004, -H / 4, white)  # nervure
-	# Anse : un fil d'acier d'une oreille à l'autre, retombée vers l'arrière : elle ne cache pas le tas.
-	var bail := Node3D.new()
-	bail.position.y = H / 2 - 0.014
-	bail.rotation.x = -0.55
-	add_child(bail)
-	var r := TOP + 0.008
-	var wire := CylinderMesh.new()
-	wire.top_radius = 0.003
-	wire.bottom_radius = 0.003
-	wire.height = 2.0 * r * sin(PI / 18.0) + 0.002
-	wire.radial_segments = 6
-	for k in 9:
-		var a := PI * (k + 0.5) / 9.0
-		var seg := MeshInstance3D.new()
-		seg.mesh = wire
-		seg.position = Vector3(cos(a), sin(a), 0) * r
-		seg.rotation.z = a  # l'axe du tronçon suit l'arc
-		seg.material_override = steel
-		bail.add_child(seg)
-	var grip_mat := w.material(Color(0.16, 0.17, 0.19))
-	var grip := _part(_tube(0.008, 0.045), Vector3(0, r, 0), grip_mat, bail)
-	grip.rotation.z = PI / 2
-	for k in 3:  # côté tourné vers le joueur, le seau penché
-		_leds.append(_part(Shapes.box(Vector3(0.006, 0.004, 0.003)), Vector3((k - 1) * 0.011, r, 0.0085), null, bail))
-	for s in [-1, 1]:  # oreilles
-		_part(Shapes.box(Vector3(0.008, 0.022, 0.018)), Vector3(s * (TOP - 0.001), H / 2 - 0.014, 0), steel, self)
-	for layer in PILE.size():
-		var n: int = PILE[layer][0]
-		for k in n:
-			var a := k * TAU / n + layer * 0.8 + randf_range(-0.25, 0.25)
-			var rad: float = PILE[layer][2] * randf_range(0.9, 1.05)
-			var at := Vector3(cos(a), 0, sin(a)) * rad + Vector3(0, H / 2 + PILE[layer][1], 0)
-			var nug := _part(w.cube(0.028), at + Vector3(randf_range(-0.004, 0.004), randf_range(-0.003, 0.003), 0), null, self)
-			nug.rotation = Vector3(randf(), randf(), randf()) * TAU
-			_nugs.append(nug)
-	SkinPalettes.tag(w, self, "bucket", {white: "body", steel: "steel", inner: "inner", grip_mat: "grip"}, skin)
-	set_process(false)
-	for nug in _nugs:
-		nug.visible = false
-	VacuumGun.light(_leds, 0.0, w)
-
-
-func _part(mesh: Mesh, pos: Vector3, mat: Material, parent: Node3D) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.position = pos
-	mi.material_override = mat
-	parent.add_child(mi)
-	return mi
-
-
-static func _tube(radius: float, length: float) -> CylinderMesh:
-	var cm := CylinderMesh.new()
-	cm.top_radius = radius
-	cm.bottom_radius = radius
-	cm.height = length
-	cm.radial_segments = 10
-	return cm
-
-
-## Tronc de cône debout, ouvert en haut ; inside : faces retournées, pour l'intérieur (le fond s'y voit d'en haut).
-func _cone(top: float, bottom: float, h: float, y: float, mat: Material, inside: bool) -> void:
-	var cm := CylinderMesh.new()
-	cm.top_radius = top
-	cm.bottom_radius = bottom
-	cm.height = h
-	cm.radial_segments = 20
-	cm.rings = 1
-	cm.cap_top = false
-	cm.flip_faces = inside
-	_part(cm, Vector3(0, y, 0), mat, self)
-
-
-func _ring(radius: float, thick: float, y: float, mat: Material) -> void:
-	var tm := TorusMesh.new()
-	tm.inner_radius = radius - thick / 2
-	tm.outer_radius = radius + thick / 2
-	tm.rings = 24
-	tm.ring_segments = 6
-	_part(tm, Vector3(0, y, 0), mat, self)
+	BucketModel.build(self, w, skin)
 
 
 func full() -> bool:
-	return GameState.bucket_count() >= GameState.bucket_capacity()
+	return room() <= 0
 
 
-## Action secondaire ou E maintenus (Player) : un coup de seau toutes les bucket_scoop secondes, sur ce qui est visé.
+## Places libres, pépites en vol vers le seau déduites.
+func room() -> int:
+	return GameState.bucket_capacity() - GameState.bucket_count() - (anim.in_flight() if anim else 0)
+
+
+## Bouche du seau (globale) : là où filent les pépites prises.
+func mouth() -> Vector3:
+	return to_global(Vector3(0, H / 2, 0))
+
+
+## Point visé pour l'écope : le sol, un bloc ou une pépite sous le réticule, à portée des mains ; INF sinon.
+func aim_point() -> Vector3:
+	var hit := p._ray(1 | Fragment.LAYER)
+	return hit.position if hit else Vector3.INF
+
+
+## Pépites à portée d'écope : autour du point visé, dans bucket_reach, les plus proches d'abord.
+func reachable() -> Array:
+	var at := aim_point()
+	if at == Vector3.INF:
+		return []
+	return p.world.fragments_near(at, GameState.value("bucket_reach"), 64).filter(func(f): return not f in p.held)
+
+
+## Ce que prendrait un coup d'écope : les bucket_grab plus proches, autant qu'il reste de place (une pépite fusionnée
+## qui ne tient plus reste au sol).
+func catch() -> Array:
+	var left := room()
+	var most := int(GameState.value("bucket_grab"))
+	var out := []
+	for f: Fragment in reachable():
+		if out.size() >= most or left <= 0:
+			break
+		if f.count <= left:
+			out.append(f)
+			left -= f.count
+	return out
+
+
+## Action secondaire ou E maintenus (Player) : un coup d'écope toutes les bucket_scoop secondes.
 func hold(delta: float) -> void:
 	var frame := Engine.get_physics_frames()
 	_hold = _hold + delta if frame - _held_at <= 1 else 0.0  # le premier coup part à l'appui (scoop)
 	_held_at = frame
 	if _hold >= float(Economy.data.bucket_scoop):
 		_hold = 0.0
-		scoop(p.target)
+		scoop()
 
 
-## Ramasse la pépite visée et ses voisines, autant qu'il reste de place ; press : à l'appui, un seau plein le dit.
-func scoop(c: Object, press := false) -> void:
-	var first: Fragment = c as Fragment if is_instance_valid(c) else null
-	if first == null or _pouring:
+## Un coup d'écope ; press : à l'appui (le geste part même à vide, un seau plein le dit).
+func scoop(press := false) -> void:
+	if pouring or not anim:
 		return
-	var room := GameState.bucket_capacity() - GameState.bucket_count()
-	if room <= 0:
+	if room() <= 0:
 		if press:
 			p.world.sfx.at("full", global_position, -6.0)
 		return
-	var pos := first.global_position
-	var got := p.world.fragments_near(pos, RADIUS).slice(0, room)
-	for f in got:
-		GameState.scoop(f.mat, f.value)
-		f.deactivate()
-	GameState.journal.record("scoop", "", got.size())
-	p.world.sfx.at("pick", pos, -6.0, 0.12)
-	if full():  # rempli par ce coup-ci, comme le « zap » de l'aspirateur
-		p.world.sfx.at("full", global_position, -6.0)
-	_move(REST + Vector3(0, -0.04, -0.05), LOOK - Vector3(0.5, 0, 0), 0.06)  # coup de seau, puis retour
-	_tween.chain().tween_property(self, "position", REST, 0.14)
-	_tween.tween_property(self, "rotation", LOOK, 0.14)
-
-
-## Action principale (ou E sans pépite visée) : le seau se renverse, puis les pépites en tombent une à une.
-func pour() -> void:
-	if _pouring or GameState.bucket_count() == 0:
+	var got := catch()
+	if got.is_empty() and not press:
 		return
-	_pouring = true
+	anim.sweep(float(Economy.data.bucket_scoop) * 0.95)
+	if got.is_empty():
+		return
+	var n := 0
+	for f: Fragment in got:
+		n += f.count
+	GameState.journal.record("scoop", "", n)
+	p.world.sfx.at("pick", got[0].global_position, -6.0, 0.12)
+	anim.take(got)
+	if room() <= 0:  # rempli par ce coup-ci, comme le « zap » de l'aspirateur
+		p.world.sfx.at("full", global_position, -6.0)
+
+
+## Action principale (ou E sans rien à prendre), à chaque frame physique où elle est maintenue : le seau se renverse,
+## puis les pépites en tombent une à une ; sans elle, il se redresse (_process).
+func pour() -> void:
+	_pour_at = Engine.get_physics_frames()
+	if pouring or GameState.bucket_count() == 0:
+		return
+	pouring = true
+	_yaw = p.rotation.y
+	_swing = 0.0
+	if GameState.level("bucket_pour") > 0:  # secouer n'y change quelque chose qu'après un achat
+		InfoTips.bucket_shake(p.world)
 	_next = TIP  # la première tombe une fois le seau renversé
 	set_process(true)
+	if anim:
+		anim.set_process(true)  # secousse du versement
 	_move(POUR_AT, POUR, TIP)
 
 
-func _move(pos: Vector3, rot: Vector3, time: float) -> void:
+## Nouveau mouvement : l'ancien s'arrête où il en est.
+func restart() -> Tween:
 	if _tween:
 		_tween.kill()
-	_tween = create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
-	_tween.tween_property(self, "position", pos, time)
-	_tween.tween_property(self, "rotation", rot, time)
+	_tween = create_tween().set_trans(Tween.TRANS_SINE)
+	return _tween
+
+
+## En train de basculer, de se redresser ou d'écoper.
+func tilting() -> bool:
+	return _tween != null and _tween.is_running()
+
+
+func _move(pos: Vector3, rot: Vector3, time: float) -> void:
+	var tw := restart().set_parallel()
+	tw.tween_property(self, "position", pos, time)
+	tw.tween_property(self, "rotation", rot, time)
 
 
 func _process(delta: float) -> void:
+	if pouring and Engine.get_physics_frames() - _pour_at > 2:  # action lâchée : il se redresse
+		_rest()
+		return
+	_track_shake()
 	_next -= delta
-	while _pouring and _next <= 0.0:
-		_next += 1.0 / float(Economy.data.bucket_pour)
+	while pouring and _next <= 0.0:
+		_next += 1.0 / rate()
 		_spill()
+
+
+## Débit du versement (pépites/s) : celui de l'amélioration en secouant, sinon à mi-chemin du niveau d'avant (la base
+## au niveau 0 : jamais en dessous).
+func rate() -> float:
+	var lvl := GameState.level("bucket_pour")
+	var top := GameState.value("bucket_pour")
+	if lvl == 0 or shaking():
+		return top
+	return (Economy.upgrade_value("bucket_pour", lvl - 1) + top) / 2.0
+
+
+## Secoué : un aller-retour de la vue d'au moins bucket_shake[0] rad il y a moins de bucket_shake[1] s.
+func shaking() -> bool:
+	return Time.get_ticks_msec() / 1000.0 - _shook < float(Economy.data.bucket_shake[1])
+
+
+func _track_shake() -> void:
+	var d := wrapf(p.rotation.y - _yaw, -PI, PI)
+	_yaw = p.rotation.y
+	if absf(d) < 0.0001:
+		return
+	if _swing != 0.0 and signf(d) != signf(_swing):  # changement de sens : l'aller compte s'il était assez ample
+		if absf(_swing) >= float(Economy.data.bucket_shake[0]):
+			_shook = Time.get_ticks_msec() / 1000.0
+		_swing = 0.0
+	_swing += d
+
+
+func _rest() -> void:
+	pouring = false
+	set_process(false)
+	_move(REST, LOOK, TIP)
 
 
 ## Une pépite tirée au hasard tombe de l'ouverture, vers le réticule (tout droit s'il vise trop près) ; vide, le
@@ -213,26 +228,25 @@ func _spill() -> void:
 		var spread := Vector3(randf_range(-1, 1), randf_range(-0.5, 0.5), randf_range(-1, 1)) * 0.3
 		p.world.spawn_fragment(m, GameState.spill(m), out, dir * SPEED + spread + p.velocity * 0.5)
 		p.world.sfx.at("clink", out, -10.0, 0.2)
-		rotation.z = randf_range(-0.05, 0.05)  # le seau tressaute à chaque pépite
 	if GameState.bucket_count() == 0:
-		_pouring = false
-		set_process(false)
-		_move(REST, LOOK, TIP)
+		_rest()
 
 
-## Rangé : il se redresse d'un coup, ce qui reste dedans y reste. Pris en main : les pépites tenues à la main y
-## tombent (au sol s'il est plein).
+## Rangé : il se redresse d'un coup, ce qui reste dedans y reste, ce qui y volait y entre. Pris en main : les pépites
+## tenues à la main y tombent (au sol s'il est plein).
 func _on_visibility() -> void:
 	if not visible:
 		if _tween:
 			_tween.kill()
-		_pouring = false
+		pouring = false
 		set_process(false)
+		if anim:
+			anim.flush()
 		position = REST
 		rotation = LOOK
 		return
 	for f in p.held:
-		if f.active and GameState.scoop(f.mat, f.value):
+		if f.active and GameState.scoop(f.mat, f.value, f.count):
 			f.deactivate()
 	p.held.clear()
 
@@ -244,9 +258,9 @@ func _fill() -> void:
 		for k in int(GameState.bucket[m].n):
 			colors.append(Economy.color(m))
 	var fill := float(colors.size()) / maxi(GameState.bucket_capacity(), 1)
-	VacuumGun.light(_leds, fill, p.world)
-	var shown := ceili(_nugs.size() * clampf((fill - FROM) / (1.0 - FROM), 0.0, 1.0))
-	for i in _nugs.size():
-		_nugs[i].visible = i < shown
+	VacuumGun.light(leds, fill, p.world)
+	var shown := ceili(nugs.size() * clampf((fill - FROM) / (1.0 - FROM), 0.0, 1.0))
+	for i in nugs.size():
+		nugs[i].visible = i < shown
 		if i < shown:
-			_nugs[i].material_override = p.world.material(colors[floori(float(i) / shown * colors.size())])
+			nugs[i].material_override = p.world.material(colors[floori(float(i) / shown * colors.size())])

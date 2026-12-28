@@ -22,7 +22,7 @@ const FRINGE := Color(0.93, 0.85, 0.64)
 ## Tapis de l'étage f selon les réglages en vigueur (Economy.within compris) : 0 aucun, 1 rouge, 2 bleu, 3 noir et rouge (boss).
 static func kind(f: int) -> int:
 	for p in range(Economy.phase, 0, -1):
-		var at: Dictionary = Economy.base if p == 1 else Economy.base.get("phases", {}).get(str(p), {})
+		var at: Dictionary = Economy.base.phases.get(str(p), {})
 		if at.has("floor_min") and f == int(at.floor_min):
 			return 1 if p == Economy.phase else 2
 	return 3 if Economy.is_boss(f) else 0

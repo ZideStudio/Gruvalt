@@ -132,6 +132,7 @@ static func _mine(b: Board, area: Control) -> void:
 	money.add_theme_constant_override("separation", 8)
 	box.add_child(money)
 	b.money_label = _outline(UiKit.logo(money, UiKit.money(GameState.money), 40))
+	b.money_label.set_meta("roll", GameState.money)  # point de départ des chiffres qui roulent (Roll)
 	UiKit.icon(money, "bill", 36)
 	_stock(b, box, "crate", BoardStatus._counts(GameState.storage), "")
 	if BoardStatus.show_bag():

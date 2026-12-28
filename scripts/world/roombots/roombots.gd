@@ -13,6 +13,7 @@ const HOMING := 6.0  # au-delà (s), une pépite vidée qui n'est pas arrivée r
 const CLUSTER := 4.0  # côté des amas de l'intelligence 0 (m)
 const SPACE := 1.4  # distance gardée entre deux robots (m)
 const MOVED := 0.5  # une pépite abandonnée qui a bougé d'autant redevient visable (m)
+const SCAN := 8  # frames physiques d'un relevé complet des pépites visables (des milliers au sol en phase 3)
 
 var w: MineFloor
 var floor_num := 0
@@ -23,10 +24,12 @@ var cross := 0.0  # demi-côté du carré des croix au sol, centré sur la salle
 var paths := RoombotRoute.new()  # routes autour du carré des croix
 var room := 0.0  # demi-côté de la salle
 var nug_mat: StandardMaterial3D  # pépites miniatures, colorées par instance
-var targets: Array = []  # pépites visables : [Fragment, xz dans l'étage, valeur], refaites à chaque frame physique
+var targets: Array = []  # pépites visables : [Fragment, xz dans l'étage, valeur], refaites en SCAN frames
 var claims := {}  # pépite -> robot qui la vise (intelligence 3)
 var lost := {}  # pépites abandonnées, hors d'atteinte -> où elles étaient (xz)
 var _homing: Array = []  # pépites vidées : [Fragment, temps écoulé]
+var _scan := 0  # prochaine place du pool à relever
+var _next: Array = []  # relevé en cours (targets : le dernier complet)
 var queue: Array = []  # file au collecteur : le premier se vide (ou se vide déjà), les autres attendent derrière lui
 
 
@@ -95,26 +98,38 @@ func _physics_process(delta: float) -> void:
 	for k in range(queue.size() - 1, -1, -1):  # sorti de la file : vidé, rangé par une épreuve, éjecté
 		if queue[k].state != Roombot.State.RETURN and queue[k].state != Roombot.State.DUMP:
 			queue.remove_at(k)
-	targets.clear()
 	if bots.is_empty() or GameState.roombots_off:
+		targets.clear()
+		_next.clear()
+		_scan = 0
 		return
-	var held := {}
-	for h in w.player.held:
-		held[h] = true
+	# Relevé par tranches du pool, un tour en SCAN frames : des milliers de pépites, sans à-coup.
 	var frame := Engine.get_physics_frames()
 	var origin := w.level.global_position
-	for f in w.pool:
-		if not f.active or held.has(f) or frame - f.claimed < 3 or frame - f.towed < 3:
-			continue
-		var p := f.global_position - origin
-		var at := Vector2(p.x, p.z)
-		if p.y > 0.6 or p.y < -0.5 or not _free(at):
-			continue
-		if lost.has(f):
-			if at.distance_to(lost[f]) < MOVED:
-				continue
-			lost.erase(f)
-		targets.append([f, at, f.value])
+	var n := w.pool.size()
+	var end := mini(n, _scan + ceili(float(n) / SCAN))
+	for i in range(_scan, end):
+		var f := w.pool[i]
+		if takes(f, frame):
+			var p := f.global_position - origin
+			lost.erase(f)  # abandonnée mais déplacée depuis (takes) : elle redevient visable
+			_next.append([f, Vector2(p.x, p.z), f.value])
+	_scan = end
+	if _scan >= n:
+		targets = _next
+		_next = []
+		_scan = 0
+
+
+## Pépite qu'un robot peut prendre : posée dans la salle hors des croix, ni tenue, ni tirée, ni abandonnée sur place.
+func takes(f: Fragment, frame: int) -> bool:
+	if not f.active or frame - f.claimed < 3 or frame - f.towed < 3 or f in w.player.held:
+		return false
+	var p := f.global_position - w.level.global_position
+	var at := Vector2(p.x, p.z)
+	if p.y > 0.6 or p.y < -0.5 or not _free(at):
+		return false
+	return not lost.has(f) or at.distance_to(lost[f]) >= MOVED
 
 
 ## Pépite que peut viser un robot : dans la salle, hors du carré des croix.
@@ -151,6 +166,8 @@ func _guide(delta: float) -> void:
 
 
 func home(f: Fragment) -> void:
+	if f == null:  # plafond de pépites : fondue dans une voisine (FragmentPool.spawn)
+		return
 	f.claimed = Engine.get_physics_frames()
 	_homing.append([f, 0.0])
 
@@ -172,7 +189,7 @@ func slot(b: Roombot) -> Vector2:
 
 ## Où se vider : face à la gueule du collecteur, contre le mur gauche.
 func dump_spot() -> Vector2:
-	return Vector2(-room + Collector.D * GameState.value("collector_size") + 1.1, 0.0)
+	return Vector2(-room + Collector.D + 1.1, 0.0)
 
 
 ## Place du robot b (en p) dans la file du collecteur, alignée derrière le point de vidage. Il n'y entre qu'en
@@ -205,7 +222,7 @@ func where(f: Fragment) -> Vector2:
 func pick(b: Roombot, p: Vector2) -> Fragment:
 	var brain := int(GameState.value("roombot_brain"))
 	var now := Time.get_ticks_msec()
-	var pool := targets.filter(func(t): return t[0].active and not b.escape.banned(t[0], now))
+	var pool := targets.filter(func(t): return t[0].active and not t[0] in w.player.held and not b.escape.banned(t[0], now))
 	if brain >= 3:
 		pool = pool.filter(func(t): return _mine(t[0], b))
 	if brain == 0:

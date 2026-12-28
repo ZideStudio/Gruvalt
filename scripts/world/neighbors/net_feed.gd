@@ -209,7 +209,7 @@ func _fill_pose() -> void:
 	_pose.tool = p.tool
 	_pose.inspecting = p.deploy.inspect.t >= 0.0
 	_pose.acting = (p.tool == Player.Tool.VACUUM and p.vac._sucking > 0.0) \
-		or (p.tool == Player.Tool.BUCKET and p.bucket._pouring) or (p.tool == Player.Tool.PANINI and p.snacker.eating)
+		or (p.tool == Player.Tool.BUCKET and p.bucket.pouring) or (p.tool == Player.Tool.PANINI and p.snacker.eating)
 	_pose.posture = w.needs.posture()
 	_pose.gesture = 0.0
 	if p.tool == Player.Tool.PANINI:

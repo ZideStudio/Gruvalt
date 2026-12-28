@@ -40,6 +40,7 @@ var view: TerminalView  # vue écran : caméra devant l'écran, souris, Échap
 var glow := OmniLight3D.new()
 var cue := TerminalCue.new()  # repère de ce qu'il faut cliquer (tutoriel)
 var _described: Array[Control] = []  # lignes et cases qui portent une description
+var _aimed: Control  # celle survolée : son « on_leave » (Callable) à la sortie du survol
 var _pending := 0  # 1 : états des boutons à revoir ; 2 : toute la page à reconstruire
 var _alert := MeshInstance3D.new()  # voyant rouge : il reste une nouveauté
 var _blink: Tween
@@ -155,10 +156,17 @@ func _announce() -> void:
 func _describe_aimed() -> void:
 	var p := screen.cursor()
 	var text := ""
+	var aimed: Control = null
 	for c in _described:
 		if is_instance_valid(c) and c.is_visible_in_tree() and c.get_global_rect().has_point(p):
 			text = c.get_meta("desc")
+			aimed = c
 			break
+	if aimed != _aimed and is_instance_valid(_aimed) and _aimed.has_meta("on_leave"):  # pastille d'une ligne : vue, une fois
+		var leave: Callable = _aimed.get_meta("on_leave")
+		_aimed.remove_meta("on_leave")
+		leave.call()
+	_aimed = aimed
 	desc.modulate.a = 0.2 if text.is_empty() and desc_hint else 1.0
 	if text.is_empty() and desc_hint:
 		text = tr("TERM_HOLD_ESC")
@@ -232,7 +240,7 @@ func _flush() -> void:
 		_refresh()
 		return
 	if money:
-		money.text = UiKit.money(GameState.money)
+		Roll.to(money, GameState.money, UiKit.money)
 	for b in content.find_children("*", "Button", true, false):
 		if b.has_meta("can"):
 			b.disabled = not b.get_meta("can").call()

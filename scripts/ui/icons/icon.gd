@@ -60,7 +60,7 @@ func _draw() -> void:
 	_k = minf(size.x, size.y) / 34.0
 	_o = size / 2
 	if kind.begins_with("mouse_"):  # souris : tracé propre, à part
-		IconMouse.paint(self, _o, _k, int(kind.substr(6)))
+		IconMouse.paint(self, _o, _k, kind.substr(6).get_slice(":", 0).to_int(), kind.ends_with(":hold"))
 		return
 	match kind:
 		"glove":

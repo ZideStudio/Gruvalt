@@ -14,3 +14,11 @@
   (`feat_rewards` : un peu d'argent pour les faciles, thorium, or, adamantite, mithril pour les dures). Pépites expulsées par
   la zone de livraison de la borne (`Dispenser.expel`) ; un clic sur la ligne réclame. `balance_sim.py` les compte
   (`contracts_done`, `feats_done` dans `PLAYER`).
+- **Cours du marché** (« Bourse » dans le code : `Market`, réglages `balance.json` « market », état dans
+  `GameState.market`, sauvegardé ; en groupe, un seul cours tenu par l'hôte, `MarketSync`, chacun l'amplitude de sa phase) : cote x de -1 à 2 par minerai croisé, prix = valeur × (1 + amplitude × x, amplitude de baisse ou de hausse de la
+  phase) ; à chaque cycle, lent retour vers 0, bruit (seulement pour ce qui s'est vendu : un minerai jamais vendu ne passe
+  jamais sous sa valeur), hausse d'un minerai pas vendu du cycle (s'il sort d'un étage
+  atteint de la phase : avec les fenêtres des minerais, celui du bas), baisse de celui qui pèse plus que `share` de
+  l'argent encaissé. Ouverte par le Journal « market » (premier
+  bloc de cuivre), d'office dès la phase 2 ; pépites rouges et dorées jamais cotées. Prix rond, jamais sous 1. Nouveau
+  cours où un prix vu a changé : `GameState.market.news`, un signal sonore au prochain passage au collecteur.

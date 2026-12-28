@@ -1,11 +1,13 @@
 class_name Blocks
 extends RefCounted
-## Grille de blocs d'un étage : données (BlockField) + affichage, coups et casse. Chaque cellule porte un bloc, plus
-## un second par-dessus sur les cellules « top » de l'étage (balance.json), et un troisième sur les « high » ; ceux du
-## dessus retombent quand on casse le bloc qui les porte. Largage, chutes, pépites écrasées et joueur repoussé : BlockFall. Un bloc est un cube de roche
+## Grille de blocs d'un étage : données (BlockField) + affichage, coups et casse. Chaque cellule porte la pile que
+## dessine la carte des hauteurs de l'étage (Economy.heights : 0 à MAX_H blocs) ; ceux du dessus retombent quand on
+## casse le bloc qui les porte. Largage, chutes, pépites écrasées et joueur repoussé : BlockFall. Un bloc est un cube de roche
 ## entier d'un seul matériau, d'où dépassent ses pépites ; sa roche, qui fonce légèrement avec la rareté du minerai,
 ## déborde en franges sur ses voisins (blend : RockFringes). Sur un étage de boss, la grille ne sert qu'à l'épreuve « remplissez
 ## l'ascenseur », aux réglages de l'étage du dessous (spec), sans largage de remplacement.
+
+const MAX_H := 5  # blocs empilés sur une case, au plus (Wire.MAX_STACK)
 
 static var _nub_mat: StandardMaterial3D
 
@@ -15,8 +17,7 @@ var field: BlockField
 var fall: BlockFall
 var fringes: RockFringes  # franges de la roche entre voisins
 var views := []  # cellule -> Array de StaticBody3D, du sol vers le haut (null une fois détruit)
-var top: Array  # cellules à deux blocs
-var high: Array  # cellules à trois blocs
+var hmap: Array  # hauteur de chaque cellule (Economy.heights)
 var refill_pending := false
 var shadow: MeshInstance3D  # ombre au sol qui annonce la dalle
 var veins := Vector3.ZERO  # décalage du bruit des franges (ArtShaders), tiré à chaque dalle
@@ -27,8 +28,7 @@ func _init(world: MineFloor, n: int, spec_floor: int) -> void:
 	spec = spec_floor
 	field = BlockField.new(n)
 	views.resize(n * n)
-	top = Economy.top_cells(spec)
-	high = Economy.high_cells(spec)
+	hmap = Economy.heights(spec)
 	fall = BlockFall.new(self)  # un nœud de l'étage : pas de cycle de références avec la grille
 	w.level.add_child(fall)
 	fringes = RockFringes.new(self)  # de même
@@ -55,16 +55,18 @@ func cell_center(i: int) -> Vector3:
 ## Pépites endormies au-dessus de la cellule i (le moteur ne les réveille pas quand leur appui disparaît) : sans
 ## cela, elles restent en l'air sur un bloc cassé ou sur celui qui retombe.
 func wake(i: int) -> void:
-	var c := w.level.to_global(cell_center(i))
-	var half := MineFloor.CELL * 0.75
-	for f in w.pool:
-		if f.active and f.sleeping and absf(f.global_position.x - c.x) < half and absf(f.global_position.z - c.z) < half:
-			f.sleeping = false
+	BlockFall.wake(w, w.level.to_global(cell_center(i)), Vector3(0.75, 0.0, 0.75) * MineFloor.CELL)
+
+
+## De même au-dessus de toute la grille (effondrée, vidée, rechargée).
+func wake_all() -> void:
+	var half := (field.size / 2.0 + 0.75) * MineFloor.CELL
+	BlockFall.wake(w, w.level.global_position, Vector3(half, 0.0, half))
 
 
 ## Nombre de blocs empilés sur la cellule i à chaque largage.
 func layers(i: int) -> int:
-	return 1 + int(i in top) + int(i in top and i in high)
+	return int(hmap[i])
 
 
 ## L'extracteur du plafond crache la pile de blocs de chacune des cellules données (heights : hauteur imposée de
@@ -122,7 +124,8 @@ static func model(w: MineFloor, m: String, faces: Array) -> Node3D:
 	var shade := ArtStyle.rock_shade(m)
 	var loot := []  # [matériau, position locale]
 	var tilts := []
-	for t in w.rng.randi_range(5, 9):
+	var span: Array = Economy.data.block_loot  # pépites par bloc, une de plus à chaque phase
+	for t in w.rng.randi_range(int(span[0]), int(span[1])):
 		var face: int = faces.pick_random()
 		var axis := floori(face / 2.0)
 		var pos := Vector3.ZERO
@@ -166,15 +169,20 @@ static func model(w: MineFloor, m: String, faces: Array) -> Node3D:
 	return vis
 
 
-func hit(body: Node3D, point: Vector3) -> void:
+## spread : le coup peut toucher aussi les voisins (amplitude, BlockSplash) ; pas ceux qu'elle porte.
+func hit(body: Node3D, point: Vector3, spread := true) -> void:
 	var i: int = body.get_meta("cell")
 	var s: int = body.get_meta("sub")
 	var b = field.cells[i][s]
 	if b == null:
 		return
 	w.dust(point, MineFloor.GREY)
-	w.sfx.hit(int(b.hits) + 1, point)  # coups 1, 2, 3… dans l'ordre, à chaque bloc
+	w.sfx.hit(int(b.hits) + 1, point, -6.0 if not spread else 0.0)  # coups 1, 2, 3… dans l'ordre, à chaque bloc
 	var needed := Economy.hits_needed(b.mat, GameState.pickaxe)
+	if spread and (BlockLayer.roll(self, i, s) or BlockColumn.roll(self, i)):  # séisme : la couche ; percée : la colonne
+		return
+	if spread:
+		BlockSplash.spread(self, i, s)
 	if field.hit(i, s, needed):
 		_break(i, s, body, b.loot)
 		return
@@ -210,14 +218,15 @@ func _break(i: int, s: int, body: Node3D, loot: Array) -> void:
 				above.set_meta("sub", k)
 				fall.settle(i, above)
 		views[i][views[i].size() - 1] = null
-	blend()
+	blend(i)
 	if field.is_cell_empty(i):
 		_on_cell_emptied(i)
 
 
-## Franges de la roche entre voisins (RockFringes) : à refaire dès que la grille change et quand un bloc se pose.
-func blend() -> void:
-	fringes.blend()
+## Franges de la roche entre voisins (RockFringes) : à refaire dès que la grille change et quand un bloc se pose ;
+## around : seulement autour de cette cellule.
+func blend(around := -1) -> void:
+	fringes.blend(around)
 
 
 func _on_cell_emptied(i: int) -> void:
@@ -266,6 +275,7 @@ func clear() -> void:
 					body.free()
 		views[i] = []
 		field.cells[i] = []
+	wake_all()
 	refill_pending = false
 	var sm: StandardMaterial3D = shadow.material_override
 	sm.albedo_color.a = 0.0
@@ -310,6 +320,7 @@ func reload(cap := 0) -> int:
 					body.free()
 		views[i] = []
 		field.cells[i] = []
+	wake_all()
 	refill_pending = false
 	var heights := _heights(cap)
 	drop(heights.keys() if not heights.is_empty() else range(field.cells.size()), heights)
@@ -330,7 +341,7 @@ func _heights(cap: int) -> Dictionary:
 		return {}
 	cells.shuffle()
 	var heights := {}
-	for s in 3:
+	for s in MAX_H:
 		for i in cells:
 			if layers(i) > s and cap > 0:
 				heights[i] = s + 1

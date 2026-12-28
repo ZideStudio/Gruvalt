@@ -131,7 +131,7 @@ static func is_open(j: Journal, id: String) -> bool:
 
 ## Étage d'ouverture d'une mission globale : [phase, étage] (un nombre seul : phase 1).
 static func feat_from(id: String) -> Array:
-	var f: Variant = cfg().feats[id].get("from", int(Economy.base.floor_min))
+	var f: Variant = cfg().feats[id].get("from", int(Economy.base.phases["1"].floor_min))
 	return [int(f[0]), int(f[1])] if f is Array else [1, int(f)]
 
 

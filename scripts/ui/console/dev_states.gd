@@ -2,8 +2,8 @@ class_name DevStates
 ## Console : `floor auto` remplace la partie par celle du joueur moyen de tools/balance_sim.py à son arrivée sur un
 ## étage (argent, améliorations, pioche, stockage), écrite par `balance_sim.py --states` dans data/dev_states.json, avec
 ## un carnet cohérent : trouvailles du Registre (minerais, épreuves, boss croisés en dessous), missions globales déjà
-## réclamées, totaux et chiffres des étages joués, leçons des besoins des étages d'en dessous (toutes en phase 3) ;
-## les notifications d'avant l'étage passent pour vues, seules celles
+## réclamées, totaux et chiffres des étages joués, leçons des besoins des étages d'en dessous (toutes en phase 3),
+## Bourse ouverte si le cuivre est déjà croisé ; les notifications d'avant l'étage passent pour vues, seules celles
 ## qu'il apporte restent allumées.
 
 const PATH := "res://data/dev_states.json"
@@ -59,7 +59,7 @@ static func apply(f: int) -> String:
 	TerminalNews.ack_existing()
 	g.max_floor = low
 	j.changed.emit()
-	g.items_changed.emit()
+	g.items()
 	return ""
 
 
@@ -73,6 +73,8 @@ static func _lesson_done(l: Dictionary, f: int) -> bool:
 static func _discover(j: Journal, f: int) -> void:
 	for m in Economy.materials_until(f - 1):
 		j.found["ore:" + m] = true
+	if j.found.has("ore:copper"):
+		j.found["market"] = true  # Bourse ouverte au premier bloc de cuivre (InfoTips.copper)
 	for p in range(1, GameState.phase + 1):
 		Economy.within(p, func() -> void:
 			var top := int(Economy.data.last_floor) if p < GameState.phase else f - 1

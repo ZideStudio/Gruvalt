@@ -41,7 +41,7 @@ func _init(world: MineFloor, lvl: int) -> void:
 
 
 func begin() -> void:
-	var half := MineFloor.room_half(Economy.grid_size(w.level_floor))
+	var half := MineFloor.ROOM_HALF
 	count = int(value("count"))
 	var me := w.level.to_local(w.player.global_position)
 	hoops = Hoops.new()

@@ -125,7 +125,7 @@ static func _tip(a: Anomalies, n: Node3D, turn: Vector3) -> Array[AABB]:
 		return []
 	a._keep(n)
 	n.rotation += turn
-	var r := MineFloor.room_half(Economy.grid_size(a.w.level_floor)) - 0.05
+	var r := MineFloor.ROOM_HALF - 0.05
 	var b := Anomalies.box(a.w.level, n).grow(-Anomalies.GROW)
 	var shift := Vector3(0, 0.005 - b.position.y, 0)
 	shift.x = maxf(-r - b.position.x, 0.0) - maxf(b.end.x - r, 0.0)
@@ -158,7 +158,7 @@ static func _window(a: Anomalies, wall: bool) -> Array[AABB]:
 ## d'un mur latéral, loin des caméras.
 static func _grey_wall(a: Anomalies) -> Array[AABB]:
 	var w := a.w
-	var r := MineFloor.room_half(Economy.grid_size(w.level_floor))
+	var r := MineFloor.ROOM_HALF
 	var kind := "wall" if Economy.is_boss(w.level_floor) else "boss_wall"
 	var side := 1.0 if randf() < 0.5 else -1.0
 	var half := 1.0 if randf() < 0.5 else -1.0

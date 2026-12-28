@@ -5,6 +5,7 @@ extends RefCounted
 ## Rubik Pixels, celle du logo, pour le nom du jeu et l'argent du grand écran seulement (logo()).
 
 const TEXT_FONT := preload("res://fonts/Jersey15-Regular.ttf")
+const BIG := ["", "NUM_K", "NUM_M", "NUM_B", "NUM_T"]  # suffixes des grands montants (money), clés de langue
 const TITLE_FONT := preload("res://fonts/ScienceGothic-Bold.ttf")
 const LOGO_FONT := preload("res://fonts/RubikPixels-Regular.ttf")
 ## Jersey 15 est plus petite que l'ancienne police à taille égale : les tailles de texte passent par size().
@@ -98,14 +99,30 @@ static func pill(parent: Control) -> HBoxContainer:
 	return row
 
 
-## Montant entier, chiffres groupés par trois (1 000, 12 500 000).
+## Montant : exact sous 10 000, chiffres groupés par trois (9 999) ; au-delà, trois chiffres significatifs et un
+## suffixe (12,3K · 123K · 1,23M · 12,3B ; zéros finaux ôtés : 63K, 1,2M), virgule ou point selon la langue
+## (DECIMAL_SEP). Toujours tronqué, jamais
+## arrondi vers le haut : on n'affiche pas plus que ce qu'on a (les prix entiers le sont aussi, Economy.upgrade_cost).
 static func money(v: float) -> String:
-	var digits := str(int(absf(v)))
-	var out := ""
-	while digits.length() > 3:
-		out = " " + digits.right(3) + out
-		digits = digits.left(-3)
-	return ("-" if v < 0.0 else "") + digits + out
+	var a := absf(v)
+	var sign := "-" if v < 0.0 else ""
+	if a < 10000.0:
+		var digits := str(int(a))
+		var out := ""
+		while digits.length() > 3:
+			out = " " + digits.right(3) + out
+			digits = digits.left(-3)
+		return sign + digits + out
+	var k := 0
+	while a >= 1000.0 and k < BIG.size() - 1:
+		a /= 1000.0
+		k += 1
+	var decimals := 2 if a < 10.0 else 1 if a < 100.0 else 0
+	var scale := pow(10.0, decimals)
+	var text := ("%." + str(decimals) + "f") % (floorf(a * scale + 1e-6) / scale)
+	if decimals > 0:
+		text = text.rstrip("0").trim_suffix(".")
+	return sign + text.replace(".", String(TranslationServer.translate("DECIMAL_SEP"))) + String(TranslationServer.translate(BIG[k]))
 
 
 static func spacer(parent: Control) -> Control:

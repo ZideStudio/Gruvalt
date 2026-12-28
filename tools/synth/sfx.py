@@ -150,6 +150,33 @@ def flush() -> list:
 	return envelope(x, 0.12, 0.8, sec - 0.9)
 
 
+def _sell(tier: int) -> list:
+	"""Pépite avalée par le collecteur, selon son cours (1 : très bas … 5 : très haut) : souffle bref qui monte, et une
+	note qui tombe (bas), reste (normal) ou monte (haut) ; très court, il en tombe des rafales."""
+	n = samples(0.17)
+	x = svf(noise(n), lambda t: 600.0 + 30000.0 * t, 1.4, "bp")
+	x = [v * min(1.0, i / samples(0.006)) * math.exp(-i / RATE / 0.04) for i, v in enumerate(x)]
+	a, b = [(330.0, 165.0), (392.0, 311.0), (523.0, 523.0), (587.0, 784.0), (659.0, 1319.0)][tier - 1]
+	add(x, _sweep(n, lambda t: a * (b / a) ** min(1.0, t / 0.09), lambda t: min(1.0, t / 0.004) * math.exp(-t / 0.05)), 0, 0.6)
+	if tier == 1:
+		add(x, sine(98.0, n, 0.0, 0.04), 0, 0.5)  # coup sourd : ça ne vaut rien
+	if tier == 5:
+		add(x, sine(2637.0, n, 0.0, 0.035), samples(0.06), 0.3)  # éclat : ça paie
+	return x
+
+
+def market_news() -> list:
+	"""Le cours du marché a changé : trois notes vives qui montent, comme un téléscripteur."""
+	n = samples(0.55)
+	x = [0.0] * n
+	for k, f in enumerate((880.0, 1175.0, 1568.0)):
+		add(x, sine(f, n, 0.0, 0.1), samples(0.08 * k), 0.5)
+		add(x, sine(f * 2.0, n, 0.0, 0.05), samples(0.08 * k), 0.15)
+	return envelope(x, 0.003, 0.08)
+
+
 SOUNDS = {"hiss": hiss, "valve": valve, "water": water, "splash": splash,
 	"laser_charge": laser_charge, "laser_hum": laser_hum, "laser_zap": laser_zap, "hoop": hoop, "rotor": rotor, "tile": tile,
-	"rumble": rumble, "fart": fart, "gulp": gulp, "flush": flush}
+	"rumble": rumble, "fart": fart, "gulp": gulp, "flush": flush,
+	"sell_1": lambda: _sell(1), "sell_2": lambda: _sell(2), "sell_3": lambda: _sell(3), "sell_4": lambda: _sell(4),
+	"sell_5": lambda: _sell(5), "market_news": market_news}

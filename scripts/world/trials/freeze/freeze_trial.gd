@@ -66,7 +66,7 @@ func _init(world: MineFloor, lvl: int) -> void:
 
 
 func begin() -> void:
-	var r := MineFloor.room_half(Economy.grid_size(w.level_floor))
+	var r := MineFloor.ROOM_HALF
 	_start = Vector3(0, 0, -r + START)
 	_goal = r - FINISH
 	left = value("time")

@@ -119,7 +119,7 @@ static func reward(b: Board, amount: float, before: float, caption := "BOSS_REWA
 	var count := func(v: float): money.text = UiKit.money(v)
 	var done := func():
 		b.counting = false
-		money.text = UiKit.money(GameState.money)
+		Roll.snap(money, GameState.money, UiKit.money)
 	var t := box.create_tween()  # meurt avec la page si elle est reconstruite (qui remet counting à faux)
 	t.tween_property(box, "modulate:a", 1.0, 0.5)
 	t.tween_interval(1.3)
