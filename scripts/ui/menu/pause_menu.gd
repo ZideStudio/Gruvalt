@@ -53,6 +53,9 @@ func _ready() -> void:
 	add_child(_root)
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(cursor)
+	var idle := MenuIdle.new()
+	idle.menu = self
+	add_child(idle)
 	Settings.changed.connect(func():
 		if _paused:
 			_hold_music()

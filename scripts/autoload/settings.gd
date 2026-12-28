@@ -26,12 +26,13 @@ const REBINDABLE := ["forward", "back", "left", "right", "jump", "crouch", "hit"
 ## Modes du menu : fenêtré, plein écran fenêtré (sans bordure, multi-fenêtres), plein écran exclusif.
 const WINDOW_MODES := [DisplayServer.WINDOW_MODE_MAXIMIZED, DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 const WINDOW_CFG := "user://window.cfg"
-const UNFOCUSED_FPS := 15  # fenêtre en arrière-plan : le jeu tourne au ralenti, la machine refroidit
+const REST_FPS := 15  # fenêtre en arrière-plan, menu laissé ouvert : le jeu tourne au ralenti, la machine refroidit
 
 var data := {}
 var languages := {}  # code -> nom affiché, d'après les fichiers de data/lang
 var forced := {}  # valeurs imposées un temps (cinématique), jamais enregistrées ; un réglage du joueur les lève
 var _focused := true  # fenêtre au premier plan ; sinon, le son se coupe si le joueur l'a choisi
+var _resting := false  # rien ne bouge à l'écran (MenuIdle)
 var _window_mode: int = ProjectSettings.get_setting("display/window/size/mode")  # dernier mode demandé
 
 
@@ -125,7 +126,7 @@ func _system_language() -> String:
 
 func apply() -> void:
 	TranslationServer.set_locale(get_value("language"))
-	Engine.max_fps = int(get_value("max_fps"))
+	_cap()
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if get_value("vsync") else DisplayServer.VSYNC_DISABLED)
 		# Fenêtré = agrandi : remplit l'écran, sans taille imposée. On compare au dernier mode demandé, pas à celui
@@ -151,13 +152,24 @@ func apply() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		Engine.max_fps = UNFOCUSED_FPS
 		_focused = false
+		_cap()
 		_mute()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
-		Engine.max_fps = int(get_value("max_fps"))
 		_focused = true
+		_cap()
 		_mute()
+
+
+func _cap() -> void:
+	Engine.max_fps = int(get_value("max_fps")) if _focused and not _resting else REST_FPS
+
+
+## Image au ralenti tant que on est vrai (MenuIdle).
+func rest(on: bool) -> void:
+	if on != _resting:
+		_resting = on
+		_cap()
 
 
 ## Son coupé à volume nul, ou fenêtre en arrière-plan quand le paramètre « son en arrière-plan » est désactivé.

@@ -19,7 +19,10 @@
   - **Optimisation** : la 3D n'est jamais rendue à la résolution native (Retina : GPU saturé), même en épique
     (`ArtStyle.QUALITY`, agrandie en FSR) ; graphismes « épique » par défaut. Tout rendu secondaire (SubViewport) ne se rend que s'il sert (écran éteint caché, image
     d'une carte d'information ou d'un bloc de mode de jeu rendue quelques fois à son ouverture, puis figée) ; un suivi de contacts ou un process ne tourne que
-    le temps où il sert.
+    le temps où il sert. Le shader des surfaces est le plus lourd de l'image : un motif de force nulle ne s'y calcule pas, une tache (`blot`) s'arrête
+    dès qu'elle ne peut plus apparaître ; tout motif ajouté fait de même. Un voile plein écran invisible se cache par `modulate.a = 0` (Godot ne le
+    dessine plus), jamais par une couleur transparente (dessinée quand même). Au ralenti (`Settings.REST_FPS`) : fenêtre en arrière-plan, menu Échap
+    laissé sans geste (`MenuIdle`).
   - Lumières : sans ombre et `light_volumetric_fog_energy = 0` sauf raison (la brume se paie par lampe). Toute
     lampe qui porte jusqu'au-dessus du plafond prend `light_cull_mask = MineFloor.ROOM_LIGHTS`. Ombres des projecteurs
     (`GridSpots`) : floues, atlas 2048 en 32 bits (`project.godot`), qu'exigent leurs biais faibles (ombres collées aux pieds).

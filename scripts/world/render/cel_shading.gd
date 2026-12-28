@@ -21,14 +21,16 @@ void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);  // quad plein écran
 }
 
-float view_depth(vec2 uv, mat4 inv_proj) {
-	vec4 v = inv_proj * vec4(uv * 2.0 - 1.0, texture(depth_tex, uv).r, 1.0);
-	return -v.z / v.w;
+// Inverse de la profondeur : elle ne dépend pas de la place du pixel à l'écran, quatre termes de la matrice suffisent.
+float nearness(vec2 uv, mat4 inv_proj) {
+	float r = texture(depth_tex, uv).r;
+	return -(inv_proj[2].w * r + inv_proj[3].w) / (inv_proj[2].z * r + inv_proj[3].z);
 }
 
 void fragment() {
 	vec2 px = thickness / VIEWPORT_SIZE;
-	float d = view_depth(SCREEN_UV, INV_PROJECTION_MATRIX);
+	float iz = nearness(SCREEN_UV, INV_PROJECTION_MATRIX);
+	float d = 1.0 / iz;
 	vec3 n = texture(normal_tex, SCREEN_UV).xyz * 2.0 - 1.0;
 	vec2 offs[4] = vec2[](vec2(px.x, 0.0), vec2(-px.x, 0.0), vec2(0.0, px.y), vec2(0.0, -px.y));
 	float edge = 0.0;
@@ -40,9 +42,8 @@ void fragment() {
 	// Un simple écart entre voisins encrait le sol vu de biais (accroupi, au loin, d'autant plus en rendu réduit).
 	vec2 c = (floor(FRAGCOORD.xy) + 0.5) / VIEWPORT_SIZE;
 	vec2 t = max(round(thickness), 1.0) / VIEWPORT_SIZE;  // pixels entiers : voisins symétriques
-	float iz = 1.0 / d;
-	float bx = 1.0 / view_depth(c + vec2(t.x, 0.0), INV_PROJECTION_MATRIX) + 1.0 / view_depth(c - vec2(t.x, 0.0), INV_PROJECTION_MATRIX);
-	float by = 1.0 / view_depth(c + vec2(0.0, t.y), INV_PROJECTION_MATRIX) + 1.0 / view_depth(c - vec2(0.0, t.y), INV_PROJECTION_MATRIX);
+	float bx = nearness(c + vec2(t.x, 0.0), INV_PROJECTION_MATRIX) + nearness(c - vec2(t.x, 0.0), INV_PROJECTION_MATRIX);
+	float by = nearness(c + vec2(0.0, t.y), INV_PROJECTION_MATRIX) + nearness(c - vec2(0.0, t.y), INV_PROJECTION_MATRIX);
 	edge = max(edge, step(depth_edge, max(abs(bx - 2.0 * iz), abs(by - 2.0 * iz)) / iz));
 	// Écrit à la profondeur de la scène, testé : une vitre des salles voisines (qui écrit la sienne) le masque.
 	DEPTH = texture(depth_tex, SCREEN_UV).r * 1.001;

@@ -37,12 +37,21 @@ float hash(vec3 q) {
 	return fract(q.x * q.y * q.z * (q.x + q.y + q.z));
 }
 
+// Bruit de valeur : hash() aux huit coins du cube, mêlés. Ils se partagent leurs facteurs, un par axe et par côté (a, b),
+// calculés une seule fois : moitié moins d'opérations, pour le même bruit.
 float noise(vec3 x) {
 	vec3 i = floor(x);
 	vec3 f = fract(x);
 	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
-		mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+	vec3 a = fract(i * 0.3183099 + 0.1) * 17.0;
+	vec3 b = fract((i + 1.0) * 0.3183099 + 0.1) * 17.0;
+	vec4 u = vec4(a.x, b.x, a.x, b.x);
+	vec4 v = vec4(a.y, a.y, b.y, b.y);
+	vec4 p = u * v;
+	vec4 s = u + v;
+	vec4 z = mix(fract(p * a.z * (s + a.z)), fract(p * b.z * (s + b.z)), f.z);
+	vec2 y = mix(z.xy, z.zw, f.y);
+	return mix(y.x, y.y, f.x);
 }
 
 float fbm(vec3 x) {
@@ -54,6 +63,22 @@ float fbm(vec3 x) {
 		a *= 0.5;
 	}
 	return v;
+}
+
+// smoothstep(lo, hi, fbm(x)), sans les octaves inutiles : celles qui restent valent ensemble moins de a - 0,031 ; si elles ne
+// peuvent plus atteindre lo, il n'y a pas de tache ici. Deux octaves suffisent le plus souvent à le savoir.
+float blot(vec3 x, float lo, float hi) {
+	float v = 0.0;
+	float a = 0.5;
+	for (int k = 0; k < 5; k++) {
+		v += a * noise(x);
+		if (v + a - 0.03125 <= lo) {
+			return 0.0;
+		}
+		x *= 2.03;
+		a *= 0.5;
+	}
+	return smoothstep(lo, hi, v);
 }
 
 // Joint (0 à 1) sur les multiples de step, moyenné sur l'empreinte du pixel : de loin, de biais ou en rendu
@@ -101,7 +126,11 @@ void fragment() {
 	bool vertical = an.y < 0.5;
 	// u le long de la face, v vers le haut (au sol et au plafond : x et z).
 	vec2 uv = vertical ? vec2(an.x > an.z ? sp.z : sp.x, sp.y) : sp.xz;
-	float shade = mix(1.0 - 0.15 * mottle, 1.0 + 0.1 * mottle, steps(fbm(sp * 0.3), 4.0, sp));
+	// Chaque motif ne se calcule que si sa surface en a (force non nulle) : c'est le plus lourd de l'image.
+	float shade = 1.0;
+	if (mottle > 0.0) {
+		shade = mix(1.0 - 0.15 * mottle, 1.0 + 0.1 * mottle, steps(fbm(sp * 0.3), 4.0, sp));
+	}
 	shade *= 1.0 + speckle * (hash(sp * 7.31 + 2.0) - 0.5);
 	float metal = metallic;
 	float rough = roughness;
@@ -155,7 +184,7 @@ void fragment() {
 			base = mod(floor((pix.x + pix.y) / 3.0), 2.0) < 1.0 ? tint : stripe;
 		}
 		// Rouille, qui rend le métal mat : par paliers en pixels.
-		float r = rust * steps(smoothstep(0.5, 0.68, fbm(sp * 3.0 + 7.0)), 2.0, sp + 13.0);
+		float r = rust > 0.0 ? rust * steps(blot(sp * 3.0 + 7.0, 0.5, 0.68), 2.0, sp + 13.0) : 0.0;
 		c = mix(base, rust_color, r);
 		metal *= 1.0 - r;
 		rough = mix(rough, 1.0, r);
@@ -165,20 +194,28 @@ void fragment() {
 	}
 	// Stries de planches (roche), coulures sous les arêtes, trous de banche. En pixels (salle), taches plus rares : seuils relevés.
 	float rare = pixel_size > 0.0 ? 1.0 : 0.0;
-	shade *= 1.0 - grain * 0.5 * noise(vec3(uv.x * 70.0, uv.y * 1.5, 3.7));
+	if (grain > 0.0) {
+		shade *= 1.0 - grain * 0.5 * noise(vec3(uv.x * 70.0, uv.y * 1.5, 3.7));
+	}
 	if (vertical) {
-		shade *= 1.0 - drips * 0.45 * steps(smoothstep(0.5 + 0.12 * rare, 0.8 + 0.06 * rare, fbm(vec3(uv.x * 6.0, uv.y * 0.12, 9.0))), 2.0, sp + 3.0);
+		if (drips > 0.0) {
+			shade *= 1.0 - drips * 0.45 * steps(blot(vec3(uv.x * 6.0, uv.y * 0.12, 9.0), 0.5 + 0.12 * rare, 0.8 + 0.06 * rare), 2.0, sp + 3.0);
+		}
 		if (holes > 0.0) {
 			float d = length((fract(uv / holes + 0.5) - 0.5) * holes);
 			shade *= 1.0 - (pixel_size > 0.0 ? 0.22 * float(d < pixel_size * 0.6) : 0.6 * (1.0 - smoothstep(0.015, 0.025, d)));  // en pixels : discrets
 		}
 	}
 	// Taches d'humidité et piqûres sombres.
-	shade *= 1.0 - grime * 0.6 * steps(smoothstep(0.45 + 0.12 * rare, 0.8 + 0.06 * rare, fbm(sp * vec3(1.1, 0.3, 1.1))), 2.0, sp + 5.0);
-	shade *= 1.0 - grime * 0.3 * steps(smoothstep(0.6 + 0.1 * rare, 0.75 + 0.07 * rare, fbm(sp * 4.0 + 5.0)), 1.0, sp + 7.0);
+	if (grime > 0.0) {
+		shade *= 1.0 - grime * 0.6 * steps(blot(sp * vec3(1.1, 0.3, 1.1), 0.45 + 0.12 * rare, 0.8 + 0.06 * rare), 2.0, sp + 5.0);
+		shade *= 1.0 - grime * 0.3 * steps(blot(sp * 4.0 + 5.0, 0.6 + 0.1 * rare, 0.75 + 0.07 * rare), 1.0, sp + 7.0);
+	}
 	c *= shade;
-	float m = moss * smoothstep(0.4, 0.9, nrm.y) * smoothstep(0.42, 0.58, fbm(sp * 1.7 + 11.0));
-	c = mix(c, moss_color * (0.7 + 0.6 * noise(sp * 25.0)), m);
+	if (moss > 0.0) {
+		float m = moss * smoothstep(0.4, 0.9, nrm.y) * blot(sp * 1.7 + 11.0, 0.42, 0.58);
+		c = mix(c, moss_color * (0.7 + 0.6 * noise(sp * 25.0)), m);
+	}
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	if (use_vertex) {

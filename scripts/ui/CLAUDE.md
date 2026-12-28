@@ -33,6 +33,7 @@
   la barre du menu Multijoueur) ; Échap ferme d'abord ce qui est ouvert (`PauseMenu.dismiss`). Entrées
   cassables (`BreakItem`, méta `break_hits` : 2 coups, 5 pour « Sauvegarder et quitter » et le logo de l'accueil, qui se reforme ; 2 pour la ligne dessous ; cassure en blocs de pixels, blocs retirés qui volent depuis leur place : `BreakPieces`). Curseur : `MenuCursor`
   (sprite `CursorSprite`, ressorts, particules `CursorBits`), aussi au terminal et au lit. Paramètres : titres de
-  sections collés en haut de la liste (`MenuSticky`) ; nom d'une sauvegarde : `SaveNameField`.
+  sections collés en haut de la liste (`MenuSticky`) ; nom d'une sauvegarde : `SaveNameField` ; laissé 8 s sans geste, l'image passe au ralenti
+  (`MenuIdle`).
 - **Jamais le curseur de l'OS** : souris libre = `MOUSE_MODE_HIDDEN` (jamais `VISIBLE`, que `GameCursor` change de
   toute façon) ; sans `MenuCursor` à soi, celle de `GameCursor` (calque 100) s'affiche seule (`MenuCursor.shown`).

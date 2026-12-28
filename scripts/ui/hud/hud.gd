@@ -63,7 +63,8 @@ func _ready() -> void:
 	add_child(delivery)
 	wheel.player = player
 	add_child(wheel)
-	fade.color = Color(0, 0, 0, 0)
+	fade.color = Color.BLACK
+	fade.modulate.a = 0.0  # pas l'opacité de color : transparent ainsi, Godot ne le dessine pas (tout l'écran, à chaque image)
 	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fade)
@@ -105,5 +106,5 @@ func _process(_delta: float) -> void:
 
 func fade_to(alpha: float, duration: float) -> Tween:
 	var t := create_tween()
-	t.tween_property(fade, "color:a", alpha, duration)
+	t.tween_property(fade, "modulate:a", alpha, duration)
 	return t
