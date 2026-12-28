@@ -2,15 +2,14 @@ class_name Roombots
 extends Node
 ## Flotte des Roombots de la salle, nœud de l'étage (ni au 0, ni dans les salles voisines) : autant de
 ## robots que l'amélioration "roombot_count" (une fois "roombot" acheté), rangés entre le terminal et le mur de
-## l'ascenseur dès l'arrivée ; chaque robot acheté ensuite sort de la livraison (Dispenser). Elle tient les pépites qu'ils peuvent
-## viser (au sol, dans la salle, hors des croix), leur choix selon l'intelligence, leur route autour des croix, et guide
-## vers le collecteur les pépites qu'ils vident. Une épreuve, ou l'arrêt au terminal (GameState.roombots_off), les renvoie
+## l'ascenseur dès l'arrivée ; chaque robot acheté ensuite sort de la livraison (Dispenser). Elle relève par tranches
+## les pépites qu'ils peuvent viser (au sol, dans la salle, hors des croix) dans la grille de leur choix (RoombotBrain,
+## selon l'intelligence), tient leur route autour des croix, et guide vers le collecteur les pépites qu'ils vident. Une épreuve, ou l'arrêt au terminal (GameState.roombots_off), les renvoie
 ## à leur place ; sur un boss pas encore battu, ils restent éteints à leur place. Une pépite hors d'atteinte est
 ## abandonnée par tous tant qu'elle ne bouge pas (RoombotEscape).
 
 const LIFT := 0.35  # gerbe d'un vidage avant que ses pépites filent au collecteur (s)
 const HOMING := 6.0  # au-delà (s), une pépite vidée qui n'est pas arrivée redevient libre
-const CLUSTER := 4.0  # côté des amas de l'intelligence 0 (m)
 const SPACE := 1.4  # distance gardée entre deux robots (m)
 const MOVED := 0.5  # une pépite abandonnée qui a bougé d'autant redevient visable (m)
 const SCAN := 8  # frames physiques d'un relevé complet des pépites visables (des milliers au sol en phase 3)
@@ -24,12 +23,10 @@ var cross := 0.0  # demi-côté du carré des croix au sol, centré sur la salle
 var paths := RoombotRoute.new()  # routes autour du carré des croix
 var room := 0.0  # demi-côté de la salle
 var nug_mat: StandardMaterial3D  # pépites miniatures, colorées par instance
-var targets: Array = []  # pépites visables : [Fragment, xz dans l'étage, valeur], refaites en SCAN frames
-var claims := {}  # pépite -> robot qui la vise (intelligence 3)
+var brain := RoombotBrain.new()  # choix des pépites, grille des visables refaite en SCAN frames
 var lost := {}  # pépites abandonnées, hors d'atteinte -> où elles étaient (xz)
 var _homing: Array = []  # pépites vidées : [Fragment, temps écoulé]
 var _scan := 0  # prochaine place du pool à relever
-var _next: Array = []  # relevé en cours (targets : le dernier complet)
 var queue: Array = []  # file au collecteur : le premier se vide (ou se vide déjà), les autres attendent derrière lui
 
 
@@ -45,6 +42,7 @@ static func build(w: MineFloor, n: int, r: float) -> Roombots:
 	fleet.w = w
 	fleet.floor_num = w.level_floor
 	fleet.ride.fleet = fleet
+	fleet.brain.fleet = fleet
 	fleet.cross = n * MineFloor.CELL / 2.0 + FloorLights.MARGIN
 	fleet.room = r
 	fleet.paths.half = fleet.cross + Roombot.RADIUS + 0.1
@@ -75,7 +73,7 @@ static func wanted() -> int:
 ## Robot acheté, soufflé hors de la goulotte de la livraison (Dispenser) : il rebondit puis se met en route.
 func launch(at: Vector3, vel: Vector3) -> void:
 	if bots.size() < wanted():
-		_add().launch(at, vel)
+		_add().air.launch(at, vel)
 
 
 func _add() -> Roombot:
@@ -89,7 +87,7 @@ func _add() -> Roombot:
 func _physics_process(delta: float) -> void:
 	asleep = _sleeping()
 	if asleep:
-		targets.clear()
+		brain.clear()
 		return
 	var coming := w.dispenser.count("roombot") if is_instance_valid(w.dispenser) else 0
 	if bots.size() + coming < wanted() and is_instance_valid(w.dispenser):  # achat : il sortira de la livraison
@@ -99,8 +97,7 @@ func _physics_process(delta: float) -> void:
 		if queue[k].state != Roombot.State.RETURN and queue[k].state != Roombot.State.DUMP:
 			queue.remove_at(k)
 	if bots.is_empty() or GameState.roombots_off:
-		targets.clear()
-		_next.clear()
+		brain.clear()
 		_scan = 0
 		return
 	# Relevé par tranches du pool, un tour en SCAN frames : des milliers de pépites, sans à-coup.
@@ -113,11 +110,10 @@ func _physics_process(delta: float) -> void:
 		if takes(f, frame):
 			var p := f.global_position - origin
 			lost.erase(f)  # abandonnée mais déplacée depuis (takes) : elle redevient visable
-			_next.append([f, Vector2(p.x, p.z), f.value])
+			brain.add(f, Vector2(p.x, p.z))
 	_scan = end
 	if _scan >= n:
-		targets = _next
-		_next = []
+		brain.swap()
 		_scan = 0
 
 
@@ -217,56 +213,6 @@ func where(f: Fragment) -> Vector2:
 	return Vector2(p.x, p.z)
 
 
-## Pépite à viser selon l'intelligence : 0, au hasard dans un amas ; 1, la plus proche ; 2, la plus proche en comptant
-## sa valeur ; 3, de même, d'abord dans sa zone (un secteur de la salle par robot) et jamais celle d'un autre.
-func pick(b: Roombot, p: Vector2) -> Fragment:
-	var brain := int(GameState.value("roombot_brain"))
-	var now := Time.get_ticks_msec()
-	var pool := targets.filter(func(t): return t[0].active and not t[0] in w.player.held and not b.escape.banned(t[0], now))
-	if brain >= 3:
-		pool = pool.filter(func(t): return _mine(t[0], b))
-	if brain == 0:
-		var keys := {}
-		for t in pool:
-			keys[_cluster(t[1])] = true
-		if keys.is_empty():
-			return null
-		if not keys.has(b.cluster):
-			b.cluster = keys.keys().pick_random()
-		pool = pool.filter(func(t): return _cluster(t[1]) == b.cluster)
-	var zone := bots.find(b) if brain >= 3 and bots.size() > 1 else -1
-	var best: Fragment = null
-	for pass_k in (2 if zone >= 0 else 1):
-		var score := INF
-		for t in pool:
-			if pass_k == 0 and zone >= 0 and _sector(t[1]) != zone:
-				continue
-			var s: float = p.distance_to(t[1])
-			if brain >= 2:
-				s /= 1.0 + 0.6 * log(maxf(t[2], 1.0))
-			if s < score:
-				score = s
-				best = t[0]
-		if best:
-			break
-	if best and brain >= 3:
-		claims[best] = b
-	return best
-
-
-func _mine(f: Fragment, b: Roombot) -> bool:
-	var owner: Roombot = claims.get(f)
-	return owner == null or owner == b or not is_instance_valid(owner) or owner.target != f
-
-
-func _cluster(p: Vector2) -> Vector2i:
-	return Vector2i(floori(p.x / CLUSTER), floori(p.y / CLUSTER))
-
-
-func _sector(p: Vector2) -> int:
-	return int((p.angle() + PI) / TAU * bots.size()) % bots.size()
-
-
 ## Écart avec les autres robots posés : poussée vers l'extérieur, d'autant plus forte qu'ils sont près.
 func spacing(b: Roombot) -> Vector2:
 	var out := Vector2.ZERO
@@ -293,4 +239,4 @@ func crush(center: Vector3, size: Vector3) -> void:
 		if d.y >= size.y - 0.05 or d.y < -size.y - Roombot.HEIGHT:
 			continue
 		var out := Vector3(b.position.x, 0, b.position.z)
-		b.eject(out.normalized() if out.length_squared() > 0.01 else Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU))
+		b.air.eject(out.normalized() if out.length_squared() > 0.01 else Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU))

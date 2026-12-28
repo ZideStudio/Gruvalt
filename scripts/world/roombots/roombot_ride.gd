@@ -3,8 +3,8 @@ extends RefCounted
 ## Le joueur debout sur un Roombot. Un seul robot le porte : celui sous ses pieds le plus proche de son axe, choisi une
 ## fois par frame physique, avant que les robots ne bougent (le joueur a déjà bougé) ; il le déplace d'autant que
 ## lui-même, bord compris (le bas arrondi du joueur y tient encore). Les robots ont leur calque (Roombot.LAYER), hors des
-## plateformes du joueur : le moteur ne l'entraîne pas en plus, ni dans leurs virages. Un robot qui arrive sur lui, ou
-## sur lequel il marche, le fait monter dessus.
+## plateformes du joueur : le moteur ne l'entraîne pas en plus, ni dans leurs virages. Un robot sur lequel il marche
+## le fait monter dessus (ils le contournent d'eux-mêmes : RoombotAvoid).
 
 const RIM := 0.28  # au-delà du rayon du robot, le bas arrondi du joueur tient encore sur son bord (m)
 const STAND := 0.12  # écart toléré entre ses pieds et le dessus du robot (m)

@@ -3,7 +3,7 @@ extends RefCounted
 ## Ce qui débloque un Roombot (un par robot). Il bute : détour de biais, et sa pépite est oubliée, pour de bon s'il n'a
 ## pas d'autre robot contre lui (Roombots.abandon : derrière le lit, sous un meuble). Il ne s'en rapproche plus :
 ## abandonnée aussi. Pris dans la grille (trou entre deux piles, largué ou frappé dedans) : il saute hors des croix ;
-## coincé ailleurs trop longtemps, vers le milieu de la salle.
+## coincé ailleurs trop longtemps, vers le milieu de la salle. Rien de tout cela tant qu'il cède au joueur (RoombotAvoid).
 
 const WINDOW := 0.8  # fenêtre où juger qu'il n'avance plus (s)
 const BUDGE := 0.2  # en deçà, sur une fenêtre, il est bloqué (m)
@@ -45,7 +45,7 @@ func steer(d: Vector2, delta: float) -> Vector2:
 ## Après chaque choix de vitesse want, en p (xz de l'étage).
 func check(delta: float, p: Vector2, want: Vector2) -> void:
 	var frame := Engine.get_physics_frames()
-	if frame - _frame > 1 or want.length() < 0.3:  # au repos, ou de retour au sol : tout repart de là
+	if frame - _frame > 1 or want.length() < 0.3 or bot.avoid.yielding:  # au repos, de retour au sol, ou il cède
 		_window = 0.0
 		_held = 0.0
 		_last = p
@@ -60,11 +60,11 @@ func check(delta: float, p: Vector2, want: Vector2) -> void:
 	_held += delta
 	var fleet := bot.fleet
 	if fleet.paths.inside(p) and _held > CAGED:
-		bot.hop(fleet.paths.exit(p))
+		bot.air.hop(fleet.paths.exit(p))
 		return
 	if _held > TRAPPED:
 		var to := p - p.normalized() * LEAP
-		bot.hop(fleet.paths.exit(to) if fleet.paths.inside(to) else to)
+		bot.air.hop(fleet.paths.exit(to) if fleet.paths.inside(to) else to)
 		return
 	_window += delta
 	if _window < WINDOW:
@@ -91,7 +91,8 @@ func _watch(delta: float, p: Vector2) -> void:
 		_closest = d
 		_since = 0.0
 		return
-	_since += delta
+	if not bot.avoid.yielding:  # le joueur sur sa route ou sur sa pépite : ce n'est pas elle qui est hors d'atteinte
+		_since += delta
 	if _since > GIVE_UP:
 		_lose(true)
 

@@ -14,7 +14,7 @@
   fermés, seul le prochain à s'ouvrir (ou ceux du même étage) en silhouette noire, cliquable : « Rendez-vous à l'étage
   X » (`TAB_GO_FLOOR`) ; dernier onglet choisi retenu dans la sauvegarde (`GameState.upgrade_tab`) ; machines dans
   `TerminalMachineTabs`. Interrupteur (`"toggle"`, frappe continue) : au maximum, « ACTIVÉ » (vert) au lieu de « MAX »,
-  un clic le coupe : « DÉSACTIVÉ » (rouge), sans effet (`TerminalRow.switch`, `GameState.switched_off`). Dans un onglet, ce qui n'est pas encore accessible (déblocage plus loin dans la phase, achat
+  un clic le coupe : « DÉSACTIVÉ » (rouge), sans effet (`TerminalRow.switch`, `GameState.switched_off`). Description propre à un niveau : clé `DESC_<ID>_<n>` si elle existe (celle du niveau à acheter). Dans un onglet, ce qui n'est pas encore accessible (déblocage plus loin dans la phase, achat
   d'abord) a sa ligne brouillée (`TerminalRow.hidden`), avec l'étage de son déblocage (en phase 3, toujours un étage : le
   sien ou celui de l'objet à acheter d'abord) ; la jauge compte les niveaux de la phase, crans rouges pour ceux qu'un
   étage plus loin débloquera (`caps`, `TerminalRow.CAP`), sans texte. Pastilles : une ligne au plafond relevé garde la

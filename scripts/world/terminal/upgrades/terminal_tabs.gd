@@ -21,7 +21,7 @@ const FX := {"grab": ["%d", "UNIT_NUGGETS"], "grab_assist": ["cm", "UNIT_CM"], "
 	"bucket_reach": ["cm", "UNIT_CM"], "bucket_pour": ["%.1f", "UNIT_PER_S"],
 	"slot_speed": ["×%.2f", ""], "slot_bet": ["money", "{bill}"], "slot_heat": ["%d", "UNIT_SPINS"],
 	"elevator_speed": ["×%.2f", ""], "roombot_count": ["%d", "UNIT_ROBOTS"], "roombot_size": ["%d", "UNIT_NUGGETS"],
-	"roombot_speed": ["%.1f", "UNIT_M_S"], "roombot_brain": ["%d", ""], "splash": ["splash", ""], "fuse": ["fuse", "UNIT_NUGGETS"],
+	"roombot_speed": ["%.1f", "UNIT_M_S"], "roombot_brain": ["brain", ""], "splash": ["splash", ""], "fuse": ["fuse", "UNIT_NUGGETS"],
 	"pick_column": ["pct", ""], "pick_layer": ["pct", ""]}
 
 
@@ -142,6 +142,8 @@ static func _fx(t: Terminal, id: String, v: float) -> String:
 			if is_equal_approx(pct, roundf(pct)):
 				return "%d %%" % roundi(pct)
 			return ("%.1f %%" % pct).replace(".", t.tr("DECIMAL_SEP"))
+		"brain":  # intelligence des Roombots : nom du niveau
+			return t.tr("BRAIN_%d" % roundi(v))
 		"fuse":  # fusion : pépites par place du sac
 			return "%d → 1" % roundi(v)
 		"%d":
@@ -205,6 +207,9 @@ static func upgrade(t: Terminal, id: String, fx := "") -> void:
 	if fx.is_empty():
 		fx = effect(t, id, lvl)
 	var desc := t.tr("DESC_" + id.to_upper())
+	var step := "DESC_%s_%d" % [id.to_upper(), mini(lvl + 1, top)]  # par niveau, s'il y en a : celui qu'on achète
+	if t.tr(step) != step:
+		desc = t.tr(step)
 	if lvl >= GameState.cap(id):  # au maximum, ou retenue par l'étage atteint (caps : cadenas plutôt que « MAX »)
 		TerminalRow.add(t, id, title, lvl, top, fx, desc, [], Callable(), Callable(), lvl < top, "", reach)
 		if u.get("toggle", false) and lvl >= top:  # interrupteur : « ACTIVÉ » au lieu de « MAX », un clic le coupe
