@@ -5,7 +5,7 @@ extends Control
 ## fois (card), les suivantes attendent leur tour (push). Une carte minutée (time) a sa ligne du bas pleine, en vert,
 ## qui se vide ; vide, la carte s'efface. Les autres se ferment à leur complétion (complete : objectif du tutoriel) ;
 ## linger : le temps qu'elles restent ensuite, passables, la ligne verte se vidant de même. Complétée ou passée (Échap,
-## si elle le permet), la ligne se remplit en vert, puis la carte s'efface ; passée par Échap, elle s'efface ligne vide.
+## si elle le permet), la ligne est pleine d'un coup et la carte s'efface aussitôt.
 ## Une carte minutée qui arrive pendant un objectif passe devant lui : il revient ensuite. tip : une carte d'astuce,
 ## montrée une seule fois par joueur (paramètre « tips »). Le temps ne s'écoule pas menu ouvert.
 ## Jamais plus haute que la moitié de l'écran : ses textes rapetissent jusqu'à tenir (_fit).
@@ -30,8 +30,6 @@ const GREEN := Color(0.3, 0.95, 0.45)
 const RED := Color(1.0, 0.35, 0.3)
 const LINE := 2.0  # épaisseur de la ligne du bas
 const IN := 0.3  # apparition (s)
-const SWEEP := 0.3  # la ligne verte se remplit (s)
-const HOLD := 0.45  # ligne verte pleine, avant l'effacement (s)
 const OUT := 0.35  # effacement (s)
 const SHIFT := 12.0  # glissement à l'apparition et à l'effacement (px)
 const SETTLE := 4  # images au moins avant l'apparition d'une carte (mise en page, images rendues : InfoShot)
@@ -54,7 +52,7 @@ var _hint: Label
 var _state := ""  # "show", "linger", "close"
 var _left := 0.0  # temps restant de la carte, ou de son maintien (s)
 var _span := 0.0
-var _sweep := 0.0  # ligne verte, de 0 à 1
+var _full := false  # ligne pleine pendant l'effacement (complétée ou passée)
 var _shift := 0.0
 var _warn_left := 0.0
 var _tween: Tween
@@ -174,7 +172,7 @@ func _open(c: Dictionary) -> void:
 	_state = "show"
 	_left = c.time
 	_span = c.time
-	_sweep = 0.0
+	_full = false
 	_warn_left = 0.0
 	_fade = 0.0
 	_shift = SHIFT
@@ -254,21 +252,16 @@ func _detach(c: Dictionary) -> void:
 		c.image.get_parent().remove_child(c.image)
 
 
-## sweep : complétée ou passée, la ligne verte se remplit (depuis où elle en est) avant l'effacement ; sinon (temps
-## écoulé) elle est déjà vide et la carte s'efface aussitôt.
-func _close(sweep: bool) -> void:
+## full : complétée ou passée, la ligne s'efface pleine ; sinon (temps écoulé) elle est déjà vide.
+func _close(full: bool) -> void:
 	_state = "close"
 	if _tween:
 		_tween.kill()
 	_fade = 1.0
 	_shift = 0.0
-	_sweep = clampf(_left / _span, 0.0, 1.0) if sweep and _span > 0.0 else 0.0
-	_tween = create_tween()
-	if sweep:
-		_tween.tween_property(self, "_sweep", 1.0, SWEEP).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_tween.tween_interval(HOLD)
-	_tween.set_parallel()
-	_tween.chain().tween_property(self, "_fade", 0.0, OUT)
+	_full = full
+	_tween = create_tween().set_parallel()
+	_tween.tween_property(self, "_fade", 0.0, OUT)
 	_tween.tween_property(self, "_shift", SHIFT, OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_tween.chain().tween_callback(_closed)
 
@@ -331,13 +324,13 @@ func _process(delta: float) -> void:
 	shown.queue_redraw()
 
 
-## Ligne du bas, verte, sur son rail : elle se vide avec le temps qui reste, se remplit à la fermeture d'une carte
-## complétée.
+## Ligne du bas, verte, sur son rail : elle se vide avec le temps qui reste, pleine à la fermeture d'une carte
+## complétée ou passée.
 func _draw_line(on: Control) -> void:
 	var w := on.size.x - PAD * 2
 	var y := on.size.y - PAD * 0.5 - LINE
 	on.draw_rect(Rect2(PAD, y, w, LINE), Color(1, 1, 1, 0.1))
-	var k := _sweep if _state == "close" else _left / _span if _span > 0.0 else 0.0
+	var k := (1.0 if _full else 0.0) if _state == "close" else _left / _span if _span > 0.0 else 0.0
 	if k > 0.0:
 		on.draw_rect(Rect2(PAD, y, w * clampf(k, 0.0, 1.0), LINE), GREEN)
 
@@ -351,4 +344,4 @@ func _input(e: InputEvent) -> void:
 	if world.player.locked or world.menu.is_open or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	get_viewport().set_input_as_handled()
-	_close(false)
+	_close(true)
