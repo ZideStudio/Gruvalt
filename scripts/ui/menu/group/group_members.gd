@@ -45,7 +45,7 @@ static func build(m: PauseMenu, c: VBoxContainer) -> void:
 			icon(m, r, "ban", func() -> String: return m.tr("NET_TIP_BAN"), ask.bind(m, "ban", id), DANGER)
 	GroupGames.build(m, c)
 	UiKit.rule(c)
-	PauseMenu._tint(MenuGroup.cmd(c, m.tr("NET_LEAVE"), Net.leave_group), MenuMain.QUIT, MenuMain.QUIT_HOVER)
+	PauseMenu._tint(MenuGroup.cmd(c, m.tr("NET_LEAVE"), ask.bind(m, "leave", 0)), MenuMain.QUIT, MenuMain.QUIT_HOVER)
 
 
 ## Bouton d'icône : fond éclairé au survol, infobulle au-dessus (tip, lue au survol).
@@ -66,7 +66,7 @@ static func icon(m: PauseMenu, parent: Control, kind: String, tip: Callable, fn:
 	return b
 
 
-## Demande de confirmation : kind (host, kick, ban) sur id ; gardée (MenuGroup.confirm) d'une reconstruction à
+## Demande de confirmation : kind (host, kick, ban sur id ; leave, quitter la partie) ; gardée (MenuGroup.confirm) d'une reconstruction à
 ## l'autre.
 static func ask(m: PauseMenu, kind: String, id: int) -> void:
 	MenuGroup.confirm = {"kind": kind, "id": id}
@@ -77,17 +77,20 @@ static func ask(m: PauseMenu, kind: String, id: int) -> void:
 static func reopen(m: PauseMenu) -> void:
 	var kind: String = MenuGroup.confirm.get("kind", "")
 	var id: int = MenuGroup.confirm.get("id", 0)
-	if not Net.host() or id not in Net.members():
+	var gone := not Net.in_group() if kind == "leave" else not Net.host() or id not in Net.members()
+	if gone:
 		MenuGroup.confirm = {}
 		return
 	var no := func() -> void:
 		MenuGroup.confirm = {}
 		m._go("group")
-	var act := {"host": Net.give_host, "kick": Net.kick, "ban": Net.exclude}
+	var act := {"host": Net.give_host, "kick": Net.kick, "ban": Net.exclude, "leave": func(_id: int) -> void: Net.leave_group()}
 	var yes := func() -> void:
 		MenuGroup.confirm = {}
 		act[kind].call(id)
 		m._go("group")
 	var up := kind.to_upper()
-	var text := m.tr("NET_%s_TEXT" % up) % Net.name_of(id)
+	var text := m.tr("NET_%s_TEXT" % up) % Net.name_of(id) if kind != "leave" else m.tr("NET_LEAVE_TEXT")
+	if kind == "leave" and Net.host() and Net.members().size() > 1:  # la place d'hôte passe au plus ancien
+		text += " " + m.tr("NET_LEAVE_HOST")
 	MenuModal.open(m, m.tr("NET_%s_TITLE" % up), text, m.tr("NET_%s_OK" % up), yes, no, kind != "host")

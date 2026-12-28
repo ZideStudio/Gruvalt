@@ -5,7 +5,7 @@ extends RefCounted
 ## de son étage (SaveShot), son nom (solo ou multijoueur et sa date, GameState._auto_name ; renommable au clavier,
 ## SaveNameField ; police réduite jusqu'à NAME_MIN pour tenir, sinon coupé d'une ellipse, en entier dans une
 ## infobulle), son argent et son étage le plus haut (entre parenthèses, celui où l'on s'est arrêté s'il diffère). Jouer charge l'emplacement et rend la main au
-## jeu ; Supprimer demande confirmation. « Retour » en bas à gauche.
+## jeu ; Supprimer demande confirmation (MenuModal). « Retour » en bas à gauche.
 
 const NAME_MAX := 32
 const NAME := 12  # taille du nom, réduite jusqu'à NAME_MIN s'il est long
@@ -50,6 +50,8 @@ static func build(m: PauseMenu, parent: Control) -> void:
 	push2.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(push2)
 	PauseMenu.item(column, m.tr("BACK"), m._go.bind("menu"), MenuSettings.TAB, true)  # en bas à gauche, comme partout
+	if m.confirm > 0:
+		_ask(m)
 
 
 ## Triangle qui tourne la page ; absent, sa place reste réservée (les cartes ne bougent pas).
@@ -130,9 +132,7 @@ static func _card(m: PauseMenu, row: HBoxContainer, i: int) -> void:
 	tools.add_theme_constant_override("separation", 10)
 	box.add_child(tools)
 	PauseMenu.item(tools, m.tr("RENAME"), _rename.bind(m, i, str(info.get("name", ""))), TEXT)
-	var del := PauseMenu.item(tools, m.tr("SURE") if m.confirm == i else m.tr("DELETE"), _delete.bind(m, i), TEXT)
-	if m.confirm == i:
-		del.add_theme_color_override("font_color", Color(1, 0.4, 0.3))
+	PauseMenu.item(tools, m.tr("DELETE"), _delete.bind(m, i), TEXT)
 
 
 ## Nom de la sauvegarde, sur une ligne : police réduite pour qu'il tienne, sinon coupé d'une ellipse et montré en
@@ -176,11 +176,29 @@ static func _rename(m: PauseMenu, i: int, current: String) -> void:
 	m._go("saves")
 
 
+## Ouvre la confirmation (m.confirm) : la page la rouvre à chaque reconstruction.
 static func _delete(m: PauseMenu, i: int) -> void:
-	if m.confirm != i:
-		m.confirm = i
-		m._go("saves")
+	m.confirm = i
+	m.renaming = 0
+	m._go("saves")
+
+
+static func _ask(m: PauseMenu) -> void:
+	var i := m.confirm
+	var info := GameState.save_info(i)
+	if info.is_empty():
+		m.confirm = 0
 		return
+	var no := func() -> void:
+		m.confirm = 0
+		m._go("saves")
+	var text := m.tr("DELETE_SAVE_TEXT") % str(info.get("name", ""))
+	if i == GameState.current:
+		text += " " + m.tr("DELETE_SAVE_CURRENT")
+	MenuModal.open(m, m.tr("DELETE_SAVE_TITLE"), text, m.tr("DELETE"), _erase.bind(m, i), no)
+
+
+static func _erase(m: PauseMenu, i: int) -> void:
 	m.confirm = 0
 	GameState.delete_save(i)
 	if i == GameState.current:  # la partie en cours recommence de zéro : directement en jeu
