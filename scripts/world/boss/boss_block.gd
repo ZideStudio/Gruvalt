@@ -40,6 +40,7 @@ func setup(world: MineFloor, count: int, side: float) -> void:
 	body.position.y = size / 2.0
 	body.collision_layer = 0  # solide une fois posé, sa place libre
 	body.set_meta("on_hit", _thud)
+	body.set_meta("manual", true)  # pas de frappe continue (PickAuto)
 	rig.add_child(body)
 	rig.add_child(nubs)
 	nubs.setup(w, size, count)

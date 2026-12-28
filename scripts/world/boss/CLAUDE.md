@@ -17,5 +17,7 @@
   l'étage du dessus est débloqué gratuitement (`GameState.unlock_price`). Temps écoulé : le bloc
   remonte, « je ne veux plus vous voir ici » ; l'étage se reverrouille une fois quitté (`GameState.kick`, `kicked`),
   remontée moins chère à chaque échec (`boss_retry`). Battu, le grand écran affiche « BOSS VAINCU ».
-  Phase 2 (`single_red`) : une seule pépite rouge allumée à la fois (les deux côtés au choix : une sur chacun) ; pépites
+  Phase 2 (`single_red`) : une seule pépite rouge allumée à la fois (les deux côtés au choix : une sur chacun), une
+  traînée de pixels rouges (`BossTrail`) va de la cassée à la suivante ; pépites
   dorées (`BossNubs`, fluide animé `ArtShaders.GOLD_NUB`, ternes, aux endroits malcommodes) : `gold_time` s de plus au décompte.
+  Pas de frappe continue (`PickAuto`) sur le bloc ni ses pépites : métadonnée `manual`.

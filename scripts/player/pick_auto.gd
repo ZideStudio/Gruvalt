@@ -39,7 +39,7 @@ func tick(p: Player, delta: float) -> void:
 
 
 ## Un bloc (ou ce qui se frappe) à portée du réticule, pépites ignorées : la frappe passe au travers. Jamais un bloc
-## « manual » (TrialBlocks : chaque coup y est voulu).
+## « manual » (TrialBlocks, bloc et pépites du boss : chaque coup y est voulu).
 static func block(p: Player) -> bool:
 	var body: Object = p._ray(1 | Player.TARGETS | Roombot.LAYER | ToolItem.LAYER).get("collider")
 	return body != null and (body.has_meta("cell") or body.has_meta("on_hit")) and not body.has_meta("manual")

@@ -103,6 +103,7 @@ func _spawn(s: Dictionary) -> void:
 	s.hit = hit
 	s.alive = true
 	hit.set_meta("on_hit", _strike.bind(s))
+	hit.set_meta("manual", true)  # pas de frappe continue (PickAuto) sur le boss
 
 
 ## Pépites noires, placées et tournées au hasard sur les côtés et le dessus, loin des emplacements rouges.
@@ -220,11 +221,14 @@ func stage(k: int) -> void:
 	set_process(true)
 
 
-## Une seule pépite rouge : en allume une autre de la face f, au hasard parmi celles qui restent.
-func _light_next(f: int) -> void:
+## Une seule pépite rouge : en allume une autre de la face f, au hasard parmi celles qui restent (rendue, ou {}).
+func _light_next(f: int) -> Dictionary:
 	var rest: Array = slots[f].filter(func(s): return s.alive)
-	if not rest.is_empty():
-		_light(rest.pick_random(), true)
+	if rest.is_empty():
+		return {}
+	var s: Dictionary = rest.pick_random()
+	_light(s, true)
+	return s
 
 
 ## Plus rien en jeu : toutes les pépites restantes repassent au noir (temps écoulé).
@@ -297,8 +301,10 @@ func _strike(_point: Vector3, s: Dictionary) -> void:
 				for o in slots[f]:
 					_light(o, false)
 		live.assign([chosen])
-	if single:
-		_light_next(s.face)
+	if single:  # traînée vers la suivante, pour savoir où tourner la caméra
+		var nxt := _light_next(s.face)
+		if not nxt.is_empty():
+			BossTrail.run(self, w, s.pos, nxt.pos, NORMALS[s.face])
 	if left() == 0:
 		live.clear()
 		set_process(false)

@@ -47,6 +47,7 @@ func place(nubs: BossNubs) -> void:
 			hit.add_child(col)
 			add_child(hit)
 			hit.set_meta("on_hit", _strike.bind(mi, hit))
+			hit.set_meta("manual", true)  # pas de frappe continue (PickAuto)
 
 
 ## Pépite dorée cassée : du temps pour le décompte (BossTrial).
