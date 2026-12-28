@@ -101,6 +101,7 @@ func _ready() -> void:
 	var tools := ToolInventory.new()  # inventaire des outils (Tab)
 	tools.world = self
 	add_child(tools)
+	add_child(GameCursor.new())  # jamais la souris de l'OS : la pioche du jeu partout
 	menu.open(true)
 
 

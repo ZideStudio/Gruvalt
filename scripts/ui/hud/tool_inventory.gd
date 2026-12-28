@@ -88,7 +88,7 @@ func open() -> void:
 		return
 	is_open = true
 	world.player.menu_open = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN  # souris libre, dessinée par le jeu (GameCursor)
 	for c in _head.get_children():
 		c.queue_free()
 	UiKit.title(_head, tr("TOOLS"), 26).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

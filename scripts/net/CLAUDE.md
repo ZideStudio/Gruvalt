@@ -51,5 +51,7 @@
   non) : titre et étage des amis qui jouent (`NetPeople.friend`, entiers bornés). **Avatars** (`NetAvatars`) : petit
   avatar Steam (`SteamLink.avatar` : taille ≤ 184 et tampon vérifiés), carré à l'initiale en attendant, mis à jour sur
   place (`avatar_image_loaded`, profil demandé par `requestUserInformation`). Menu Échap > Multijoueur (`MenuGroup`),
-  chat sur la touche `chat` (Entrée) : lignes de 5 s au milieu à gauche (`Chat`), avis d'arrivée et de départ. Chacun
+  chat sur la touche `chat` (Entrée) : lignes de 5 s au milieu à gauche (`Chat`), avis d'arrivée et de départ ; saisie
+  ouverte, historique de la session qui défile (`ChatHistory`, vidé en entrant dans un groupe et en le quittant) ;
+  journal en clair `user://chat/AAAA-MM-JJ.txt` (`ChatLog` : 30 jours, 4 Mo en tout). Chacun
   joue sa propre sauvegarde. Le nom du prisonnier prend le pseudo Steam (« X » sans Steam).

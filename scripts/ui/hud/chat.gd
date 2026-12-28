@@ -3,20 +3,23 @@ extends VBoxContainer
 ## Chat du groupe (multijoueur) et ses avis (arrivées, départs, invitations), au milieu à gauche de l'écran, discret :
 ## chaque ligne entre en fondu, reste SHOW s puis sort en fondu ; texte blanc sur un fond noir très léger.
 ## « Pseudo  -7  P1 : message » : pseudo, étage et phase lus chez nous (Steam, données du groupe), jamais dans le
-## message. Touche `chat` (Entrée par défaut) : la ligne de saisie s'ouvre au même endroit et fige le joueur ; Entrée
-## envoie, Échap annule sans ouvrir le menu. Seulement en groupe. Les textes reçus sont déjà inertes (Net, SafeText) ;
-## ils ne servent jamais de format.
+## message. Touche `chat` (Entrée par défaut) : la ligne de saisie s'ouvre, fige le joueur et montre l'historique de la
+## session (ChatHistory) sous la pioche du jeu (GameCursor) ; molette ou Page haut / bas pour remonter ; Entrée envoie,
+## Échap annule sans ouvrir le menu. Le tout pousse vers le haut depuis un bas fixe : la saisie ne bouge pas.
+## Seulement en groupe ; vidé en entrant dans un groupe comme en le quittant, le journal sur le disque reste (ChatLog).
+## Les textes reçus sont déjà inertes (Net, SafeText) ; ils ne servent jamais de format.
 
 const SHOW := 5.0
 const FADE_IN := 0.15
 const FADE_OUT := 0.5
 const LINES := 6
-const WIDTH := 240.0
-const FONT := 10
-const BG := Color(0, 0, 0, 0.3)
+const BOTTOM := 40.0  # bas du chat, sous le milieu de l'écran (px)
 const NOTICE := Color(0.78, 0.8, 0.84)  ## avis : un ton sous le blanc des messages
 
+var _history := ChatHistory.new()
+var _feed := VBoxContainer.new()  # lignes du moment, qui s'effacent seules
 var _field := LineEdit.new()
+var _log := ChatLog.new()
 var _was_in := false  ## en groupe au dernier changement
 var _error := ""  ## dernier échec déjà affiché
 
@@ -26,18 +29,24 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED  # pseudos et messages : jamais des clés
 	set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
-	grow_vertical = Control.GROW_DIRECTION_BOTH
+	grow_vertical = Control.GROW_DIRECTION_BEGIN
+	offset_top = BOTTOM
+	offset_bottom = BOTTOM
 	offset_left = 8
 	offset_right = 8
-	custom_minimum_size.x = WIDTH
+	custom_minimum_size.x = ChatHistory.WIDTH
 	add_theme_constant_override("separation", 2)
+	add_child(_history)
+	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_feed.add_theme_constant_override("separation", 2)
+	add_child(_feed)
 	_field.visible = false
 	_field.max_length = Net.CHAT_MAX
 	_field.placeholder_text = tr("NET_CHAT_HINT")
 	_field.context_menu_enabled = false
-	_field.add_theme_font_size_override("font_size", UiKit.size(FONT))
+	_field.add_theme_font_size_override("font_size", UiKit.size(ChatHistory.FONT))
 	for s in ["normal", "focus"]:
-		_field.add_theme_stylebox_override(s, _box(Color(0, 0, 0, 0.5)))
+		_field.add_theme_stylebox_override(s, ChatHistory.box(Color(0, 0, 0, 0.5)))
 	_field.text_submitted.connect(_send)
 	add_child(_field)
 	Net.chat.connect(_on_chat)
@@ -56,21 +65,39 @@ func _unhandled_input(e: InputEvent) -> void:
 	if p == null or p.locked or p.menu_open:
 		return
 	get_viewport().set_input_as_handled()
+	_feed.visible = false
+	_history.open()
 	_field.visible = true
 	_field.grab_focus()
 	p.locked = true
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN  # la pioche du jeu (GameCursor) tient lieu de souris
 
 
-## Échap pendant la saisie : la ligne se ferme, le menu ne s'ouvre pas.
+## Saisie ouverte : Échap la ferme sans ouvrir le menu ; molette (partout) et Page haut / bas font défiler.
 func _input(e: InputEvent) -> void:
-	if _field.visible and e.is_action_pressed("ui_cancel"):
+	if not _field.visible:
+		return
+	if e.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_close()
+	elif e is InputEventMouseButton and e.pressed:
+		var b := e as InputEventMouseButton
+		if b.button_index == MOUSE_BUTTON_WHEEL_UP or b.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			get_viewport().set_input_as_handled()
+			var k := b.factor if b.factor > 0.0 else 1.0  # pavé tactile : crans fractionnaires
+			_history.scroll_by(ChatHistory.STEP * k * (-1.0 if b.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0))
+		else:
+			_field.grab_focus.call_deferred()  # un clic ailleurs ne coupe pas la saisie
+	elif e is InputEventKey and e.pressed:
+		var key := (e as InputEventKey).keycode
+		if key == KEY_PAGEUP or key == KEY_PAGEDOWN:
+			get_viewport().set_input_as_handled()
+			_history.page(-1 if key == KEY_PAGEUP else 1)
 
 
 func _send(text: String) -> void:
 	if not text.strip_edges().is_empty() and not Net.say(text):
-		_add(tr("NET_CHAT_SLOW"), NOTICE)
+		_add(tr("NET_CHAT_SLOW"), NOTICE, false)
 	_close()
 
 
@@ -78,9 +105,13 @@ func _close() -> void:
 	_field.clear()
 	_field.release_focus()
 	_field.visible = false
+	_history.close()
+	_feed.visible = true
 	var p := _player()
 	if p:
 		p.locked = false
+		if not p.menu_open:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _on_chat(id: int, text: String) -> void:
@@ -89,16 +120,18 @@ func _on_chat(id: int, text: String) -> void:
 	_add(head + ("  " + where if not where.is_empty() else "") + " : " + text, Color.WHITE)
 
 
-## Entrée dans un groupe (hébergé ou rejoint), sortie, échec : un avis.
+## Entrée dans un groupe (hébergé ou rejoint), sortie : chat vidé, puis un avis ; échec : un avis.
 func _on_group() -> void:
 	var now := Net.in_group()
+	if now != _was_in:
+		if not now and _field.visible:
+			_close()
+		_clear()
 	if now and not _was_in:
 		if not Net.host():
 			_add(tr("NET_YOU_JOINED") % Net.name_of(Net.link.owner()), NOTICE)
 		elif not Net.auto.hosted:  # hébergée d'elle-même : rien à dire tant qu'on y est seul
 			_add(tr("NET_HOST_READY"), NOTICE)
-	elif not now and _field.visible:
-		_close()
 	_was_in = now
 	if Net.error != _error:
 		_error = Net.error
@@ -106,24 +139,14 @@ func _on_group() -> void:
 			_add(tr(_error), NOTICE)
 
 
-func _add(text: String, color: Color) -> void:
-	var panel := PanelContainer.new()
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	panel.add_theme_stylebox_override("panel", _box(BG))
-	var l := Label.new()
-	l.text = text
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", UiKit.size(FONT))
-	l.add_theme_color_override("font_color", color)
-	panel.add_child(l)
-	add_child(panel)
-	move_child(panel, _field.get_index())  # au-dessus de la ligne de saisie
-	var w := l.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.size(FONT)).x
-	l.custom_minimum_size.x = minf(ceilf(w) + 2.0, WIDTH - 8.0)  # ligne courte : fond à sa mesure
-	var lines := get_children().filter(func(c: Node) -> bool: return c != _field)
-	while lines.size() > LINES:
-		lines.pop_front().free()
+## keep : la ligne entre aussi au journal sur le disque (pas les simples rappels, « trop vite »).
+func _add(text: String, color: Color, keep := true) -> void:
+	_history.add(text, color)
+	if keep:
+		_log.write(text)
+	var panel := ChatHistory.line(_feed, text, color)
+	while _feed.get_child_count() > LINES:
+		_feed.get_child(0).free()
 	panel.modulate.a = 0.0
 	var t := panel.create_tween()
 	t.tween_property(panel, "modulate:a", 1.0, FADE_IN)
@@ -132,16 +155,12 @@ func _add(text: String, color: Color) -> void:
 	t.tween_callback(panel.queue_free)
 
 
+func _clear() -> void:
+	_history.clear()
+	for c in _feed.get_children():
+		c.free()
+
+
 func _player() -> Player:
 	var hud := get_parent() as Hud
 	return hud.player if hud else null
-
-
-static func _box(c: Color) -> StyleBoxFlat:
-	var b := StyleBoxFlat.new()
-	b.bg_color = c
-	b.content_margin_left = 4
-	b.content_margin_right = 4
-	b.content_margin_top = 1
-	b.content_margin_bottom = 1
-	return b

@@ -234,7 +234,7 @@ func focus(player: Player) -> void:
 	if _blend <= 0.0:  # pas en plein retour : la pose de repos est encore celle d'avant
 		_cam_rest = player.cam.transform
 		_cam_rest.basis = Basis.from_euler(Vector3(player.cam.rotation.x, 0, 0))  # sans le roulis d'une glissade
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN  # souris libre, dessinée par le jeu (GameCursor)
 	player.show_tools(false)
 	var aspect := player.get_viewport().get_visible_rect().size.aspect()
 	var fit := maxf(screen_size.y * 1.15, screen_size.x * 1.1 / aspect)

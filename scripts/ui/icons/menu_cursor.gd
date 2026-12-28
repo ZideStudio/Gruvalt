@@ -39,7 +39,11 @@ const STRETCH := Vector2(0.9, 1.12)  # étirement pendant l'élan
 const SHADOW := Color(0, 0, 0, 0.35)
 const RING_LIFE := 0.25
 
+static var shown := 0  ## pioches affichées, celle de GameCursor à part : elle se tait tant qu'il y en a une
+
 var world: MineFloor
+var fallback := false  ## celle de GameCursor : pas comptée dans shown
+var _counted := false
 var size_k := 1.0  # échelle en plus de SIZE (plus petite devant un écran : Terminal)
 var bits := CursorBits.new()
 var _tex: ImageTexture
@@ -68,6 +72,7 @@ func _ready() -> void:
 
 func show_cursor(on: bool) -> void:
 	visible = on
+	_track(on and is_inside_tree())
 	set_process(on)
 	_angle = 0.0
 	_spin = 0.0
@@ -78,6 +83,22 @@ func show_cursor(on: bool) -> void:
 	bits.clear()
 	_mouse = get_viewport().get_mouse_position() if is_inside_tree() else Vector2.ZERO
 	_refresh()
+
+
+func _enter_tree() -> void:
+	if is_node_ready():
+		_track(visible)
+
+
+func _exit_tree() -> void:
+	_track(false)
+
+
+func _track(on: bool) -> void:
+	on = on and not fallback
+	if on != _counted:
+		_counted = on
+		shown += 1 if on else -1
 
 
 func _input(e: InputEvent) -> void:

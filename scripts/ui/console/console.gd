@@ -59,12 +59,12 @@ func _input(e: InputEvent) -> void:
 	_show(not panel.visible)
 
 
-## Fermée devant un écran (Hud.screen_view : terminal…), la vue écran reste : souris visible, joueur immobile.
+## Fermée devant un écran (Hud.screen_view : terminal…), la vue écran reste : souris libre (pioche du jeu), joueur immobile.
 func _show(on: bool) -> void:
 	panel.visible = on
 	var view := world.player.hud.screen_view
 	world.player.locked = on or view
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on or view else Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if on or view else Input.MOUSE_MODE_CAPTURED
 	if on:
 		input.grab_focus()
 	else:
