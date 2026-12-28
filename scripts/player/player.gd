@@ -56,6 +56,7 @@ var slot := ""  # emplacement du panini en main (plusieurs : ils se valent, mais
 var yaw_half := -1.0  # >= 0 : la vue ne tourne que de ± yaw_half autour de yaw_center (assis aux toilettes)
 var yaw_center := 0.0
 var pitch_min := PITCH_MIN  # relevé par une action de besoin (NeedUse) : on ne voit pas ce qui se passe plus bas
+var look := Callable()  # (d: Vector2) : prend la souris à la place de la vue (couché au lit : SleepSequence)
 var menu_open := false  # menu d'Échap ouvert (PauseMenu) : le joueur ne bouge plus, le jeu continue
 var motion := PlayerMovement.new()  # posture, glissade, élan en l'air
 var shadow := PlayerShadow.new()
@@ -228,7 +229,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			d.x = -d.x
 		if Settings.get_value("invert_y"):
 			d.y = -d.y
-		if cine.on:
+		if look.is_valid():
+			look.call(d)
+		elif cine.on:
 			cine.aim(d)  # rendue lissée, image par image
 		else:
 			rotate_y(-d.x)

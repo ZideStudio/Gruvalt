@@ -14,7 +14,7 @@ const LEG := 0.94
 const STRIDE := 2.4  ## m par cycle de pas
 const SWING := 0.4  ## balancement des jambes (rad)
 const SIT_LEGS := 1.25  ## assis : cuisses vers l'avant (rad)
-const BED_SHIFT := Vector3(0, -0.4, -1.4)  ## couché au lit : du point du joueur (SleepSequence) à ses pieds, tête sur l'oreiller
+const BED_SHIFT := Vector3(0, 0.2, -1.68)  ## couché au lit : du point du joueur (SleepSequence) à ses pieds, tête sur l'oreiller
 const FLOOR_SHIFT := Vector3(0, 0.2, 0)  ## endormi au sol : le corps posé, pas enfoncé
 
 var present := false  ## son propriétaire (Neighbors) le veut visible

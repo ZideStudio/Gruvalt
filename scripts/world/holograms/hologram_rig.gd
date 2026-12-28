@@ -26,7 +26,12 @@ const KNEE := 0.75  ## flexion du genou quand la jambe revient (rad)
 const SQUAT := 0.42  ## bassin abaissé, accroupi au plus bas (m)
 const BACK := 0.1  ## bassin reculé, accroupi (m)
 const LEAN := 0.7  ## buste penché, accroupi (rad)
-const SEAT := 0.5  ## hauteur du bassin assis (m)
+const SEAT := 0.98  ## bassin assis sur la lunette des toilettes (Toilet, à l'échelle SCALE : ~0,88 m) (m)
+const SIT_THIGH := 1.45  ## assis : cuisses vers l'avant, à peine tombantes (rad)
+const SIT_KNEE := 1.25  ## assis : tibias pendants au bord, pieds au-dessus du sol (rad)
+const SIT_LEAN := 0.25  ## assis : buste penché en avant (rad)
+const SIT_ARM := 0.2  ## assis : arrière-bras vers l'avant, les avant-bras posés sur les cuisses (rad)
+const SIT_ELBOW := 0.8
 const SMOOTH := 10.0  ## lissage des allures (1/s)
 const HOLD := Vector3(-0.12, 0.68, 0.2)  ## origine de sa main de vue, depuis le bassin : sous l'œil, en retrait
 const TILT := 0.6  ## part de son tangage que suit sa main de vue
@@ -113,7 +118,8 @@ func drive(p: Pose, moved: float, delta: float) -> void:
 	var lean := LEAN * c - 0.35 * _slide + 0.06 * _pace
 	hip_y = lerpf(hip_y, SEAT, _sit)
 	_pelvis.position = Vector3(0, hip_y, back * (1.0 - _sit))
-	_torso.rotation.x = -lean * (1.0 - _sit)
+	lean = lerpf(lean, SIT_LEAN, _sit)
+	_torso.rotation.x = -lean
 	var lying := p.posture in [Pose.BED, Pose.FLOOR]
 	# IK : de la hanche au pied, posé sous elle (un peu devant, accroupi)
 	var h := maxf(hip_y - HIP_DROP - ANKLE, 0.05)
@@ -124,18 +130,19 @@ func drive(p: Pose, moved: float, delta: float) -> void:
 		var phase := _step + i * PI
 		var thigh := tilt + flex / 2.0 + sin(phase) * SWING * _pace + 0.5 * _air + (0.8 if i == 0 else 0.1) * _slide
 		var knee := flex + (maxf(cos(phase), 0.0) * KNEE + 0.08) * _pace + 0.9 * _air
-		thigh = lerpf(thigh, PI / 2, _sit)
-		knee = lerpf(knee, PI / 2, _sit)
+		thigh = lerpf(thigh, SIT_THIGH, _sit)
+		knee = lerpf(knee, SIT_KNEE, _sit)
 		_hips[i].rotation.x = thigh
 		_knees[i].rotation.x = -knee
 		_ankles[i].rotation.x = knee - thigh  # pied à plat
 	var arms := RemoteAvatar.arms(p, sin(_step) * SWING * _pace)
-	var comp := lean * (1.0 - _sit)  # le buste penche, les bras restent pendants
-	_shoulders[1].rotation = Vector3(arms.x + comp, 0, 0.07)
-	_shoulders[0].rotation = Vector3(arms.y + comp, 0, -0.07)
-	_elbows[1].rotation = Vector3(0.3, 0, 0)
-	_elbows[0].rotation = Vector3(0.25 + 0.2 * _pace, 0, 0)
-	_head.rotation.x = clampf(p.pitch, -1.0, 0.8) * 0.7 + comp
+	var comp := lean  # le buste penche, les bras restent pendants
+	_shoulders[1].rotation = Vector3(arms.x + comp + SIT_ARM * _sit, 0, 0.07)
+	_shoulders[0].rotation = Vector3(arms.y + comp + SIT_ARM * _sit, 0, -0.07)
+	_elbows[1].rotation = Vector3(lerpf(0.3, SIT_ELBOW, _sit), 0, 0)
+	_elbows[0].rotation = Vector3(lerpf(0.25 + 0.2 * _pace, SIT_ELBOW, _sit), 0, 0)
+	var look := p.pitch - PI / 2 if p.posture == Pose.BED else p.pitch  # au lit, regarder le plafond : tête droite
+	_head.rotation.x = clampf(look, -1.0, 0.8) * 0.7 + comp
 
 
 ## Emotes (HologramEmote) par-dessus drive : wave, la main gauche levée qui s'agite ; star, couché bras et jambes
