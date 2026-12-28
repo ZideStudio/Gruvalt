@@ -73,8 +73,8 @@ PLAYER = {
 }
 ## Par épreuve (Trials.KINDS) : durée moyenne, alerte, préparation et résultat compris (s), part gagnée.
 TRIALS = {
-	"moves": (32, 0.85), "colors": (22, 0.8), "fill": (47, 0.75), "pressure": (16, 0.75), "targets": (37, 0.65),
-	"dino": (37, 0.6), "rain": (40, 0.55), "freeze": (55, 0.6), "anomaly": (40, 0.6), "echo": (85, 0.6), "lasers": (50, 0.6), "flight": (45, 0.6), "gas": (55, 0.6), "stealth": (100, 0.55), "flood": (60, 0.55), "sort": (110, 0.6), "cube": (130, 0.5),
+	"moves": (32, 0.85), "colors": (22, 0.8), "fill": (47, 0.75), "pressure": (36, 0.65), "targets": (37, 0.65),
+	"dino": (37, 0.6), "rain": (40, 0.55), "freeze": (55, 0.6), "anomaly": (40, 0.6), "echo": (85, 0.6), "lasers": (50, 0.6), "flight": (45, 0.6), "gas": (55, 0.6), "stealth": (100, 0.55), "flood": (60, 0.55), "sort": (65, 0.55), "cube": (130, 0.5),
 }
 NUGGETS = 7  # pépites par bloc, par défaut (Blocks : block_loot de la phase, voir nuggets())
 SPACING = 16.0  # Elevator.SPACING : hauteur d'un étage dans la gaine (m)

@@ -62,7 +62,7 @@ func sample(into: Pose) -> bool:
 		var b := _poses[-1]
 		into.copy_from(b)
 		var dt := _times[-1] - _times[-2]
-		if a.in_cabin == b.in_cabin and dt > 0.001:
+		if a.in_cabin == b.in_cabin and a.settled == b.settled and dt > 0.001:
 			into.pos = b.pos + (b.pos - a.pos) / dt * minf(t - _times[-1], EXTRA)
 		return true
 	var i := n - 2
@@ -72,7 +72,7 @@ func sample(into: Pose) -> bool:
 	var b := _poses[i + 1]
 	var k := clampf((t - _times[i]) / maxf(_times[i + 1] - _times[i], 0.001), 0.0, 1.0)
 	into.copy_from(a)
-	if a.in_cabin != b.in_cabin:
+	if a.in_cabin != b.in_cabin or a.settled != b.settled:  # autre repère : un saut, pas un pas
 		return true
 	into.pos = a.pos.lerp(b.pos, k)
 	into.yaw = lerp_angle(a.yaw, b.yaw, k)

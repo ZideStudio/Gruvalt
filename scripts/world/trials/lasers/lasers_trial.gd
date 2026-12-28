@@ -4,7 +4,8 @@ extends RoomTrial
 ## par-dessus ; haut : passer dessous accroupi ou en glissade ; au niveau 3, rideaux verticaux percés d'une brèche.
 ## Chacun se charge à son mur avant de partir, et le grand écran annonce celui qui arrive sur le joueur. Les FRONT
 ## premiers viennent de face (du mur du grand écran), un par un ; le premier qui vient de dos s'annonce (« ATTENTION
-## DERRIÈRE ! »). Touché : projeté, une vie de moins, une seconde d'invulnérabilité ; par un faisceau haut, la carte
+## DERRIÈRE ! »). Touché : une vie de moins, une seconde d'invulnérabilité, le faisceau pâlit et passe à travers le
+## joueur sans le pousser (LaserBeam.spend) ; par un faisceau haut, la carte
 ## « s'accroupir » s'affiche s'il ne l'a pas encore fait. Tenir time secondes (trials.lasers) : gagné.
 
 const INVULNERABLE := 1.0  # après une touche (s)
@@ -89,12 +90,13 @@ func _launch(k: LaserBeam.Kind, side: float) -> void:
 		_behind = BEHIND
 
 
+## Touché : une vie de moins, écran rouge, et le faisceau pâlit en passant à travers le joueur (rien ne le pousse).
 func _hit(b: LaserBeam) -> void:
 	lives = maxi(lives - 1, 0)
 	_safe = INVULNERABLE
 	_flash = 0.6
-	w.player.motion.knock(w.player, Vector3(0.0, 3.5, b.dir * 6.0))
-	w.player.shake(0.5)
+	b.spend()
+	w.player.shake(0.3)
 	w.sfx.at("synth_laser_zap", w.player.global_position + Vector3.UP, -2.0)
 	if b.kind == LaserBeam.Kind.HIGH:
 		_help.show()

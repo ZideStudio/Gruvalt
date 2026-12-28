@@ -19,6 +19,7 @@ var bpm := 120.0
 var notes := PackedInt32Array()
 var beats := PackedFloat32Array()
 var cuts := PackedInt32Array()  # fin de chaque salve, au niveau joué
+var level := 1  ## niveau joué : celui du morceau (pick), au plus celui de l'épreuve
 var epic := ""  # version électro (res://), "" : aucune
 
 
@@ -56,15 +57,18 @@ static func _at(d: Dictionary, level: int) -> bool:
 
 ## Morceau d'une épreuve de niveau level : le numéro song de la console ; sinon, avec une graine commune (shared >= 0 :
 ## en groupe), le même pour tous, parmi ceux de tous les niveaux ; sinon le morceau à rejouer (replay : raté, jamais
-## réussi) ; sinon au hasard parmi ceux du niveau, jamais le dernier joué s'il y a le choix.
-static func pick(level: int, shared := -1, song := 0, replay := "") -> PianoScore:
+## réussi) ; sinon au hasard parmi ceux du niveau, jamais le dernier joué s'il y a le choix. Joué au niveau du morceau
+## avant celui de l'épreuve (mastery, Journal.songs : plus haut niveau réussi) : jamais réussi, le 1 ; puis un cran
+## au-dessus de son meilleur, au plus level ; la console impose level.
+static func pick(level: int, shared := -1, song := 0, replay := "", mastery := {}) -> PianoScore:
 	var songs := numbered()
 	var here := songs.filter(func(d: Dictionary) -> bool: return _at(d, level))
 	if here.is_empty():
 		here = songs
 	var again := songs.filter(func(d: Dictionary) -> bool: return not replay.is_empty() and d.get("id", "") == replay)
 	var d: Dictionary
-	if song >= 1 and song <= songs.size() and _at(songs[song - 1], level):
+	var forced := song >= 1 and song <= songs.size() and _at(songs[song - 1], level)
+	if forced:
 		d = songs[song - 1]
 	elif shared >= 0:  # épreuve commune : le même morceau chez tous, avant celui à rejouer
 		var everywhere := songs.filter(func(s: Dictionary) -> bool: return s.get("levels", {}).size() >= 3)
@@ -77,7 +81,8 @@ static func pick(level: int, shared := -1, song := 0, replay := "") -> PianoScor
 		var fresh := here.filter(func(s: Dictionary) -> bool: return s.get("id", "") != _last)
 		d = (fresh if not fresh.is_empty() else here).pick_random()
 	_last = d.get("id", "")
-	return _from(d, _near(d, level))
+	var want := level if forced else mini(level, int(mastery.get(d.get("id", ""), 0)) + 1)
+	return _from(d, _near(d, want))
 
 
 ## Niveau du morceau le plus proche de level (le morceau à rejouer peut manquer à celui de l'épreuve), le plus facile
@@ -115,6 +120,7 @@ static func _from(d: Dictionary, level := 1) -> PianoScore:
 		s.notes.append(clampi(midi(n), LOW, HIGH))
 	for b in d.get("beats", []):
 		s.beats.append(float(b))
+	s.level = level
 	var levels: Dictionary = d.get("levels", {})
 	for c in levels.get(str(level), [s.notes.size()]):
 		s.cuts.append(mini(int(c), s.notes.size()))

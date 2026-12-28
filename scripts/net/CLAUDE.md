@@ -21,7 +21,7 @@
 - **Débit** (`NetGuard` côté récepteur : 120 messages et 48 Ko par seconde et par émetteur) : la vue d'un joueur
   regardé coûte ~3 Ko/s en régime et ≤ 12 Ko/s en pointe par spectateur (jusqu'à 29) ; tout passe par les relais de
   Steam, donc tout ajout se chiffre (console `net spectate` : débits par type). `POSE` part à tout le groupe tant
-  qu'on est en salle ou en épreuve commune synchrone (hologrammes, `Holograms` ; elle porte aussi l'emote, un compteur de coups de pioche sur 2 bits et le repère d'épreuve commune `Pose.trial`, ignoré par les voisines et la vue regardée, et les lunettes RA `Pose.glasses`) : 18 o × 20/s × 29 ≈ 10 Ko/s montants au plus ; reçue de tout membre, comme `LOOK` (ses outils
+  qu'on est en salle ou en épreuve commune synchrone (hologrammes, `Holograms` ; elle porte aussi l'emote, un compteur de coups de pioche sur 2 bits et le repère d'épreuve commune `Pose.trial`, ignoré par les voisines et la vue regardée, et, dans l'octet des lunettes RA `Pose.glasses`, le besoin des règles `Pose.rules` et les appuis du tri `Pose.poke` : compteur sur 4 bits et dernier bouton, et `Pose.settled` : replacé au repère commun du rond) : 18 o × 20/s × 29 ≈ 10 Ko/s montants au plus ; reçue de tout membre, comme `LOOK` (ses outils
   d'hologramme : envoyé une fois à chaque membre, puis à chaque changement). `POSE` et `FRAGS` portent l'heure de
   l'émetteur (`NetClock`), `STATUS` le remplissage du sac, `LOOK` les skins (indices dans `data/cosmetics.json`).
 - **Groupe** (`Net`) : jusqu'à 30 joueurs (`Seating.MAX` ; Steam en permet 250 par lobby), chacun dans sa salle et sa partie. **Ouvert

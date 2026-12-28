@@ -192,27 +192,28 @@ func hold(pitch: float) -> Transform3D:
 	return Transform3D(global_basis * Basis(Vector3.RIGHT, tilt), _torso.to_global(HOLD))
 
 
-## Bras droit vers grip (global, la poignée de l'outil en main) : IK à deux segments, coude bas et un peu en dehors
-## (arrière-bras vers le bas et l'avant, avant-bras qui remonte) ;
+## Bras droit (side 1) ou gauche (0) vers grip (global : la poignée de l'outil en main, un bouton) : IK à deux
+## segments, coude bas et un peu en dehors (arrière-bras vers le bas et l'avant, avant-bras qui remonte) ;
 ## weight 0 : le bras de drive, 1 : la main sur la poignée.
-func reach(grip: Vector3, weight: float) -> void:
+func reach(grip: Vector3, weight: float, side_k := 1) -> void:
 	if weight <= 0.001:
 		return
-	var s := _shoulders[1].global_position
+	var mirror := 1.0 if side_k == 1 else -1.0
+	var s := _shoulders[side_k].global_position
 	var to := grip - s
 	var d := clampf(to.length() - PALM, 0.05, UPPER + FORE - 0.002)
 	var dir := to.normalized() if to.length() > 0.001 else -global_basis.y
 	var cos_a := clampf((UPPER * UPPER + d * d - FORE * FORE) / (2.0 * UPPER * d), -1.0, 1.0)
-	var pole := global_basis * Vector3(0.3, -1.0, 0.05)
+	var pole := global_basis * Vector3(0.3 * mirror, -1.0, 0.05)
 	var side := pole - dir * pole.dot(dir)
 	side = side.normalized() if side.length() > 0.001 else global_basis.x
 	var elbow := s + (dir * cos_a + side * sqrt(1.0 - cos_a * cos_a)) * UPPER
 	var up := (s - elbow).normalized()
 	var fore := (elbow - (s + dir * d)).normalized()
-	var hinge := up.cross(fore)
+	var hinge := up.cross(fore) * mirror  # bras gauche : le même pli, en miroir
 	hinge = hinge.normalized() if hinge.length() > 0.01 else global_basis.x
-	_aim(_shoulders[1], Basis(hinge, up, hinge.cross(up)), weight)
-	_aim(_elbows[1], Basis(hinge, fore, hinge.cross(fore)), weight)
+	_aim(_shoulders[side_k], Basis(hinge, up, hinge.cross(up)), weight)
+	_aim(_elbows[side_k], Basis(hinge, fore, hinge.cross(fore)), weight)
 
 
 ## Les pivots du tronc dans ses os, après drive et reach : sa peau suit.

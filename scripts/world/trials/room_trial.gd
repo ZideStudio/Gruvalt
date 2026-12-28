@@ -48,6 +48,7 @@ var lights: RoomLights
 var share := TrialShare.new()  ## hasard de l'épreuve, graine commune et repère en groupe (Trials.start)
 var venue: TrialRoom  ## la salle : noirs de bascule, poussière, collecteurs
 var ranking: TrialRanking  ## classement de l'épreuve commune synchrone (repère), sinon null
+var peers := TrialPeers.new()  ## ce que l'épreuve dit des autres aux hologrammes, et de nous au réseau (tri en rond)
 var group := false  ## bonus de groupe (trials.group_bonus, group_relief) : au moins un autre à la même épreuve
 var play_time := 0.0  ## s jouées (PLAY), à la fin (à l'échec : fail)
 var failed := false  ## perdu en épreuve commune classée, il joue encore jusqu'à la fin (fail)
@@ -202,8 +203,8 @@ func _process(delta: float) -> void:
 				_alert()
 		Phase.INTRO:
 			screen(tr("TRIAL_TITLE") + "\n" + tr(TITLES[kind]), SCREEN_ORANGE, WHITE, odd)
-			if t >= INTRO:
-				if GameState.journal.found.has("won:" + kind) and not share.synced:  # synchrone : même durée pour tous
+			if t >= INTRO:  # synchrone : les règles pour tous dès qu'un participant en a besoin, sinon pour personne
+				if GameState.journal.found.has("won:" + kind) and not (ranking and ranking.needs_rules()):
 					_play()
 				else:
 					_next(Phase.RULES)

@@ -9,7 +9,8 @@ extends RoomTrial
 ## pardonne beaucoup, le 3 presque rien). Toute la phrase rejouée : sa version électro part aussitôt (Music.epic, au lieu
 ## du jingle ; pendant un boss, elle couvre la face suivante), titre et compositeur au grand écran ; sans version
 ## électro, le piano rejoue la phrase en rythme, doublée à l'octave. Raté : il joue faux la marche funèbre. Pas de
-## musique de fond : le piano seul (Music.silent).
+## musique de fond : le piano seul (Music.silent). Niveau : celui du morceau avant celui de l'épreuve (PianoScore.pick,
+## Journal.songs) : tiré dès la création, il règle salves, tempo, erreurs permises et le tableau du classement.
 
 enum Step { DROP, LISTEN, PLAY, WIN, FAIL }
 
@@ -50,10 +51,12 @@ func _init(world: MineFloor, lvl: int, song := 0, shared := -1) -> void:
 	dim = 0.25
 	_song = song
 	_shared = shared
+	var j := GameState.journal
+	score = PianoScore.pick(level, _shared, _song, j.replay, j.songs)
+	level = score.level  # niveau du morceau : salves, tempo, erreurs et tableau du classement (Trials.start)
 
 
 func begin() -> void:
-	score = PianoScore.pick(level, _shared, _song, GameState.journal.replay)
 	stages = score.stages()
 	if ResourceLoader.exists(score.epic):
 		_epic = load(score.epic)
@@ -260,6 +263,7 @@ func _remember(win: bool) -> void:
 	var pending := j.replay
 	if win:
 		j.found["won:echo:" + score.id] = true
+		j.songs[score.id] = maxi(int(j.songs.get(score.id, 0)), level)
 	j.replay = "" if j.found.has("won:echo:" + score.id) else score.id
 	if _shared >= 0 and not pending.is_empty() and pending != score.id:
 		j.replay = pending

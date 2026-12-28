@@ -141,7 +141,7 @@ static func pose(p: Pose) -> PackedByteArray:
 	b.encode_u8(14, clampi(p.tool, 0, 4) | clampi(p.emote, 0, 4) << 3 | (p.strikes & 3) << 6)  # outil 4 : le panini
 	b.encode_u8(15, clampi(roundi(p.gesture * 255.0), 0, 255))
 	b.encode_u8(16, clampi(p.trial, 0, 255))
-	b.encode_u8(17, int(p.glasses))
+	b.encode_u8(17, int(p.glasses) | int(p.rules) << 1 | (p.poke & 31) << 2 | int(p.settled) << 7)
 	return b
 
 
@@ -167,6 +167,9 @@ static func read_pose(data: PackedByteArray, into: Pose) -> bool:
 	into.gesture = data[15] / 255.0
 	into.trial = data[16]
 	into.glasses = data[17] & 1 != 0
+	into.rules = data[17] & 2 != 0
+	into.poke = (data[17] >> 2) & 31
+	into.settled = data[17] & 128 != 0
 	return true
 
 

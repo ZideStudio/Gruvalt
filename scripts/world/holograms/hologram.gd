@@ -23,9 +23,6 @@ const STATE_DT := 0.25  ## s entre deux lectures de son état de membre
 const BEAM_IN := 1.0  ## s, faisceaux qui apparaissent
 const BEAM_OUT := 0.6
 const GLITCH := Vector2(1.5, 6.0)  ## s entre deux tranches décalées
-const GRIP := 6.0  ## 1/s : la main droite rejoint l'outil sorti, ou le lâche
-const SWAY := Vector2(0.15, 0.04)  ## part des animations de l'outil que suit la main, et au plus (m) : les doigts le
-## manient, pas le bras
 
 var id := 0
 var w: MineFloor
@@ -41,6 +38,7 @@ var presence := 0.0
 var near := 1.0
 var beam := 0.0  ## opacité des faisceaux
 var looked := false  ## regardé (Holograms) : ses faisceaux apparaissent
+var peers: TrialPeers  ## l'épreuve commune en cours (RoomTrial.peers) : repère de sa salle dans la nôtre (tri en rond)
 var leaving := false  ## parti du groupe (leave) : il se dissout vers la caméra, puis ended
 var cam: SecurityCam  ## caméra la plus proche : celle qui le projette
 var _poses := PoseBuffer.new()
@@ -55,8 +53,7 @@ var _state_ok := true
 var _state_t := 0.0
 var _glitch := 0.0
 var _glitch_end := 0.0
-var _grip := 0.0  ## main droite sur l'outil (0 à 1)
-var _grip_at := Vector3.ZERO  ## poignée de l'outil, en global
+var _hands := HologramHands.new()
 var _hand_cam := Camera3D.new()  ## son œil, dans le monde de view : porte la main de sa vue
 var _mats: Array[ShaderMaterial] = []
 var _tag := HologramTag.new()
@@ -126,6 +123,16 @@ func ended() -> bool:
 	return leaving and presence <= 0.0 and not transfer.running()
 
 
+## Sa dernière pose reçue (hologramme de test : nos appuis rejoués, SortRing).
+func pose() -> Pose:
+	return _target
+
+
+## Appui sur un bouton au point at (global), de la main gauche (side 0) ou droite (1) : HologramHands.
+func press(at: Vector3, side: int) -> void:
+	_hands.press(at, side)
+
+
 ## Repère d'épreuve commune de sa dernière pose (Pose.trial), 0 : aucune.
 func trial() -> int:
 	return _target.trial
@@ -180,7 +187,7 @@ func step(open: bool, shared: bool, cam: Camera3D, delta: float) -> void:
 	beam = move_toward(beam, 1.0 if looked and _shown else 0.0, delta / (BEAM_IN if looked else BEAM_OUT))
 	if not _shown:
 		return
-	_hold(delta)
+	_hands.step(self, _target, _hand_cam, _mats[0], delta)
 	for m in _mats:
 		m.set_shader_parameter("presence", dissolve)
 	view.frame(cam, center(), slabs.reach(global_position))
@@ -216,7 +223,8 @@ func _place() -> void:
 	var shift: Vector3 = RemoteAvatar.BED_SHIFT if _target.posture == Pose.BED else RemoteAvatar.FLOOR_SHIFT if lying else Vector3.ZERO
 	var spot := _local + Basis(Vector3.UP, _target.yaw) * shift
 	var local := Transform3D(Basis.from_euler(Vector3(PI / 2 if lying else 0.0, _target.yaw, 0.0)), spot)
-	global_transform = w.level.global_transform * emote.lie(local, _target.yaw)
+	var anchor := peers.anchor(id, _target.settled) if peers else Transform3D.IDENTITY  # pris de la pose montrée
+	global_transform = w.level.global_transform * anchor * emote.lie(local, _target.yaw)
 	rig.global_transform = global_transform  # son monde à part, aux coordonnées du nôtre
 
 
@@ -243,36 +251,6 @@ func _in_blocks(at: Vector3) -> bool:
 		if s < cell.size() and cell[s] != null:
 			return true
 	return false
-
-
-## La main de sa vue près de son corps (HologramRig.hold) : ses outils, gestes, déploiement et inspection compris ; le
-## bras droit tient celui qui est sorti à sa place de repos, à peine bousculé par ces animations (SWAY). Tout ce qu'elle montre (outils, cubes, copies, aura) prend la couleur de
-## l'hologramme, jamais celles des skins.
-func _hold(delta: float) -> void:
-	hand.drive(_target, Vector3.ZERO, delta)
-	hand.deploy.emote_k = 0.0  # ses emotes passent par _hand_cam (HologramEmote.hand)
-	hand.deploy.on = _target.posture not in [Pose.BED, Pose.FLOOR]
-	var tool: Node3D = null
-	match hand.deploy.shown:
-		Player.Tool.PICKAXE:
-			tool = hand.pick
-		Player.Tool.BUCKET:
-			tool = hand.bucket
-		Player.Tool.VACUUM:
-			tool = hand.vac
-		Player.Tool.PANINI:
-			tool = hand.snack
-	_hand_cam.global_transform = emote.hand(rig, rig.hold(_target.pitch), tool)
-	var held := tool != null and hand.deploy.on and tool.is_visible_in_tree() and emote.weight(Emotes.BUCKET) < 0.6
-	if held:
-		var rest := _hand_cam.global_transform * tool.position  # sans le déploiement ni l'inspection (deploy)
-		_grip_at = rest + ((tool.global_position - rest) * SWAY.x).limit_length(SWAY.y)
-	_grip = move_toward(_grip, 1.0 if held else 0.0, delta * GRIP)
-	rig.reach(_grip_at, _grip)
-	rig.settle()
-	for g: GeometryInstance3D in _hand_cam.find_children("*", "GeometryInstance3D", true, false):
-		if g.material_override != _mats[0]:
-			g.material_override = _mats[0]
 
 
 ## De temps en temps, une tranche du corps (8 cm) décalée de quelques cm à l'écran, un instant.

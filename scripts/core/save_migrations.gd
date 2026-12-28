@@ -2,7 +2,7 @@ class_name SaveMigrations
 ## Version des sauvegardes et chaîne de migrations : une sauvegarde est remise à la version du jeu, étape par étape
 ## (une fonction par version, de N à N + 1), avant que GameState n'en lise les champs. Sans champ : version 0.
 
-const CURRENT := 6  ## version écrite par ce jeu ; l'augmenter ajoute une étape à STEPS
+const CURRENT := 7  ## version écrite par ce jeu ; l'augmenter ajoute une étape à STEPS
 const KEY := "save_version"
 const TUTORIAL_V6 := [0, 1, 2, 3, 4, 4, 6, 6, 7, 8, 8, 9]  ## étape du tutoriel : ancien index -> nouveau (v6)
 
@@ -19,7 +19,7 @@ static func too_new(d: Dictionary) -> bool:
 
 ## Sauvegarde remise à la version CURRENT (à n'appeler que si too_new() est faux).
 static func migrate(d: Dictionary) -> Dictionary:
-	var steps := [_v0_to_v1, _v1_to_v2, _v2_to_v3, _v3_to_v4, _v4_to_v5, _v5_to_v6]
+	var steps := [_v0_to_v1, _v1_to_v2, _v2_to_v3, _v3_to_v4, _v4_to_v5, _v5_to_v6, _v6_to_v7]
 	for v in range(maxi(version(d), 0), CURRENT):
 		d = steps[v].call(d)
 		d[KEY] = v + 1
@@ -102,4 +102,16 @@ static func _v5_to_v6(d: Dictionary) -> Dictionary:
 	var t := int(d.get("tutorial", 1000))
 	if t >= 0 and t < TUTORIAL_V6.size():
 		d.tutorial = TUTORIAL_V6[t]
+	return d
+
+
+## Écho, niveau par morceau (Journal.songs) : un morceau déjà réussi l'a été au moins au niveau 1, il revient au 2.
+static func _v6_to_v7(d: Dictionary) -> Dictionary:
+	var j = d.get("journal")
+	if j is Dictionary and not j.has("songs"):
+		var songs := {}
+		for k in j.get("found", []):
+			if str(k).begins_with("won:echo:"):
+				songs[str(k).substr(9)] = 1
+		j["songs"] = songs
 	return d

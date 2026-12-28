@@ -28,8 +28,6 @@ const DRIFT := 3  ## s d'écart avec notre instant publié avant de le republier
 const LATE := 1.0  ## s après l'ordre au-delà desquelles l'épreuve n'est plus synchrone (ascenseur, besoin en cours)
 ## Épreuves où l'on ne voit pas les autres pendant le jeu (presque immobiles) : seulement au classement, une fois finies.
 const UNSEEN := ["anomaly", "echo"]
-## Épreuves où tous se tiennent au même poste : les hologrammes s'y dissolvent (Hologram.NEAR), on ne voit personne.
-const APART := ["sort"]
 const DONE := 0x80  ## bit du repère : le joueur a fini (résultat affiché, classement)
 const KEY := 0x7F
 

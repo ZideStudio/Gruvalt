@@ -63,19 +63,29 @@ func mine(won: bool, score: Vector2, stake: float) -> void:
 	changed.emit()
 
 
+## Faux participant de la console (TrialBots) : il n'a pas de pose.
+func is_bot(id: int) -> bool:
+	return _bots.has(id)
+
+
 ## Les autres participants (sans nous).
 func others() -> int:
 	return rows.size() - int(rows.has(SELF))
 
 
+## Un participant (pas parti) a besoin des règles (Pose.rules) : elles s'affichent pour tous, même durée partout.
+func needs_rules() -> bool:
+	return rows.values().any(func(r: Dictionary) -> bool: return r.rules and not r.gone)
+
+
 ## Participants attendus, pas encore finis ni partis : seulement ceux qu'on voit en hologramme (même niveau, hors
-## TrialSync.APART et UNSEEN) ; les autres (autres niveaux : tableaux du dessous) arrivent s'ils finissent à temps.
+## TrialSync.UNSEEN) ; les autres (autres niveaux : tableaux du dessous) arrivent s'ils finissent à temps.
 func waiting() -> int:
 	return rows.values().filter(func(r: Dictionary) -> bool: return not r.done and not r.gone and awaited(r)).size()
 
 
 func awaited(r: Dictionary) -> bool:
-	return int(r.level) == level and not kind in TrialSync.APART and not kind in TrialSync.UNSEEN
+	return int(r.level) == level and not kind in TrialSync.UNSEEN
 
 
 ## Une image du classement : les muets passent pour partis ; décompte une fois tous finis.
@@ -192,7 +202,9 @@ func record() -> void:
 func _on_message(id: int, k: int, bytes: PackedByteArray) -> void:
 	if k == Wire.POSE:
 		if Wire.read_pose(bytes, _pose) and _pose.trial & TrialSync.KEY != 0 and TrialSync.rank_key(_pose.trial) == key:
-			_heard(id).level = TrialSync.level_of(_pose.trial)
+			var r := _heard(id)
+			r.level = TrialSync.level_of(_pose.trial)
+			r.rules = r.rules or _pose.rules
 	elif k == Wire.RANK:
 		var r := WireRank.read_rank(bytes)
 		if not r.is_empty() and r.key != 0 and TrialSync.rank_key(r.key) == key:
@@ -248,4 +260,4 @@ func _row(id: int) -> Dictionary:
 		n = str(GameState.prisoner if id == SELF or id == TEST else int(Net.info(id).get("n", 0)))
 	var tint := NetColors.of(who)
 	return {"name": n, "tint": tint, "level": level if id == SELF or id == TEST else 0, "won": false, "score": Vector2.ZERO, "stake": 0.0, "done": false, "gone": false,
-		"heard": Time.get_ticks_msec()}
+		"heard": Time.get_ticks_msec(), "rules": false}

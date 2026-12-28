@@ -2,7 +2,8 @@ class_name LaserBeam
 extends Node3D
 ## Faisceau des lasers : il va d'un mur latéral à l'autre (le long de x) et file le long de z. Bas (à sauter), haut (à
 ## passer accroupi ou en glissade), ou rideau vertical percé d'une brèche (se décaler). Porté par deux émetteurs qui
-## glissent sur les rails des murs ; il se charge (CHARGE) au mur de départ avant de partir, en bourdonnant.
+## glissent sur les rails des murs ; il se charge (CHARGE) au mur de départ avant de partir, en bourdonnant. Qui touche
+## le joueur (spend) pâlit et le traverse, sans plus jamais toucher : l'erreur se voit.
 ## Coordonnées de l'étage (sol à y = 0).
 
 enum Kind { LOW, HIGH, CURTAIN }
@@ -14,14 +15,17 @@ const BREACH := 1.8  # largeur de la brèche d'un rideau (m)
 const THICK := 0.12  # épaisseur touchante
 const CHARGE := 0.6  # l'émetteur se charge avant de lâcher le faisceau (s)
 const RED := Color(1.0, 0.12, 0.08)
+const SPENT := 0.25  # éclat d'un faisceau qui a touché
+const FADE := 0.25  # il pâlit en tant de s
 const SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 uniform vec3 tint : source_color = vec3(1.0, 0.12, 0.08);
 uniform float strength = 1.0;
+instance uniform float fade = 1.0;
 void fragment() {
 	float edge = abs(dot(NORMAL, VIEW));
-	ALBEDO = tint * strength * pow(edge, 3.0);
+	ALBEDO = tint * strength * fade * pow(edge, 3.0);
 }
 """
 
@@ -33,11 +37,14 @@ var dir := 1.0  # sens de la course le long de z
 var speed := 4.0
 var breach := 0.0  # centre de la brèche d'un rideau (x)
 var charging := CHARGE
+var spent := false  ## il a touché le joueur : pâli, il passe au travers
+var fade := 1.0  ## éclat, de 1 à SPENT (spend)
 var _half := 10.0
 var _w: MineFloor
 var _hum: AudioStreamPlayer3D
 var _rays: Array[Node3D] = []
 var _emitters: Array[Node3D] = []
+var _bars: Array[MeshInstance3D] = []
 
 
 static func glow(strength: float) -> ShaderMaterial:
@@ -125,6 +132,7 @@ func _bar(parent: Node3D, length: float, y: float) -> void:
 		mi.position.y = y
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(mi)
+		_bars.append(mi)
 
 
 func _place() -> void:
@@ -149,9 +157,22 @@ func step(delta: float) -> bool:
 	return absf(z) < _half - 0.3
 
 
-## Le joueur (pieds feet, tête top, position p dans l'étage, rayon radius) est-il touché ?
+## Il a touché le joueur : il pâlit (FADE s, jusqu'à SPENT) et continue sa course à travers lui.
+func spend() -> void:
+	spent = true
+	create_tween().tween_method(_dim, 1.0, SPENT, FADE)
+
+
+func _dim(k: float) -> void:
+	fade = k
+	for mi in _bars:
+		mi.set_instance_shader_parameter("fade", k)
+
+
+## Le joueur (pieds feet, tête top, position p dans l'étage, rayon radius) est-il touché ? Jamais par un faisceau qui
+## a déjà touché.
 func hits(p: Vector3, feet: float, top: float, radius: float) -> bool:
-	if charging > 0.0 or absf(p.z - z) > radius + THICK / 2.0:
+	if spent or charging > 0.0 or absf(p.z - z) > radius + THICK / 2.0:
 		return false
 	match kind:
 		Kind.LOW:

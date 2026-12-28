@@ -8,7 +8,8 @@
   menu Multijoueur) ; au-dessus de la tête son pseudo Steam, sinon son seul n° de prisonnier, et dessous, plus petit et plus pâle, le
   titre de son Ascension et son étage (`HologramTag`). Test sans groupe : console `holo` (avec `trial group` : en épreuve).
 - **En épreuve commune** (synchrone, `Trials.tag`) : seulement ceux de la même épreuve au même niveau (`TrialSync.meets`
-  sur `Pose.trial`), personne pendant le jeu à l'anomalie et à Écho (`TrialSync.UNSEEN`) ; ceux qui ont fini (`DONE`),
+  sur `Pose.trial`, et `RoomTrial.peers.sees` : au tri, ceux de notre rond), ancrés là où l'épreuve le dit
+  (`peers.anchor`, d'après la pose montrée, `Hologram.peers` : au tri, à leur poste du rond, puis au repère commun une fois `Pose.settled` ; `PoseBuffer` n'interpole pas d'un repère à l'autre), personne pendant le jeu à l'anomalie et à Écho (`TrialSync.UNSEEN`) ; ceux qui ont fini (`DONE`),
   seulement à ceux qui ont fini aussi, et alors tous ceux de la même épreuve, à tout niveau (classement) ; le gagnant du
   classement (`TrialRanking.stars`) brille (`HologramView.glow`, uniform `boost` de la projection : plus vif, halo
   plus large, pulsation lente, à sa teinte), ses faisceaux restent allumés et sa caméra le suit avant tout autre ; ni `_in_blocks` ni
@@ -23,7 +24,8 @@
   pixels, halo flou, balayage, scintillement, tranche décalée. Le carré cache derrière murs et mobilier.
 - **Outils** : la main de sa vue (`SpectateHand`, à ses skins reçus `Wire.LOOK`) près de son corps (`HologramRig.hold`) :
   gestes, déploiements et inspections comme sur son écran ; le bras droit, plié, tient l'outil à sa place de repos sans
-  suivre ces animations (`reach`, IK ; `Hologram.SWAY`). Toujours à la couleur de l'hologramme, jamais celles des skins.
+  suivre ces animations (`reach`, IK ; `HologramHands.SWAY`). Appui (`Hologram.press`, tri en rond) : la main gauche
+  ou droite va au bouton et revient (`HologramRig.reach`, bras au choix). Toujours à la couleur de l'hologramme, jamais celles des skins.
   Bras sortis du buste, sans épaule.
 - **Roombot** (`HologramBot`) : quand un robot le porte (`Pose.riding`, `RoombotRide.carrier`), sa maquette sous ses
   pieds, à la couleur de l'hologramme, tournée vers où il file ; apparaît et s'en va en dissolution. Au Roombot volant

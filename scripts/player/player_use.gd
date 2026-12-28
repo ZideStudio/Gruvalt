@@ -38,7 +38,7 @@ static func far_screen(p: Player) -> Object:
 
 ## Enfonce un bouton : le sien (on_press) ou celui de l'ascenseur.
 static func press(p: Player, c: Node3D) -> void:
-	_push(c)
+	push(c)
 	if c.has_meta("on_press"):
 		c.get_meta("on_press").call()
 	else:
@@ -46,7 +46,7 @@ static func press(p: Player, c: Node3D) -> void:
 
 
 ## Effet poussoir : le bouton s'enfonce le long de sa normale "out" puis revient.
-static func _push(body: Node3D) -> void:
+static func push(body: Node3D) -> void:
 	if not body.has_meta("rest"):
 		body.set_meta("rest", body.position)
 	var rest: Vector3 = body.get_meta("rest")

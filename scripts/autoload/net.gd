@@ -18,7 +18,7 @@ signal watching_changed  ## le joueur que montre notre grand écran a changé
 signal host_changed(id: int)  ## nouvel hôte : l'ancien est parti (Steam en désigne un) ou lui a cédé la place
 signal avatar_loaded(id: int)  ## avatar Steam de id arrivé (NetAvatars)
 
-const PROTOCOL := "21"  ## à changer avec Wire : deux versions différentes ne se rejoignent pas
+const PROTOCOL := "22"  ## à changer avec Wire : deux versions différentes ne se rejoignent pas
 const PER_FRAME := 64  ## messages lus au plus par image
 const PUBLISH := 0.5  ## s entre deux relevés de nos données de membre
 const CHAT_MAX := 120  ## caractères d'un message de chat

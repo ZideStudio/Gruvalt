@@ -15,6 +15,7 @@ var floors := {}  # "phase:étage" -> {"b": blocs cassés, "s": pépites vendues
 var totals := {}  # fait noté (record : « trial », « boss », « spin »…) -> quantité sur toute la partie
 var next_id := 1  # numéro de la prochaine mission
 var replay := ""  # morceau d'Écho raté sans avoir jamais été réussi : rejoué à la prochaine (PianoScore.pick)
+var songs := {}  # morceau d'Écho -> plus haut niveau réussi : il se rejoue un cran au-dessus (PianoScore.pick)
 var group := GroupStats.new()  # statistiques multijoueur (Registre › Statistiques › Multijoueur)
 var history := TrialHistory.new()  # dernières épreuves jouées (Registre › Carrière)
 ## Épreuves de salle jouées (hors boss), par type -> {p : jouées seul, w : gagnées seul, gp : jouées en épreuve
@@ -34,6 +35,7 @@ func clear() -> void:
 	totals = {}
 	next_id = 1
 	replay = ""
+	songs = {}
 	group = GroupStats.new()
 	history = TrialHistory.new()
 	trials = {}
@@ -42,7 +44,7 @@ func clear() -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"seen": seen, "found": found.keys(), "missions": missions, "feats": feats.keys(), "claimed": claimed, "floors": floors, "totals": totals, "next": next_id, "replay": replay, "group": group.to_dict(), "trials": trials, "history": history.to_list()}
+	return {"seen": seen, "found": found.keys(), "missions": missions, "feats": feats.keys(), "claimed": claimed, "floors": floors, "totals": totals, "next": next_id, "replay": replay, "songs": songs, "group": group.to_dict(), "trials": trials, "history": history.to_list()}
 
 
 ## Relit un carnet sauvegardé (JSON : les nombres reviennent en flottants).
@@ -74,6 +76,10 @@ func from_dict(d: Dictionary) -> void:
 		totals[str(k)] = float(d.totals[k])
 	next_id = int(d.get("next", 1))
 	replay = str(d.get("replay", ""))
+	var sg = d.get("songs", {})
+	if sg is Dictionary:
+		for k in sg:
+			songs[str(k)] = clampi(int(sg[k]), 0, 3)
 	var g = d.get("group", {})
 	group.from_dict(g if g is Dictionary else {})
 	history.from_list(d.get("history", []))

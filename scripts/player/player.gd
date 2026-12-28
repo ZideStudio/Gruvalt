@@ -62,6 +62,7 @@ var motion := PlayerMovement.new()  # posture, glissade, élan en l'air
 var shadow := PlayerShadow.new()
 var cine := CineMode.new()  # mode cinématique (console : cine), mode dev seulement
 var inverted := []  # contrôles mélangés (PressureTrial) : direction de chaque touche de MOVES ; vide : normaux. Pas la caméra
+var flip := 0.0  # vue retournée (PressureTrial) : roulis ajouté à la caméra, PI : tête en bas (la souris suit l'image)
 var grounded := false  # ni saut ni glissade (FreezeTrial) : on marche
 var pace := 1.0  # vitesse de marche relative (FreezeTrial : ralentie)
 var drag := 1.0  # même chose, imposée par un besoin (vessie pleine : NeedsEffects)
@@ -229,6 +230,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			d.x = -d.x
 		if Settings.get_value("invert_y"):
 			d.y = -d.y
+		if cos(flip) < 0.0:  # tête en bas : l'image suit toujours la souris
+			d = -d
 		if look.is_valid():
 			look.call(d)
 		elif cine.on:

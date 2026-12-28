@@ -45,8 +45,8 @@ static func score(kind: String, level: int, won: bool) -> Vector2:
 			var react: float = v.call("time") * part.call(0.25, 0.75)
 			return Vector2(react, 0.0) if won else Vector2(randi_range(0, int(v.call("rounds")) - 1), react)
 		"pressure":
-			return Vector2(v.call("react") * part.call(0.8, 3.0), 0.0) if won \
-				else Vector2(part.call(0.5, v.call("away")), 0.0)
+			return Vector2(v.call("react") * part.call(0.8, 3.0) * v.call("rounds"), 0.0) if won \
+				else Vector2(randi_range(0, int(v.call("rounds")) - 1), part.call(0.5, v.call("away")))
 		"targets", "sort":
 			return Vector2(v.call("time") * part.call(0.4, 0.95), 0.0) if won \
 				else Vector2(randi_range(0, int(v.call("count")) - 1), 0.0)

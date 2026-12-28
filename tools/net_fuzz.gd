@@ -106,10 +106,14 @@ func _roundtrips() -> void:
 	p.strikes = 7
 	p.trial = 0x85
 	p.glasses = true
+	p.rules = true
+	p.poke = 27
+	p.settled = true
 	var q := Pose.new()
 	if (not Wire.read_pose(Wire.pose(p), q) or q.seq != 7 or not q.pos.is_equal_approx(p.pos)
 			or absf(q.yaw - 1.0) > 0.001 or absf(q.pitch - 0.3) > 0.02 or q.tool != 3 or not q.in_cabin or q.on_floor
-			or not q.acting or q.inspecting or not q.riding or q.emote != 4 or q.strikes != 3 or q.trial != 0x85 or not q.glasses):
+			or not q.acting or q.inspecting or not q.riding or q.emote != 4 or q.strikes != 3 or q.trial != 0x85 or not q.glasses
+			or not q.rules or q.poke != 27 or not q.settled):
 		_fail("aller-retour POSE", Wire.pose(p))
 	var st := Wire.read_status(Wire.status(1234.5, {"iron": 3}, {"stone": 70}, 0.5))
 	if st.is_empty() or st.money != 1234.5 or st.bag != {"iron": 3} or st.storage != {"stone": 70} \

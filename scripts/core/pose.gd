@@ -27,6 +27,9 @@ var emote := 0  ## Emotes.WAVE… ; 0 : aucune
 var strikes := 0  ## coups de pioche portés à un bloc, compteur sur 2 bits (Blocks.strikes) : on les entend
 var trial := 0  ## repère de son épreuve commune (TrialSync.tag), 0 : aucune ; seuls ceux de la même s'y voient
 var glasses := false  ## lunettes RA portées (ArOverlay) : visière sur l'hologramme
+var rules := false  ## il a besoin des règles de l'épreuve commune qui commence (Trials.needs_rules) : tous les voient
+var poke := 0  ## appuis d'une épreuve (TrialPeers.poke : tri) : compteur sur 4 bits, bit 4 le dernier bouton
+var settled := false  ## replacé au repère commun à la fin de l'épreuve (TrialPeers.settled : tri en rond)
 
 
 func copy_from(o: Pose) -> void:
@@ -48,3 +51,6 @@ func copy_from(o: Pose) -> void:
 	strikes = o.strikes
 	trial = o.trial
 	glasses = o.glasses
+	rules = o.rules
+	poke = o.poke
+	settled = o.settled

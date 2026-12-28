@@ -31,6 +31,7 @@ var _was_on_floor := true
 var _slide_t := 0.0
 var _slide_speed := 0.0  # vitesse au début de la glissade
 var _roll := 1.0  # côté où penche la tête, tiré à chaque glissade
+var _tilt := 0.0  # roulis de la glissade, lissé (la vue retournée, Player.flip, s'y ajoute)
 
 
 func _init() -> void:
@@ -79,7 +80,8 @@ func step(p: Player, delta: float, dir: Vector3, want_crouch: bool, jump: bool, 
 	col.position.y = cap.height / 2
 	if not p.locked:  # en vue écran, la caméra appartient à ScreenUI
 		p.cam.position.y = cap.height - 0.2
-		p.cam.rotation.z = lerpf(p.cam.rotation.z, -0.06 * _roll if sliding else 0.0, delta * 8)
+		_tilt = lerpf(_tilt, -0.06 * _roll if sliding else 0.0, delta * 8)
+		p.cam.rotation.z = _tilt + p.flip
 
 
 func _start_slide(flat: Vector3) -> void:

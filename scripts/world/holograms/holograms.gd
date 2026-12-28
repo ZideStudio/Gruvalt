@@ -7,7 +7,7 @@ extends Node3D
 ## sauf en épreuve commune synchrone (Trials.tag) : seulement ceux de la même, au même niveau, et au classement tous
 ## ceux qui l'ont finie, à tout niveau (TrialSync.meets, d'après le repère de leurs poses), pseudo seul au-dessus de la
 ## tête (HologramTag). Au classement, le gagnant (TrialRanking.stars) brille (HologramView.glow) et garde ses faisceaux,
-## sa caméra le suit avant tout autre.
+## sa caméra le suit avant tout autre. L'épreuve dit où les ancrer et qui montrer (RoomTrial.peers : tri en rond).
 ## Regard direct (le rayon de notre œil passe à moins de AIM m de l'axe d'un corps, à moins de REACH m, sans mur ni
 ## bloc entre les deux) : ses faisceaux apparaissent, en fondu, depuis la caméra de la salle la plus proche de lui,
 ## qui le suit (SecurityCams.aims). Un membre qui part (ou nous) : son hologramme repart en pixels vers la caméra la
@@ -163,6 +163,7 @@ func _process(delta: float) -> void:
 	w.cams.aims.clear()
 	var cam := get_viewport().get_camera_3d()
 	var mine := w.trials.tag()
+	var peers := w.trials.current.peers if is_instance_valid(w.trials.current) else null
 	for h in _gone.duplicate():
 		if cam:
 			h.step(open, mine != 0, cam, delta)
@@ -176,7 +177,8 @@ func _process(delta: float) -> void:
 	var best: Hologram = null
 	var gap := AIM
 	for h: Hologram in all:
-		h.step(open and TrialSync.meets(mine, h.trial()), mine != 0, cam, delta)
+		h.peers = peers
+		h.step(open and TrialSync.meets(mine, h.trial()) and (peers == null or peers.sees(h.id)), mine != 0, cam, delta)
 		if h.visible and h.presence * h.near > 0.3:
 			var g := h.aim_gap(eye, fwd, REACH)
 			if g < gap:
@@ -197,6 +199,13 @@ func _process(delta: float) -> void:
 				claimed[h.cam] = d
 				w.cams.aims[h.cam] = h.center()
 		h.shine()
+
+
+## Hologramme du membre id (0 : celui de test), ou null.
+func of(id: int) -> Hologram:
+	if id == 0:
+		return test if is_instance_valid(test) else null
+	return _by.get(id)
 
 
 ## Gagnants du classement en cours (TrialRanking.stars : identifiants, 0 pour l'hologramme de test), pendant sa phase

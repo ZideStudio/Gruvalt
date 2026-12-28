@@ -1,4 +1,4 @@
 # Plaque de pression
 
-`PressureTrial` : salle noire, d'abord un noir (`TrialRoom.place`, même en solo) où le joueur est posé au milieu de la salle, face au grand écran ; puis touches de déplacement mélangées au hasard `Player.inverted`, plaque dorée sous un faisceau `ArtShaders.BEAM`, à `away`–`far` du milieu ; temps `react` + distance / `pace` ; temps du classement sans le noir.
-En épreuve commune : mêmes touches, même plaque, même départ : la même course pour tous.
+`PressureTrial` : salle noire, d'abord un noir (`TrialRoom.place`, même en solo) où le joueur est posé au milieu de la salle, face au grand écran ; puis touches de déplacement mélangées au hasard `Player.inverted`, plaque dorée sous un faisceau `ArtShaders.BEAM`, à `away`–`far` du milieu ; temps `react` + distance / `pace`. En `rounds` manches : plaque enfoncée, elle s'éteint et la vue bascule (`Player.flip`, tween sur le joueur, `FLIP` s, décompte suspendu : tête en bas, puis à l'endroit à la suivante ; souris compensée tête en bas), puis la suivante s'allume à `away`–`far` de celle-ci, touches remélangées, son temps ajouté à ce qui restait ; vue remise à l'endroit à la fin. Classement : réussie, le temps sans le noir ni les bascules ; ratée, les plaques, puis la distance qui restait.
+En épreuve commune : mêmes touches, mêmes plaques, même départ : la même course pour tous.

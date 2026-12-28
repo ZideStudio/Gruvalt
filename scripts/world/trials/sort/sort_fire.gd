@@ -2,7 +2,8 @@ class_name SortFire
 extends Node3D
 ## Brasero du tri des déchets (SortStation) : un bac en fer sur pieds, des braises, des flammes en petits cubes
 ## (jaune, orange, rouge) et une fumée grise qui monte, une lumière orange qui vacille et son crépitement en boucle.
-## burst : une pépite jetée au feu (gerbe d'étincelles, bouffée de fumée, flamme qui s'emballe).
+## burst : une pépite jetée au feu (gerbe d'étincelles, bouffée de fumée, flamme qui s'emballe). Au poste d'un autre
+## joueur (remote, tri en rond) : sans crépitement, sa lumière en graphismes hauts seulement, son plus bas.
 
 const SIZE := Vector3(0.7, 0.55, 0.55)  # bac (m)
 const GLOW := Color(1.0, 0.5, 0.12)
@@ -16,10 +17,12 @@ var _light := OmniLight3D.new()
 var _crackle: AudioStreamPlayer3D
 var _t := 0.0
 var _flare := 0.0
+var _quiet := 0.0  # dB de moins (poste d'un autre)
 
 
-func build(world: MineFloor) -> void:
+func build(world: MineFloor, remote := false) -> void:
 	w = world
+	_quiet = SortStation.REMOTE_DB if remote else 0.0
 	var iron := w.surface("iron", Color(0.3, 0.27, 0.25))
 	var h := SIZE.y
 	for s in [-1.0, 1.0]:  # parois du bac
@@ -63,14 +66,17 @@ func build(world: MineFloor) -> void:
 	_light.light_cull_mask = MineFloor.ROOM_LIGHTS
 	_light.position.y = 1.0
 	add_child(_light)
-	_crackle = w.sfx.loop("synth_fire", global_position + Vector3.UP * 0.6, -10.0)
+	if remote:
+		w.look.detail(_light, 2)
+	else:
+		_crackle = w.sfx.loop("synth_fire", global_position + Vector3.UP * 0.6, -10.0)
 
 
 ## Une pépite tombe dans le feu.
 func burst() -> void:
 	_sparks.restart()
 	_flare = FLARE
-	w.sfx.at("synth_burn", global_position + Vector3.UP * 0.6, -4.0)
+	w.sfx.at("synth_burn", global_position + Vector3.UP * 0.6, -4.0 + _quiet)
 
 
 ## Plus de crépitement (fin de l'épreuve : le brasero attend le noir pour disparaître).

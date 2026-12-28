@@ -5,7 +5,9 @@ extends RoomTrial
 ## salle, face au grand écran (TrialRoom.place) ; une plaque dorée s'allume au sol, loin de là (trials.pressure : entre
 ## away et far mètres si possible), sous un faisceau qui la montre de partout ; y poser les pieds avant la fin du
 ## décompte. Le temps se mesure à la distance : react secondes pour se repérer, puis pace m/s, moins vite qu'à pied (on
-## s'égare d'abord). Épreuve commune synchrone : mêmes touches, même plaque et même départ pour tous.
+## s'égare d'abord). En rounds manches : chaque plaque enfoncée bascule la vue (Player.flip : tête en bas, puis à
+## l'endroit à la suivante, FLIP s, décompte suspendu), puis la plaque suivante s'allume plus loin, touches remélangées ;
+## le temps qui restait se garde. Épreuve commune synchrone : mêmes touches, mêmes plaques et même départ pour tous.
 
 const SIZE := 1.6  # côté de la plaque (m)
 const GOLD := Color(1.0, 0.72, 0.18)
@@ -16,12 +18,18 @@ const LANDING := 4.0  # ni devant la porte palière (m)
 const GRID := 1.5  # ni sur la grille, ni à moins de ça de ses bords (m)
 const CLEAR := Vector3(SIZE + 0.6, 1.6, SIZE + 0.6)  # rien de solide au-dessus de la plaque
 const PULSE := 5.0  # pulsation de la plaque, de sa lampe et du faisceau (rad/s)
+const FLIP := 0.8  # la vue bascule, entre deux plaques (s)
 
 static var _beam_shader: Shader
 
 var spot := Vector3.ZERO  # centre de la plaque (coordonnées de l'étage)
 var left := 0.0
+var reached := 0  # plaques enfoncées
 var _second := -1
+var _flipping := 0.0  # bascule en cours (s restantes) : décompte suspendu
+var _flipped := 0.0  # s passées à basculer, hors du temps classé
+var _plate: Node3D  # plaque allumée
+var _tw: Tween  # bascule de la vue en cours (sur le joueur)
 var _top: MeshInstance3D  # dessus doré, qui s'enfonce
 var _gold: StandardMaterial3D  # le sien : il pulse
 var _lamp: OmniLight3D
@@ -37,8 +45,13 @@ func _init(world: MineFloor, lvl: int) -> void:
 
 func begin() -> void:
 	spot = _pick(Vector3.ZERO)
-	left = value("react") + Vector2(spot.x, spot.z).length() / value("pace")
+	left = _span(Vector3.ZERO)
 	venue.place(Vector3.ZERO, _go)
+
+
+## Temps donné pour aller de from à la plaque : se repérer, puis la distance à pace m/s.
+func _span(from: Vector3) -> float:
+	return value("react") + Vector2(spot.x - from.x, spot.z - from.z).length() / value("pace")
 
 
 ## Joueur au milieu, lumière revenue : la plaque s'allume, les touches se mélangent, le décompte part.
@@ -88,12 +101,13 @@ func _pick(me: Vector3) -> Vector3:
 	return Vector3(0, 0, room / 2.0)
 
 
-## Classement (TrialScore) : réussie, le temps mis (sans le noir du départ) ; ratée, la distance qui restait jusqu'à la plaque.
+## Classement (TrialScore) : réussie, le temps mis (sans le noir du départ ni les bascules) ; ratée, les plaques
+## enfoncées, puis la distance qui restait jusqu'à la suivante.
 func result() -> Vector2:
 	if won:
-		return Vector2(maxf(play_time - TrialRoom.PLACE, 0.0), 0.0)
+		return Vector2(maxf(play_time - TrialRoom.PLACE - _flipped, 0.0), 0.0)
 	var me := to_local(w.player.global_position)
-	return Vector2(Vector2(spot.x - me.x, spot.z - me.z).length(), 0.0)
+	return Vector2(reached, Vector2(spot.x - me.x, spot.z - me.z).length())
 
 
 func _free(q: PhysicsShapeQueryParameters3D, p: Vector3) -> bool:
@@ -103,7 +117,10 @@ func _free(q: PhysicsShapeQueryParameters3D, p: Vector3) -> bool:
 
 ## Socle sombre, dessus doré lumineux, lampe dorée et faisceau jusqu'au plafond. Sans collision : on marche dessus.
 func _build() -> void:
+	if is_instance_valid(_plate):
+		_plate.queue_free()
 	var plate := Node3D.new()
+	_plate = plate
 	plate.position = spot
 	plate.rotation.y = share.rng.randf_range(-0.08, 0.08)
 	add_child(plate)
@@ -150,21 +167,60 @@ func _build() -> void:
 func play(delta: float) -> void:
 	if _gold == null:  # encore dans le noir du départ
 		return
+	if _flipping > 0.0:
+		_flipping -= delta
+		_flipped += delta
+		if _flipping <= 0.0:
+			_next_plate()
+		return
 	left -= delta
 	var k := 0.5 + 0.5 * sin(t * PULSE)
 	_gold.emission_energy_multiplier = 1.2 + k * 1.4
 	_lamp.light_energy = 1.4 + k * 1.2
 	_beam_mat.set_shader_parameter("strength", 0.3 + k * 0.25)
-	screen(str(ceili(maxf(left, 0.0))), SCREEN_PURPLE, WHITE, false, tr("TRIAL_PRESSURE") + "\n" + tr("TRIAL_INVERTED"))
+	var count := tr("TRIAL_PRESSURE_ROUND") % [reached + 1, int(value("rounds"))]
+	screen(str(ceili(maxf(left, 0.0))), SCREEN_PURPLE, WHITE, false, tr("TRIAL_PRESSURE") + "\n" + count + "  ·  " + tr("TRIAL_INVERTED"))
 	if ceili(left) != _second:
 		_second = ceili(left)
 		BoardAlert.pulse(w.board)
 	if _on_plate():
 		_top.create_tween().tween_property(_top, "position:y", 0.03, 0.12)
 		w.sfx.at("land", to_global(spot), -6.0)
-		end(true)
+		reached += 1
+		if reached >= int(value("rounds")):
+			end(true)
+		else:
+			_turn()
 	elif left <= 0.0:
 		end(false)
+
+
+## Plaque enfoncée, d'autres à venir : elle s'éteint et la vue bascule (tête en bas, ou à l'endroit).
+func _turn() -> void:
+	_beam.visible = false
+	_lamp.visible = false
+	_gold.emission_energy_multiplier = 0.4
+	_flipping = FLIP
+	_roll(PI if reached % 2 == 1 else 0.0)
+
+
+## Plaque suivante, tirée depuis celle-ci (graine commune : la même pour tous), touches remélangées ; le temps qui
+## restait s'ajoute au sien.
+func _next_plate() -> void:
+	var from := spot
+	spot = _pick(from)
+	left += _span(from)
+	_build()
+	w.player.inverted = scramble()
+
+
+## La vue tourne jusqu'au roulis to (Player.flip), sur le joueur : la tween survit à l'épreuve.
+func _roll(to: float) -> void:
+	var p := w.player
+	if _tw:
+		_tw.kill()
+	_tw = p.create_tween()
+	_tw.tween_property(p, "flip", to, FLIP).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN_OUT)
 
 
 ## Les pieds du joueur sur la plaque (le bord de la semelle suffit).
@@ -177,6 +233,12 @@ func _on_plate() -> bool:
 ## Contrôles rendus ; la plaque reste allumée si on l'a enfoncée, sinon elle s'éteint.
 func stop() -> void:
 	w.player.inverted = []
+	if exiting:
+		if _tw:
+			_tw.kill()
+		w.player.flip = 0.0
+	elif w.player.flip != 0.0:
+		_roll(0.0)  # vue remise à l'endroit
 	if _gold == null:  # gagné à la console avant d'avoir commencé
 		return
 	_beam.visible = false

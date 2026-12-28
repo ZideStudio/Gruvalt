@@ -6,7 +6,10 @@ extends Node3D
 ## l'aspire. Derrière le tapis, face au poste, un brasero (SortFire) ; côté joueur, un vérin qui y pousse la pépite.
 ## Devant le joueur, un pupitre à deux boutons (métadonnées press / on_press : PlayerUse), vert à gauche (←), rouge à
 ## droite (↑), flèches en pixels transparents. Tout en pavés, presque droit (un poste de travail : seule exception à la
-## règle du mobilier de travers). Le mini-extracteur pend au plafond par sa conduite, rien ne le porte au sol.
+## règle du mobilier de travers ; placé par SortRing). Le mini-extracteur pend au plafond par sa conduite, rien ne le
+## porte au sol. Décor : SortParts. Poste d'un autre joueur (remote, tri en rond) : boutons sans effet, sons plus bas,
+## ses appuis rejoués (keep, burn) par SortRing. Erreur (wait) : le tapis attend en plus, la lampe du poste clignote
+## en rouge le temps de l'attente (alarm), chez nous comme aux postes des autres.
 
 const STAND := Vector3(0.0, 0.0, -1.55)  # place du joueur (pieds)
 const SLOT := 0.42  # écart entre deux pépites sur le tapis (m)
@@ -15,9 +18,12 @@ const INSPECT := 1.0  # x du poste d'examen
 const BELT_Y := 0.86  # dessus du tapis
 const BELT_W := 0.5
 const NUG := 0.26  # côté d'une pépite du tri (plus grosse qu'au jeu : on doit la reconnaître)
-const STEP := 0.3  # un pas du tapis (s)
-const PUSH := 0.4  # le vérin pousse, la pépite tombe au feu (s)
-const SUCK := 0.3  # la pépite file dans la gueule du collecteur (s)
+const STEP := 0.22  # un pas du tapis (s)
+const CLEAR := 0.08  # la pépite quitte le poste avant que le tapis n'avance, au vert comme au rouge (s)
+const CYCLE := CLEAR + STEP  ## temps d'un tri, le même pour les deux boutons : le tempo ne change pas
+const PUSH := 0.3  # la pépite poussée tombe au feu (s), sans retenir le tapis
+const BACK := 0.12  # le vérin rentre, avant que la pépite suivante n'arrive au poste (s)
+const SUCK := 0.2  # la pépite file dans la gueule du collecteur (s)
 const GREEN := Color(0.2, 0.85, 0.3)
 const RED := Color(0.9, 0.12, 0.08)
 const FRAME := Color(0.2, 0.21, 0.23)
@@ -27,31 +33,59 @@ const FEED_Y := 0.62  # bas du mini-extracteur, au-dessus du tapis
 const FEED := 0.24  # demi-côté du mini-extracteur
 const FEED_H := 0.42  # hauteur de son caisson
 const PIPE := 0.16  # côté de sa conduite, jusqu'au plafond
+const REMOTE_DB := -10.0  ## sons du poste d'un autre joueur
+const BULB := Color(1.0, 0.95, 0.8)  # ampoule de la lampe du poste
+const LAMP := Color(1.0, 0.95, 0.85)  # sa lumière
+const ALARM := Color(1.0, 0.08, 0.05)  # rouge d'une erreur
+const BLINK := 0.12  # demi-période du clignotement rouge (s)
+const ALARM_MIN := 0.84  # il clignote au moins tant (s), même si l'attente est plus courte
+const DROP := 0.12  # chute d'une pépite du mini-extracteur au tapis (s)
+const FLASH := Vector2(4.0, 3.0)  # lumière rouge d'une erreur (énergie, portée en m), à notre poste
+const FLASH_FAR := Vector2(16.0, 7.0)  # au poste d'un autre : exagérée, qu'on la voie d'un bout à l'autre du rond
+const FLASH_BULB := 3.0  # ampoule grossie au poste d'un autre, le temps du rouge
 
 var w: MineFloor
 var fire: SortFire
 var buttons: Array[StaticBody3D] = []  # vert (garder), rouge (brûler)
+var tread := Node3D.new()  ## lattes du tapis, qui avancent d'un pas (SortParts.belt)
+var bulb: MeshInstance3D  ## ampoule de la lampe du poste (SortParts.belt)
+var lamp: OmniLight3D  ## sa lumière
 var _nugs: Array[MeshInstance3D] = []  # pépites sur le tapis, du poste au mini-extracteur
 var _mats := {}
-var _tread := Node3D.new()  # lattes du tapis, qui avancent d'un pas
 var _ram := Node3D.new()  # tête du vérin
 var _ram_z := 0.0
 var _mouth := Vector3.ZERO
+var _quiet := 0.0  # dB de moins (poste d'un autre)
+var _alarm := 0.0  # clignotement rouge restant (s)
+var _lit: Material  # matériau normal de l'ampoule
+var _flash := OmniLight3D.new()  # lumière rouge d'une erreur, en tout niveau de graphismes (allumée le temps du rouge)
+var _remote := false
 
 
-func build(world: MineFloor, keep: Callable, burn: Callable) -> void:
+## Bâtit le poste là où il est placé ; remote : celui d'un autre joueur (boutons sans effet, keep et burn vides).
+func build(world: MineFloor, keep: Callable, burn: Callable, remote := false) -> void:
 	w = world
-	rotation.y = w.rng.randf_range(-0.015, 0.015)  # presque droit : un poste de travail, pas du mobilier
-	position.x = w.rng.randf_range(-0.04, 0.04)
-	_belt()
-	_collector()
+	_quiet = REMOTE_DB if remote else 0.0
+	SortParts.belt(self, remote)
+	_mouth = SortParts.collector(self)
 	_piston()
-	_desk(keep, burn)
+	_desk(keep, burn, remote)
 	fire = SortFire.new()
 	fire.position = Vector3(INSPECT, 0.0, 0.8)
 	fire.rotation.y = 0.012
 	add_child(fire)
-	fire.build(w)
+	fire.build(w, remote)
+	_lit = bulb.material_override
+	_remote = remote
+	var f := FLASH_FAR if remote else FLASH
+	_flash.light_color = ALARM
+	_flash.light_energy = f.x
+	_flash.omni_range = f.y
+	_flash.light_cull_mask = MineFloor.ROOM_LIGHTS
+	_flash.position = bulb.position + Vector3(0.0, -0.15, 0.0)
+	_flash.visible = false
+	add_child(_flash)
+	set_process(false)
 
 
 ## Pépite du tri : un cube au matériau du jeu (minerai, rouge ou dorée des boss : NuggetView.material).
@@ -72,8 +106,9 @@ func fill(ids: Array) -> void:
 		_drop(id)
 
 
-## Vert : le tapis avance, la pépite du poste file dans le collecteur ; next (sinon "") tombe du mini-extracteur.
-func keep(next: String) -> void:
+## Vert : le tapis avance, la pépite du poste file dans le collecteur ; next (sinon "") tombe du mini-extracteur ;
+## wait : attente en plus d'une erreur (le tapis avance plus tard, la lampe clignote en rouge).
+func keep(next: String, wait := 0.0) -> void:
 	if _nugs.is_empty():
 		return
 	var n: MeshInstance3D = _nugs.pop_front()
@@ -81,28 +116,46 @@ func keep(next: String) -> void:
 	t.tween_property(n, "position", _mouth, SUCK).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	t.parallel().tween_property(n, "scale", Vector3.ONE * 0.15, SUCK).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	t.tween_callback(n.queue_free)
-	w.sfx.at("synth_sell_1", to_global(_mouth), -6.0)
-	_advance(next, 0.0)
+	w.sfx.at("synth_sell_1", to_global(_mouth), -6.0 + _quiet)
+	_advance(next, CLEAR, wait)
 
 
-## Rouge : le vérin pousse la pépite du poste au feu, puis le tapis avance.
-func burn(next: String) -> void:
+## Rouge : le vérin pousse la pépite du poste au feu ; le tapis avance au même instant qu'au vert (CLEAR), pendant
+## qu'elle tombe ; wait : comme keep.
+func burn(next: String, wait := 0.0) -> void:
 	if _nugs.is_empty():
 		return
 	var n: MeshInstance3D = _nugs.pop_front()
 	var ram := create_tween()
-	ram.tween_property(_ram, "position:z", _ram_z + BELT_W + 0.1, PUSH * 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	ram.tween_property(_ram, "position:z", _ram_z, PUSH * 0.5)
+	ram.tween_property(_ram, "position:z", _ram_z + BELT_W + 0.1, CLEAR).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	ram.tween_property(_ram, "position:z", _ram_z, BACK).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	var into := fire.position + Vector3(0.0, 0.35, 0.0)
 	var t := n.create_tween()
-	t.tween_property(n, "position:z", BELT_W / 2.0 + 0.2, PUSH * 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.tween_property(n, "position:z", BELT_W / 2.0 + 0.2, CLEAR).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	t.tween_property(n, "position", into, PUSH * 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	t.parallel().tween_property(n, "rotation", n.rotation + Vector3(1.4, 0.0, 0.6), PUSH * 0.6)
 	t.tween_callback(func() -> void:
 		n.queue_free()
 		fire.burst())
-	w.sfx.at("synth_piston", to_global(_ram.position), -4.0)
-	_advance(next, PUSH * 0.5)
+	w.sfx.at("synth_piston", to_global(_ram.position), -4.0 + _quiet)
+	_advance(next, CLEAR, wait)
+
+
+## Erreur : la lampe du poste clignote en rouge pendant time s, puis revient.
+func alarm(time: float) -> void:
+	_alarm = time
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	_alarm = maxf(_alarm - delta, 0.0)
+	var red := _alarm > 0.0 and fmod(_alarm, BLINK * 2.0) >= BLINK
+	bulb.material_override = w.material(ALARM, true) if red else _lit
+	lamp.light_color = ALARM if red else LAMP
+	_flash.visible = red
+	bulb.scale = Vector3.ONE * (FLASH_BULB if red and _remote else 1.0)
+	if _alarm <= 0.0:
+		set_process(false)
 
 
 ## La pépite au poste, ou null.
@@ -115,15 +168,27 @@ func press(k: int) -> void:
 	PlayerUse.press(w.player, buttons[k])
 
 
+## Le bouton k s'enfonce seulement (appui d'un autre joueur, rejoué à son poste).
+func sink(k: int) -> void:
+	PlayerUse.push(buttons[k])
+
+
 ## Toutes les pépites avancent d'un pas après delay s, lattes du tapis comprises ; la nouvelle tombe en bout de file.
-func _advance(next: String, delay: float) -> void:
+func _advance(next: String, delay: float, wait := 0.0) -> void:
+	if wait > 0.0:
+		alarm(maxf(CYCLE + wait, ALARM_MIN))
+	delay += wait
 	for i in _nugs.size():
-		_nugs[i].create_tween().tween_property(_nugs[i], "position:x", _slot(i), STEP).set_delay(delay) \
+		_nugs[i].create_tween().tween_property(_nugs[i], "position:x", slot(i), STEP).set_delay(delay) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	var t := _tread.create_tween()
-	t.tween_property(_tread, "position:x", SLOT, STEP).set_delay(delay).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	t.tween_callback(func() -> void: _tread.position.x = 0.0)
-	w.sfx.at("synth_belt", to_global(Vector3(0.0, BELT_Y, 0.0)), -6.0)
+	var t := tread.create_tween()
+	t.tween_property(tread, "position:x", SLOT, STEP).set_delay(delay).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t.tween_callback(func() -> void: tread.position.x = 0.0)
+	var hum := func() -> void: w.sfx.at("synth_belt", to_global(Vector3(0.0, BELT_Y, 0.0)), -6.0 + _quiet)
+	if wait > 0.0:  # le tapis attend : il ronfle quand il repart
+		create_tween().tween_callback(hum).set_delay(wait)
+	else:
+		hum.call()
 	if not next.is_empty():
 		create_tween().tween_callback(_drop.bind(next)).set_delay(delay + STEP * 0.5)
 
@@ -131,139 +196,51 @@ func _advance(next: String, delay: float) -> void:
 ## Une pépite tombe du mini-extracteur, à la première place libre.
 func _drop(id: String) -> void:
 	var n := nugget(id)
-	var at := Vector3(_slot(_nugs.size()), BELT_Y + NUG / 2.0, 0.0)
+	var at := Vector3(slot(_nugs.size()), BELT_Y + NUG / 2.0, 0.0)
 	n.position = at + Vector3.UP * FEED_Y  # sort du noir du mini-extracteur
 	_nugs.append(n)
-	n.create_tween().tween_property(n, "position", at, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	# la hauteur seule : le tapis qui repart l'emporte pendant qu'elle tombe
+	n.create_tween().tween_property(n, "position:y", at.y, DROP).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
-func _slot(i: int) -> float:
+## x de la place i sur le tapis (0 : le poste d'examen).
+func slot(i: int) -> float:
 	return INSPECT - SLOT * i
-
-
-## Tapis : bâti, bande sombre, lattes, rouleaux en bout, mini-extracteur à droite, cadre rayé et lampe au poste
-## d'examen.
-func _belt() -> void:
-	var start := _slot(SLOTS - 1) - 0.4
-	var stop := INSPECT + 0.45
-	var mid := (start + stop) / 2.0
-	var span := stop - start
-	var steel := w.surface("steel", FRAME)
-	_box(Vector3(span, 0.05, BELT_W), Vector3(mid, BELT_Y - 0.025, 0.0), w.material(Color(0.08, 0.08, 0.09)))
-	for s in [-1.0, 1.0]:
-		_box(Vector3(span + 0.1, 0.12, 0.05), Vector3(mid, BELT_Y - 0.03, s * (BELT_W / 2.0 + 0.03)), steel)
-		for x in [start + 0.1, mid, stop - 0.1]:
-			_box(Vector3(0.07, BELT_Y - 0.09, 0.07), Vector3(x, (BELT_Y - 0.09) / 2.0, s * (BELT_W / 2.0 - 0.02)), steel)
-	for x in [start - 0.03, stop + 0.03]:  # rouleaux : pavés à pans
-		_box(Vector3(0.12, 0.12, BELT_W + 0.02), Vector3(x, BELT_Y - 0.06, 0.0), steel)
-	add_child(_tread)
-	var slat := w.material(Color(0.2, 0.2, 0.22))
-	var x := start + SLOT
-	while x < stop - 0.02:
-		var mi := MeshInstance3D.new()
-		mi.mesh = Shapes.box(Vector3(0.035, 0.01, BELT_W - 0.06))
-		mi.material_override = slat
-		mi.position = Vector3(x - SLOT, BELT_Y + 0.005, 0.0)
-		_tread.add_child(mi)
-		x += SLOT / 2.0
-	_feeder()
-	for s in [-1.0, 1.0]:  # cadre rayé du poste
-		_box(Vector3(SLOT, 0.03, 0.06), Vector3(INSPECT, BELT_Y + 0.04, s * (BELT_W / 2.0 + 0.03)), w.surface("hazard", Color(1, 1, 1)))
-	_box(Vector3(0.06, 0.9, 0.06), Vector3(INSPECT - 0.3, BELT_Y + 0.45, 0.32), steel)  # lampe du poste
-	_box(Vector3(0.36, 0.06, 0.2), Vector3(INSPECT - 0.15, BELT_Y + 0.9, 0.2), steel)
-	var bulb := MeshInstance3D.new()
-	bulb.mesh = Shapes.box(Vector3(0.18, 0.03, 0.1))
-	bulb.material_override = w.material(Color(1.0, 0.95, 0.8), true)
-	bulb.position = Vector3(INSPECT - 0.05, BELT_Y + 0.86, 0.15)
-	add_child(bulb)
-	var lamp := OmniLight3D.new()
-	lamp.light_color = Color(1.0, 0.95, 0.85)
-	lamp.light_energy = 1.4
-	lamp.omni_range = 1.6
-	lamp.light_cull_mask = MineFloor.ROOM_LIGHTS
-	lamp.position = Vector3(INSPECT, BELT_Y + 0.7, 0.0)
-	add_child(lamp)
-
-
-## Mini-extracteur au-dessus de la dernière place, pendu au plafond par une conduite carrée à colliers : caisson de
-## fer, bandeau rayé, vide noir d'où tombent les pépites, trappes toujours grandes ouvertes (Extractor.SWING).
-func _feeder() -> void:
-	var f := Node3D.new()
-	f.position = Vector3(_slot(SLOTS - 1), BELT_Y + FEED_Y, 0.0)
-	add_child(f)
-	var iron := w.surface("iron", Color(0.22, 0.22, 0.24))
-	var steel := w.surface("steel", FRAME)
-	var hazard := w.surface("hazard", Color(1, 1, 1))
-	var side := FEED * 2.0
-	for s in [-1.0, 1.0]:
-		_box(Vector3(0.04, FEED_H, side + 0.08), Vector3(s * (FEED + 0.02), FEED_H / 2.0, 0.0), iron, f)
-		_box(Vector3(side, FEED_H, 0.04), Vector3(0.0, FEED_H / 2.0, s * (FEED + 0.02)), iron, f)
-		_box(Vector3(0.012, 0.1, side + 0.1), Vector3(s * (FEED + 0.046), 0.05, 0.0), hazard, f)
-		_box(Vector3(side + 0.1, 0.1, 0.012), Vector3(0.0, 0.05, s * (FEED + 0.046)), hazard, f)
-		var hinge := Node3D.new()
-		hinge.position.x = s * FEED
-		hinge.rotation.z = s * Extractor.SWING
-		f.add_child(hinge)
-		_box(Vector3(FEED, 0.03, side - 0.02), Vector3(-s * FEED / 2.0, -0.015, 0.0), w.surface("plate", Color(0.3, 0.3, 0.32)), hinge)
-	_box(Vector3(side - 0.01, FEED_H - 0.06, side - 0.01), Vector3(0.0, FEED_H / 2.0 + 0.03, 0.0), w.material(Color.BLACK, false, true), f)
-	_box(Vector3(side + 0.1, 0.05, side + 0.1), Vector3(0.0, FEED_H + 0.025, 0.0), steel, f)
-	var base := FEED_H + 0.05
-	var span := MineFloor.HEIGHT - w.level.to_local(f.global_position).y - base
-	_box(Vector3(PIPE, span, PIPE), Vector3(0.0, base + span / 2.0, 0.0), iron, f)
-	var rings := int(span / 1.2)
-	for k in range(1, rings + 1):
-		_box(Vector3(PIPE + 0.06, 0.06, PIPE + 0.06), Vector3(0.0, base + span * k / (rings + 1), 0.0), steel, f)
-	_box(Vector3(0.4, 0.04, 0.4), Vector3(0.0, base + span - 0.02, 0.0), steel, f)  # platine au plafond
-
-
-## Mini-collecteur au bout du tapis : caisson, gueule sombre cerclée d'orange vers le tapis, conduite carrée qui monte.
-func _collector() -> void:
-	var c := Node3D.new()
-	c.position = Vector3(INSPECT + 0.85, 0.0, 0.03)
-	c.rotation.y = -0.012
-	add_child(c)
-	_box(Vector3(0.6, 1.25, 0.75), Vector3(0.0, 0.625, 0.0), w.surface("machine", BODY), c)
-	_box(Vector3(0.04, 0.34, 0.5), Vector3(-0.3, BELT_Y + 0.12, 0.0), w.material(Color(0.03, 0.03, 0.035)), c)
-	var trim := w.material(Color(1.0, 0.5, 0.08))
-	for y in [BELT_Y - 0.07, BELT_Y + 0.31]:
-		_box(Vector3(0.06, 0.05, 0.58), Vector3(-0.31, y, 0.0), trim, c)
-	_box(Vector3(0.2, 2.0, 0.2), Vector3(0.05, 2.25, 0.05), w.surface("steel", FRAME), c)
-	_box(Vector3(0.1, 0.06, 0.1), Vector3(0.12, 1.29, -0.22), w.material(Color(0.25, 1.0, 0.35), true), c)
-	_mouth = c.position + Vector3(-0.25, BELT_Y + 0.12, 0.0)
 
 
 ## Vérin du poste, côté joueur : corps, tige, tête qui pousse à travers le tapis.
 func _piston() -> void:
 	var steel := w.surface("steel", FRAME)
-	_box(Vector3(0.24, 0.16, 0.3), Vector3(INSPECT, BELT_Y + 0.1, -BELT_W / 2.0 - 0.3), w.surface("machine", BODY))
-	_box(Vector3(0.1, BELT_Y, 0.1), Vector3(INSPECT, BELT_Y / 2.0, -BELT_W / 2.0 - 0.3), steel)
+	box(Vector3(0.24, 0.16, 0.3), Vector3(INSPECT, BELT_Y + 0.1, -BELT_W / 2.0 - 0.3), w.surface("machine", BODY))
+	box(Vector3(0.1, BELT_Y, 0.1), Vector3(INSPECT, BELT_Y / 2.0, -BELT_W / 2.0 - 0.3), steel)
 	_ram_z = -BELT_W / 2.0 - 0.12
 	_ram.position = Vector3(INSPECT, BELT_Y + NUG / 2.0, _ram_z)
 	add_child(_ram)
-	_box(Vector3(0.3, 0.2, 0.05), Vector3.ZERO, w.surface("hazard", Color(1, 1, 1)), _ram)
-	_box(Vector3(0.05, 0.05, 0.5), Vector3(0.0, 0.0, -0.27), steel, _ram)
+	box(Vector3(0.3, 0.2, 0.05), Vector3.ZERO, w.surface("hazard", Color(1, 1, 1)), _ram)
+	box(Vector3(0.05, 0.05, 0.5), Vector3(0.0, 0.0, -0.27), steel, _ram)
 
 
-## Pupitre incliné vers le joueur : vert à gauche, rouge à droite.
-func _desk(keep: Callable, burn: Callable) -> void:
+## Pupitre incliné vers le joueur : vert à gauche, rouge à droite (sans effet au poste d'un autre).
+func _desk(keep: Callable, burn: Callable, remote: bool) -> void:
 	var desk := Node3D.new()
 	desk.position = Vector3(0.05, 0.0, -0.92)
 	desk.rotation.y = 0.015
 	add_child(desk)
-	_box(Vector3(0.9, 0.88, 0.34), Vector3(0.0, 0.44, 0.0), w.surface("machine", BODY), desk)
+	box(Vector3(0.9, 0.88, 0.34), Vector3(0.0, 0.44, 0.0), w.surface("machine", BODY), desk)
 	var plate := Node3D.new()
 	plate.position = Vector3(0.0, 0.92, 0.0)
 	plate.rotation.x = -0.4  # le dessus regarde le joueur
 	desk.add_child(plate)
-	_box(Vector3(1.0, 0.06, 0.44), Vector3.ZERO, w.surface("steel", FRAME), plate)
+	box(Vector3(1.0, 0.06, 0.44), Vector3.ZERO, w.surface("steel", FRAME), plate)
 	for k in 2:
 		var x := 0.24 if k == 0 else -0.24
-		_box(Vector3(0.26, 0.04, 0.26), Vector3(x, 0.05, 0.0), w.material(Color(0.05, 0.05, 0.06)), plate)
-		var b := _box(Vector3(0.18, 0.06, 0.18), Vector3(x, 0.09, 0.0), w.material(GREEN if k == 0 else RED, true), plate)
-		b.set_meta("press", "sort")
-		b.set_meta("on_press", keep if k == 0 else burn)
-		b.set_meta("hint", "HINT_SORT_KEEP" if k == 0 else "HINT_SORT_BURN")
+		box(Vector3(0.26, 0.04, 0.26), Vector3(x, 0.05, 0.0), w.material(Color(0.05, 0.05, 0.06)), plate)
+		var b := box(Vector3(0.18, 0.06, 0.18), Vector3(x, 0.09, 0.0), w.material(GREEN if k == 0 else RED, true), plate)
 		b.set_meta("out", Vector3.UP)
+		if not remote:
+			b.set_meta("press", "sort")
+			b.set_meta("on_press", keep if k == 0 else burn)
+			b.set_meta("hint", "HINT_SORT_KEEP" if k == 0 else "HINT_SORT_BURN")
 		_arrow(b, Vector2(1, 0) if k == 0 else Vector2(0, 1))
 		buttons.append(b)
 
@@ -287,5 +264,6 @@ func _arrow(b: Node3D, dir: Vector2) -> void:
 		b.add_child(mi)
 
 
-func _box(size: Vector3, pos: Vector3, mat: Material, parent: Node3D = self) -> StaticBody3D:
+## Pavé du poste (MineFloor.box), sous parent.
+func box(size: Vector3, pos: Vector3, mat: Material, parent: Node3D = self) -> StaticBody3D:
 	return w.box(parent, size, pos, mat)

@@ -98,6 +98,13 @@ func tag() -> int:
 	return current.tag() if is_instance_valid(current) else 0
 
 
+## L'épreuve en cours n'a jamais été réussie et ses règles ne sont pas encore passées (Pose.rules) : en épreuve
+## commune, les règles s'affichent alors pour tous (RoomTrial, TrialRanking.needs_rules).
+func needs_rules() -> bool:
+	return is_instance_valid(current) and current.phase <= RoomTrial.Phase.INTRO \
+		and not GameState.journal.found.has("won:" + current.kind)
+
+
 ## Probabilité qu'une épreuve commence au prochain largage, après wait s sans.
 func chance(wait: float) -> float:
 	var p := 0.0
@@ -138,7 +145,7 @@ func start(kind := "", level := 1, song := 0, shared := -1, synced := false) -> 
 	idle = 0.0
 	last_at = Time.get_ticks_msec()
 	current = _make(kind, level, song, shared)
-	current.share = TrialShare.new(kind, level, shared, synced)
+	current.share = TrialShare.new(kind, current.level, shared, synced)  # Écho : le niveau de son morceau
 	w.level.add_child(current)
 	return ""
 

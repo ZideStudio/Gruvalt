@@ -10,7 +10,7 @@ const NOTES := {
 	"dino": [["time", 1, 0], ["time", 1, 0]],
 	"lasers": [["lives", 1, 0], ["time", 1, 0]],  # vies gardées ; sinon temps tenu
 	"colors": [["react", -1, 0], ["rounds", 1, -1]],  # temps moyen pour valider ; sinon manches, puis ce temps
-	"pressure": [["time", -1, 0], ["dist", -1, 0]],  # temps jusqu'à la plaque ; sinon distance qui restait
+	"pressure": [["time", -1, 0], ["rounds", 1, -1]],  # temps jusqu'à la dernière plaque ; sinon plaques, puis distance
 	"targets": [["time", -1, 0], ["targets", 1, 0]],
 	"fill": [["time", -1, 0], ["share", 1, 0]],  # temps pour déposer sa part ; sinon pourcentage déposé
 	"gas": [["time", -1, 0], ["valves", 1, 0]],
