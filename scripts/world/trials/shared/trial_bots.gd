@@ -2,11 +2,12 @@ class_name TrialBots
 extends RefCounted
 ## Faux participants d'une épreuve commune lancée seul par la console (trial group hors groupe) : pour tester le
 ## classement (BoardRanking) et les statistiques du groupe (GroupStats) sans second joueur. Noms des salles voisines
-## (rivals.names), un identifiant fixe par nom (ses statistiques se cumulent d'un test à l'autre) ; au moins un gagnant
+## (rivals.names, repris avec un numéro au-delà), un identifiant fixe par nom (ses statistiques se cumulent d'un test à
+## l'autre) ; au moins un gagnant
 ## et un perdant, résultats tirés dans les bornes de l'épreuve à ce niveau (TrialScore les lit comme les vrais).
 
 const FIRST := -2  ## identifiant du premier nom ; les suivants en dessous (SELF = -1, TEST = 0)
-const MAX := 5  ## faux participants au plus
+const MAX := 5  ## faux participants au plus, sans nombre demandé
 
 
 ## Identifiant d'un faux participant.
@@ -14,14 +15,18 @@ static func has(id: int) -> bool:
 	return id <= FIRST
 
 
-## n faux participants tirés au hasard : [{id, name, won}], le premier gagnant, le second perdant.
+## n faux participants tirés au hasard (le groupe entier au plus) : [{id, name, won}], le premier gagnant, le second
+## perdant. Noms épuisés : repris, suivis de leur tour (« Nom 2 »).
 static func pick(n: int) -> Array:
 	var names: Array = Economy.data.rivals.names
 	var ids := range(names.size())
 	ids.shuffle()
 	var out := []
-	for i in mini(n, names.size()):
-		out.append({"id": FIRST - ids[i], "name": str(names[ids[i]]), "won": i == 0 or (i > 1 and randf() < 0.5)})
+	for i in mini(n, Seating.MAX - 1):
+		var lap := floori(i / float(names.size()))
+		var k: int = ids[i % names.size()]
+		var who := str(names[k]) + (" %d" % (lap + 1) if lap > 0 else "")
+		out.append({"id": FIRST - (lap * names.size() + k), "name": who, "won": i == 0 or (i > 1 and randf() < 0.5)})
 	return out
 
 

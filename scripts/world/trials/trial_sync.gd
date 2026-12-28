@@ -104,8 +104,9 @@ func roll() -> bool:
 ## Déclenche l'épreuve commune (la chance a parlé, ou la console) : la nôtre, puis l'ordre au groupe ; renvoie ce qui
 ## l'en empêche, ou "" (rien n'est envoyé si la nôtre ne peut pas commencer). first (console) : la nôtre, même si notre
 ## étage ne la tire pas, et en tête de l'ordre (les autres la prennent si leur étage la tire). forced (console, tests) :
-## la même épreuve au même niveau pour tous (level, ou celui de notre étage), quels que soient leur étage et leur attente.
-func trigger(first := "", level := 0, forced := false) -> String:
+## la même épreuve au même niveau pour tous (level, ou celui de notre étage), quels que soient leur étage et leur attente ;
+## seul, count faux participants (TrialBots ; 0 : de 2 à TrialBots.MAX).
+func trigger(first := "", level := 0, forced := false, count := 0) -> String:
 	var ks := range(Trials.KINDS.size())
 	var keys := {}  # mélange pondéré : la première que chacun peut tirer l'est selon son poids (Economy.trial_weight)
 	for k in ks:
@@ -124,7 +125,7 @@ func trigger(first := "", level := 0, forced := false) -> String:
 		ks.push_front(Trials.KINDS.find(kind))
 	var order := PackedByteArray(ks)
 	var lv := level if level > 0 else maxi(Economy.trial_level(ev.w.level_floor), 1 if forced else 0)
-	bots = randi_range(2, TrialBots.MAX) if forced and not active() else 0
+	bots = (count if count > 0 else randi_range(2, TrialBots.MAX)) if forced and not active() else 0
 	var err := ev.start(kind, lv, 0, shared(order), true)
 	bots = 0
 	if not err.is_empty():
