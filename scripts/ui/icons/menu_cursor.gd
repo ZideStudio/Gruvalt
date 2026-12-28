@@ -28,9 +28,13 @@ const OVERSHOOT := -0.32  # la frappe dépasse le repos
 const READY := 0.16  # tête un peu levée au survol d'un bouton
 const SWAY := 0.0011  # traîne du fer par px/s de souris
 const SWAY_MAX := 0.4
-const WINDUP := 0.07  # s d'élan
-const SPRING := {"idle": Vector2(260, 16), "windup": Vector2(1100, 34), "swing": Vector2(2800, 18), "wobble": Vector2(520, 7)}
-const SQUASH := Vector2(1.3, 0.76)  # écrasement à l'impact, retour élastique
+const WINDUP := 0.05  # s d'élan
+const WOBBLE := 0.3  # s après l'impact avant le repos
+const REBOUND := 0.1  # part de la vitesse de frappe rendue vers le haut à l'impact
+## Ressorts (raideur, amortissement) : après l'impact, presque critiques, pour revenir vite sans rebondir.
+const SPRING := {"idle": Vector2(260, 16), "windup": Vector2(1500, 50), "swing": Vector2(3600, 20), "wobble": Vector2(900, 48)}
+const SCALE_SPRING := Vector2(900, 44)
+const SQUASH := Vector2(1.18, 0.85)  # écrasement à l'impact
 const STRETCH := Vector2(0.9, 1.12)  # étirement pendant l'élan
 const SHADOW := Color(0, 0, 0, 0.35)
 const RING_LIFE := 0.25
@@ -130,14 +134,14 @@ func _step_phase(dt: float) -> void:
 			if _angle <= 0.0 or _phase_t > 0.16:
 				_impact()
 		"wobble":
-			if _phase_t > 0.7:
+			if _phase_t > WOBBLE:
 				_phase = "idle"
 
 
 func _impact() -> void:
 	_phase = "wobble"
 	_phase_t = 0.0
-	_spin = absf(_spin) * 0.3  # rebond : la tête repart un peu vers le haut
+	_spin = absf(_spin) * REBOUND  # petit rebond : la tête repart à peine vers le haut
 	_scale = SQUASH
 	_scale_v = Vector2.ZERO
 	var p := _mouse
@@ -164,7 +168,7 @@ func _springs(dt: float) -> void:
 	_spin += (s.x * (target - _angle) - s.y * _spin) * dt
 	_angle += _spin * dt
 	var want := STRETCH if _phase == "windup" else (Vector2.ONE * 1.08 if _phase == "idle" and _hovering() else Vector2.ONE)
-	_scale_v += (700.0 * (want - _scale) - 12.0 * _scale_v) * dt
+	_scale_v += (SCALE_SPRING.x * (want - _scale) - SCALE_SPRING.y * _scale_v) * dt
 	_scale += _scale_v * dt
 
 

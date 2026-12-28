@@ -18,7 +18,7 @@ signal watching_changed  ## le joueur que montre notre grand écran a changé
 signal host_changed(id: int)  ## nouvel hôte : l'ancien est parti (Steam en désigne un) ou lui a cédé la place
 signal avatar_loaded(id: int)  ## avatar Steam de id arrivé (NetAvatars)
 
-const PROTOCOL := "16"  ## à changer avec Wire : deux versions différentes ne se rejoignent pas
+const PROTOCOL := "17"  ## à changer avec Wire : deux versions différentes ne se rejoignent pas
 const PER_FRAME := 64  ## messages lus au plus par image
 const PUBLISH := 0.5  ## s entre deux relevés de nos données de membre
 const CHAT_MAX := 120  ## caractères d'un message de chat
@@ -148,8 +148,9 @@ func members() -> Array[int]:
 
 
 ## Groupe ouvert aux amis des membres (sinon sur invitation seulement).
+## Nous ouvrons le groupe à nos amis (réglage friends_open, à chacun le sien) : notre présence Steam l'annonce.
 func is_open() -> bool:
-	return in_group() and link.data("t") == "1"
+	return in_group() and bool(Settings.get_value("friends_open"))
 
 
 ## Notre pseudo Steam, vide hors ligne.
@@ -246,13 +247,17 @@ func close_group() -> void:
 
 
 ## Hôte : groupe ouvert aux amis des membres, ou sur invitation seulement.
+## Chaque membre ouvre ou non le groupe aux siens (donnée de membre `t`, présence Steam) ; le lobby s'ouvre dès qu'un
+## membre l'ouvre (NetRoster.sync_open). Hors groupe : vaut pour la prochaine partie.
 func set_open(open: bool) -> void:
-	if host():
-		link.set_open(open)
-		link.set_data("t", "1" if open else "0")
+	Settings.set_value("friends_open", open)
+	if in_group():
+		NetRoster.publish(self)
+		link.advertise(is_open(), version())
+		NetRoster.sync_open(self)
 
 
-## Seul, la partie est d'abord créée (ouverte aux amis selon `host_open`), l'invitation part ensuite.
+## Seul, la partie est d'abord créée (ouverte à nos amis selon `friends_open`), l'invitation part ensuite.
 func invite(id: int) -> bool:
 	if in_group():
 		return link.invite(id)
@@ -260,7 +265,7 @@ func invite(id: int) -> bool:
 		return false
 	if id not in _queued:
 		_queued.append(id)
-	create_group(Settings.get_value("host_open"))
+	create_group(Settings.get_value("friends_open"))
 	return true
 
 
@@ -353,6 +358,7 @@ func _on_data(id: int) -> void:
 		_refresh()
 	elif id in _members:
 		NetColors.assign(self)  # ses favorites ont pu changer
+		NetRoster.sync_open(self)  # ou son ouverture aux amis
 		member_info_changed.emit(id)
 
 

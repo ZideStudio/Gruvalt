@@ -2,16 +2,21 @@ class_name MenuSaves
 extends RefCounted
 ## Page Sauvegardes du menu (PauseMenu) : neuf emplacements solo, trois par page. Chevron droit dès que la page est
 ## pleine (ou que la suivante sert déjà), chevron gauche hors de la première. Chaque emplacement montre la vignette
-## de son étage (SaveShot), son nom (la date de création, renommable au clavier), son argent et son étage le plus
-## haut (entre parenthèses, celui où l'on s'est arrêté s'il diffère). Jouer charge l'emplacement et rend la main au
+## de son étage (SaveShot), son nom (solo ou multijoueur et sa date, GameState._auto_name ; renommable au clavier,
+## SaveNameField ; police réduite jusqu'à NAME_MIN pour tenir, sinon coupé d'une ellipse, en entier dans une
+## infobulle), son argent et son étage le plus haut (entre parenthèses, celui où l'on s'est arrêté s'il diffère). Jouer charge l'emplacement et rend la main au
 ## jeu ; Supprimer demande confirmation. « Retour » en bas à gauche.
 
-const NAME_MAX := 24
+const NAME_MAX := 32
+const NAME := 12  # taille du nom, réduite jusqu'à NAME_MIN s'il est long
+const NAME_MIN := 9
 const PER_PAGE := 3
 const WIDTH := 160.0
 const HEIGHT := 196.0  # au-dessus du contenu d'une carte pleine : même taille, vide ou non
 const TEXT := 12  # détail des cartes
 const CHEVRON := Vector2(30, 60)
+
+static var field: SaveNameField  # saisie du nom en cours
 
 
 static func build(m: PauseMenu, parent: Control) -> void:
@@ -103,8 +108,11 @@ static func _card(m: PauseMenu, row: HBoxContainer, i: int) -> void:
 		_push(box)
 		PauseMenu.item(box, m.tr("NEW_GAME"), _play.bind(m, i), TEXT + 1)
 		return
-	var title: String = m.name_buffer + "_" if m.renaming == i else str(info.get("name", ""))
-	UiKit.label(box, title, TEXT + 1, UiKit.ACCENT if m.renaming == i else UiKit.TEXT).clip_text = true
+	if m.renaming == i:
+		field = SaveNameField.new(m.name_buffer, NAME)
+		box.add_child(field)
+	else:
+		_name(m, box, str(info.get("name", "")))
 	var money := HBoxContainer.new()
 	box.add_child(money)
 	UiKit.icon(money, "bill", 14)
@@ -125,6 +133,26 @@ static func _card(m: PauseMenu, row: HBoxContainer, i: int) -> void:
 	var del := PauseMenu.item(tools, m.tr("SURE") if m.confirm == i else m.tr("DELETE"), _delete.bind(m, i), TEXT)
 	if m.confirm == i:
 		del.add_theme_color_override("font_color", Color(1, 0.4, 0.3))
+
+
+## Nom de la sauvegarde, sur une ligne : police réduite pour qu'il tienne, sinon coupé d'une ellipse et montré en
+## entier dans une infobulle.
+static func _name(m: PauseMenu, box: VBoxContainer, title: String) -> void:
+	var room := WIDTH - 12.0
+	var font := NAME
+	while font > NAME_MIN and _width(title, font) > room:
+		font -= 1
+	var l := UiKit.label(box, title, font, UiKit.TEXT)
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.custom_minimum_size.y = UiKit.TEXT_FONT.get_height(UiKit.size(NAME))  # même hauteur : les cartes restent alignées
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if _width(title, font) > room:
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
+		MenuTip.attach(m, l, func() -> String: return title)
+
+
+static func _width(s: String, font: int) -> float:
+	return UiKit.TEXT_FONT.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, UiKit.size(font)).x
 
 
 ## Écart qui pousse les actions en bas de la carte : elles s'alignent d'une carte à l'autre.
@@ -162,7 +190,7 @@ static func _delete(m: PauseMenu, i: int) -> void:
 		m._go("saves")
 
 
-## Saisie du nom : Entrée valide, Échap annule.
+## Saisie du nom : Entrée valide, Échap annule ; le reste va au champ (SaveNameField), sans refaire la page.
 static func key(m: PauseMenu, e: InputEventKey) -> void:
 	match e.keycode:
 		KEY_ENTER, KEY_KP_ENTER:
@@ -171,9 +199,9 @@ static func key(m: PauseMenu, e: InputEventKey) -> void:
 			m.renaming = 0
 		KEY_ESCAPE:
 			m.renaming = 0
-		KEY_BACKSPACE:
-			m.name_buffer = m.name_buffer.left(-1)
 		_:
-			if e.unicode >= 32 and m.name_buffer.length() < NAME_MAX:
-				m.name_buffer += String.chr(e.unicode)
+			if is_instance_valid(field):
+				field.key(e, NAME_MAX)
+				m.name_buffer = field.text  # une page refaite entre-temps repart de là
+			return
 	m._go("saves")

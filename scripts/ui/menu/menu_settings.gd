@@ -19,6 +19,7 @@ const TICKS_MAX := 8  # au-delà, les crans d'un curseur ne se dessinent pas (tr
 const FONT := 14  # intitulés
 const SMALL := 13  # commandes
 const TAB := 16  # onglets et « Retour »
+static var heads: Array[Label] = []  # titres de sections de l'onglet affiché (MenuSticky)
 
 
 static func build(m: PauseMenu, parent: Control) -> void:
@@ -49,10 +50,13 @@ static func build(m: PauseMenu, parent: Control) -> void:
 	page.add_child(panel)
 	UiKit.title(panel, m.tr(TABS[m.settings_tab]), 22)
 	UiKit.rule(panel)
+	var frame := Control.new()  # la liste, et par-dessus le titre de section collé (MenuSticky)
+	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel.add_child(frame)
 	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(scroll)
+	frame.add_child(scroll)
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var gap := MarginContainer.new()  # écart entre les lignes et la barre de défilement
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gap.add_theme_constant_override("margin_right", 14)
@@ -67,6 +71,7 @@ static func build(m: PauseMenu, parent: Control) -> void:
 			scroll.scroll_vertical = m.settings_scroll
 	m.get_tree().process_frame.connect(restore, CONNECT_ONE_SHOT)
 	scroll.get_v_scroll_bar().value_changed.connect(func(v: float): m.settings_scroll = int(v))
+	heads = []
 	match TABS[m.settings_tab]:
 		"GENERAL":
 			var codes := Settings.languages.keys()
@@ -105,6 +110,7 @@ static func build(m: PauseMenu, parent: Control) -> void:
 			_row(rows, m.tr("PAUSE_MUSIC"), _toggle(m, "pause_music"))
 		"CONTROLS":
 			MenuKeys.build(m, rows)
+	MenuSticky.attach(frame, scroll, rows, heads)
 	if m.leaving.is_valid():
 		MenuKeys.overlay(m)
 
@@ -141,7 +147,7 @@ static func _stepper(key: String, step: float, lo: float, hi: float, fmt: String
 ## Titre d'une section de réglages, puis un filet.
 static func section(rows: VBoxContainer, title: String) -> void:
 	rows.add_child(PauseMenu._gap(6))
-	UiKit.title(rows, title, 12, UiKit.ACCENT)
+	heads.append(UiKit.title(rows, title, 12, UiKit.ACCENT))
 	UiKit.rule(rows)
 
 

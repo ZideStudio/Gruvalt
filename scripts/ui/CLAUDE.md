@@ -27,4 +27,5 @@
   native : dessinées par-dessus le curseur) : listes déroulantes `MenuSelect` (cases radio en pixels), modales de
   confirmation `MenuModal`, infobulles `MenuTip` ; Échap ferme d'abord ce qui est ouvert (`PauseMenu.dismiss`). Entrées
   cassables (`BreakItem`, méta `break_hits` : 2 coups, 5 pour « Sauvegarder et quitter »). Curseur : `MenuCursor`
-  (sprite `CursorSprite`, ressorts, particules `CursorBits`), aussi au terminal et au lit.
+  (sprite `CursorSprite`, ressorts, particules `CursorBits`), aussi au terminal et au lit. Paramètres : titres de
+  sections collés en haut de la liste (`MenuSticky`) ; nom d'une sauvegarde : `SaveNameField`.

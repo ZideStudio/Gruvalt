@@ -2,10 +2,11 @@ class_name NetAuto
 extends RefCounted
 ## Multijoueur automatique (paramètre auto_multiplayer, actif par défaut), si Steam le permet (compte connecté). Au
 ## lancement, on cherche la partie ouverte d'un ami en ligne (même version) et on la rejoint ; sinon, au bout de
-## SEARCH secondes, on héberge en silence une partie ouverte aux amis (sinon aucun ami ne la trouverait). Seul dans
-## la sienne, on surveille ses amis : l'un a une partie ouverte de numéro plus petit, on la rejoint ; deux amis lancés
-## ensemble finissent ainsi dans une seule partie, sans aller-retour. Un groupe où l'on n'a pas pu entrer est écarté
-## pour la session. Le joueur reprend la main (quitter, fermer, créer, rejoindre ; exclu) : plus rien d'automatique
+## SEARCH secondes, on héberge en silence (ouverte à nos amis selon friends_open). Seul dans la sienne, on surveille
+## ses amis : l'un a une partie ouverte, on la rejoint ; s'il y est seul lui aussi, hébergée par le multijoueur
+## automatique (présence `ga`, NetRoster.presence ; inconnue : comme seul), seulement si elle est plus ancienne (numéro
+## plus petit) : deux amis lancés ensemble finissent dans une seule partie, sans aller-retour. Un groupe où l'on n'a
+## pas pu entrer est écarté pour la session. Le joueur reprend la main (quitter, fermer, créer, rejoindre ; exclu) : plus rien d'automatique
 ## jusqu'au prochain lancement, sauf s'il rallume le paramètre.
 
 const SEARCH := 4.0  ## s laissées aux présences des amis avant d'héberger
@@ -45,14 +46,14 @@ func tick(delta: float) -> void:
 			_join(lobby)
 		else:
 			hosted = true
-			n._create(true)
-	elif hosted and n.members().size() <= 1 and lobby and lobby < n.link.lobby:
+			n._create(Settings.get_value("friends_open"))
+	elif lobby and _alone():
 		_join(lobby)
 
 
 ## Présence d'un ami changée : on regarde tout de suite (s'il y a lieu).
 func poke(_friend: int, _app: int) -> void:
-	if on and (not n.in_group() or (hosted and n.members().size() <= 1)) and _pick():
+	if on and (not n.in_group() or _alone()) and _pick():
 		_t = 0.0
 
 
@@ -83,12 +84,25 @@ func _allowed() -> bool:
 	return bool(Settings.get_value("auto_multiplayer")) and n.link != null and n.link.logged_on()
 
 
-## La partie ouverte d'un ami la plus ancienne (numéro le plus petit), hors celles écartées ; 0 : aucune.
+## Seuls dans la partie qu'il a hébergée pour nous.
+func _alone() -> bool:
+	return hosted and n.in_group() and n.members().size() <= 1
+
+
+## La partie ouverte d'un ami la plus ancienne (numéro le plus petit), hors celles écartées ; seuls dans la nôtre,
+## celle d'un ami seul lui aussi ne compte que si elle est plus ancienne. 0 : aucune.
 func _pick() -> int:
+	if n.link == null:
+		return 0
 	var best := 0
-	for g in n.open_games():
+	var mine: int = n.link.lobby if n.in_group() else 0
+	for g in n.link.open_games(n.version()):  # même dans la nôtre (Net.open_games n'en donne plus)
 		var lobby: int = g[1]
-		if not _skip.has(lobby) and (best == 0 or lobby < best):
+		if _skip.has(lobby) or lobby == mine:
+			continue
+		if mine and n.link.presence(g[0], "ga") != "0" and lobby > mine:
+			continue
+		if best == 0 or lobby < best:
 			best = lobby
 	return best
 

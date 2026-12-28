@@ -129,7 +129,7 @@ func _input(e: InputEvent) -> void:
 	if not is_open or (renaming == 0 and listening == ""):
 		return
 	var button: bool = e is InputEventMouseButton and (e.button_index < MOUSE_BUTTON_WHEEL_UP or e.button_index > MOUSE_BUTTON_WHEEL_RIGHT)
-	if not (e is InputEventKey or button) or not e.is_pressed() or e.is_echo():
+	if not (e is InputEventKey or button) or not e.is_pressed() or (e.is_echo() and renaming == 0):  # nom : touche tenue répétée
 		return
 	get_viewport().set_input_as_handled()
 	if renaming > 0:

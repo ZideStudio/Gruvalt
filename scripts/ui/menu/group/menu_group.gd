@@ -63,9 +63,9 @@ static func build(m: PauseMenu, parent: Control) -> void:
 	center.add_theme_constant_override("separation", 6)
 	body.add_child(center)
 	GroupLobby.build(m, center)
-	if not Net.error.is_empty():
-		text(center, m.tr(Net.error), MenuSettings.CONFLICT)
 	GroupFriends.build(m, body)
+	if not Net.error.is_empty():  # sous les deux colonnes : les cartes gardent la même hauteur
+		text(page, m.tr(Net.error), MenuSettings.CONFLICT)
 	UiKit.rule(page)
 	GroupQuick.build(m, page)
 	if not confirm.is_empty():

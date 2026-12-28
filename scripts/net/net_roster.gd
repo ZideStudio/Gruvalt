@@ -68,6 +68,7 @@ static func refresh(n: Node) -> void:
 		_seat_newcomers(n)
 		_forget_kicked(n)
 		NetColors.assign(n)
+		sync_open(n)
 	n.seats = Seating.ring(Seating.decode(link.data("o")), now)
 	var s := Seating.sides(n.seats, link.me)
 	n.left = s[0]
@@ -99,7 +100,7 @@ static func present(n: Node) -> Array[int]:
 ## argent et blocs cassés de la partie (statistiques du groupe, GroupWatch).
 static func publish(n: Node) -> void:
 	var now := {"f": GameState.floor_num, "p": GameState.phase, "s": n.state, "n": GameState.prisoner, "e": n.trial_mark,
-		"h": HoloPalette.encode_favorites(NetColors.mine())}
+		"h": HoloPalette.encode_favorites(NetColors.mine()), "t": "1" if n.is_open() else "0"}
 	for k in now:
 		var v := str(now[k])
 		if n._published.get(k) != v:
@@ -116,12 +117,28 @@ static func publish(n: Node) -> void:
 			n.link.set_member_data(k, slow[k])
 
 
-## Présence Steam (`gv` : « étage:phase »), au changement : nos amis voient où on en est (NetPeople.friend).
+## Présence Steam, au changement : `gv` (« étage:phase ») : nos amis voient où on en est (NetPeople.friend) ; `ga`
+## (« 1 » : seuls dans une partie hébergée par le multijoueur automatique, « 0 » sinon) : NetAuto d'un ami seul aussi
+## ne rejoint que la plus ancienne des deux, l'autre vient à nous.
 static func presence(n: Node) -> void:
-	var seen := "%d:%d" % [GameState.floor_num, GameState.phase]
-	if n._published.get("gv") != seen:
-		n._published["gv"] = seen
-		n.link.set_presence("gv", seen)
+	var now := {"gv": "%d:%d" % [GameState.floor_num, GameState.phase],
+		"ga": "1" if n.auto.hosted and n.in_group() and n.members().size() <= 1 else "0"}
+	for k in now:
+		if n._published.get(k) != now[k]:
+			n._published[k] = now[k]
+			n.link.set_presence(k, now[k])
+
+
+## Hôte : le lobby est ouvert aux amis (Steam) dès qu'un membre présent l'ouvre aux siens (donnée de membre `t`).
+static func sync_open(n: Node) -> void:
+	if not n.host():
+		return
+	var open: bool = n.is_open()
+	for id in n._members:
+		open = open or n.link.member_data(id, "t") == "1"
+	if n.link.data("t") != ("1" if open else "0"):
+		n.link.set_open(open)
+		n.link.set_data("t", "1" if open else "0")
 
 
 static func reset(n: Node) -> void:

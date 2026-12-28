@@ -45,7 +45,7 @@ var bosses := []  # étages dont le boss est battu
 var boss_fails := {}  # étage -> boss ratés : on y remonte moins cher (unlock_price)
 var kicked := 0  # étage dont le boss vient de chasser le joueur, tant qu'il n'en est pas parti (0 : aucun)
 var slot := {"used": 0, "until": 0.0}  # machine à sous : coups joués dans la période, fin de la période (temps Unix)
-var save_name := ""  # nom de la sauvegarde : sa date de création, sauf si on la renomme
+var save_name := ""  # nom de la sauvegarde : solo ou multijoueur et sa date de création, sauf si on la renomme
 var rivals := []  # joueurs des salles voisines (gauche, droite) : tirés une fois pour toute la partie
 var prisoner := 0  # numéro du prisonnier (le joueur), tiré à la création de la partie
 var intro := false  # nouvelle partie : du départ dans la cabine close jusqu'à l'entrée dans la salle (Tutorial)
@@ -105,6 +105,12 @@ func _notification(what: int) -> void:
 		save_game()
 
 
+## Nom d'une nouvelle sauvegarde : solo, ou multijoueur si on joue déjà à plusieurs, et sa date (jj.mm.aa).
+func _auto_name() -> String:
+	var d := Time.get_date_dict_from_system()
+	return tr("SAVE_NAME_MULTI" if online else "SAVE_NAME_SOLO") % ("%02d.%02d.%02d" % [d.day, d.month, d.year % 100])
+
+
 func reset() -> void:
 	money = 0.0
 	phase = 1
@@ -131,7 +137,7 @@ func reset() -> void:
 	upgrade_tab = "glove"
 	switched_off = []
 	journal.clear()
-	save_name = Time.get_datetime_string_from_system(false, true).left(16)
+	save_name = _auto_name()
 	rivals = Rivals.generate()
 	prisoner = randi_range(1, int(Economy.data.prisoners))
 	intro = true

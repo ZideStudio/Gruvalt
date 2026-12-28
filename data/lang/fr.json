@@ -454,6 +454,8 @@
 	"DESC_SLOT_BET": "MISER PLUS POUR GAGNER PLUS",
 	"DESC_SLOT_HEAT": "PLUS DE LANCERS AVANT LA SURCHAUFFE",
 	"SAVE_TOO_NEW": "Créée par une version plus récente du jeu",
+	"SAVE_NAME_SOLO": "Sauvegarde solo %s",
+	"SAVE_NAME_MULTI": "Sauvegarde multijoueur %s",
 	"SAVE_PHASE": "Ascension %d · ",
 	"ELEVATOR": "ASCENSEUR",
 	"ELEVATOR_SPEED": "VITESSE DE LA CABINE",
@@ -825,7 +827,7 @@
 	"KEYS_SLOTS": "Emplacements",
 	"KEYS_SOCIAL": "Interface et social",
 	"HOLOGRAMS": "Hologrammes",
-	"NET_COLOR": "Hologramme",
+	"NET_COLOR": "Couleur d'hologramme",
 	"NET_COLOR_TIP": "Ta couleur d'hologramme, telle que la voient les autres joueurs. Clique pour changer ta 1re favorite.",
 	"NET_COLOR_TAKEN": "Ta 1re couleur est prise par %s",
 	"NET_FAVORITES": "Favorites",
@@ -857,8 +859,6 @@
 	"NET_CLOSE_OK": "Fermer",
 	"NET_KICKED": "Tu as été exclu de la partie",
 	"NET_OPEN_SHORT": "Ouverte aux amis",
-	"NET_TIP_OPEN": "Les amis des joueurs la rejoignent depuis leur liste d'amis Steam",
-	"NET_TIP_OPEN_NEXT": "Pour la prochaine partie que tu héberges",
-	"NET_TIP_HOST_ONLY": "Seul l'hôte peut changer ça",
+	"NET_TIP_OPEN": "Tes amis Steam peuvent rejoindre la partie, même s'ils ne sont pas amis avec l'hôte",
 	"NET_TIP_HOLOGRAMS": "Les autres joueurs en hologramme dans ta salle"
 }

@@ -454,6 +454,8 @@
 	"DESC_SLOT_BET": "BET MORE TO WIN MORE",
 	"DESC_SLOT_HEAT": "MORE SPINS BEFORE IT OVERHEATS",
 	"SAVE_TOO_NEW": "Made by a newer version of the game",
+	"SAVE_NAME_SOLO": "Solo save %s",
+	"SAVE_NAME_MULTI": "Multiplayer save %s",
 	"SAVE_PHASE": "Ascension %d · ",
 	"ELEVATOR": "ELEVATOR",
 	"ELEVATOR_SPEED": "CABIN SPEED",
@@ -825,7 +827,7 @@
 	"KEYS_SLOTS": "Slots",
 	"KEYS_SOCIAL": "Interface and social",
 	"HOLOGRAMS": "Holograms",
-	"NET_COLOR": "Hologram",
+	"NET_COLOR": "Hologram color",
 	"NET_COLOR_TIP": "Your hologram color, as the other players see it. Click to change your first favorite.",
 	"NET_COLOR_TAKEN": "Your 1st color is taken by %s",
 	"NET_FAVORITES": "Favorites",
@@ -857,8 +859,6 @@
 	"NET_CLOSE_OK": "Close",
 	"NET_KICKED": "You were kicked from the game",
 	"NET_OPEN_SHORT": "Open to friends",
-	"NET_TIP_OPEN": "Your friends' friends can join from their Steam friends list",
-	"NET_TIP_OPEN_NEXT": "For the next game you host",
-	"NET_TIP_HOST_ONLY": "Only the host can change this",
+	"NET_TIP_OPEN": "Your Steam friends can join this game, even if they aren't the host's friends",
 	"NET_TIP_HOLOGRAMS": "The other players as holograms in your room"
 }

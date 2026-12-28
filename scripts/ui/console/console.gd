@@ -233,7 +233,7 @@ func _net(args: PackedStringArray) -> void:
 			_print("Groupe demandé" if Net.online() else _net_status())
 		"open", "close":
 			Net.set_open(sub == "open")
-			_print("Ouvert aux amis" if Net.is_open() else "Sur invitation (hôte seulement)")
+			_print("Ouvert à tes amis" if Settings.get_value("friends_open") else "Fermé à tes amis")
 		"invite":
 			if rest.is_empty():
 				Net.invite_dialog()
@@ -292,7 +292,7 @@ func _net_status() -> String:
 			names.append("%s [%d]%s" % [f[1], _code(f[0]), "" if f[2] else " (hors ligne)"])
 		lines.append("Amis Steam : " + (", ".join(names) if not names.is_empty() else "aucun"))
 		return "\n".join(lines)
-	lines.append("Groupe %d · %s · hôte : %s" % [Net.link.lobby, "ouvert aux amis" if Net.is_open() else "sur invitation",
+	lines.append("Groupe %d · %s · hôte : %s" % [Net.link.lobby, "ouvert aux amis" if Net.link.data("t") == "1" else "sur invitation",
 		Net.name_of(Net.link.owner())])
 	var seats := PackedStringArray()
 	for id in Net.seats:

@@ -55,10 +55,10 @@ static func _offer(m: PauseMenu, rows: VBoxContainer, who: int, what: String, lo
 
 static func _host(m: PauseMenu, c: VBoxContainer) -> void:
 	MenuGroup.text(c, m.tr("NET_HOST_INFO"), UiKit.DIM)
-	var open: bool = Settings.get_value("host_open")
+	var open: bool = Settings.get_value("friends_open")
 	MenuGroup.text(c, m.tr("NET_OPEN") % m.tr("NET_YES" if open else "NET_NO"), UiKit.DIM, MenuGroup.SMALL)
 	c.add_child(PauseMenu._push())
-	var create := func() -> void: Net.create_group(Settings.get_value("host_open"))
+	var create := func() -> void: Net.create_group(Settings.get_value("friends_open"))
 	PauseMenu._tint(PauseMenu.item(c, m.tr("NET_CREATE"), create, MenuGroup.TITLE + 3), MenuMain.PLAY, MenuMain.PLAY_HOVER)
 
 
@@ -68,7 +68,6 @@ static func _game(m: PauseMenu, c: VBoxContainer) -> void:
 	NetAvatars.make(r, owner, Net.name_of(owner), 16, NetColors.of(owner))
 	MenuGroup.name_block(r, m.tr("NET_YOU_HOST") if Net.host() else Net.name_of(owner), m.tr("NET_HOST_TAG"))
 	MenuGroup.text(c, m.tr("NET_PLAYERS") % [Net.members().size(), Seating.MAX], UiKit.DIM)
-	MenuGroup.text(c, m.tr("NET_OPEN") % m.tr("NET_YES" if Net.is_open() else "NET_NO"), UiKit.DIM)
 	c.add_child(PauseMenu._push())
 	# Quitter : la partie continue sans nous (Steam donne la place d'hôte à un autre) ; fermer : pour tous.
 	PauseMenu._tint(MenuGroup.cmd(c, m.tr("NET_LEAVE"), Net.leave_group), MenuMain.QUIT, MenuMain.QUIT_HOVER)
