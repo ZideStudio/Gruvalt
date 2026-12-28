@@ -1,7 +1,7 @@
 class_name Pickaxe
 extends Node3D
 ## Pioche en main, faite du dessin de son icône (MenuCursor) : manche de bois à poignée sombre, œil plus sombre que
-## le fer, fer au dessus plat dont seul le bec plonge, par segments droits, jusqu'à la pointe ; talon court coupé net.
+## le fer, fer au dessus plat dont seul le bec plonge, par segments droits, jusqu'à la pointe ; talon en tête de marteau.
 ## Coup (attack) : elle recule un peu, puis s'abat, et il porte quand le fer arrive. Rien à frapper ni à utiliser au
 ## réticule : coup dans le vent, elle va un peu plus loin et siffle.
 
@@ -218,7 +218,7 @@ static func _head_mesh() -> ArrayMesh:
 			var out: Vector3 = (q[0] + q[1] + q[2] + q[3]) / 4 - mid
 			_tri(st, q[0], q[1], q[2], out)
 			_tri(st, q[0], q[2], q[3], out)
-	for e in [[0, 1], [ribs.size() - 1, ribs.size() - 2]]:  # talon coupé net, bout de la pointe
+	for e in [[0, 1], [ribs.size() - 1, ribs.size() - 2]]:  # face du marteau, bout de la pointe
 		var c: Vector3 = ribs[e[0]][0]
 		for j in 8:
 			_tri(st, c, rings[e[0]][j], rings[e[0]][(j + 1) % 8], c - ribs[e[1]][0])

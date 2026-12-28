@@ -55,14 +55,16 @@ const TOOLS := {
 			"grip": Color(0.45, 0.28, 0.17), "glow": ["steel"]},
 	},
 	"vacuum": {
-		"stock": {"slate": Color(0.2, 0.23, 0.26), "brass": Color(0.8, 0.62, 0.3), "metal": Color(0.68, 0.7, 0.73),
-			"band": Color(0.95, 0.55, 0.12), "grip": Color(0.12, 0.13, 0.15)},
+		"stock": {"slate": Color(0.93, 0.93, 0.9), "brass": Color(0.5, 0.52, 0.55), "metal": Color(0.6, 0.62, 0.65),
+			"band": Color(0.16, 0.17, 0.19), "grip": Color(0.12, 0.13, 0.15), "plate": Color(0.22, 0.23, 0.25)},  # du seau
 		"neon": {"slate": Color(0.24, 0.25, 0.3), "brass": Color(0.42, 0.6, 1), "metal": Color(0.75, 0.77, 0.82),
-			"band": Color(0.5, 0.92, 1), "grip": Color(0.14, 0.14, 0.18), "glow": ["brass", "band"]},
+			"band": Color(0.5, 0.92, 1), "grip": Color(0.14, 0.14, 0.18), "plate": Color(0.24, 0.25, 0.3),
+			"glow": ["brass", "band"]},
 		"pixel": {"slate": Color(0.22, 0.3, 0.82), "brass": Color(0.96, 0.8, 0.2), "metal": Color(0.86, 0.88, 0.92),
-			"band": Color(0.9, 0.25, 0.25), "grip": Color(0.15, 0.15, 0.2), "pixel": true},
+			"band": Color(0.9, 0.25, 0.25), "grip": Color(0.15, 0.15, 0.2), "plate": Color(0.3, 0.3, 0.38), "pixel": true},
 		"forge": {"slate": Color(0.38, 0.35, 0.33), "brass": Color(1, 0.5, 0.12), "metal": Color(0.58, 0.55, 0.52),
-			"band": Color(0.95, 0.35, 0.06), "grip": Color(0.27, 0.24, 0.22), "glow": ["brass", "band"]},
+			"band": Color(0.95, 0.35, 0.06), "grip": Color(0.27, 0.24, 0.22), "plate": Color(0.36, 0.32, 0.29),
+			"glow": ["brass", "band"]},
 	},
 	"roombot": {
 		"stock": {"shell": Color(0.72, 0.72, 0.75), "dark": Color(0.12, 0.12, 0.13), "lid": Color(0.95, 0.45, 0.1)},

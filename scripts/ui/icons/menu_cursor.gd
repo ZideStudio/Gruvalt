@@ -14,13 +14,15 @@ const HANDLE := Rect2(-1.5, 0, 3, 23)  # manche
 const HILT := Rect2(-1.8, 16, 3.6, 7)  # poignée
 const EYE := Rect2(-2.5, -3.5, 5, 7)  # œil (collier), autour du haut du manche
 ## Fer : du talon par le dessus jusqu'à la pointe (TIP), puis le dessous en revenant. Dessus et dessous ont autant de
-## points : Pickaxe les prend deux à deux pour trancher le fer.
-const HEAD := [Vector2(4, -2.5), Vector2(-5, -2.5), Vector2(-8.5, -1), Vector2(-11, 2), TIP, Vector2(-10, 3.5),
-	Vector2(-7, 1.8), Vector2(-4, 2), Vector2(4, 2)]
+## points : Pickaxe les prend deux à deux pour trancher le fer. Talon en tête de marteau (collet resserré, face
+## carrée évasée) : le contrepoids du bec, sans lui le fer paraît cassé.
+const HEAD := [Vector2(6.5, -3.1), Vector2(5, -3.1), Vector2(3.4, -2.3), Vector2(-5, -2.5), Vector2(-8.5, -1),
+	Vector2(-11, 2), TIP, Vector2(-10, 3.5), Vector2(-7, 1.8), Vector2(-4, 2), Vector2(3.4, 1.8), Vector2(5, 2.7),
+	Vector2(6.5, 2.7)]
 const HILT_SHADE := 0.35  # poignée plus sombre que le manche
 const EYE_SHADE := 0.3  # œil plus sombre que le fer
 const GRIP := Vector2(0, 21)  # la main, pivot du geste
-const CENTER := Vector2(-0.89, 8.08)  # milieu du dessin une fois penché (icône)
+const CENTER := Vector2(-0.22, 7.29)  # milieu du dessin une fois penché (icône)
 const WOOD := Color(0.35, 0.24, 0.13)
 ## Geste (rad, ressorts : raideur, amortissement).
 const RAISE := 0.75  # tête levée pendant l'élan
@@ -231,7 +233,7 @@ func _draw() -> void:
 
 
 ## Pioche dessinée manche droit (centre de la tête en 0,0, manche vers le bas), placée par xf : dessus de la tête
-## plat et perpendiculaire au manche, bec recourbé à gauche, simple talon à droite ; pièces cernées de noir.
+## plat et perpendiculaire au manche, bec recourbé à gauche, talon en marteau à droite ; pièces cernées de noir.
 ## skin : couleurs du skin (SkinPalettes.tool) : manche, poignée, œil, anneaux ; la tête garde celle du palier forgé.
 static func draw_pickaxe(ci: CanvasItem, xf: Transform2D, head: Color, skin := {}) -> void:
 	ci.draw_set_transform_matrix(xf)

@@ -148,7 +148,7 @@ func _process(_delta: float) -> void:
 ## Une nouveauté pas encore annoncée bipe une fois, dès que le joueur est près du terminal.
 func _announce() -> void:
 	if world.player.global_position.distance_to(global_position) < NEAR and TerminalNews.unheard():
-		world.sfx.at("step", screen.global_position, -12.6)  # 1,7 fois moins fort qu'un bip à -8 dB
+		world.sfx.at("synth_terminal_news", screen.global_position, -4.0)  # comme le cours du marché
 		GameState.save_game()
 
 

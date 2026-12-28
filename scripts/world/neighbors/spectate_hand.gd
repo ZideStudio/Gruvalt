@@ -116,6 +116,7 @@ func drive(p: Pose, base: Vector3, delta: float) -> void:
 	var sucking := p.acting and p.tool == Player.Tool.VACUUM
 	vac.nozzle.position.x = randf_range(-0.003, 0.003) if sucking else 0.0
 	vac.lamp.emission_energy_multiplier = 3.0 if sucking else 0.4
+	VacuumModel.pull(vac.trigger, 1.0 if sucking else 0.0)
 	vac.position = VacuumGun.REST + (Vector3(0, 0.005, 0.018) if sucking else Vector3.ZERO)
 	if p.sliding and not _sliding:
 		_roll = [-1.0, 1.0].pick_random()

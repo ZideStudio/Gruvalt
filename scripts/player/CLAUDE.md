@@ -31,7 +31,8 @@
   dernier outil choisi encore sur soi revient en main (`Player.recent`).
 - **Inventaire** : réserve fixe de l'aspirateur plus le sac à dos (onglet « sac à dos » du terminal) ; rempli et vidé
   seulement par l'aspirateur (clic gauche pour expulser ses pépites, de la buse vers le réticule ; clic droit pour
-  aspirer, autant de pépites qu'il reste de place). Jauge de LED sur la bande orange de son flanc. Aspistolet débloqué au -4, au niveau d'un seau
+  aspirer, autant de pépites qu'il reste de place). Jauge de LED sur la bande noire de son flanc (skin d'origine aux couleurs du seau) ;
+  gâchette tirée en aspirant et à chaque tir (`VacuumModel`). Aspistolet débloqué au -4, au niveau d'un seau
   amélioré dès sa base ; cadence d'envoi (`Player.send_gap`) : le premier tir part à l'appui, puis la cadence monte de
   1 / `send_start` à `send` d'un même facteur par seconde (elle double à intervalle régulier, `send_ramp` : [base, s par
   doublement]) : au niveau de base 500, 410, 350, 310 ms ; au maximum, ~4 s de montée sensible jusqu'au bout ;

@@ -94,12 +94,19 @@ func _draw() -> void:
 			_rect(-13, -8, 26, 3, white.darkened(0.08) if not p.has("glow") else SkinPalettes.part(p, "bucket", "steel"))
 			_rect(-10.5, 4, 21, 1.5, white.darkened(0.2) if not p.has("glow") else SkinPalettes.part(p, "bucket", "grip"))
 		"vacuum":
-			# Comme en main : corps ardoise à bande orange, réservoir vitré plein de pépites, buse évasée.
+			# Comme en main : corps à bande, réservoir vitré plein de pépites, buse évasée ; poignée inclinée, pontet,
+			# gâchette.
 			var p := SkinPalettes.tool("vacuum", skin)
-			var slate := SkinPalettes.part(p, "vacuum", "slate").lightened(0.06)
+			var slate := SkinPalettes.part(p, "vacuum", "slate")
 			var brass := SkinPalettes.part(p, "vacuum", "brass")
 			var metal := SkinPalettes.part(p, "vacuum", "metal")
-			_poly([Vector2(-11, 4), Vector2(-6, 4), Vector2(-8, 13), Vector2(-13, 13)], slate.darkened(0.3))
+			var grip := SkinPalettes.part(p, "vacuum", "grip")
+			_rect(-3, 5, 1, 4, metal)  # pontet : devant, puis dessous jusqu'à la poignée
+			_rect(-8.5, 8, 6.5, 1, metal)
+			_rect(-5.5, 5, 1, 2.5, metal)  # gâchette
+			_poly([Vector2(-13, 4), Vector2(-7, 4), Vector2(-10, 15), Vector2(-16, 15)], grip)
+			_poly([Vector2(-12.5, 6), Vector2(-8.5, 6), Vector2(-10.5, 13), Vector2(-14.5, 13)],
+				SkinPalettes.part(p, "vacuum", "plate"))
 			_poly([Vector2(-16, -4), Vector2(2, -4), Vector2(4, 5), Vector2(-14, 5)], slate)
 			_rect(-16, -1, 18, 3, SkinPalettes.part(p, "vacuum", "band"))
 			_rect(-13, -12, 13, 7, Color(0.6, 0.85, 0.95, 0.45))
