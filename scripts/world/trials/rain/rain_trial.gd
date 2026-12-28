@@ -9,7 +9,6 @@ extends RoomTrial
 ## premier qui touche le joueur le projette loin sur le côté et en l'air : échec. Tenir time secondes : gagné. Le
 ## plafond redevient lui-même dans le noir de la fin.
 
-const KNOCK := Vector2(9.0, 10.0)  # projection du joueur touché : sur le côté, vers le haut (m/s)
 const DARK := 0.8  # noir de l'apparition (s)
 const FIRST := 1.2  # de la lumière à la première vague (s)
 const SAFE := 1.0  # en groupe, perdu mais encore là : pas d'autre coup avant (s)
@@ -118,15 +117,15 @@ func _hit() -> int:
 	return -1
 
 
-## Projeté hors de la case, sur le côté et haut, écran secoué.
+## Filé hors de la case, jusqu'aux murs comme sous tout bloc qui tombe (BlockFall), écran secoué.
 func _knock(k: int) -> void:
 	var c: Vector3 = ceiling.cells[k].pos
 	var away := to_local(w.player.global_position) - c
 	away.y = 0.0
 	if away.length() < 0.1:
 		away = Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
-	var v := away.normalized() * KNOCK.x + Vector3.UP * KNOCK.y
-	w.player.motion.knock(w.player, global_basis * v)
+	var v := away.normalized() * BlockFall.BLOW.x + Vector3.UP * BlockFall.BLOW.y
+	w.player.motion.hurl(w.player, global_basis * v)
 	w.player.shake(BlockFall.STRIKE.x, BlockFall.STRIKE.y)
 	w.sfx.at("land", w.player.global_position, 0.0)
 

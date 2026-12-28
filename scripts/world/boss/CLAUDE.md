@@ -14,7 +14,7 @@
   et Roombot volant ; phase 3 : la même suite, -5 y ouvre celles des -10 et -5 de la phase 2 ; « 1, 2, 3 soleil » dans aucune liste,
   console seulement ; chacun une fois avant qu'un autre ne revienne, ceux qu'ouvre ce boss toujours joués : `Economy.boss_debuts`, sans argent, raté il retire `penalty`
   secondes ; « remplissez l'ascenseur » largue la grille de l'étage du dessous), décompte en pause et caché ; il revient,
-  puis le bloc retombe en chassant le joueur (`BlockFall.repel`). Dernière pépite : le bloc explose ; pas d'argent, mais
+  puis le bloc retombe ; le joueur pris dessous est filé contre les murs, plus fort que sous un bloc (`BossBlock.BLOW`, `BlockFall.blast`) : du temps perdu, son malus. Dernière pépite : le bloc explose ; pas d'argent, mais
   l'étage du dessus est débloqué gratuitement (`GameState.unlock_price`). Temps écoulé : le bloc
   remonte, « je ne veux plus vous voir ici » ; l'étage se reverrouille une fois quitté (`GameState.kick`, `kicked`),
   remontée moins chère à chaque échec (`boss_retry`). Battu, le grand écran affiche « BOSS VAINCU ».

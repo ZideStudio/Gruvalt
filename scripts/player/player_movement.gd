@@ -14,6 +14,8 @@ const AIR_ACCEL := 9.0  # contrôle en l'air : oriente l'élan sans en ajouter
 const AIR_DRAG := 0.6  # perte d'élan en l'air au-delà de la vitesse de marche (m/s²)
 const MAX_SPEED := Player.SPEED * 3.0  # les sauts glissés enchaînés ne s'emballent pas
 const SHOVE := 16.0  # poussée (push) : freinage (m/s²), d'un élan qui s'éteint pile au bout du chemin
+const SLAM := 4.0  # filé (hurl) : vitesse contre un mur à partir de laquelle il s'y écrase (m/s)
+const BOUNCE := 0.35  # part de l'élan gardée en rebondissant
 const SHOVE_TOP := 17.0  # vitesse au plus fort de la poussée (m/s)
 
 var crouching := false
@@ -22,6 +24,8 @@ var cap := CapsuleShape3D.new()
 var col := CollisionShape3D.new()
 var squash := 0.0  # imposé du dehors (montée express : ElevatorExpress), 0 à 1 : de debout à écrasé, sans pouvoir s'accroupir
 var flung := false  # projeté (knock) : la montée garde sa gravité normale jusqu'à l'atterrissage
+var hurled := false  # filé contre les murs (hurl) : élan intact, sans contrôle, jusqu'à l'atterrissage
+var _dash := Vector3.ZERO  # son élan à plat avant de heurter quoi que ce soit (rebound)
 var path: Array[Vector3] = []  # repoussé (push) : points à rejoindre dans l'ordre (globaux) ; la vue reste libre
 var _tail: Array[float] = []  # longueur du chemin de chaque point jusqu'au bout
 var _push_done := Callable()
@@ -47,6 +51,12 @@ func step(p: Player, delta: float, dir: Vector3, want_crouch: bool, jump: bool, 
 	var flat := Vector3(p.velocity.x, 0, p.velocity.z)
 	if flung and on_floor and p.velocity.y <= 0.0:
 		flung = false
+	hurled = hurled and flung
+	if hurled:
+		dir = Vector3.ZERO
+		want_crouch = false
+		jump = false
+		_dash = flat
 	if want_crouch and on_floor and not sliding and not p.grounded and flat.length() > Player.SPEED * 0.8:
 		if not crouching:
 			flat *= SLIDE_BOOST
@@ -70,7 +80,7 @@ func step(p: Player, delta: float, dir: Vector3, want_crouch: bool, jump: bool, 
 	elif on_floor and not jump and not flung:
 		flat = flat.move_toward(dir * (CROUCH_SPEED if crouching else lerpf(Player.SPEED, CROUCH_SPEED, squash)) * p.pace * p.drag * p.cine.pace(),
 				(CineMode.ACCEL if p.cine.on else Player.SPEED * 10) * delta)
-	else:
+	elif not hurled:
 		var keep := minf(maxf(flat.length() - AIR_DRAG * delta, Player.SPEED), MAX_SPEED)
 		flat = (flat + dir * AIR_ACCEL * delta).limit_length(keep)
 	p.velocity.x = flat.x
@@ -98,11 +108,41 @@ func _head_clear(p) -> bool:
 	return p.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
-## Projeté (bloc sur la tête : RainTrial) : vitesse imposée, en l'air sans frein ni saut écourté jusqu'au sol.
+## Projeté (dalle de l'inondation, infiltration) : vitesse imposée, en l'air sans frein ni saut écourté jusqu'au sol.
 func knock(p: Player, v: Vector3) -> void:
 	p.velocity = v
 	flung = true
+	hurled = false
 	sliding = false
+
+
+## Bloc ou boss sur la tête (BlockFall) : filé vers les murs comme une pépite écrasée, plus vite que tout élan du joueur,
+## sans pouvoir se diriger avant de retomber au sol. Sans effet en vol (mode cinématique, épreuve).
+func hurl(p: Player, v: Vector3) -> void:
+	if p.cine.flying or p.drive.is_valid():
+		return
+	p.emotes.stop()  # couché au sol (étoile) : arraché
+	knock(p, v)
+	hurled = true
+	_dash = _flat(v)
+
+
+## Après move_and_slide : filé (hurl), il s'écrase contre le mur ou le meuble heurté et en rebondit.
+func rebound(p: Player) -> void:
+	if not hurled:
+		return
+	for i in p.get_slide_collision_count():
+		var hit := p.get_slide_collision(i)
+		var n := _flat(hit.get_normal())
+		if n.length() < 0.7 or _dash.dot(n.normalized()) > -SLAM:
+			continue
+		_dash = _dash.bounce(n.normalized()) * BOUNCE
+		p.velocity.x = _dash.x
+		p.velocity.z = _dash.z
+		p.shake(1.4, 0.5)
+		p.world.sfx.at("land", hit.get_position(), 0.0, 0.08)
+		p.world.dust(hit.get_position(), MineFloor.GREY)
+		return
 
 
 ## Repoussé (FreezeTrial) le long de points (globaux), sans téléportation : une poussée, forte au départ, qui

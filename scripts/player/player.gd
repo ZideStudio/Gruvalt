@@ -442,6 +442,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_walk(delta)
 	move_and_slide()
+	motion.rebound(self)
 	auto.tick(self, delta)
 	# Clics maintenus : aspirer, expulser en rafale, ou frapper au rythme du cooldown (comme en cliquant).
 	if not Input.is_action_pressed("hit"):

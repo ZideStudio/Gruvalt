@@ -1,13 +1,14 @@
 class_name BossBlock
 extends Node3D
 ## Bloc géant du boss (BossTrial), au centre de la salle, origine au centre de sa base : un cube de roche sombre couvert
-## de pépites noires (BossNubs). Il tombe de l'extracteur géant en chassant le joueur de sa place (BlockFall.repel) ;
+## de pépites noires (BossNubs). Il tombe de l'extracteur géant et file le joueur pris dessous contre les murs (BlockFall.blast) ;
 ## entre deux faces, il y remonte (le grand écran se voit) puis retombe. Battu, il explose en éclats noirs qui
 ## rebondissent partout ; temps écoulé, il remonte dans l'extracteur pour de bon.
 
 signal landed  ## posé au sol après sa chute
 
 const TONE := 0.45  # éclat de sa roche (ArtStyle.rock_shade) : plus sombre que le plus rare des minerais
+const BLOW := Vector2(40.0, 7.5)  # joueur pris dessous : vitesse vers les murs, puis vers le haut (m/s), pire que sous un bloc
 const RISE := 1.4  # remontée dans l'extracteur (s)
 const SHARDS := 90  # éclats de l'explosion
 const SHARD_LIFE := Vector2(2.5, 4.5)  # avant de partir en poussière (s)
@@ -20,7 +21,7 @@ var rig := Node3D.new()  # tout ce qui tombe, remonte ou disparaît
 var body := StaticBody3D.new()
 var rock := MeshInstance3D.new()
 var nubs := BossNubs.new()
-var _struck := false  # le bloc a touché le joueur pendant ce largage (écran déjà secoué)
+var _out := Vector3.ZERO  # joueur touché : direction où il file, jusqu'à être sorti de sa place (nulle : pas touché)
 var _shards := []  # [corps, instant où il part en poussière (s)]
 
 
@@ -110,7 +111,7 @@ func drop() -> void:
 	rig.visible = true
 	w.extractor.spit()
 	_chase(true)
-	_struck = false
+	_out = Vector3.ZERO
 	var t := rig.create_tween()
 	t.tween_property(rig, "position:y", 0.0, Extractor.FALL).set_delay(Extractor.OPEN) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -220,7 +221,7 @@ func _process(_delta: float) -> void:
 		queue_free()
 
 
-## Le joueur est chassé de sa place quand le bloc l'atteint, et repoussé s'il y revient (on), le temps que le bloc
+## Le joueur est filé contre les murs quand le bloc l'atteint, et de nouveau s'il y revient (on), le temps que le bloc
 ## redevienne solide.
 func _chase(on: bool) -> void:
 	set_physics_process(on)
@@ -229,11 +230,13 @@ func _chase(on: bool) -> void:
 ## Posé et sa place libre, le bloc redevient solide.
 func _physics_process(delta: float) -> void:
 	var half := size / 2.0 + BlockFall.BODY
-	if BlockFall.reaches(w, w.level.to_local(rig.global_position).y) \
-			and BlockFall.repel(w, half, size + 1.0, delta, BlockFall.BLOW) and not _struck:
-		_struck = true
-		w.player.shake(BlockFall.STRIKE.x, BlockFall.STRIKE.y)
 	var p := to_local(w.player.global_position)
+	if _out == Vector3.ZERO and absf(p.x) < half and absf(p.z) < half and p.y <= size + 1.0 \
+			and BlockFall.reaches(w, w.level.to_local(rig.global_position).y):
+		_out = BlockFall.strike(w)
+	if _out != Vector3.ZERO and not BlockFall.blast(w, half, _out, delta, BLOW):
+		_out = Vector3.ZERO
+	p = to_local(w.player.global_position)
 	if rig.position.y == 0.0 and (absf(p.x) >= half or absf(p.z) >= half or p.y > size):
 		_chase(false)
 		body.collision_layer = 1

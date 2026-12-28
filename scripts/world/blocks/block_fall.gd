@@ -1,7 +1,7 @@
 class_name BlockFall
 extends Node
 ## Chutes de blocs d'un étage (grille : Blocks), nœud de l'étage : il se fige et disparaît avec lui. Largage depuis l'extracteur : on peut rester sous les
-## blocs jusqu'au dernier moment ; celui qui arrive sur la tête du joueur l'éjecte hors de la grille, écran secoué. Le bloc du dessus retombe d'une case quand on
+## blocs jusqu'au dernier moment ; celui qui arrive sur la tête du joueur le file contre les murs, comme les pépites. Le bloc du dessus retombe d'une case quand on
 ## casse celui qui le porte, frappable pendant sa chute. Toute pépite prise sous un bloc qui tombe est chassée
 ## vers les murs.
 
@@ -10,7 +10,7 @@ const PUSH := 7.0  # élan de l'expulsion hors de la grille (m/s)
 const HOP := 3.0  # petit saut qui l'accompagne (m/s)
 const BODY := 0.4  # rayon du joueur, marge comprise
 const HEAD := 2.4  # dessous d'un bloc qui tombe plus bas que les pieds + HEAD : il touche le joueur (marge : il va vite)
-const BLOW := 30.0  # vitesse de l'éjection au contact d'un bloc (m/s) : hors de la grille avant qu'il ne se pose
+const BLOW := Vector2(30.0, 6.0)  # joueur pris sous un bloc : vitesse vers les murs, puis vers le haut (m/s) : en l'air jusqu'au mur
 const STRIKE := Vector2(1.7, 0.6)  # tremblement au contact : force (au-delà de 1 : choc violent), durée (s)
 const FLING := Vector2(22.0, 30.0)  # vitesse des pépites écrasées, filées vers les murs (m/s)
 const FLING_UP := Vector2(4.0, 6.5)  # ... et vers le haut : en l'air jusqu'au mur ou presque
@@ -19,7 +19,7 @@ const SPREAD := 0.6  # écart à la direction qui part du centre de la grille (r
 var b: Blocks
 var guard_until := 0.0  # fin du largage en cours (s, horloge du moteur)
 var _falling := []  # blocs du largage en cours
-var _struck := false  # touché par un bloc : éjecté jusqu'à être sorti de la grille
+var _out := Vector3.ZERO  # touché par un bloc : direction où il file, jusqu'à être sorti de la grille (nulle : pas touché)
 
 
 func _init(blocks: Blocks) -> void:
@@ -37,7 +37,7 @@ func from_extractor(bodies: Array, cells: Array) -> void:
 	w.extractor.spit(w.items.follow() if is_instance_valid(w.items) else 0.0)  # les outils perdus suivent les blocs
 	guard_until = _now() + Extractor.OPEN + Extractor.FALL + 0.1
 	_falling = bodies
-	_struck = false
+	_out = Vector3.ZERO
 	set_physics_process(true)
 	for body in bodies:
 		airborne(body, 1)
@@ -153,22 +153,20 @@ func _eject(c: Vector3, h: float) -> void:
 	w.player.global_position += out * (half - absf(p.dot(out)) + 0.02)
 
 
-## Pendant un largage, le joueur n'est chassé qu'au contact d'un bloc : éjecté hors de la grille par un saut vers
-## l'extérieur, écran secoué.
+## Pendant un largage, le joueur n'est chassé qu'au contact d'un bloc : filé hors de la grille, jusqu'aux murs.
 func _physics_process(delta: float) -> void:
 	var w := b.w
 	var falling := _now() <= guard_until
-	if not falling and not _struck:
+	if not falling and _out == Vector3.ZERO:
 		set_physics_process(false)
 		return
 	if w.elevator.riding:
-		_struck = false
+		_out = Vector3.ZERO
 		return
-	if falling and not _struck and _hit():
-		_struck = true
-		w.player.shake(STRIKE.x, STRIKE.y)
-	if _struck:
-		_struck = repel(w, b.field.size * MineFloor.CELL / 2.0 + BODY, 3.0 * MineFloor.CELL, delta, BLOW)
+	if falling and _out == Vector3.ZERO and _hit():
+		_out = strike(w)
+	if _out != Vector3.ZERO and not blast(w, b.field.size * MineFloor.CELL / 2.0 + BODY, _out, delta):
+		_out = Vector3.ZERO
 
 
 ## Un bloc du largage arrive sur le joueur : au-dessus de lui, son dessous déjà à hauteur de tête.
@@ -190,8 +188,38 @@ static func reaches(w: MineFloor, bottom: float) -> bool:
 	return bottom < w.level.to_local(w.player.global_position).y + HEAD
 
 
+## Un bloc (ou le boss) touche le joueur : écran secoué ; rend la direction où il file, à l'opposé du centre de la salle.
+static func strike(w: MineFloor) -> Vector3:
+	w.player.shake(STRIKE.x, STRIKE.y)
+	w.sfx.at("whoosh", w.player.global_position)
+	var out := w.level.to_local(w.player.global_position)
+	out.y = 0.0
+	if out.length_squared() < 0.01:
+		out = Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
+	return out.normalized().rotated(Vector3.UP, randf_range(-SPREAD, SPREAD))
+
+
+## Joueur touché (strike) dans le carré de demi-côté half centré sur la salle : sorti dans la direction out, au travers
+## des blocs, à la vitesse speed.x ; au bord, il garde cet élan jusqu'aux murs (PlayerMovement.hurl). Vrai tant qu'il y est.
+static func blast(w: MineFloor, half: float, out: Vector3, delta: float, speed := BLOW) -> bool:
+	var p := w.level.to_local(w.player.global_position)
+	var left := INF  # distance au bord, le long de out
+	for k in [Vector3.AXIS_X, Vector3.AXIS_Z]:
+		if absf(p[k]) >= half:
+			left = 0.0
+		elif absf(out[k]) > 0.01:
+			left = minf(left, (half + 0.02 - p[k] * signf(out[k])) / absf(out[k]))
+	var step := speed.x * delta
+	w.player.global_position += out * minf(left, step)
+	if left > step:
+		w.player.velocity = Vector3.ZERO  # porté : ni chute ni marche au travers des blocs
+		return true
+	w.player.motion.hurl(w.player, out * speed.x + Vector3.UP * speed.y)
+	return false
+
+
 ## Joueur dans le carré de demi-côté half centré sur la salle, sous la hauteur top : chassé par le bord le plus proche
-## (à rate m/s), d'un petit saut (bloc d'un largage ou du boss qui lui tombe dessus). Vrai s'il y était encore.
+## (à rate m/s), d'un petit saut (le piano d'Écho qui lui tombe dessus). Vrai s'il y était encore.
 static func repel(w: MineFloor, half: float, top: float, delta: float, rate := PUSH * 1.5) -> bool:
 	var p := w.level.to_local(w.player.global_position)
 	if absf(p.x) >= half or absf(p.z) >= half or p.y > top:

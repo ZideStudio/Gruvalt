@@ -23,6 +23,9 @@
 - **Écrasées** (`BlockFall.crush`) : sous un bloc seul, elles traversent un instant sa colonne (exceptions de
   collision, `Fragment.GHOST`) ; sous la dalle entière, elles ressortent au haut de leur colonne, sans exception (des
   milliers à la fois). En vol (`Fragment.fling`), elles ne heurtent pas les autres pépites.
+- **Joueur pris dessous** (`BlockFall.strike`, `blast`) : au contact d'un bloc du largage, il file à l'opposé du centre, au travers
+  des blocs, puis garde son élan jusqu'aux murs, où il rebondit (`PlayerMovement.hurl`, `rebound`) ; aucun contrôle
+  avant l'atterrissage. Pareil sous un boss et sous la pluie de blocs ; le piano d'Écho repousse seulement (`repel`).
 - **Frappe élargie** (`BlockSplash`, amélioration `splash`, phase 2) : un coup frappe aussi les 4 voisins de même hauteur
   (chance jusqu'à 100 %), puis les 4 diagonales en phase 3 ; ces coups-là ne se propagent pas.
 - **Brise-colonne** (`BlockColumn`, amélioration `pick_column`, phases 2 et 3) : un coup porté (pas ceux de la frappe élargie) brise
