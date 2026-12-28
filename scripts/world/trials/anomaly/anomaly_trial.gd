@@ -27,6 +27,7 @@ func _init(world: MineFloor, lvl: int) -> void:
 	super(world, lvl)
 	kind = "anomaly"
 	dim = 1.0  # on voit tout : il faut observer
+	sight = true
 
 
 func begin() -> void:

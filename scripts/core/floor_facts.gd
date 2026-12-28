@@ -54,6 +54,8 @@ static func of(p: int, f: int) -> Dictionary:
 			var b := Economy.boss(f)
 			out.time = int(b.time)
 			out.rounds = int(b.rounds)
+			out.frenzy = int(b.frenzy)
+			out.thrown = int(b.blocks)
 			out.size = float(b.size)
 			out.nubs = int(b.nubs)
 			out.gold = int(b.gold)

@@ -8,9 +8,11 @@ extends Node3D
 ## au noir. Un nouveau tour (BossTrial, rounds) fait revenir toutes les pépites rouges cassées.
 ## Phase 2 (single) : une seule pépite rouge allumée par face en jeu ; cassée, une autre de la face s'allume (les deux
 ## côtés en jeu : une sur chacun, jusqu'au choix). Pépites dorées (gold par face) : BossGolds.
+## Boss à frénésie (quad) : les quatre faces à la suite à chaque étape, devant d'abord puis en faisant le tour ; une
+## traînée court d'une face à la suivante.
 ## Chaque emplacement rouge est une pépite noire avant d'être allumée : on la voit rougir (WARM). La face à attaquer
-## porte un visage de pépites noires (BossFace), les deux côtés quand le joueur choisit ; ses autres faces, des
-## pépites au hasard.
+## porte un visage de pépites noires (BossMask), les deux côtés quand le joueur choisit ; ses autres faces, des
+## pépites au hasard. Sa face finie, le visage rentre dans la roche et ressort sur la suivante.
 
 signal cleared  ## plus aucune pépite rouge sur la face en jeu
 signal golden  ## une pépite dorée cassée (BossGolds)
@@ -25,7 +27,6 @@ const SPECK_SIDE := 4.5  # plus grand, il en a d'autant plus : la densité reste
 const ROOM := 0.4  # rayon laissé libre autour d'un emplacement rouge (m)
 const BLINK := 0.7  # période du clignotement (s)
 const WARM := 0.6  # passage du noir au rouge d'une pépite qui s'allume (s)
-const CLEAR := 1.5  # écart des pépites au hasard aux traits d'un visage, en côtés de pépite
 const RED := Color(0.8, 0.04, 0.03)
 const GLOW := Color(1.0, 0.5, 0.45)  # rouge clair, lumineux
 const BLACK := Color(0.035, 0.035, 0.04)
@@ -42,11 +43,16 @@ var chosen := 1  # côté choisi (1 ou 2) : le premier touché quand les deux so
 var single := false  # une seule pépite rouge allumée à la fois par face (phase 2)
 var gold := 0  # pépites dorées par face
 var key := 0  # graine du combat (BossBlock.key), 0 : aucune
-var rounds := 1  # tours des quatre faces (balance.json : bosses), pour l'humeur du visage
+var stages := 4  # étapes du combat (BossTrial.stages), pour l'humeur du visage
+var quad := false  # les quatre faces à la suite à chaque étape
+var order: Array[int] = []  # leur ordre pendant l'étape (quad)
+var current := -1  # dernière face frappée depuis la mise en jeu, -1 : aucune (indicateur du boss)
 var used := []  # emplacements rouges et dorés, que les autres pépites évitent
 var plain := []  # par face (le dessus en dernier) : transformations de ses pépites au hasard
 var sides: Array[MultiMeshInstance3D] = []  # pépites au hasard de chaque face
-var faces: Array = [null, null, null, null]  # visage de chaque face de côté, s'il en porte un
+var mask := BossMask.new(self)  # les visages
+var _mood := BossFace.ANGRY  # visage de l'étape en cours
+var _grow := 0.0
 var red_mat := StandardMaterial3D.new()  # partagé par les pépites rouges, qui clignotent ensemble
 var _t := 0.0
 
@@ -131,8 +137,8 @@ func _turned(p: Vector3) -> Transform3D:
 	return Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU), p)
 
 
-## Pépites noires d'un seul MultiMesh.
-func _multi(xf: Array) -> MultiMeshInstance3D:
+## Pépites noires d'un seul MultiMesh, sous parent.
+func _multi(xf: Array, parent: Node3D = self) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = w.cube(SIZE)
@@ -142,67 +148,38 @@ func _multi(xf: Array) -> MultiMeshInstance3D:
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = w.material(BLACK)
-	add_child(mi)
+	parent.add_child(mi)
 	return mi
-
-
-## Visage d'humeur kind sur la face f : ses traits évitent les emplacements rouges et dorés (une pépite rouge éteinte
-## y tient lieu de trait), ses pépites au hasard s'écartent des traits. Relief : couche 1 posée sur la couche 0.
-func _face(f: int, kind: int, grow: float) -> void:
-	_unface(f)
-	var xf := []
-	var marks := []
-	for d in BossFace.new(half).draw(kind, grow):
-		var depth := -SIZE * randf_range(0.1, 0.3) + d.z * SIZE * randf_range(0.5, 0.6)
-		var p := _on_face(f, d.x, d.y, depth)
-		var flat := _on_face(f, d.x, d.y, -SIZE * 0.2)  # à fleur, comme les emplacements : un relief part avec sa base
-		if used.any(func(u): return u.distance_to(flat) < SIZE * 0.9):
-			continue
-		marks.append(p)
-		xf.append(_turned(p))
-	for t in plain[f]:
-		if not marks.any(func(m): return m.distance_to(t.origin) < SIZE * CLEAR):
-			xf.append(t)
-	faces[f] = _multi(xf)
-	sides[f].visible = false
 
 
 ## Visage d'humeur kind sur la face f, hors du combat (BossView : le boss qui guette sur le grand écran).
 func face_on(f: int, kind: int, grow: float) -> void:
-	_face(f, kind, grow)
+	mask.show(f, kind, grow)
 
 
-## La face f retrouve ses pépites au hasard.
-func _unface(f: int) -> void:
-	if faces[f] != null:
-		faces[f].queue_free()
-		faces[f] = null
-	sides[f].visible = true
-
-
-## Avant le largage de l'étape k (BossTrial) : pépites rouges revenues à chaque tour, visage sur la face à attaquer
-## (les deux côtés au choix).
+## Avant le largage de l'étape k (BossTrial) : pépites rouges revenues à chaque tour. Au premier, le visage est déjà
+## sur la face à attaquer ; ensuite il n'en sortira qu'une fois le bloc posé (stage).
 func show_face(k: int) -> void:
 	_refill(k)
-	var total := 4 * rounds
-	var kind := BossFace.mood(k, total)
-	var grow := float(k) / maxf(total - 1, 1.0)
-	var on: Array = _faces_at(k)
+	_mood = BossFace.mood(k, stages)
+	_grow = float(k) / maxf(stages - 1, 1.0)
 	for f in NORMALS.size():
-		if f in on:
-			_face(f, kind, grow)
+		if k == 0 and f in _faces_at(k):
+			mask.show(f, _mood, _grow)
 		else:
-			_unface(f)
+			mask.clear(f)
 
 
-## Faces en jeu à l'étape k : devant, les deux côtés au choix, derrière, puis l'autre côté.
+## Faces en jeu à l'étape k : devant d'abord (quad) ; sinon devant, les deux côtés au choix, derrière, puis l'autre côté.
 func _faces_at(k: int) -> Array:
+	if quad:
+		return [FRONT]
 	return [[FRONT], [1, 2], [BACK], [3 - chosen]][k % 4]
 
 
-## Nouveau tour (toutes les quatre étapes) : les pépites rouges cassées reviennent, noires.
+## Nouveau tour (toutes les quatre étapes, ou chacune en quad) : les pépites rouges cassées reviennent, noires.
 func _refill(k: int) -> void:
-	if k > 0 and k % 4 == 0:
+	if k > 0 and (quad or k % 4 == 0):
 		for face in slots:
 			for s in face:
 				if not s.alive:
@@ -213,6 +190,10 @@ func _refill(k: int) -> void:
 func stage(k: int) -> void:
 	_refill(k)
 	live.assign(_faces_at(k))
+	current = -1
+	if quad:  # le tour du bloc, dans un sens ou dans l'autre
+		var side := 1 + randi() % 2
+		order.assign([FRONT, side, BACK, 3 - side])
 	if k == 0 and key != 0:  # la première pépite rouge aussi est celle qu'on a vue (BossBlock.statue)
 		seed(key + 1)
 	for f in live:
@@ -223,6 +204,9 @@ func stage(k: int) -> void:
 				_light(s, true)
 	if k == 0 and key != 0:
 		randomize()
+	for f in live:
+		if not mask.has(f):
+			mask.show(f, _mood, _grow, 0.0)
 	set_process(true)
 
 
@@ -298,11 +282,12 @@ func _strike(_point: Vector3, s: Dictionary) -> void:
 	w.sfx.at("break", pos, 2.0, 0.1)
 	w.sfx.at("clink", pos, 4.0, 0.2)
 	w.player.shake(0.15)
+	current = s.face
 	if live.size() > 1:
 		chosen = s.face
 		for f in live:
 			if f != chosen:
-				_unface(f)
+				mask.hide(f)
 				for o in slots[f]:
 					_light(o, false)
 		live.assign([chosen])
@@ -310,10 +295,31 @@ func _strike(_point: Vector3, s: Dictionary) -> void:
 		var nxt := _light_next(s.face)
 		if not nxt.is_empty():
 			BossTrail.run(self, w, s.pos, nxt.pos, NORMALS[s.face])
+	if slots[s.face].all(func(o): return not o.alive):  # face finie : son visage rentre
+		mask.hide(s.face)
+		if quad:
+			_pass(s)
 	if left() == 0:
 		live.clear()
 		set_process(false)
 		cleared.emit()
+
+
+## Face de s finie (quad) : la suivante de l'étape entre en jeu, la traînée y va en suivant les faces et le visage en
+## sort.
+func _pass(s: Dictionary) -> void:
+	var i := order.find(s.face)
+	if i < 0 or i + 1 >= order.size():
+		return
+	var f := order[i + 1]
+	live.assign([f])
+	var first := _light_next(f)
+	if not single:
+		for o in slots[f]:
+			if o != first:
+				_light(o, true)
+	BossTrail.around(self, w, s.pos, NORMALS[s.face], first.pos, NORMALS[f], half)
+	mask.show(f, _mood, _grow, BossMask.TIME)
 
 
 func _process(delta: float) -> void:

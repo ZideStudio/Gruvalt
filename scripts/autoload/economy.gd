@@ -95,9 +95,11 @@ func boss_floors() -> Array[int]:
 ## perdues par épreuve ratée, difficulté des épreuves ; trials (facultatif) : ceux qu'il peut lancer.
 ## gold : pépites dorées par face (du temps en plus, gold_time s chacune) ; loot : pépites lâchées à l'explosion, du
 ## minerai de l'étage ; single (single_red de la phase) : une seule pépite rouge allumée à la fois.
+## frenzy : épreuves par salve ; s'il y en a (dernier boss de la phase 2, tous ceux de la 3), les quatre faces se
+## jouent à la suite, blocks blocs rouges dans la salle puis la frénésie, rounds tours, et les faces une dernière fois.
 func boss(f: int) -> Dictionary:
 	var spec: Dictionary = data.bosses.get(str(f), data.bosses[str(boss_floors()[0])])  # à défaut, le premier boss
-	return spec.merged({"rounds": 1, "gold": 0, "loot": 0, "gold_time": data.get("gold_time", 0),
+	return spec.merged({"rounds": 1, "frenzy": 0, "blocks": 0, "gold": 0, "loot": 0, "gold_time": data.get("gold_time", 0),
 		"single": data.get("single_red", false)})
 
 

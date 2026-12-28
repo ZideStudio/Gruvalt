@@ -145,7 +145,7 @@ func place(at: Vector3, done: Callable) -> void:
 	tw.tween_callback(func() -> void:
 		if trial.phase != RoomTrial.Phase.PLAY:  # finie entre-temps (console)
 			return
-		trial.lights.dim(trial.dim)
+		trial.light()
 		set_on(false)
 		done.call())
 

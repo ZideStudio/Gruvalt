@@ -33,6 +33,7 @@ func _init(world: MineFloor, lvl: int) -> void:
 	super(world, lvl)
 	kind = "cube"
 	dim = 0.35  # il faut bien voir la structure
+	sight = true
 
 
 func begin() -> void:

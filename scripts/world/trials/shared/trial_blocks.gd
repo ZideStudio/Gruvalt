@@ -27,9 +27,14 @@ static func make(w: MineFloor, parent: Node3D, p: Vector3, hits := 0, on_break :
 	body.add_child(col)
 	parent.add_child(body)
 	if hits > 0:
-		body.set_meta("hits", 0)
-		body.set_meta("on_hit", _hit.bind(w, body, hits, on_break))
+		arm(w, body, hits, on_break)
 	return body
+
+
+## Le bloc devient cassable en hits coups, puis on_break(corps) : à sa création, ou plus tard (blocs du boss).
+static func arm(w: MineFloor, body: StaticBody3D, hits: int, on_break := Callable()) -> void:
+	body.set_meta("hits", 0)
+	body.set_meta("on_hit", _hit.bind(w, body, hits, on_break))
 
 
 static func _hit(at: Vector3, w: MineFloor, body: StaticBody3D, need: int, on_break: Callable) -> void:

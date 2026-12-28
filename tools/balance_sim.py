@@ -51,6 +51,7 @@ PLAYER = {
 	"surface": 120,  # le 0, puis la chute au fond de la phase suivante
 	"trial_every": 400,  # une épreuve toutes les ~400 s sur les étages qui en ont (trials.chances)
 	"boss_gap": 25,  # entre deux faces d'un boss : remontée du bloc, épreuve
+	"boss_spin": 6,  # tourbillon des blocs rouges (décompte arrêté), remontée et retour du bloc
 	"horizon": 600,  # un achat doit se rembourser avant la fin de l'étage, plus ce délai
 	"stock": 3,  # redescente : pépites rapportées, en nombre d'achats pareils à celui qui les demande
 	"ar": 4.0,  # lunettes RA et modules (rien à gagner, mais voulus) : achetés dès qu'ils coûtent moins que ces minutes de revenu
@@ -191,8 +192,14 @@ class Eco:
 		return float(self.d["elevator_prices"].get(str(f), 0))
 
 	def boss_time(self, f):
+		"""Décompte entier, plus les pauses : entre deux faces, ou à chaque frénésie ses épreuves à la suite."""
 		b = self.d["bosses"][str(f)]
-		return b["time"] + (4 * b.get("rounds", 1) - 1) * PLAYER["boss_gap"] + 30
+		if not b.get("frenzy"):
+			return b["time"] + (4 * b.get("rounds", 1) - 1) * PLAYER["boss_gap"] + 30
+		kinds = b.get("trials", self.d["trial_kinds"])
+		weight = [self.d["trials"][k].get("weight", 1) for k in kinds]
+		trial = sum(TRIALS[k][0] * w for k, w in zip(kinds, weight)) / sum(weight)
+		return b["time"] + b.get("rounds", 1) * (b["frenzy"] * trial + PLAYER["boss_spin"]) + 30
 
 
 class State:

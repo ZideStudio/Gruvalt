@@ -5,12 +5,14 @@ extends Node
 ## partie (RoomLights.ignite), en rouge, puis le boss se déclenche ; l'ascenseur reste hors tension jusqu'à la fin. Alerte : le grand écran
 ## clignote rouge et blanc (« BOSS », puis « TEMPS LIMITÉ »), les LED de derrière font un chenillard rouge et orange,
 ## les bandeaux du plafond et le balisage alternent rouge et orange puis restent orange. Le décompte part ; une seconde
-## après, un bloc géant tombe de l'extracteur (BossBlock). Quatre faces à débarrasser de leurs pépites rouges
+## après, un bloc géant tombe de l'extracteur (BossBlock). Deux déroulés. Sans frénésie : quatre faces à débarrasser de leurs pépites rouges
 ## (BossNubs) : devant (face à l'ascenseur), un côté au choix, derrière (face au grand écran), puis l'autre côté, autant
 ## de tours que le boss en demande (rounds : les pépites reviennent à chaque tour, le côté se choisit de nouveau). Entre
-## deux, le bloc remonte dans l'extracteur et une épreuve de salle se joue (Trials.for_boss : chacun une fois avant
-## qu'un autre ne revienne, les nouveaux de ce boss toujours : Economy.boss_debuts), décompte en pause et caché ; raté, il coûte des secondes (penalty). Le décompte revient,
-## malus affiché, et le bloc retombe une seconde après. La dernière pépite cassée, le bloc explose : « FÉLICITATIONS »
+## deux, le bloc remonte dans l'extracteur et une épreuve de salle se joue (BossFrenzy), décompte en pause et caché.
+## Avec frénésie (balance.json : frenzy) : les quatre faces à la suite, puis le bloc tourbillonne et projette des blocs
+## rouges dans la salle (BossScatter), puis les épreuves s'enchaînent ; rounds tours, et les faces une dernière fois.
+## Une épreuve ratée coûte des secondes (penalty). Le décompte revient, malus affiché, et le bloc retombe une seconde
+## après. La dernière pépite cassée, le bloc explose : « FÉLICITATIONS »
 ## en vert et blanc, puis « BOSS VAINCU » ; l'étage du dessus est débloqué (pas d'argent). Décompte écoulé : le bloc remonte, « je ne veux plus vous voir ici », et l'étage se reverrouille
 ## (GameState.kick) : on y remonte en payant, moins cher à chaque échec (balance.json : boss_retry).
 ## Pendant le combat, le stockage personnel est hors service. Phase 2 : une pépite rouge à la fois (single), des
@@ -36,7 +38,7 @@ const FLASH := 5  # dernières secondes du décompte : elles clignotent et bipen
 const BONUS := 1.6  # « +N s » d'une pépite dorée, sous le décompte (s)
 const SPOTS := 0.5  # projecteurs de la grille (GridSpots) en rouge faible pendant le combat, hors épreuves
 
-enum Phase { WAIT, LIGHT, TITLE, FIGHT, TRIAL, RETURN, VORTEX, CHEER, FAIL, DONE }
+enum Phase { WAIT, LIGHT, TITLE, FIGHT, TRIAL, RETURN, VORTEX, CHEER, FAIL, DONE, SCATTER }
 
 var w: MineFloor
 var floor_num := 0
@@ -44,14 +46,15 @@ var spec := {}  # réglages du boss (Economy.boss)
 var phase := Phase.WAIT
 var t := 0.0  # temps écoulé dans la phase (s)
 var left := 0.0  # décompte (s), en pause pendant les épreuves
-var stage := 0  # faces débarrassées (BossNubs.stage)
-var penalty := 0.0  # malus du dernière épreuve, affiché au retour du décompte (s)
+var stage := 0  # étapes finies (BossNubs.stage)
+var penalty := 0.0  # malus des dernières épreuves, affiché au retour du décompte (s)
+var fails := 0  # ... et leur nombre
 var block: BossBlock
-var played := []  # épreuves déjà jouées pendant ce boss (le cycle en cours)
-var debuts := []  # nouveaux à ce boss, pas encore joués
+var frenzy: BossFrenzy
+var scatter: BossScatter
+var display: BossDisplay
 var lights: RoomLights  # bandeaux du plafond et balisage au sol
 var _tick := -1  # dernier pas de chenillard appliqué
-var _shown := ""  # dernier état de l'écran appliqué (texte et couleurs)
 var _second := -1
 var _bonus := 0.0  # « +N s » encore affiché (s)
 var _skipping := false  # console : battu dès la fin de l'épreuve en cours
@@ -61,7 +64,21 @@ func _init(world: MineFloor) -> void:
 	w = world
 	floor_num = world.level_floor
 	spec = Economy.boss(floor_num)
-	debuts = Economy.boss_debuts(floor_num)
+	display = BossDisplay.new(self)
+	frenzy = BossFrenzy.new(self)
+	frenzy.done.connect(_on_trials)
+	add_child(frenzy)
+
+
+## Les quatre faces à la suite, des blocs dans la salle et une frénésie (balance.json : frenzy).
+func quad() -> bool:
+	return int(spec.frenzy) > 0
+
+
+## Étapes d'un combat (une par mise en jeu de faces) : les tours et les faces une dernière fois avec frénésie, sinon
+## quatre faces par tour.
+static func stages_of(boss: Dictionary) -> int:
+	return int(boss.rounds) + 1 if int(boss.frenzy) > 0 else 4 * int(boss.rounds)
 
 
 ## Salle éteinte, grand écran et collecteur coupés, jusqu'à l'entrée du joueur.
@@ -101,7 +118,7 @@ func _process(delta: float) -> void:
 	_tick = step
 	match phase:
 		Phase.TITLE:
-			_screen(tr("BOSS") if t < TITLE else tr("LIMITED_TIME"), SCREEN_RED, WHITE, odd)
+			display.screen(tr("BOSS") if t < TITLE else tr("LIMITED_TIME"), SCREEN_RED, WHITE, odd)
 			if chase:
 				lights.paint(RED if step % 2 == 0 else ORANGE)
 			if t >= TITLE * 2:
@@ -110,16 +127,16 @@ func _process(delta: float) -> void:
 				GameState.journal.find("boss")
 				lights.paint(ORANGE)  # et le reste tant que le boss n'est pas battu
 				lights.grid(RED, SPOTS)  # le bloc, seul éclairé de rouge
-		Phase.FIGHT, Phase.RETURN:
+		Phase.FIGHT, Phase.SCATTER, Phase.RETURN:
 			_count(delta, odd)
 		Phase.CHEER:
-			_screen(tr("CONGRATULATIONS"), SCREEN_GREEN, WHITE, odd)
+			display.screen(tr("CONGRATULATIONS"), SCREEN_GREEN, WHITE, odd)
 			if chase:
 				lights.paint(GREEN if step % 2 == 0 else WHITE)
 			if t >= CHEER:
 				_finish()
 		Phase.FAIL:
-			_screen(tr("BOSS_KICKED"), SCREEN_RED, WHITE, odd, tr("BOSS_COME_BACK"))
+			display.screen(tr("BOSS_KICKED"), SCREEN_RED, WHITE, odd, tr("BOSS_COME_BACK"))
 			if chase:
 				lights.paint(RED if step % 2 == 0 else ORANGE)
 			if t >= KICK:
@@ -129,38 +146,27 @@ func _process(delta: float) -> void:
 		w.board.led_pattern(GREEN if green else RED, WHITE if green else ORANGE, step % 2 == 1)
 
 
-## Décompte, pendant le combat et au retour d'une épreuve (le malus s'en écoule) : le bloc tombe DROP s après le
-## début, réapparaît BACK s après le retour d'une épreuve. Écoulé, le boss chasse le joueur.
+## Décompte, pendant le combat et au retour d'une épreuve (le malus s'en écoule ; arrêté tant qu'aucun bloc de la salle
+## n'est rouge) : le bloc
+## tombe DROP s après le début, réapparaît BACK s après le retour d'une épreuve. Écoulé, le boss chasse le joueur.
 func _count(delta: float, odd: bool) -> void:
-	left = maxf(left - delta, 0.0)
+	if phase != Phase.SCATTER or scatter.hot:
+		left = maxf(left - delta, 0.0)
 	_bonus -= delta
 	var drain := penalty * maxf(1.0 - t / DRAIN, 0.0) if phase == Phase.RETURN else 0.0
 	var shown := ceili(left + drain)
-	_screen(str(shown), SCREEN_RED, WHITE, odd and shown <= FLASH, _caption())
+	display.screen(str(shown), SCREEN_RED, WHITE, odd and shown <= FLASH, display.caption(_bonus > 0.0))
 	if shown != _second:
 		_second = shown
 		BoardAlert.pulse(w.board)
 		if shown <= FLASH and shown > 0 and drain == 0.0:
 			w.sfx.ui("beep", -10.0)
-	if left <= 0.0 and (phase == Phase.FIGHT or t >= BACK):
+	if left <= 0.0 and (phase != Phase.RETURN or t >= BACK):
 		_fail()
 	elif phase == Phase.FIGHT and block == null and t >= DROP:
 		_drop()
 	elif phase == Phase.RETURN and t >= BACK:
 		_resume()
-
-
-## Sous-titre du décompte : le malus d'une épreuve ratée à son retour, puis ce qu'il reste à faire.
-func _caption() -> String:
-	if phase == Phase.RETURN:
-		return tr("BOSS_PENALTY") % int(penalty) if penalty > 0.0 else ""
-	if _bonus > 0.0:
-		return tr("BOSS_BONUS") % int(spec.gold_time)
-	if block == null or block.nubs.live.is_empty():
-		return ""
-	if block.nubs.live.size() > 1:
-		return tr("BOSS_SIDE")
-	return tr("BOSS_RED") % block.nubs.left()
 
 
 func _drop() -> void:
@@ -171,32 +177,35 @@ func _drop() -> void:
 	block.landed.connect(func(): block.nubs.stage(stage))
 	block.nubs.cleared.connect(_on_cleared)
 	block.drop()
-	_cue()
+	display.cue()
 
 
-## Face débarrassée de ses pépites rouges : la dernière, le bloc explose ; sinon il remonte dans l'extracteur et un
-## épreuve commence, décompte en pause.
+## Faces en jeu débarrassées de leurs pépites rouges : les dernières, le bloc explose ; sinon une épreuve, ou avec
+## frénésie les blocs rouges dans la salle d'abord.
 func _on_cleared() -> void:
 	if phase != Phase.FIGHT:
 		return
-	if stage >= 4 * int(spec.rounds) - 1:
+	if stage >= stages_of(spec) - 1:
 		_win()
 		return
 	w.sfx.ui("step", -12.0)
-	w.hud.cue.point(Callable())  # l'épreuve qui vient a peut-être son propre repère
+	w.hud.cue.point(Callable())  # ce qui vient a peut-être son propre repère
+	if quad():
+		_next(Phase.SCATTER)
+		scatter = BossScatter.run(self)
+		scatter.cleared.connect(_trials)
+	else:
+		_trials()
+
+
+## Le bloc remonte dans l'extracteur, les épreuves commencent, décompte en pause.
+func _trials() -> void:
+	w.hud.cue.point(Callable())
 	block.retreat()
 	_next(Phase.TRIAL)
-	var kinds := Economy.boss_trials(floor_num)
-	var fresh := kinds.filter(func(k): return not k in played)
-	if fresh.is_empty() and not played.is_empty():  # tous joués : un nouveau cycle, sans rejouer le dernier d'affilée
-		played = [played.back()]
-		fresh = kinds.filter(func(k): return not k in played)
-	if debuts.size() >= 4 * int(spec.rounds) - 1 - stage:  # plus de place que pour les nouveaux : eux seuls
-		fresh = debuts.duplicate()
-	var ev := w.trials.for_boss(int(spec.trial), fresh if not fresh.is_empty() else kinds)
-	played.append(ev.kind)
-	debuts.erase(ev.kind)
-	ev.ended.connect(_on_trial)
+	var n := maxi(int(spec.frenzy), 1)
+	var slots := (int(spec.rounds) - stage) * n if quad() else stages_of(spec) - 1 - stage
+	frenzy.run(n, slots)
 
 
 ## Dernière pépite cassée (ou console) : le bloc explose, félicitations.
@@ -227,8 +236,12 @@ func skip() -> bool:
 	match phase:
 		Phase.TITLE, Phase.FIGHT, Phase.RETURN:
 			_win()
+		Phase.SCATTER:
+			scatter.clear()
+			_win()
 		Phase.TRIAL:
 			_skipping = true
+			frenzy.halt()
 			w.trials.skip()
 		_:
 			return false
@@ -237,21 +250,22 @@ func skip() -> bool:
 
 ## Pépite dorée cassée : du temps en plus, affiché un instant sous le décompte.
 func _on_golden() -> void:
-	if phase != Phase.FIGHT and phase != Phase.RETURN:
+	if not phase in [Phase.FIGHT, Phase.SCATTER, Phase.RETURN]:
 		return
 	left += float(spec.gold_time)
 	_bonus = BONUS
 	w.sfx.ui("upgrade", -10.0)
 
 
-## Fin de l'épreuve : ratée, elle coûte des secondes ; le décompte revient, et le bloc avec lui BACK s après.
-func _on_trial(won: bool) -> void:
+## Fin des épreuves : chaque ratée coûte des secondes ; le décompte revient, et le bloc avec lui BACK s après.
+func _on_trials(failed: int) -> void:
 	if _skipping:
 		_win()
 		return
-	penalty = 0.0 if won else float(spec.penalty)
+	fails = failed
+	penalty = float(spec.penalty) * failed
 	left = maxf(left - penalty, 0.0)
-	_shown = ""  # l'épreuve a repeint l'écran
+	display.repaint()
 	_second = -1
 	_next(Phase.RETURN)
 	if penalty > 0.0:
@@ -264,32 +278,16 @@ func _resume() -> void:
 	block.nubs.show_face(stage)
 	block.drop()
 	_next(Phase.FIGHT)
-	_cue()
-
-
-## Repère au-dessus de la face à attaquer (pas sur ses pépites) : devant, le plus proche des deux côtés au choix, etc.
-func _cue() -> void:
-	w.hud.cue.color = CUE
-	w.hud.cue.point(_face_spot)
-
-
-func _face_spot() -> Variant:
-	if phase != Phase.FIGHT or not is_instance_valid(block) or block.nubs.live.is_empty():
-		return null
-	var n := block.nubs
-	var me := w.player.global_position
-	var best: Variant = null
-	for f in n.live:
-		var p := n.to_global(BossNubs.NORMALS[f] * n.half + Vector3.UP * n.half * 1.8)
-		if best == null or me.distance_squared_to(p) < me.distance_squared_to(best):
-			best = p
-	return best
+	display.cue()
 
 
 ## Décompte écoulé : le bloc remonte dans l'extracteur et le boss chasse le joueur.
 func _fail() -> void:
 	_next(Phase.FAIL)
 	lights.grid(null)
+	w.hud.cue.point(Callable())
+	if is_instance_valid(scatter):
+		scatter.clear()
 	if is_instance_valid(block):
 		block.retreat(true)
 	w.sfx.ui("boss_lost", -8.0)
@@ -315,13 +313,10 @@ func _next(p: Phase) -> void:
 	_tick = -1
 
 
-## Écran d'alerte : fond bg et texte fg, inversés si swap ; sous-titre sub. Rien n'est repeint tant que rien ne change.
-func _screen(text: String, bg: Color, fg: Color, swap: bool, sub := "") -> void:
-	var key := text + sub + str(swap) + bg.to_html()
-	if key == _shown:
-		return
-	_shown = key
-	w.board.show_alert(text, fg if swap else bg, bg if swap else fg, sub)
+## Le prochain écran se repeint : une épreuve est passée dessus.
+func repaint() -> void:
+	display.repaint()
+	w.board.leds(true, RED)
 
 
 ## Salle rendue à la normale, ascenseur sous tension.

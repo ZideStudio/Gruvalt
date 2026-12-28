@@ -41,7 +41,10 @@ var t := 0.0  # temps écoulé dans la phase (s)
 var won := false
 var stake := 0.0  ## gain ou perte, fixé à la fin du jeu (end) : montré au classement, versé à _finish
 var boss := false  # entre deux faces d'un boss (Trials.for_boss)
+var rush := Vector2i.ZERO  # rang et nombre d'épreuves de la frénésie d'un boss (BossFrenzy), nul : épreuve seule
 var dim := 0.1  # intensité du plafond pendant l'épreuve : on y voit un peu
+var sight := false  # exige d'y voir clair : en boss, le plafond reprend les couleurs d'origine de la salle, à pleine intensité
+var origin: RoomLights  # lumières du boss (BossTrial), créées avant qu'il ne teinte la salle ; null : hors boss
 var exiting := false  # l'étage disparaît (console, sauvegarde changée) : stop() sans animation de fin
 var quiet_win := false  # réussie, sans le jingle : l'épreuve joue sa propre musique de succès (Écho)
 var lights: RoomLights
@@ -82,8 +85,7 @@ func _alert() -> void:
 	_next(Phase.INTRO)
 	w.music.stop_epic()  # la version électro d'un Écho réussi s'efface en fondu
 	lights.power(false)
-	if dim > 0.0:
-		lights.dim(dim)
+	light()
 	w.extractor.alarm(true)
 	w.elevator.set_powered(false)
 	venue.collectors(false)
@@ -107,7 +109,14 @@ func undo_at_end(swap: Callable, dark := 0.6) -> void:
 
 ## Lumières de l'épreuve, après un noir : le plafond à dim.
 func relight() -> void:
-	if dim > 0.0:
+	light()
+
+
+## Le plafond à dim ; en boss, une épreuve qui exige d'y voir clair (sight) l'a aux couleurs d'origine, à fond.
+func light() -> void:
+	if sight and origin != null:
+		lights.dim(1.0, origin)
+	elif dim > 0.0:
 		lights.dim(dim)
 
 
@@ -202,7 +211,10 @@ func _process(delta: float) -> void:
 			if t >= BlockDamage.CRUMBLE:
 				_alert()
 		Phase.INTRO:
-			screen(tr("TRIAL_TITLE") + "\n" + tr(TITLES[kind]), SCREEN_ORANGE, WHITE, odd)
+			if rush.y > 0:
+				screen(tr("TRIAL_RUSH") % [rush.x, rush.y] + "\n" + tr(TITLES[kind]), SCREEN_RED, WHITE, false, "", [], false, true)
+			else:
+				screen(tr("TRIAL_TITLE") + "\n" + tr(TITLES[kind]), SCREEN_ORANGE, WHITE, odd)
 			if t >= INTRO:  # synchrone : les règles pour tous dès qu'un participant en a besoin, sinon pour personne
 				if GameState.journal.found.has("won:" + kind) and not (ranking and ranking.needs_rules()):
 					_play()
@@ -253,15 +265,17 @@ func _next(p: Phase) -> void:
 
 ## Grand écran : fond bg et texte fg, inversés si swap ; sous-titre, mots colorés (BoardAlert). Les LED de derrière
 ## prennent la couleur du fond au même instant. Rien n'est repeint tant que rien ne change.
-func screen(text: String, bg: Color, fg: Color, swap := false, sub := "", words := [], long := false) -> void:
+func screen(text: String, bg: Color, fg: Color, swap := false, sub := "", words := [], long := false, fast := false) -> void:
 	if failed:
 		sub = (sub + "\n" if sub else "") + tr("TRIAL_OUT")  # dessous, sous la consigne
-	var key := "%s|%s|%s|%s|%s|%s|%s" % [text, sub, swap, bg.to_html(), fg.to_html(), str(words), long]
+	var key := "%s|%s|%s|%s|%s|%s|%s|%s" % [text, sub, swap, bg.to_html(), fg.to_html(), str(words), long, fast]
 	if key == _shown:
 		return
 	_shown = key
 	var back := fg if swap else bg
-	w.board.show_alert(text, back, bg if swap else fg, sub, words, long)
+	w.board.show_alert(text, back, bg if swap else fg, sub, words, long, fast)
+	if fast:
+		BoardAlert.slam(w.board)
 	if back != _led:
 		_led = back
 		w.board.leds(true, back)

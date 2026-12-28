@@ -41,7 +41,7 @@
 				"-15": { "time": 100, "nubs": 10, "rounds": 2, "size": 5.0, "penalty": 11, "trial": 2, "gold": 1, "trials": ["moves", "fill", "rain", "colors", "lasers", "dino", "echo", "cube", "sort", "targets"] },
 				"-10": { "time": 135, "nubs": 12, "rounds": 2, "size": 5.5, "penalty": 12, "trial": 2, "gold": 2, "trials": ["moves", "fill", "rain", "colors", "lasers", "dino", "echo", "cube", "sort", "targets", "gas", "pressure"] },
 				"-5": { "time": 165, "nubs": 13, "rounds": 2, "size": 6.0, "penalty": 14, "trial": 3, "gold": 2, "trials": ["moves", "fill", "rain", "colors", "lasers", "dino", "echo", "cube", "sort", "targets", "gas", "pressure", "stealth", "flood"] },
-				"-1": { "time": 190, "nubs": 14, "rounds": 3, "size": 6.5, "penalty": 15, "trial": 3, "gold": 3, "loot": 40, "trials": ["moves", "fill", "rain", "colors", "lasers", "dino", "echo", "cube", "sort", "targets", "gas", "pressure", "stealth", "flood", "anomaly", "flight"] }
+				"-1": { "time": 290, "nubs": 12, "rounds": 3, "frenzy": 5, "blocks": 6, "size": 6.5, "penalty": 6, "trial": 3, "gold": 3, "loot": 40, "trials": ["moves", "fill", "rain", "colors", "lasers", "dino", "echo", "cube", "sort", "targets", "gas", "pressure", "stealth", "flood", "anomaly", "flight"] }
 			},
 			"floors": {
 				"-23": { "grid": 5, "trial": 1, "ores": { "stone": 0.35, "copper": 0.25, "iron": 0.2, "cobalt": 0.15, "thorium": 0.05 } },
@@ -76,17 +76,17 @@
 			"last_floor": -1,
 			"single_red": true,
 			"gold_time": 4,
-			"trial_kinds": ["moves", "fill", "rain"],
+			"trial_kinds": ["moves", "fill", "rain", "colors", "lasers", "dino", "echo", "cube", "sort", "targets", "gas", "pressure", "stealth", "flood", "anomaly", "flight"],
 			"unlocks": { "bucket": [3, -32], "pick_auto": [3, -30], "vacuum": [3, -28], "slot": [3, -28], "backpack": [3, -27], "elevator": [3, -26], "roombot": [3, -24], "splash": [3, -18], "fuse": [3, -14], "pick_column": [3, -10], "pick_layer": [3, -6], "ar_glasses": [3, -33] },
 			"elevator_prices": { "-33": 100, "-32": 140, "-31": 400, "-29": 760, "-28": 1300, "-27": 1600, "-26": 2400, "-24": 3200, "-23": 6600, "-22": 12000, "-21": 23000, "-19": 31000, "-18": 44000, "-17": 60000, "-16": 68000, "-14": 70000, "-13": 70000, "-12": 100000, "-11": 150000, "-9": 280000, "-8": 340000, "-7": 480000, "-6": 660000, "-4": 980000, "-3": 1100000, "-2": 1200000 },
 			"bosses": {
-				"-30": { "time": 55, "nubs": 9, "rounds": 1, "size": 4.5, "penalty": 10, "trial": 1, "gold": 1, "trials": ["moves", "fill", "rain"] },
-				"-25": { "time": 100, "nubs": 11, "rounds": 2, "size": 5.0, "penalty": 11, "trial": 1, "gold": 1, "trials": ["moves", "fill", "rain", "colors", "lasers"] },
-				"-20": { "time": 115, "nubs": 12, "rounds": 2, "size": 5.5, "penalty": 12, "trial": 2, "gold": 2, "trials": ["moves", "fill", "rain", "colors", "lasers", "dino", "echo", "cube"] },
-				"-15": { "time": 135, "nubs": 12, "rounds": 2, "size": 5.5, "penalty": 13, "trial": 2, "gold": 2, "trials": ["moves", "fill", "rain", "colors", "lasers", "dino", "echo", "cube", "sort"] },
-				"-10": { "time": 150, "nubs": 13, "rounds": 2, "size": 6.0, "penalty": 14, "trial": 3, "gold": 3, "trials": ["moves", "fill", "rain", "colors", "lasers", "dino", "echo", "cube", "sort", "targets"] },
-				"-5": { "time": 170, "nubs": 14, "rounds": 2, "size": 6.5, "penalty": 15, "trial": 3, "gold": 3, "trials": ["moves", "fill", "rain", "colors", "lasers", "dino", "echo", "cube", "sort", "targets", "gas", "pressure", "stealth", "flood"] },
-				"-1": { "time": 220, "nubs": 16, "rounds": 3, "size": 7.0, "penalty": 17, "trial": 3, "gold": 4, "loot": 60, "trials": ["moves", "fill", "rain", "colors", "lasers", "dino", "echo", "cube", "sort", "targets", "gas", "pressure", "stealth", "flood", "anomaly", "flight"] }
+				"-30": { "time": 200, "nubs": 6, "rounds": 3, "frenzy": 3, "blocks": 4, "size": 4.5, "penalty": 5, "trial": 1, "gold": 1 },
+				"-25": { "time": 210, "nubs": 7, "rounds": 3, "frenzy": 3, "blocks": 4, "size": 5.0, "penalty": 5, "trial": 1, "gold": 1 },
+				"-20": { "time": 235, "nubs": 8, "rounds": 3, "frenzy": 3, "blocks": 5, "size": 5.5, "penalty": 5, "trial": 2, "gold": 2 },
+				"-15": { "time": 230, "nubs": 8, "rounds": 3, "frenzy": 3, "blocks": 5, "size": 5.5, "penalty": 6, "trial": 2, "gold": 2 },
+				"-10": { "time": 240, "nubs": 9, "rounds": 3, "frenzy": 3, "blocks": 5, "size": 6.0, "penalty": 6, "trial": 3, "gold": 3 },
+				"-5": { "time": 260, "nubs": 10, "rounds": 3, "frenzy": 3, "blocks": 6, "size": 6.5, "penalty": 7, "trial": 3, "gold": 3 },
+				"-1": { "time": 310, "nubs": 12, "rounds": 3, "frenzy": 5, "blocks": 7, "size": 7.0, "penalty": 8, "trial": 3, "gold": 4, "loot": 60 }
 			},
 			"caps": { "fuse": { "-14": 1, "-12": 2, "-9": 3, "-7": 4, "-5": 5 }, "backpack_size": { "-27": 9, "-14": 11, "-12": 13, "-9": 15, "-5": 17 }, "send": { "-28": 11, "-14": 13, "-11": 15, "-8": 17, "-5": 18 } },
 			"floors": {
@@ -127,6 +127,7 @@
 		}
 	},
 	"boss_retry": [1, 0.5, 0.25],
+	"boss_block_hits": 3,
 	"trials": {
 		"chances": [[300, 0.5], [600, 0.75], [900, 0.90]],
 		"reward_share": 0.05,

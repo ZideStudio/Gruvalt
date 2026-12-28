@@ -48,6 +48,7 @@ var alert_label: Label
 var alert_sub: Label
 var alert_words: VBoxContainer
 var alert_rect: ColorRect
+var alert_rush: BoardRush  # fond qui file (épreuve de la frénésie d'un boss), derrière le texte
 var money_label: Label
 var stocks: HBoxContainer  # blocs stockage et inventaire de l'accueil
 var counting := false  # l'argent affiché est animé (récompense de boss) : on ne le remplace pas
@@ -219,9 +220,9 @@ func _go(p: String) -> void:
 
 ## Alerte plein écran (boss, épreuve) : texte énorme, fond et texte aux couleurs données ; sub : sous-titre, plus
 ## petit ; words : mots de couleurs différentes ([texte, couleur]) à la place du texte.
-## long : sous-titre en gros et sur plusieurs lignes (règles d'une épreuve).
-func show_alert(text: String, bg: Color, fg: Color, sub := "", words := [], long := false) -> void:
-	alert = {"text": text, "bg": bg, "fg": fg, "sub": sub, "words": words, "long": long}
+## long : sous-titre en gros et sur plusieurs lignes (règles d'une épreuve) ; rush : le fond file (BoardRush).
+func show_alert(text: String, bg: Color, fg: Color, sub := "", words := [], long := false, rush := false) -> void:
+	alert = {"text": text, "bg": bg, "fg": fg, "sub": sub, "words": words, "long": long, "rush": rush}
 	if page != "alert":
 		_show("alert")
 	else:

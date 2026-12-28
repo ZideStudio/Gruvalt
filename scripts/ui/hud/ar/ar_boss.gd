@@ -1,8 +1,9 @@
 class_name ArBoss
 extends PanelContainer
 ## Boss des lunettes RA (ArOverlay), en haut au centre, seulement pendant un combat (BossTrial de l'étage) : temps
-## restant, puis selon la phase : pépites rouges cassées de la face en jeu, malus d'une épreuve ratée, ou faces finies
-## pendant une épreuve (décompte en pause, estompé).
+## restant, puis selon la phase : pépites rouges cassées (de la face en jeu, ou des quatre d'un boss à frénésie), blocs
+## rouges cassés, malus des épreuves ratées, ou, pendant les épreuves (décompte en pause, estompé), faces finies ou
+## épreuve de la frénésie en cours.
 
 const TIME_FONT := 18
 const FONT := 11
@@ -41,7 +42,7 @@ func fight() -> BossTrial:
 	if not is_instance_valid(w.level):
 		return null
 	for c in w.level.get_children():
-		if c is BossTrial and c.phase in [BossTrial.Phase.FIGHT, BossTrial.Phase.TRIAL, BossTrial.Phase.RETURN]:
+		if c is BossTrial and c.phase in [BossTrial.Phase.FIGHT, BossTrial.Phase.SCATTER, BossTrial.Phase.TRIAL, BossTrial.Phase.RETURN]:
 			return c
 	return null
 
@@ -60,19 +61,26 @@ func _process(_delta: float) -> void:
 	_time.modulate.a = PAUSED if paused else 1.0
 	var penalty := b.phase == BossTrial.Phase.RETURN and b.penalty > 0.0
 	_red.visible = not paused and not penalty
-	if paused:
-		_info.text = tr("AR_BOSS_FACES") % [b.stage + 1, 4 * int(b.spec.rounds)]
+	if paused and b.quad():
+		_info.text = tr("AR_BOSS_TRIALS") % [b.frenzy.index + 1, b.frenzy.count]
+	elif paused:
+		_info.text = tr("AR_BOSS_FACES") % [b.stage + 1, BossTrial.stages_of(b.spec)]
 	elif penalty:
-		_info.text = tr("BOSS_PENALTY") % int(b.penalty)
+		_info.text = b.display.penalty_text()
+	elif b.phase == BossTrial.Phase.SCATTER:
+		var total := int(b.spec.blocks)
+		_info.text = tr("AR_BOSS_BLOCKS") % [total - b.scatter.left(), total]
 	else:
-		_info.text = tr("AR_BOSS_RED") % [_broken(b), int(b.spec.nubs)]
+		_info.text = tr("AR_BOSS_RED") % [_broken(b), int(b.spec.nubs) * (4 if b.quad() else 1)]
 	offset_left = 0.0  # reste centré quand le texte raccourcit
 	offset_right = 0.0
 
 
-## Pépites rouges cassées sur la face en jeu. Bloc pas encore posé : la face d'avant, vide, ne compte pas.
+## Pépites rouges cassées sur la face en jeu, ou sur les quatre. Bloc pas encore posé : ce qui précède, vide, ne compte
+## pas.
 func _broken(b: BossTrial) -> int:
 	if b.phase != BossTrial.Phase.FIGHT or b.block == null or b.block.nubs.left() == 0:
 		return 0
 	var n := b.block.nubs
-	return n.slots[n.live[0]].filter(func(s): return not s.alive).size()
+	var faces: Array = range(n.slots.size()) if b.quad() else [n.live[0]]
+	return faces.reduce(func(total, f): return total + n.slots[f].filter(func(s): return not s.alive).size(), 0)

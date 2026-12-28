@@ -106,25 +106,27 @@ func grid(c: Variant, k := 1.0) -> void:
 	rig.grid_lens.albedo_color = lc
 
 
-## Bandeaux du plafond et leurs lampes seuls, à leur couleur, à la fraction k de leur intensité.
-func dim(k: float) -> void:
+## Bandeaux du plafond et leurs lampes seuls, à leur couleur, à la fraction k de leur intensité ; from : les couleurs
+## et l'intensité d'origine de ces lumières-là (celles du boss, avant qu'il ne teinte la salle).
+func dim(k: float, from: RoomLights = null) -> void:
 	if w.rig.has("strip"):
-		ceiling(_base.strip, k)
+		ceiling((from if from else self)._base.strip, k, from)
 
 
-## Bandeaux du plafond et leurs lampes seuls, d'une couleur, à la fraction k de leur intensité.
-func ceiling(c: Color, k: float) -> void:
+## Bandeaux du plafond et leurs lampes seuls, d'une couleur, à la fraction k de leur intensité (celle d'origine de from).
+func ceiling(c: Color, k: float, from: RoomLights = null) -> void:
+	var base: Dictionary = (from if from else self)._base
 	var rig := w.rig
 	if not rig.has("strip"):
 		return
 	rig.strip.albedo_color = c
 	rig.strip.emission = c
-	rig.strip.emission_energy_multiplier = _base.strip_energy * k
+	rig.strip.emission_energy_multiplier = base.strip_energy * k
 	for i in rig.strip_lights.size():
 		var l: OmniLight3D = rig.strip_lights[i]
 		l.visible = true
 		l.light_color = c
-		l.light_energy = _base.strip_energies[i] * k
+		l.light_energy = base.strip_energies[i] * k
 
 
 ## Toutes les couleurs à la fois : chaque bandeau, l'éclairage d'ensemble, la grille et le balisage ont leur teinte,

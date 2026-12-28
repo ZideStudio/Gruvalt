@@ -33,6 +33,8 @@ static func build(t: Terminal, col: Control, p: int, f: int) -> void:
 	UiKit.flow(col, t.tr("FLOOR_ORES") + "  " + "  ".join(ores), 10, Color.WHITE)
 	if d.boss:
 		line(t, col, t.tr("FLOOR_BOSS") % [d.time, d.rounds, d.nubs, d.size], Color(1, 0.6, 0.55))
+		if d.frenzy > 0:
+			line(t, col, t.tr("FLOOR_FRENZY") % [d.thrown, d.frenzy], Color(1, 0.6, 0.55))
 		if d.gold > 0:
 			line(t, col, t.tr("FLOOR_GOLD") % d.gold, TerminalOres.GOLD)
 	if not d.kinds.is_empty():  # une épreuve par ligne

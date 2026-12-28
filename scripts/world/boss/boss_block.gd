@@ -33,7 +33,8 @@ static func make(parent: Node, world: MineFloor, f: int) -> BossBlock:
 	parent.add_child(b)
 	b.nubs.single = bool(spec.single)
 	b.nubs.gold = int(spec.gold)
-	b.nubs.rounds = int(spec.rounds)
+	b.nubs.quad = int(spec.frenzy) > 0
+	b.nubs.stages = BossTrial.stages_of(spec)
 	b.nubs.key = key(f)
 	seed(b.nubs.key)
 	b.setup(world, int(spec.nubs), float(spec.size))
@@ -68,9 +69,10 @@ func _ready() -> void:
 func pose(on: bool) -> void:
 	if on and nubs.live.is_empty():
 		nubs.stage(0)
-		for s in nubs.slots[BossNubs.FRONT]:
-			if s.hit.collision_layer != 0:
-				s.mesh.material_override = nubs.red_mat  # déjà rouge : on ne fait que passer devant
+		for f in nubs.live:
+			for s in nubs.slots[f]:
+				if s.hit.collision_layer != 0:
+					s.mesh.material_override = nubs.red_mat  # déjà rouge : on ne fait que passer devant
 		for n in find_children("*", "StaticBody3D", true, false):
 			n.collision_layer = 0
 	nubs.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
@@ -219,6 +221,11 @@ func _process(_delta: float) -> void:
 		_shards.erase(s)
 	if _shards.is_empty():
 		queue_free()
+
+
+## Après le tourbillon (BossScatter) : de nouveau solide, une fois sa place libre.
+func settle() -> void:
+	_chase(true)
 
 
 ## Le joueur est filé contre les murs quand le bloc l'atteint, et de nouveau s'il y revient (on), le temps que le bloc

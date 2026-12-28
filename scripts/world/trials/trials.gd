@@ -151,12 +151,14 @@ func start(kind := "", level := 1, song := 0, shared := -1, synced := false) -> 
 
 
 ## Épreuve entre deux faces du boss (BossTrial), au hasard parmi kinds (jamais le dernier joué s'il y a le choix), à
-## la difficulté level : sans gain ni perte d'argent, il dit seulement s'il est réussi (RoomTrial.ended).
-func for_boss(level: int, kinds: Array) -> RoomTrial:
+## la difficulté level : sans gain ni perte d'argent, il dit seulement s'il est réussi (RoomTrial.ended). origin : les
+## lumières du boss, dont l'épreuve retrouve la couleur d'origine de la salle si elle exige d'y voir clair (RoomTrial.sight).
+func for_boss(level: int, kinds: Array, origin: RoomLights = null) -> RoomTrial:
 	var pick := kinds.filter(func(k): return k != last and k in KINDS)
 	last = weighted(pick) if not pick.is_empty() else kinds[0]
 	current = _make(last, clampi(level, 1, 3))
 	current.boss = true
+	current.origin = origin
 	w.level.add_child(current)
 	return current
 

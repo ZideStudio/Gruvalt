@@ -10,7 +10,8 @@
   redescend les chercher, d'où l'onglet Ascenseur. Par étage (`floors`) : grille,
   carte des hauteurs `heights` (une chaîne par rangée, un chiffre par case : blocs empilés, de 0, case vide, à 5 ; sans carte, un bloc partout ; formes : `tools/floor_shapes.py`), boss, minerais, `trials` (ceux qu'il tire, sinon `trial_kinds` de la phase) ; boss (`bosses`) : temps, pépites rouges par face, malus d'un
   épreuve ratée, difficulté des épreuves, `rounds` (tours des quatre faces), `size` (côté du bloc), `trials` (ceux qu'il peut lancer),
-  `gold` (pépites dorées par face), `loot` (pépites lâchées à l'explosion) ; `boss_retry` : prix de la remontée vers un boss raté, à chaque échec.
+  `gold` (pépites dorées par face), `loot` (pépites lâchées à l'explosion), `frenzy` (épreuves par salve : quatre faces à la suite, puis `blocks` blocs
+  rouges dans la salle, de `boss_block_hits` coups) ; `boss_retry` : prix de la remontée vers un boss raté, à chaque échec.
   **Phases** : chacune dans `phases.<n>`, la 1 comprise (ses propres `floor_min`, `last_floor`,
   `elevator_prices`, `block_loot`, `bosses`, `floors`, `single_red`, `gold_time`, `trial_kinds`), le commun à la racine ; `Economy.data` : la racine fusionnée avec la phase en cours. Amélioration : `tiers`
   (un palier par phase suivante : `max`, son propre prix de départ, croissance, pépites), `per_pickaxe` (la cadence,
@@ -53,7 +54,7 @@
   de `elevator.express_after` étages, le trajet dure `express_floors[niveau - 1]` étages : 2, puis 1 au palier de phase 2) ; à l'arrivée, « Déjà de retour ? » (`Comeback`).
   Phase 3 (prestige à venir, pas encore de bonus) : du -33 au -1, `"dev": true` (seulement par la console, `floor [auto]
   <étage> 3` ; `Economy.playable`), `"reset"` : pioche en bois, outils à racheter, épreuves de retour au niveau 0 (aucune
-  du -33 au -31, puis 1, 2, 3 ; trois genres au départ, chaque boss en ajoute : `bosses.trials`), déblocages propres
+  du -33 au -31, puis 1, 2, 3 ; toutes les épreuves dès le -29 : `trial_kinds` de la phase), déblocages propres
   (`unlocks` de la phase, en `[3, étage]`), toute l'échelle des améliorations (niveaux de phase 1 puis paliers `tiers` ; aucun pour le seau : l'aspistolet le relaie).
   Grille 3 × 3, puis 5 (-29), 7 (-24), 9 (-19), 11 (-14), 13 (-6), structures de plus en plus hautes (jusqu'à la dalle
   pleine 13 × 13 × 5 du -2 : 845 blocs, ~6 800 pépites ; salle de taille fixe, les blocs y prennent de la place) ; minerais de la pierre (-33) au mithril (-7) ; boss au -30, -25, -20, -15, -10, -5, -1. TODO (`Elevator.press`) : le boss du -1 de la phase 2 donnera le kit de

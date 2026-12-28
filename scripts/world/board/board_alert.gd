@@ -1,7 +1,7 @@
 class_name BoardAlert
 extends RefCounted
 ## Page d'alerte du grand écran (Board), pendant un boss ou une épreuve : un texte énorme en Science Gothic, centré sur
-## tout l'écran, fond et texte aux couleurs de b.alert (BossTrial les alterne). Sous-titre facultatif, en Jersey, en
+## tout l'écran, fond et texte aux couleurs de b.alert (BossTrial les alterne ; rush : un fond qui file, BoardRush). Sous-titre facultatif, en Jersey, en
 ## dessous. À la place du texte, des mots de couleurs différentes, ou des icônes (épreuve « répète les mouvements »).
 
 const SUB := 42  # taille du sous-titre
@@ -13,6 +13,8 @@ static func build(b: Board) -> void:
 	b.alert_rect = ColorRect.new()
 	b.screen.root.add_child(b.alert_rect)
 	b.alert_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	b.alert_rush = BoardRush.new()
+	b.screen.root.add_child(b.alert_rush)
 	# Le conteneur centre le texte à sa taille exacte, même s'il déborde (les lignes sont centrées entre elles).
 	var center := CenterContainer.new()
 	b.screen.root.add_child(center)
@@ -40,6 +42,7 @@ static func paint(b: Board) -> void:
 	if not is_instance_valid(b.alert_label):
 		return
 	b.alert_rect.color = b.alert.bg
+	b.alert_rush.visible = b.alert.get("rush", false)
 	b.alert_label.add_theme_color_override("font_color", b.alert.fg)
 	b.alert_sub.add_theme_color_override("font_color", b.alert.fg)
 	var sub: String = b.alert.get("sub", "")
@@ -155,6 +158,14 @@ static func _sub_size(l: Label, text: String, width: float) -> int:
 			break
 		px -= 2
 	return px
+
+
+## Le texte claque sur l'écran : énorme, puis à sa taille.
+static func slam(b: Board) -> void:
+	if not is_instance_valid(b.alert_label):
+		return
+	b.alert_label.scale = Vector2.ONE * 1.6
+	b.alert_label.create_tween().tween_property(b.alert_label, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## Petit coup de zoom (chaque seconde du décompte).
