@@ -1,9 +1,9 @@
 class_name Microwave
 extends StaticBody3D
 ## Passe-plat façon micro-ondes, sur une tablette contre le mur. Creux, avec une petite assiette : plus tard,
-## un panini descendra du plafond par le tuyau qui arrive dans son toit. Le bouton orange commande un panini ; E
-## maintenu sur la porte (MicrowaveDoor) la fait suivre la caméra pour l'ouvrir ou la refermer, jamais d'un simple
-## appui ; E sur l'intérieur, ouvert, prend le panini prêt. L'afficheur donne l'heure de la machine. Origine = contre le mur, façade
+## le panini descend du plafond par le tuyau qui arrive dans son toit (MicrowavePipe). Le bouton orange commande un
+## panini (gris, éteint, tant qu'une commande est en cours) ; E maintenu sur la porte (MicrowaveDoor) la fait suivre la
+## caméra pour l'ouvrir ou la refermer, jamais d'un simple appui ; E sur l'intérieur, ouvert, prend le panini prêt. L'afficheur donne l'heure de la machine. Origine = contre le mur, façade
 ## vers +z local.
 
 const SIZE := Vector3(0.8, 0.44, 0.52)
@@ -29,6 +29,11 @@ var _angle := 0.0
 var _tween: Tween
 var glass: MeshInstance3D
 var food := MicrowaveFood.new()
+var pipe := MicrowavePipe.new()
+var _pitch := 0.0
+var _button: MeshInstance3D
+var _lit: Material  # bouton allumé (commande possible) ou éteint
+var _off: Material
 
 
 func setup(w: MineFloor) -> void:
@@ -60,11 +65,22 @@ func setup(w: MineFloor) -> void:
 	bcol.position = Vector3(CAVITY_X, SIZE.y / 2, t + CAVITY.z / 2)
 	add_child(bcol)
 	# Tuyau qui descend du plafond et entre par le toit, au-dessus de l'assiette.
-	var pipe := MineFloor.HEIGHT - position.y - SIZE.y
-	_part(w, Vector3(0.14, pipe, 0.14), Vector3(CAVITY_X, SIZE.y + pipe / 2, PLATE_Z), w.material(Color(0.35, 0.36, 0.38)))
+	var length := MineFloor.HEIGHT - position.y - SIZE.y
+	pipe.position = Vector3(CAVITY_X, SIZE.y, PLATE_Z)
+	pipe.build(length, w.material(Color(0.35, 0.36, 0.38)), w.material(Color(0.24, 0.24, 0.26)))
+	add_child(pipe)
+	var pshape := BoxShape3D.new()
+	pshape.size = Vector3(MicrowavePipe.SECTION, length, MicrowavePipe.SECTION)
+	var pcol := CollisionShape3D.new()
+	pcol.shape = pshape
+	pcol.position = pipe.position + Vector3.UP * length / 2
+	add_child(pcol)
 	# Panneau de commande : heure et bouton.
 	var front := SIZE.z
-	var button := w.box(self, Vector3(0.06, 0.06, 0.03), Vector3(0.31, SIZE.y / 2 - 0.06, front + 0.015), w.material(Color(0.9, 0.55, 0.1), true))
+	_lit = w.material(Color(0.9, 0.55, 0.1), true)
+	_off = w.material(Color(0.42, 0.42, 0.44))
+	var button := w.box(self, Vector3(0.06, 0.06, 0.03), Vector3(0.31, SIZE.y / 2 - 0.06, front + 0.015), _lit)
+	_button = button.get_child(0)
 	button.set_meta("press", "food")
 	button.set_meta("out", Vector3.BACK)
 	button.set_meta("hint", "ORDER_FOOD")
@@ -137,7 +153,8 @@ func _process(_delta: float) -> void:
 	clock.text = "%02d:%02d" % [now.hour, now.minute]
 	if not _dragging:
 		return
-	var turn := angle_difference(world.player.rotation.y, _yaw)  # vue tournée à droite : positif (ferme)
+	var p := world.player
+	var turn := angle_difference(p.rotation.y, _yaw) - (p.cam.rotation.x - _pitch)  # à droite ou en bas : positif (ferme)
 	door.rotation.y = clampf(_angle + turn * DRAG, OPEN_ANGLE, 0.0)
 	_set_open(door.rotation.y < -TAP)
 	if _angle < -CLOSE_AT and door.rotation.y > -LATCH:  # ramenée tout près : elle s'enclenche
@@ -150,14 +167,15 @@ func release() -> void:
 	pass
 
 
-## Porte (MicrowaveDoor), E ou clic maintenus : elle suit la vue (balayer à gauche l'ouvre, à droite la referme), comme la
-## lunette des toilettes. Pendant une livraison, elle reste fermée.
+## Porte (MicrowaveDoor), E ou clic maintenus : elle suit la vue (balayer à gauche ou vers le haut l'ouvre, à droite ou
+## vers le bas la referme), comme la lunette des toilettes. Pendant une livraison, elle reste fermée.
 func door_grab() -> void:
 	if not door_usable():
 		return
 	if _tween:
 		_tween.kill()
 	_yaw = world.player.rotation.y
+	_pitch = world.player.cam.rotation.x
 	_angle = door.rotation.y
 	_dragging = true
 
@@ -199,6 +217,11 @@ func _open(open: bool) -> void:
 	_tween.tween_property(door, "rotation:y", OPEN_ANGLE if open else 0.0, 0.4 if open else 0.2).set_trans(Tween.TRANS_QUAD)
 	if not open:
 		world.sfx.at("land", global_position, -16.0, 0.4)
+
+
+## Bouton allumé (commande possible) ou gris.
+func button_lit(on: bool) -> void:
+	_button.material_override = _lit if on else _off
 
 
 ## Lumière de la livraison prête : la lampe reste allumée, le hublot s'éclaire.

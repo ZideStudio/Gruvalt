@@ -2,7 +2,7 @@ class_name InfoArt
 extends Control
 ## Images dessinées des cartes d'information (InfoPanel), sans asset et figées : "keys" (les quatre touches de
 ## déplacement, celles des paramètres, et la souris entourée de flèches), "group" (trois prisonniers et une bulle de
-## chat), ou une icône d'Icon en grand (icon()) ; "shake" : la même, entre deux flèches gauche et droite.
+## chat), une icône d'Icon en grand (icon()) ou plusieurs côte à côte (icons()) ; "shake" : la même, entre deux flèches gauche et droite.
 
 const KEY := Vector2(22, 20)  # touche
 const GAP := 3.0
@@ -31,11 +31,34 @@ static func icon(k: String, c := Color.WHITE) -> Control:
 	var i := Icon.new(k, c)
 	art.add_child(i)
 	i.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	i.custom_minimum_size = Vector2(64, 64)
-	i.offset_left = -32
-	i.offset_top = -32
-	i.offset_right = 32
-	i.offset_bottom = 32
+	i.custom_minimum_size = Vector2(44, 44)
+	i.offset_left = -22
+	i.offset_top = -22
+	i.offset_right = 22
+	i.offset_bottom = 22
+	return art
+
+
+## Dessin fait pour InfoPanel.DRAWN, qui ne suit pas la hauteur de l'image (le groupe, les épreuves) : le panneau le
+## réduit en entier. Les touches, le halo et les icônes tiennent dans toute hauteur.
+func fixed() -> bool:
+	return not kind in ["keys", "glow", "shake"]
+
+
+## Plusieurs icônes d'Icon côte à côte, chacune à sa couleur, sur le même halo.
+static func icons(kinds: Array, colors: Dictionary) -> Control:
+	var art := InfoArt.new("glow")
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.add_child(row)
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for k in kinds:
+		var i := Icon.new(k, colors[k])
+		i.custom_minimum_size = Vector2(32, 32)
+		i.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(i)
 	return art
 
 
@@ -48,10 +71,10 @@ func _draw() -> void:
 		"glow", "shake":
 			var c := size / 2
 			for k in 4:
-				draw_circle(c, 40.0 - k * 8.0, Color(1, 0.85, 0.6, 0.035 * (k + 1)))
+				draw_circle(c, 28.0 - k * 6.0, Color(1, 0.85, 0.6, 0.035 * (k + 1)))
 			if kind == "shake":
 				for s in [-1, 1]:  # flèches pleines, cernées de sombre
-					var tip := c + Vector2(s * 66.0, 0)
+					var tip := c + Vector2(s * 56.0, 0)
 					var shaft := Rect2(tip.x - (26.0 if s > 0 else -13.0), c.y - 4, 13, 8)
 					draw_rect(shaft.grow(2), CAP_EDGE)
 					draw_colored_polygon(PackedVector2Array([tip + Vector2(s * 2, 0), tip - Vector2(s * 16, 13), tip - Vector2(s * 16, -13)]), CAP_EDGE)

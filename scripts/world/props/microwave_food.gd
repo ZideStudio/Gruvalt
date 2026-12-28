@@ -1,13 +1,15 @@
 class_name MicrowaveFood
 extends Node3D
-## Commande du micro-ondes (Microwave) : le bouton orange envoie une livraison (un bloc descend dans le tuyau comme
-## celui du collecteur), porte verrouillée fermée ; prêt, la lumière s'allume et le panini attend sur l'assiette. On le prend (E, porte
+## Commande du micro-ondes (Microwave) : le bouton orange (gris jusqu'au panini pris) envoie une livraison : WAIT s
+## d'attente, puis elle descend en bosse dans le tuyau (MicrowavePipe) en SLIDE s, porte verrouillée fermée ; prête, la
+## lumière s'allume et le panini attend sur l'assiette. On le prend (E, porte
 ## ouverte) : il va dans la poche du joueur (SnackUse). Rien n'est sauvegardé : un panini oublié se
 ## recommande. Origine = celle du micro-ondes.
 
 enum State { IDLE, ORDERED, READY }
 
-const DROP := 2.2  # descente du bloc dans le tuyau (s)
+const WAIT := 2.0  # avant que la livraison parte (s)
+const SLIDE := 1.0  # sa descente dans le tuyau (s)
 
 var state := State.IDLE
 var oven: Microwave
@@ -40,17 +42,10 @@ func order() -> void:
 		w.sfx.ui("error")
 		return
 	state = State.ORDERED
-	var block := MeshInstance3D.new()  # le bloc de la livraison, dans le tuyau
-	block.mesh = Shapes.box(Vector3(0.1, 0.1, 0.1))
-	block.material_override = w.material(Color(0.55, 0.55, 0.58))
-	var top := MineFloor.HEIGHT - oven.position.y
-	block.position = Vector3(Microwave.CAVITY_X, top, Microwave.PLATE_Z)
-	add_child(block)
-	var t := create_tween()
-	t.tween_property(block, "position:y", Microwave.SIZE.y + 0.1, DROP).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.tween_callback(func():
-		block.queue_free()
-		_arrive())
+	oven.button_lit(false)
+	var t := create_tween()  # lié au nœud : un étage reconstruit l'emporte
+	t.tween_interval(WAIT)
+	t.tween_callback(func(): oven.pipe.drop(SLIDE, _arrive))
 
 
 func _arrive() -> void:
@@ -67,4 +62,5 @@ func take() -> void:
 	state = State.IDLE
 	_panini.visible = false
 	oven.glow(false)
+	oven.button_lit(true)
 	w.sfx.at("pick", oven.global_position, -6.0, 0.1)

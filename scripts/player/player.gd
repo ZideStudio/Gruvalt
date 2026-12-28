@@ -64,6 +64,7 @@ var inverted := []  # contrôles mélangés (PressureTrial) : direction de chaqu
 var grounded := false  # ni saut ni glissade (FreezeTrial) : on marche
 var pace := 1.0  # vitesse de marche relative (FreezeTrial : ralentie)
 var drag := 1.0  # même chose, imposée par un besoin (vessie pleine : NeedsEffects)
+var cramp := 0.0  # crampe de faim en cours (Cramp, s) : ni action, ni E, ni changement d'outil
 ## Clic pris par une épreuve (AnomalyTrial) : l'action principale et E l'appellent, sans rien utiliser, frapper ni ramasser.
 var pointer := Callable()
 ## Vol pris par une épreuve (FlightTrial) : drive(direction, montée, pas) rend la vitesse, à la place de la marche.
@@ -237,7 +238,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif is_instance_valid(grabbed) and e.is_action_released(grab_key):
 		grabbed.release()
 		grabbed = null
-	elif locked:
+	elif locked or cramp > 0.0:
 		return
 	elif e.is_action_pressed("toggle_hud"):
 		Settings.set_value("hud", not Settings.get_value("hud"))
@@ -420,7 +421,7 @@ func _physics_process(delta: float) -> void:
 	# Clics maintenus : aspirer, expulser en rafale, ou frapper au rythme du cooldown (comme en cliquant).
 	if not Input.is_action_pressed("hit"):
 		_shots = 0
-	if not locked and not is_instance_valid(grabbed) and not pointer.is_valid() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if not locked and cramp <= 0.0 and not is_instance_valid(grabbed) and not pointer.is_valid() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		if not deploy.steady():
 			pass  # outil en train de sortir ou de rentrer
 		elif tool == Tool.VACUUM and Input.is_action_pressed("alt"):
@@ -464,4 +465,4 @@ func _physics_process(delta: float) -> void:
 		if aimed is Fragment:
 			aimed.mark(true)
 	target = aimed
-	hud.hint = "" if locked else PlayerHints.for_target(self, target)
+	hud.hint = "" if locked else tr("HINT_CRAMP") if cramp > 0.0 else PlayerHints.for_target(self, target)

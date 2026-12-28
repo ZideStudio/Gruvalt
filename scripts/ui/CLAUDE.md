@@ -8,6 +8,9 @@
   est plus petite à taille égale : toute taille de texte passe par `UiKit.size()` (déjà fait par `UiKit.label()` et
   `ScreenUI.make_theme()`), pas celle des titres.
   Les licences OFL restent à côté et partent dans l'export (`include_filter`).
+- **Cartes d'information** (et tout texte rendu par `UiKit.flow`) : `*texte*` met l'essentiel en gras (Jersey épaissie,
+  `UiKit.bold()`) à la couleur du jeu (`UiKit.ACCENT`) : touches, objets à viser, but. Textes au tutoiement ; titres à
+  l'infinitif ou à l'impératif, jamais au vouvoiement.
 - **Textes affichés toujours via `tr("CLE")`**, clé en MAJUSCULES_SNAKE_CASE. Ajouter chaque clé dans `data/lang/en.json` (clé →
   libellé anglais) et sa traduction dans les autres fichiers de langue (`fr.json`…). Les écrans 3D ne retraduisent pas
   leurs textes (`auto_translate_mode` désactivé) ; un `Label3D` qui affiche un texte traduit fait de même. Une langue = un fichier

@@ -112,14 +112,55 @@ def tile() -> list:
 	return x
 
 
+def _peak1(x: list) -> list:
+	top = max(abs(v) for v in x) or 1.0
+	return [v / top for v in x]
+
+
 def rumble() -> list:
-	"""Ventre qui gargouille : grondement grave qui ondule, quelques bulles sourdes."""
-	sec = 1.3
+	"""Ventre qui gargouille, reconnaissable d'emblée : grondement rauque (train d'impulsions irrégulier, comme une voix
+	éraillée) qui enfle en montant puis retombe, dans deux résonances qui s'ouvrent puis se ferment (« grrooOOoww ») ;
+	glouglous liquides qui remontent ou plongent sur sa fin ; petit couinement qui plonge pour finir."""
+	r = random.Random(11)  # propre au son : ne dépend pas de l'ordre de rendu
+	sec, end = 1.9, 1.3
 	n = samples(sec)
-	x = svf(noise(n), lambda t: 140.0 + 90.0 * math.sin(2.0 * math.pi * 3.0 * t), 3.0, "bp")
-	x = [v * (0.5 + 0.5 * math.sin(2.0 * math.pi * 5.0 * i / RATE)) ** 2 for i, v in enumerate(x)]
-	add(x, _sweep(n, lambda t: 70.0 + 40.0 * math.sin(2.0 * math.pi * 2.0 * t), lambda t: 0.5 * math.sin(math.pi * t / sec)), 0, 1.0)
-	return envelope(x, 0.15, 0.4, 0.75)
+	x = [0.0] * n
+	t, drift = 0.0, 0.0
+	while t < end:
+		u = t / end
+		f = max(35.0, 55.0 + 60.0 * math.sin(math.pi * u ** 0.75) + drift)
+		drift = 0.85 * drift + r.uniform(-6.0, 6.0)  # hauteur qui tremble
+		env = min(1.0, u / 0.35) ** 1.5 * min(1.0, (1.0 - u) / 0.25)
+		if r.random() > 0.08:  # quelques impulsions manquent : grain mouillé
+			amp = env * r.uniform(0.4, 1.0)
+			i0 = samples(t)
+			m = samples(1.0 / f)
+			for j in range(min(m, n - i0)):
+				x[i0 + j] += amp * math.exp(-j / (m * 0.18))
+		t += 1.0 / f
+	x = svf(x, 30.0, 0.7, "hp")  # impulsions toutes positives : sans continu
+	f1 = lambda t: 280.0 + 260.0 * math.sin(math.pi * min(1.0, t / end))
+	f2 = lambda t: 720.0 + 320.0 * math.sin(math.pi * min(1.0, t / end))
+	a, b, body = svf(x, f1, 5.0, "bp"), svf(x, f2, 6.0, "bp"), svf(x, 160.0, 0.9)
+	growl = _peak1([p + 0.35 * q + 0.5 * c for p, q, c in zip(_peak1(a), _peak1(b), _peak1(body))])
+	out = [v * 0.9 for v in growl]
+	# Glouglous : bulles brèves, la plupart montent, deux plongent.
+	at = 0.8
+	for k in range(8):
+		d = r.uniform(0.04, 0.08)
+		f0 = r.uniform(170.0, 330.0)
+		up = k not in (3, 6)
+		b = _sweep(samples(d), lambda t, f0=f0, d=d, up=up: f0 * (1.0 + 2.5 * t / d if up else 1.6 - 0.7 * t / d),
+			lambda t, d=d: min(1.0, t / 0.004) * math.exp(-t / (d * 0.45)))
+		add(out, b, samples(at), r.uniform(0.35, 0.65))
+		at += r.uniform(0.05, 0.12)
+	# Couinement qui plonge, vibré.
+	d = 0.3
+	sq = _sweep(samples(d), lambda t: 520.0 - 220.0 * t / d + 15.0 * math.sin(2.0 * math.pi * 11.0 * t),
+		lambda t: math.sin(math.pi * t / d) ** 2)
+	sq = [v + 0.3 * v * v for v in sq]  # un peu de deuxième harmonique : plus nasal
+	add(out, sq, samples(1.5), 0.22)
+	return envelope(out, 0.01, 0.1)
 
 
 def fart() -> list:

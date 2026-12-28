@@ -1,23 +1,26 @@
 class_name Toilet
 extends StaticBody3D
 ## Toilettes de cellule en inox : cuvette creuse avec de l'eau au fond, réservoir contre le mur, et une lunette
-## (son propre corps, ToiletLid) qui se relève et se rabat en la visant, E maintenu, et en levant ou baissant la caméra ;
-## E sur la cuvette, lunette levée, pour s'asseoir. Origine = au sol contre le mur, cuvette vers +z local ; les colliers
+## (son propre corps, ToiletLid) qui se relève et se rabat en la visant, E maintenu, et en levant ou baissant la caméra
+## (ou en la tournant à droite ou à gauche) ; E sur la cuvette, lunette relevée jusqu'en haut, pour s'asseoir. Origine = au sol contre le mur, cuvette vers +z local ; les colliers
 ## laissent sauter sur la cuvette.
 
 const SCALE := 2.0
 const OPEN_ANGLE := -1.45
 const CLOSE_AT := 0.4  # lâchée à moins de ça (rad) de la fermeture, la lunette claque
 const YAW_HALF := 1.1  # assis, la vue tourne de ± ça autour de la salle (rad)
-const DRAG := 1.6  # rad de lunette par rad de vue baissée
+const DRAG := 1.6  # rad de lunette par rad de vue levée (ou tournée à droite)
+const TOP := 0.06  # à moins de ça (rad) du haut, elle compte relevée
+const SNAP := 0.25  # lâchée à moins de ça (rad) du haut, elle s'y cale
 
 var vis := Node3D.new()  # tout le visuel, à l'échelle SCALE
 var lid := Node3D.new()  # charnière à l'arrière de la cuvette
-var is_open := false
+var is_open := false  # relevée jusqu'en haut : on peut s'asseoir
 var world: MineFloor
 var _cols: Array[CollisionShape3D] = []  # coupées le temps qu'on y est assis
 var _dragging := false
 var _pitch := 0.0
+var _yaw := 0.0
 var _angle := 0.0
 var _tween: Tween
 var _rng := RandomNumberGenerator.new()
@@ -35,6 +38,7 @@ func setup(w: MineFloor) -> void:
 	_part(Vector3(0.42, 0.12, 0.05), Vector3(0, 0.36, 0.145), steel)
 	for s in [-1, 1]:
 		_part(Vector3(0.05, 0.12, 0.36), Vector3(s * 0.185, 0.36, 0.345), steel)
+	_part(Vector3(0.36, 0.03, 0.4), Vector3(0, 0.315, 0.345), steel)  # fond, sous l'eau : elle n'y flotte plus
 	var water := StandardMaterial3D.new()
 	water.albedo_color = Color(0.32, 0.46, 0.55, 0.75)
 	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -42,10 +46,10 @@ func setup(w: MineFloor) -> void:
 	water.roughness = 0.05
 	var surface := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(0.32, 0.35)
+	plane.size = Vector2(0.3, 0.33)
 	surface.mesh = plane
 	surface.material_override = water
-	surface.position = Vector3(0, 0.33, 0.345)
+	surface.position = Vector3(0, 0.335, 0.345)
 	vis.add_child(surface)
 	_part(Vector3(0.42, 0.42, 0.14), Vector3(0, 0.63, 0.07), steel)  # réservoir
 	# Lunette relevable.
@@ -117,8 +121,9 @@ func release() -> void:
 	pass
 
 
-## Lunette (ToiletLid), E ou clic maintenus : elle suit la caméra (la relever l'ouvre, la baisser la rabat) ; lâchée près
-## de la fermeture, elle retombe ; sinon elle reste où on la laisse. Jamais d'un simple appui.
+## Lunette (ToiletLid), E ou clic maintenus : elle suit la caméra (lever ou tourner à droite l'ouvre, baisser ou tourner
+## à gauche la rabat) ; lâchée près de la fermeture, elle retombe, près du haut elle s'y cale ; sinon elle reste où on la
+## laisse. Jamais d'un simple appui.
 func lid_grab() -> void:
 	if not lid_usable():
 		return
@@ -127,6 +132,7 @@ func lid_grab() -> void:
 		_tween.kill()
 	_dragging = true
 	_pitch = world.player.cam.rotation.x
+	_yaw = world.player.rotation.y
 	_angle = lid.rotation.x
 
 
@@ -136,13 +142,21 @@ func lid_release() -> void:
 	_dragging = false
 	if lid.rotation.x > -CLOSE_AT:
 		_lid(false)
-	else:
-		is_open = true
+	elif lid.rotation.x < OPEN_ANGLE + SNAP:
+		_lid(true)
 
 
 func _process(_delta: float) -> void:
 	if _dragging:
-		lid.rotation.x = clampf(_angle + (_pitch - world.player.cam.rotation.x) * DRAG, OPEN_ANGLE, 0.0)
+		var p := world.player
+		var lift := p.cam.rotation.x - _pitch + angle_difference(p.rotation.y, _yaw)  # vers le haut ou la droite : positif
+		lid.rotation.x = clampf(_angle - lift * DRAG, OPEN_ANGLE, 0.0)
+		is_open = lid.rotation.x < OPEN_ANGLE + TOP
+
+
+## Lunette rabattue à plat (NeedsTutorial : fin de la leçon).
+func closed() -> bool:
+	return not _dragging and lid.rotation.x > -0.02
 
 
 func _lid(open: bool) -> void:

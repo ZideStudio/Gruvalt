@@ -15,6 +15,8 @@ const DIM := Color(0.55, 0.56, 0.58)
 const ACCENT := Color(0.95, 0.68, 0.3)
 const PANEL := Color(0.09, 0.09, 0.1)
 
+static var _bold: FontVariation
+
 
 ## Taille de police réelle d'un texte en Jersey 15, pour une taille pensée avec l'ancienne police.
 static func size(px: int) -> int:
@@ -175,11 +177,13 @@ static func rich(parent: Control, text: String, px: int) -> HBoxContainer:
 
 
 ## Texte qui passe à la ligne, icônes comprises : un paragraphe par ligne, chacun en mots (et icônes) qui s'écoulent.
+## « *texte* » : l'essentiel, en gras à la couleur du jeu (ACCENT), sur un ou plusieurs mots.
 static func flow(parent: Control, text: String, px: int, color: Color) -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 0)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(col)
+	var strong := false
 	for line in _unbracket(text).split("\n"):
 		if line.strip_edges().is_empty():
 			var gap := Control.new()
@@ -192,24 +196,43 @@ static func flow(parent: Control, text: String, px: int, color: Color) -> void:
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(row)
 		for word in line.split(" ", false):
-			_word(row, word, px, color)
+			strong = _word(row, word, px, color, strong)
 
 
-## Un mot : texte et icônes collés ({bill}, {ore:m}, {mouse:n}), sans espace entre eux.
-static func _word(row: HFlowContainer, word: String, px: int, color: Color) -> void:
+## Un mot : texte et icônes collés ({bill}, {ore:m}, {mouse:n}), sans espace entre eux ; chaque « * » ouvre ou ferme
+## l'essentiel (strong). Rend où il en est à la fin du mot.
+static func _word(row: HFlowContainer, word: String, px: int, color: Color, strong := false) -> bool:
 	var box := HBoxContainer.new()
 	box.add_theme_constant_override("separation", 1)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(box)
-	var rest := word
+	var parts := word.split("*")
+	for k in parts.size():
+		if k > 0:
+			strong = not strong
+		_pieces(box, parts[k], px, ACCENT if strong else color, strong)
+	return strong
+
+
+## Texte gras : Jersey 15 épaissie.
+static func bold() -> Font:
+	if _bold == null:
+		_bold = FontVariation.new()
+		_bold.base_font = TEXT_FONT
+		_bold.variation_embolden = 0.9
+	return _bold
+
+
+static func _pieces(box: HBoxContainer, text: String, px: int, color: Color, strong: bool) -> void:
+	var rest := text
 	while not rest.is_empty():
 		var i := rest.find("{")
 		var j := rest.find("}", maxi(i, 0))
 		if i < 0 or j < 0:
-			label(box, rest, px, color)
+			_text(box, rest, px, color, strong)
 			return
 		if i > 0:
-			label(box, rest.left(i), px, color)
+			_text(box, rest.left(i), px, color, strong)
 		var token := rest.substr(i + 1, j - i - 1)
 		var px_icon := roundi(size(px) * 0.85)
 		var mark: Icon = null
@@ -222,6 +245,12 @@ static func _word(row: HFlowContainer, word: String, px: int, color: Color) -> v
 		if mark:
 			mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		rest = rest.substr(j + 1)
+
+
+static func _text(box: HBoxContainer, text: String, px: int, color: Color, strong: bool) -> void:
+	var l := label(box, text, px, color)
+	if strong:
+		l.add_theme_font_override("font", bold())
 
 
 ## « [{mouse:n}] » → « {mouse:n} » : l'icône de souris tient lieu de touche, sans crochets.

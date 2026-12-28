@@ -3,18 +3,21 @@ extends Node
 ## Tutoriel forcé des besoins (phase 2) : une leçon par besoin, lancée dès que son poste existe sur l'étage où l'on est
 ## (nutrition et hydratation au -23, vigilance au -22, vessie et transit au -21, ou plus tard pour une partie déjà
 ## avancée). La jauge est mise à GAUGE pour que le geste serve vraiment ; chaque étape est une carte du panneau
-## d'information qu'on ne peut pas passer, validée par le geste lui-même ; l'ascenseur est coupé et aucune épreuve ne
+## d'information qu'on ne peut pas passer, validée par le geste lui-même (sauf les cartes minutées de TIMED, passables :
+## courir à l'évier, surveiller ses jauges, le mot de la fin) ; l'ascenseur est coupé et aucune épreuve ne
 ## démarre tant que la leçon n'est pas finie. Les leçons faites sont sauvegardées (`GameState.needs_tuto`) : le joueur a
 ## essayé chaque poste une fois, il saura s'en servir le moment venu.
 
 const GAUGE := 0.92  # jauge au début de la leçon : bien visible, avant l'endormissement forcé
 const POLL := 0.5  # intervalle entre deux recherches de leçon (s)
 const LESSONS := [
-	{"id": "food", "needs": ["food"], "post": "Microwave", "steps": ["ORDER", "TAKE", "CLOSE_DOOR", "EAT"], "icon": "food"},
-	{"id": "drink", "needs": ["drink"], "post": "WaterTap", "steps": ["FILL", "DRINK"], "icon": "drink"},
+	{"id": "food", "needs": ["food"], "post": "Microwave", "steps": ["ORDER", "TAKE", "EAT", "CLOSE_DOOR"], "icon": "food"},
+	{"id": "drink", "needs": ["drink"], "post": "WaterTap", "steps": ["RUSH", "FILL", "DRINK", "WATCH"], "icon": "drink"},
 	{"id": "sleep", "needs": ["sleep"], "post": "Bed", "steps": ["BED"], "icon": "sleep"},
-	{"id": "toilet", "needs": ["bladder", "bowel"], "post": "Toilet", "steps": ["LID", "SIT", "CLOSE_LID"], "icon": "bladder"},
+	{"id": "toilet", "needs": ["bladder", "bowel"], "post": "Toilet", "steps": ["LID", "SIT", "CLOSE_LID", "ALL"], "icon": "bladder"},
 ]
+const TIMED := {"RUSH": 10.0, "WATCH": 15.0, "ALL": 15.0}  # cartes sans geste : leur durée (s), passables
+const ALL := ["food", "drink", "sleep", "bladder", "bowel"]  # icônes de la carte de fin
 const KEYS := {"ORDER": "grab", "TAKE": "grab", "CLOSE_DOOR": "grab", "EAT": "hit", "FILL": "grab", "DRINK": "grab",
 	"BED": "grab", "LID": "grab", "SIT": "grab", "CLOSE_LID": "grab"}  # touche citée dans le texte de l'étape
 
@@ -105,7 +108,9 @@ func _show() -> void:
 	var text := tr("TUTO_NEEDS_%s_TEXT" % s)
 	if "%s" in text:
 		text = text % Settings.key_label(KEYS[s])
-	_card = InfoPanel.card(tr("TUTO_NEEDS_" + s), text, InfoArt.icon(lesson.icon, IconNeeds.COLORS[lesson.icon]), 0.0, false, 0.5)
+	var art := InfoArt.icons(ALL, IconNeeds.COLORS) if s == "ALL" else InfoArt.icon(lesson.icon, IconNeeds.COLORS[lesson.icon])
+	var time: float = TIMED.get(s, 0.0)
+	_card = InfoPanel.card(tr("TUTO_NEEDS_" + s), text, art, time, time > 0.0, 0.0 if time > 0.0 else 0.5)
 	_card.on_end = _advance
 	w.hud.info.push(_card)
 	w.hud.marker.point(func(): return _target(s))
@@ -163,12 +168,12 @@ func _reached(s: String) -> bool:
 		"BED":
 			return _fired.has("sleep")
 		"LID":
-			return _post.is_open
+			return _post.is_open  # relevée jusqu'en haut
 		"SIT":
 			return _fired.has("toilet")
 		"CLOSE_LID":
-			return not _post.is_open
-	return true
+			return _post.closed()
+	return not TIMED.has(s)  # carte minutée : elle part seule
 
 
 func _target(s: String) -> Variant:
@@ -179,7 +184,7 @@ func _target(s: String) -> Variant:
 			return _post.to_global(Vector3(0.31, Microwave.SIZE.y / 2 - 0.06, Microwave.SIZE.z))
 		"TAKE", "CLOSE_DOOR":
 			return _post.to_global(Vector3(0, Microwave.SIZE.y / 2, Microwave.SIZE.z))
-		"FILL":
+		"RUSH", "FILL":
 			return _post.to_global(Vector3(0, WaterTap.TOP, 0.15))  # le robinet
 		"DRINK":
 			return _post.to_global(Vector3(0, WaterTap.BASIN_Y + 0.12, WaterTap.BASIN_Z))

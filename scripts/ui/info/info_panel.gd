@@ -14,15 +14,16 @@ extends Control
 ## la souris).
 
 const WIDTH := 200.0
-const IMAGE := Vector2(184, 92)
+const IMAGE := Vector2(184, 61)  # basse : la place va au texte
+const DRAWN := Vector2(184, 92)  # taille des dessins qui ne s'adaptent pas (InfoArt.fixed) : réduits pour tenir
 const MARGIN := 8.0  # au bord de l'écran
 const MIN_SCALE := 0.55  # textes au plus petit, pour tenir dans la moitié de l'écran
 const PAD := 8.0  # marge intérieure
 const RADIUS := 4
 const BG := Color(0, 0, 0, 0.75)
 const IMAGE_BG := Color(0.06, 0.065, 0.075)  # opaque : le cadre sert de masque à l'image (son alpha la rendrait transparente)
-const TITLE := 15  # tailles des textes (UiKit.size)
-const TEXT := 11
+const TITLE := 16  # tailles des textes (UiKit.size)
+const TEXT := 12
 const SMALL := 9
 const TEXT_COLOR := Color(0.8, 0.81, 0.82)
 const GREEN := Color(0.3, 0.95, 0.45)
@@ -223,7 +224,13 @@ func _frame(image: Control) -> Control:
 	if image.get_parent():
 		image.get_parent().remove_child(image)
 	holder.add_child(image)
-	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if image is InfoArt and (image as InfoArt).fixed():
+		var k := IMAGE.y / DRAWN.y
+		image.size = DRAWN
+		image.scale = Vector2(k, k)
+		image.position = Vector2((IMAGE.x - DRAWN.x * k) / 2.0, 0.0)
+	else:
+		image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return holder
 
 

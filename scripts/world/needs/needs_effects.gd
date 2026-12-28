@@ -1,26 +1,32 @@
 class_name NeedsEffects
 extends Node
 ## Malus des besoins vitaux (Needs), toujours actifs, épreuves et boss compris : vessie pleine, marche ralentie ;
-## nutrition, gargouillis de plus en plus fréquents ; transit, flatulences ; hydratation, couleurs qui s'en vont et flou
-## par moments (persistant sur les bords de la vue à la fin) ; vigilance, paupières qui s'affaissent par moments (Eyelids),
+## nutrition, gargouillis de plus en plus fréquents, et passé cramp_from chacun est une crampe (Cramp) ; transit,
+## flatulences ; hydratation, couleurs qui s'en vont (en glissant, DESAT, même quand la jauge saute) et flou par moments (persistant sur les bords de la vue à la fin) ; vigilance, paupières qui s'affaissent par moments (Eyelids),
 ## jusqu'à l'endormissement (signal exhausted).
 
 signal exhausted
 
+const DESAT := 0.2  # vitesse du noir et blanc vers la jauge de soif (/s) : 5 s du plein au vide
+
 var w: MineFloor
 var lids := Eyelids.new()
+var cramp: Cramp
 var _next := {}  # id -> temps avant le prochain gargouillement, prout, flou ou clignement (s)
 var _blur := 0.0  # flou passager en cours (0 à 1)
+var _desat := 0.0  # noir et blanc montré, qui rejoint la jauge de soif
 var _post: ShaderMaterial
 
 
 func _init(world: MineFloor) -> void:
 	w = world
 	name = "NeedsEffects"
+	cramp = Cramp.new(world)
 
 
 func _ready() -> void:
 	add_child(lids)
+	add_child(cramp)
 	exhausted.connect(func(): SleepSequence.begin(w, null))
 
 
@@ -55,7 +61,10 @@ func _due(id: String, delta: float) -> bool:
 
 func _noises(delta: float) -> void:
 	if _due("food", delta):
-		w.sfx.ui("synth_rumble", -6.0)
+		w.sfx.ui("synth_rumble", -3.0)
+		var lv := Needs.level("food")
+		if lv >= float(Needs.spec("food").cramp_from):  # leçon comprise : son texte les annonce
+			cramp.strike(lv)
 	if _due("bowel", delta):
 		w.sfx.ui("synth_fart", -4.0)
 
@@ -69,10 +78,11 @@ func _water(delta: float) -> void:
 		t.tween_property(self, "_blur", 0.4 + 0.6 * lv, 0.4)
 		t.tween_interval(float(Needs.spec("drink").blur))
 		t.tween_property(self, "_blur", 0.0, 0.8)
+	_desat = move_toward(_desat, lv, DESAT * delta)
 	if _post:
-		_post.set_shader_parameter("desat", lv)
+		_post.set_shader_parameter("desat", _desat)
 		_post.set_shader_parameter("blur", _blur)
-		_post.set_shader_parameter("edge_blur", smoothstep(0.85, 1.0, lv))
+		_post.set_shader_parameter("edge_blur", smoothstep(0.85, 1.0, _desat))
 
 
 func _sleep(delta: float) -> void:

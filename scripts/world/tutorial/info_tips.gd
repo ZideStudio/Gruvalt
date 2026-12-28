@@ -15,7 +15,7 @@ const COPPER := 15.0
 const SHAKE := 12.0
 
 
-const NEEDS := 14.0  # durée des cartes des besoins vitaux (s)
+const NEEDS := 21.0  # durée des cartes des besoins vitaux (s)
 
 const IDS := ["copper", "bucket_shake", "group", "boss_won", "boss_lost", "phase_2", "needs", "needs_food", "needs_sleep", "needs_toilet", "crouch"]  # dans l'ordre de l'onglet Tutoriels du terminal
 
