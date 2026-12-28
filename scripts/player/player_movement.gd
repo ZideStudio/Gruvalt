@@ -20,7 +20,7 @@ var crouching := false
 var sliding := false
 var cap := CapsuleShape3D.new()
 var col := CollisionShape3D.new()
-var squash := 0.0  # imposé du dehors (montée express : ElevatorExpress), 0 à 1 : accroupi de force, puis écrasé
+var squash := 0.0  # imposé du dehors (montée express : ElevatorExpress), 0 à 1 : de debout à écrasé, sans pouvoir s'accroupir
 var flung := false  # projeté (knock) : la montée garde sa gravité normale jusqu'à l'atterrissage
 var path: Array[Vector3] = []  # repoussé (push) : points à rejoindre dans l'ordre (globaux) ; la vue reste libre
 var _tail: Array[float] = []  # longueur du chemin de chaque point jusqu'au bout
@@ -53,7 +53,7 @@ func step(p: Player, delta: float, dir: Vector3, want_crouch: bool, jump: bool, 
 		elif not _was_on_floor:
 			_start_slide(flat)
 	_was_on_floor = on_floor
-	crouching = want_crouch or squash > 0.0 or (crouching and not _head_clear(p))
+	crouching = squash <= 0.0 and (want_crouch or (crouching and not _head_clear(p)))
 	jump = jump and squash <= 0.0
 	if not crouching or _slide_t >= SLIDE_TIME:
 		sliding = false
@@ -67,15 +67,15 @@ func step(p: Player, delta: float, dir: Vector3, want_crouch: bool, jump: bool, 
 		var k := 1.0 - minf(_slide_t / SLIDE_TIME, 1.0)
 		flat = (flat.normalized() + dir * 0.6 * delta).normalized() * _slide_speed * k * k
 	elif on_floor and not jump and not flung:
-		flat = flat.move_toward(dir * (CROUCH_SPEED if crouching else Player.SPEED) * p.pace * p.drag * p.cine.pace(),
+		flat = flat.move_toward(dir * (CROUCH_SPEED if crouching else lerpf(Player.SPEED, CROUCH_SPEED, squash)) * p.pace * p.drag * p.cine.pace(),
 				(CineMode.ACCEL if p.cine.on else Player.SPEED * 10) * delta)
 	else:
 		var keep := minf(maxf(flat.length() - AIR_DRAG * delta, Player.SPEED), MAX_SPEED)
 		flat = (flat + dir * AIR_ACCEL * delta).limit_length(keep)
 	p.velocity.x = flat.x
 	p.velocity.z = flat.z
-	var low := lerpf(CROUCH_H, SQUASH_H, squash)
-	cap.height = move_toward(cap.height, low if crouching else STAND_H, delta * 6)
+	var tall := CROUCH_H if crouching else lerpf(STAND_H, SQUASH_H, squash)  # écrasé peu à peu, depuis debout
+	cap.height = move_toward(cap.height, tall, delta * 6)
 	col.position.y = cap.height / 2
 	if not p.locked:  # en vue écran, la caméra appartient à ScreenUI
 		p.cam.position.y = cap.height - 0.2

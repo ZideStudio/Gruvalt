@@ -1,14 +1,14 @@
 class_name ElevatorExpress
 extends Node
 ## Trajet express (améliorations elevator_down, elevator_up) : au-delà de express_after étages, la cabine fait le
-## trajet en express_floors fois la durée d'un étage (selon le niveau du sens : 2, puis 1 en phase 2), en accélérant jusqu'au bout (Elevator.ease). Descente : chute
-## libre, le joueur décolle jusque sous le plafond (comme ElevatorCrash). Montée : il est forcé de s'accroupir puis
-## plaqué au sol (PlayerMovement.squash). Au freinage, choc : il retombe, tout tremble, flou et vision double brefs.
+## trajet en express_floors fois la durée d'un étage (selon le niveau du sens : 1, puis 0,5 en phase 2), en accélérant jusqu'au bout (Elevator.ease). Descente : chute
+## libre, le joueur décolle jusque sous le plafond (comme ElevatorCrash). Montée : sa vue descend peu à peu, comme
+## plaqué au sol, sans qu'il puisse s'accroupir (PlayerMovement.squash). Au freinage, choc : il retombe, tout tremble, flou et vision double brefs.
 ## Enfant de l'ascenseur le temps du trajet et de l'effet ; l'ascenseur bouge la cabine et lui confie le joueur.
 
 const FLOAT := Vector2(0.12, 0.5)  # descente : part du trajet où le joueur décolle, puis où il touche presque le plafond
 const HEADROOM := 0.06  # entre sa tête et le plafond, au plus haut (m)
-const PRESS := Vector2(0.05, 0.6)  # montée : part du trajet où il commence à plier, puis où il est écrasé
+const PRESS := Vector2(0.03, 0.9)  # montée : part du trajet où sa vue commence à descendre, puis où il est écrasé
 const SLAM := 0.12  # au choc, il retombe ou se relève en ce temps (s)
 const RIDE_SHAKE := Vector2(0.15, 0.55)  # secousse pendant le trajet, du départ à l'arrivée
 const AFTERSHOCK := 1.6  # tremblement qui s'éteint après le choc (s)

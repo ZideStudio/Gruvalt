@@ -2,7 +2,8 @@ class_name ElevatorCrash
 extends Node
 ## Chute de la cabine au bout d'une phase (Surface) : la phase suivante commence (GameState.start_phase), la gaine
 ## change de hauteur, et la cabine tombe du 0 jusqu'au fond de la nouvelle mine, de plus en plus vite, lumière rouge.
-## Le joueur perd pied et s'envole presque jusqu'au plafond (jamais au travers) ; au choc, il est plaqué au sol, tout
+## Le joueur perd pied et s'envole presque jusqu'au plafond (jamais au travers), la vue tremble et se brouille un
+## peu, de plus en plus ; au choc, il est plaqué au sol, tout
 ## tremble, et il reste sonné un moment (flou, vision double, roulis) ; la porte s'ouvre à coup sûr. Par la vitre
 ## défilent les étages traversés, en simple décor (shaft). Enfant de l'ascenseur, le temps de la chute ; elle bouge
 ## la cabine après le joueur, qui se déplace donc contre la cabine telle que la physique la connaît.
@@ -17,6 +18,8 @@ const AFTERSHOCK := 3.2  # tremblement qui s'éteint après le choc (s)
 const DAZE := 5.0  # sonné : flou et vision double qui s'estompent (s)
 const WOBBLE := 0.16  # secousse de la caméra en plus de Player.shake, au choc (m)
 const SWAY := 0.06  # roulis de la caméra, sonné (rad)
+const FALL_BLUR := 0.3  # flou léger pendant la chute, atteint au choc
+const FALL_WOBBLE := 0.035  # secousse légère de la caméra pendant la chute, atteinte au choc (m)
 
 var e: Elevator
 var _from := 0.0
@@ -59,6 +62,7 @@ func _begin() -> void:
 	add_child(_shaft)
 	e.sound.cut()
 	e._say(tr("GOING_DOWN"), 999.0)
+	_add_daze()
 
 
 ## Étages traversés, sans leurs salles : à chaque étage, le mur de la gaine et sa porte palière fermée, puis un mur
@@ -160,6 +164,10 @@ func _impact() -> void:
 	w.sfx.hit(Sfx.HITS, at)
 	e.alarm(1.5)
 	e._say(tr("YOU_ARE_ON") % GameState.floor_num, 3.0)
+
+
+## Flou et vision double (SurfaceShaders.DAZE), dès la chute.
+func _add_daze() -> void:
 	var sh := Shader.new()
 	sh.code = SurfaceShaders.DAZE
 	_blur.shader = sh
@@ -175,6 +183,7 @@ func _impact() -> void:
 ## Sonné : flou et vision double qui s'estompent, secousse et roulis de la caméra en plus de Player.shake.
 func _process(_delta: float) -> void:
 	if not _hit:
+		_falling()
 		return
 	var since := _t - TIME
 	var daze := 1.0 - smoothstep(0.0, DAZE, since)
@@ -187,3 +196,16 @@ func _process(_delta: float) -> void:
 	cam.h_offset += randf_range(-s, s)
 	cam.v_offset += randf_range(-s, s)
 	cam.rotation.z = sin(since * 2.1) * SWAY * daze
+
+
+## Pendant la chute : flou et secousse légers, qui montent avec la vitesse.
+func _falling() -> void:
+	var k := clampf(_t / TIME, 0.0, 1.0)
+	k *= k
+	_blur.set_shader_parameter("amount", FALL_BLUR * k)
+	_daze.visible = k > 0.01
+	if Settings.get_value("shake"):
+		var cam := e.world.player.cam
+		var s := FALL_WOBBLE * k
+		cam.h_offset += randf_range(-s, s)
+		cam.v_offset += randf_range(-s, s)
