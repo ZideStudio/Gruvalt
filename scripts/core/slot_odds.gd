@@ -1,6 +1,6 @@
 class_name SlotOdds
 extends RefCounted
-## Machine à sous, sans nœuds : tirage pondéré des trois rouleaux et gain de la ligne (balance.json, "slot").
+## Machine à sous, sans nœuds : mise, tirage pondéré des trois rouleaux et gain de la ligne (balance.json, "slot").
 ## Ordre des gains : brelan, puis trois barres mêlées, puis une ou deux cerises n'importe où.
 
 enum Tier { NONE, SMALL, BIG, JACKPOT }  # spectacle d'un gain (SlotShow)
@@ -8,6 +8,27 @@ enum Tier { NONE, SMALL, BIG, JACKPOT }  # spectacle d'un gain (SlotShow)
 
 static func data() -> Dictionary:
 	return Economy.data.slot
+
+
+## Mise maximale : celle de l'étage le plus haut atteint (phases.<n>.slot_bets), × boost, l'amélioration « Mise ». Elle suit
+## les revenus du joueur : la machine reste tentante d'un bout à l'autre de la phase.
+static func ceiling(boost: float) -> float:
+	var top := 0.0
+	var bets: Dictionary = Economy.data.get("slot_bets", {})
+	for f in bets:
+		if GameState.max_floor >= int(f):
+			top = maxf(top, bets[f])
+	return _round(top * boost)
+
+
+## Mise du prochain coup : la part de la maximale choisie par les boutons − et + (slot.stakes).
+static func bet() -> float:
+	return _round(ceiling(GameState.value("slot_bet")) * data().stakes[GameState.slot_stake])
+
+
+## Montant rond : les trois chiffres qu'affiche UiKit.money, sans centimes ; ce qu'on lit est ce qu'on paie.
+static func _round(v: float) -> float:
+	return snappedf(v, maxf(1.0, pow(10.0, floorf(log(maxf(v, 1.0)) / log(10.0)) - 2.0)))
 
 
 ## Symboles, dans l'ordre de balance.json.

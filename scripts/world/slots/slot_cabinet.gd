@@ -3,7 +3,8 @@ extends RefCounted
 ## Caisse de la machine à sous (logique : SlotMachine ; lumières : SlotShow ; rouleaux, vitre et table des gains :
 ## SlotReels) : laque noire et brillante, acier anthracite, et du rouge vif : un néon qui monte d'un flanc par l'arc de la
 ## vitre, suit le sommet arrondi et redescend de l'autre, les flèches de la ligne de gain, la mise affichée, le pommeau du
-## levier. Socle en deux marches, bac à pièces, trois rangées d'ampoules carrées autour des rouleaux et de l'afficheur.
+## levier, le signe des boutons de la mise (SlotKey). Socle en deux marches, bac à pièces, trois rangées d'ampoules carrées
+## autour des rouleaux et de l'afficheur.
 ## Origine = au sol contre le mur, façade vers +z local.
 
 const W := 0.86  # largeur
@@ -22,6 +23,8 @@ const DISPLAY_Y := 1.815
 const SHEET := Vector2(0.66, 0.66 * 124.0 / 198.0)  # table des gains : pixels carrés (SlotReels.SHEET)
 const SHEET_Y := 0.68
 const RED := Color(1.0, 0.07, 0.06)
+const SHELF := Vector3(0, 1.015, D + 0.105)  # dessus de la tablette, au milieu de ce qui dépasse de la façade
+const KEY_X := 0.1  # les boutons − et +, de part et d'autre
 
 
 ## Demi-angle, autour de l'axe des rouleaux, de ce qui dépasse de la façade à la distance radius de cet axe.
@@ -55,6 +58,7 @@ static func build(m: SlotMachine, w: MineFloor) -> void:
 		_neon(m, s)
 	_hood(m, black)
 	_display(m, w.box(m, Vector3(DISPLAY.x, DISPLAY.y, 0.02), Vector3(0, DISPLAY_Y, D + 0.005), inside), w)
+	_keys(m, w)
 	_frame(m, DISPLAY_Y, DISPLAY, steel)
 	_frame(m, SHEET_Y, SHEET, steel)
 	_tray(m, w, steel, inside)
@@ -148,6 +152,20 @@ static func _tray(m: SlotMachine, w: MineFloor, steel: Material, inside: Materia
 		Kiosk.mesh(m, Vector3(0.025, 0.08, 0.12), Vector3(s * 0.2175, 0.235, D + 0.055), steel)
 
 
+## Boutons − et + de la mise, posés un peu de travers sur la tablette.
+static func _keys(m: SlotMachine, w: MineFloor) -> void:
+	m.signs = StandardMaterial3D.new()
+	m.signs.albedo_color = Color(0.45, 0.03, 0.03)
+	m.signs.emission_enabled = true
+	m.signs.emission = RED
+	for s in [-1, 1]:
+		var key := SlotKey.new()
+		key.position = SHELF + Vector3(s * KEY_X, 0, 0)
+		key.rotation.y = 0.04 if s < 0 else -0.025
+		m.add_child(key)
+		key.setup(m, w, s)
+
+
 ## Rangée d'ampoules carrées à la hauteur y, chacune son matériau (SlotShow les allume une à une).
 static func _bulbs(m: SlotMachine, y: float) -> void:
 	for i in 7:
@@ -157,8 +175,8 @@ static func _bulbs(m: SlotMachine, y: float) -> void:
 		m.bulbs.append(mat)
 
 
-## Afficheur : un petit écran 2D (400 px/m) plutôt que des Label3D, pour le billet après la mise ou le gain ;
-## « en surchauffe » en dessous. Dans une salle voisine, il reste éteint, figé.
+## Afficheur : un petit écran 2D (400 px/m) plutôt que des Label3D, pour le billet après la mise ou le gain. Dans une salle
+## voisine, il reste éteint, figé.
 static func _display(m: SlotMachine, body: Node3D, w: MineFloor) -> void:
 	var s := ScreenUI.new()
 	s.position.z = 0.012  # juste devant la face de l'afficheur
@@ -171,31 +189,26 @@ static func _display(m: SlotMachine, body: Node3D, w: MineFloor) -> void:
 	var center := CenterContainer.new()
 	s.root.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", -6)
-	center.add_child(column)
 	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 6)
-	column.add_child(row)
+	center.add_child(row)
 	m.bet_label = UiKit.label(row, "", SlotMachine.BET_SIZE)
 	m.bet_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	m.bet_bill = UiKit.icon(row, "bill", 34)
 	m.bet_bill.visible = false
-	m.info_label = UiKit.label(column, "", 20)
-	m.info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	m.info_label.visible = false
 	if not w.rival.is_empty():
 		s.bake()
 
 
-## Fumée de surchauffe, par le haut de la caisse.
+## Vapeur de la surchauffe, par le haut de la caisse : un seul jet, puis plus rien.
 static func _smoke(w: MineFloor) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.mesh = w.cube(0.06)
 	p.material_override = w.material(Color(0.55, 0.55, 0.56))
 	p.amount = 14
 	p.lifetime = 2.2
+	p.one_shot = true
+	p.explosiveness = 0.6
 	p.emitting = false
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	p.emission_box_extents = Vector3(0.3, 0.02, 0.15)

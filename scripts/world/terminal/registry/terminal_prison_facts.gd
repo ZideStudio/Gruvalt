@@ -11,6 +11,9 @@ static func build(t: Terminal, col: Control, p: int, f: int) -> void:
 	head.add_theme_constant_override("separation", 6)
 	col.add_child(head)
 	TerminalKit.title(t, (t.tr("SURFACE_NAME") if f == 0 else t.tr("FLOOR_N") % f).to_upper(), head)
+	var sold := p == GameState.phase and f == SaleBadge.floor_num()
+	if sold:
+		SaleBadge.tag(t, head)
 	if not FloorFacts.is_discovered(p, f):
 		UiKit.label(col, t.tr("FLOOR_UNKNOWN"), 10, Color(1, 0.75, 0.4))
 		for k in 4:
@@ -22,6 +25,8 @@ static func build(t: Terminal, col: Control, p: int, f: int) -> void:
 	var d := FloorFacts.of(p, f)
 	if p == GameState.phase and f == GameState.floor_num:
 		line(t, col, t.tr("YOU_ARE_HERE"), Color(0.45, 0.95, 0.5))
+	if sold:
+		SaleBadge.on_floor(t, col, SaleBadge.advice())
 	var layers := t.tr("LAYERS_%d" % d.layers)
 	line(t, col, t.tr("FLOOR_GRID") % [d.grid, d.grid, d.blocks, layers])
 	var ores := PackedStringArray()

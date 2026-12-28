@@ -1,8 +1,8 @@
 class_name SlotShow
 extends RefCounted
 ## Lumières de la machine à sous et, avec elles, de la salle : une seule horloge, donc tout bat ensemble, sonneries comprises
-## (BEAT). Machine : ampoules qui courent, néons, lampe, rouleaux et table des gains éclairés par derrière ; noire éteinte
-## ou en surchauffe. Salle (RoomLights) : tamisée pendant le tirage, puis selon le gain (SlotOdds.tier) trois pulsations
+## (BEAT). Machine : ampoules qui courent, néons, lampe, signes de la mise, rouleaux et table des gains éclairés par derrière ;
+## tout noir éteinte ou en surchauffe. Salle (RoomLights) : tamisée pendant le tirage, puis selon le gain (SlotOdds.tier) trois pulsations
 ## dorées, ou chaque bandeau, la grille, le balisage et les LED du grand écran d'une autre couleur à chaque temps. Pas
 ## d'effet de salle pendant une épreuve, un boss ou un étage encore éteint ; ce qui prend l'éclairage pendant un spectacle
 ## l'arrête (w.rig.show : RoomLights). Dans la salle, moins de trois changements par seconde et jamais de noir : au-delà, il
@@ -122,8 +122,8 @@ func _bulbs() -> void:
 		m.bulbs[i].emission_energy_multiplier = e * _power
 
 
-## Néons (rouges, d'une autre couleur à chaque temps d'un gros gain), pommeau, lampe qui éclaire la façade et le sol
-## devant, rouleaux et table des gains.
+## Néons (rouges, d'une autre couleur à chaque temps d'un gros gain), pommeau et boutons de la mise, lampe qui éclaire la façade
+## et le sol devant, rouleaux et table des gains.
 func _glow(spinning := false) -> void:
 	var c := SlotCabinet.RED
 	var k := 1.0
@@ -141,6 +141,7 @@ func _glow(spinning := false) -> void:
 	m.neon.emission = c
 	m.neon.emission_energy_multiplier = 2.2 * k * _power
 	m.lever.knob_mat.emission_energy_multiplier = 0.8 * _power
+	m.signs.emission_energy_multiplier = 1.4 * _power
 	m.lamp.visible = _power > 0.0
 	m.lamp.light_color = c.lerp(GOLD if tier == SlotOdds.Tier.SMALL else WARM, 0.3)
 	m.lamp.light_energy = glare * k * _power

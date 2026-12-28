@@ -2,7 +2,8 @@ class_name TerminalOres
 extends RefCounted
 ## Registre › Pépites (Terminal) : une case par pépite (minerais du plus commun au plus rare, puis la rouge et la dorée (« golden »)
 ## des boss), trouvée ou en silhouette au nom brouillé ; cliquée, sa fiche : la pépite qui tourne (NuggetView) à
-## gauche, à droite ce qu'on en sait (description, valeur, coups, où la trouver, parmi les étages découverts).
+## gauche, à droite ce qu'on en sait (description, valeur, coups, où la trouver, parmi les étages découverts). Celle qui
+## rapporte le plus aux cours du moment porte la pastille « vente recommandée » (SaleBadge).
 
 const BOSS := ["red", "golden"]  # pas "gold" : c'est déjà un minerai
 const GOLD := Color(0.95, 0.72, 0.2)
@@ -50,11 +51,16 @@ static func build(t: Terminal) -> void:
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	t.content.add_child(grid)
+	var best := SaleBadge.advice()
 	for id in ids():
 		var open := found(id)
 		var nm := name(t, id)  # sur deux lignes pour les pépites des boss
-		TerminalKit.tile(t, grid, "ore:" + id, nm, "", open, t.go.bind(["registry", "ores", id]),
-			nm.replace("\n", " ").to_upper() if open else t.tr("ORE_UNKNOWN"), open and GameState.journal.news("ore:" + id), 30)
+		var sold: bool = open and id == best.get("ore", "")
+		var b := TerminalKit.tile(t, grid, "ore:" + id, nm, "", open, t.go.bind(["registry", "ores", id]),
+			(nm.replace("\n", " ").to_upper() if open else t.tr("ORE_UNKNOWN")) + (" · " + t.tr("BEST_SALE") if sold else ""),
+			open and GameState.journal.news("ore:" + id), 30)
+		if sold:
+			SaleBadge.tag(t, b.get_child(0), 8)  # sous son nom
 
 
 static func _detail(t: Terminal, id: String) -> void:
@@ -69,7 +75,14 @@ static func _detail(t: Terminal, id: String) -> void:
 	row.add_child(frame)
 	frame.add_child(NuggetView.make(t.world, id))
 	var col := TerminalKit.scroller(row, 3)  # la liste des étages peut être longue : elle défile
-	TerminalKit.title(t, name(t, id).replace("\n", " ").to_upper(), col)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
+	col.add_child(head)
+	TerminalKit.title(t, name(t, id).replace("\n", " ").to_upper(), head)
+	var best := SaleBadge.advice()
+	if id == best.get("ore", ""):
+		SaleBadge.tag(t, head)
+		SaleBadge.on_ore(t, col, best)
 	UiKit.flow(col, t.tr("ORE_DESC_" + id.to_upper()), 9, TerminalKit.TEXT)
 	match id:
 		"red":

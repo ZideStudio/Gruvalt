@@ -10,7 +10,7 @@ extends RefCounted
 const PICTOS := {"grab": "glove", "grab_assist": "target", "forge": "pickaxe", "swing": "speed",
 	"bucket": "bucket", "bucket_grab": "bucket", "bucket_reach": "range", "bucket_size": "crate", "bucket_pour": "speed", "vacuum": "vacuum", "suction": "suction", "range": "range", "send": "throw", "throw_range": "range", "backpack": "bag",
 	"backpack_size": "bag", "slot": "slot",
-	"slot_speed": "speed", "slot_bet": "bill", "slot_heat": "flame", "roombot": "roombot",
+	"slot_speed": "speed", "slot_bet": "bill", "slot_heat": "flame", "slot_cool": "power", "roombot": "roombot",
 	"roombot_count": "roombot", "roombot_size": "crate", "roombot_speed": "speed", "roombot_brain": "gear",
 	"ar_glasses": "glasses", "ar_alerts": "missions", "ar_missions": "star_full", "ar_market": "cube", "ar_needs": "food", "ar_boss": "target",
 	"elevator_speed": "speed", "elevator_down": "down", "elevator_up": "up", "pick_auto": "pickaxe", "splash": "range", "pick_column": "down", "pick_layer": "right",
@@ -20,7 +20,7 @@ const FX := {"grab": ["%d", "UNIT_NUGGETS"], "grab_assist": ["cm", "UNIT_CM"], "
 	"suction": ["%.1f", "UNIT_M_S"], "range": ["%.1f", "UNIT_M"], "send": ["%.1f", "UNIT_PER_S"], "throw_range": ["%.1f", "UNIT_M"],
 	"backpack_size": ["%d", "UNIT_NUGGETS"], "bucket_size": ["%d", "UNIT_NUGGETS"], "bucket_grab": ["%d", "UNIT_NUGGETS"],
 	"bucket_reach": ["cm", "UNIT_CM"], "bucket_pour": ["%.1f", "UNIT_PER_S"],
-	"slot_speed": ["×%.2f", ""], "slot_bet": ["money", "{bill}"], "slot_heat": ["%d", "UNIT_SPINS"],
+	"slot_speed": ["×%.2f", ""], "slot_bet": ["bet", "{bill}"], "slot_heat": ["%d", "UNIT_SPINS"], "slot_cool": ["clock", ""],
 	"elevator_speed": ["×%.2f", ""], "roombot_count": ["%d", "UNIT_ROBOTS"], "roombot_size": ["%d", "UNIT_NUGGETS"],
 	"roombot_speed": ["%.1f", "UNIT_M_S"], "roombot_brain": ["brain", ""], "splash": ["splash", ""], "fuse": ["fuse", "UNIT_NUGGETS"],
 	"pick_column": ["pct", ""], "pick_layer": ["pct", ""]}
@@ -151,8 +151,10 @@ static func _fx(t: Terminal, id: String, v: float) -> String:
 			return t.tr("AIM_EXACT") if v <= 0.0 else str(roundi(v * 100))
 		"rate":  # cadence : coups par seconde
 			return "%.1f" % (v / Economy.data.swing_cooldown)
-		"money":
-			return UiKit.money(v)
+		"bet":  # mise maximale à l'étage le plus haut atteint
+			return UiKit.money(SlotOdds.ceiling(v))
+		"clock":
+			return "%d:%02d" % [floori(v / 60.0), roundi(v) % 60]
 		"splash":  # amplitude : chance de frapper les 4 voisins, puis les 4 diagonales (phase 3)
 			var side := "%d %%" % roundi(minf(v, 1.0) * 100)
 			return side if v <= 1.0 else side + " + %d %%" % roundi(minf(v - 1.0, 1.0) * 100)

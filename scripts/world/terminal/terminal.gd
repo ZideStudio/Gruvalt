@@ -145,8 +145,9 @@ func _process(_delta: float) -> void:
 	_describe_aimed()
 
 
-## Une nouveauté pas encore annoncée bipe une fois, dès que le joueur est près du terminal.
+## Une nouveauté pas encore annoncée bipe une fois, dès que le joueur est près du terminal ; la vente recommandée suit.
 func _announce() -> void:
+	SaleBadge.follow(self)
 	if world.player.global_position.distance_to(global_position) < NEAR and TerminalNews.unheard():
 		world.sfx.at("synth_terminal_news", screen.global_position, -4.0)  # comme le cours du marché
 		GameState.save_game()

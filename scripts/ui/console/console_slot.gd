@@ -21,9 +21,8 @@ static func run(w: MineFloor, args: PackedStringArray) -> String:
 	if not m.activated():
 		return "Machine à sous à activer au terminal"
 	if what == "hot":
-		GameState.slot = {"used": int(GameState.value("slot_heat")),
-			"until": Time.get_unix_time_from_system() + float(Economy.data.slot.period)}
-		return "Machine à sous en surchauffe"
+		SlotMachine.use_spins(SlotMachine.spins_left())
+		return "Machine à sous en surchauffe, %d s" % int(GameState.value("slot_cool"))
 	var line: Array = LINES.get(what, [what, what, what])
 	if not line[0] in SlotOdds.symbols():
 		return "%s ; symboles : %s" % [HELP, ", ".join(PackedStringArray(SlotOdds.symbols()))]

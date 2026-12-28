@@ -18,8 +18,7 @@ const LIFT := 11  ## ascenseur d'un joueur regardé : portes, hauteur de la cabi
 const VIEW := 10  ## état d'un joueur regardé : salle, ascenseur (cible : étage visé), boss, épreuve, brouillé
 const TRIAL := 12  ## épreuve commune du groupe (TrialSync) : ordre de tirage, une permutation des rangs d'Trials.KINDS
 const LOOK := 13  ## skins d'un joueur regardé (WireView.look) : salle, ascenseur, outils, animations, palier de pioche
-const MARKET := 14  ## cotes du cours du marché, de l'hôte (WireMarket.rates)
-const SALES := 15  ## ventes d'un membre et minerais qu'il atteint, à l'hôte (WireMarket.sales)
+const MARKET := 14  ## moment du changement des cours du marché, de l'hôte (WireMarket.clock) ; 15 : libre
 const RANK := 16  ## résultat d'une épreuve commune, à tout le groupe (WireRank, TrialRanking)
 const CLIMB := 17  ## avancée d'un membre : nouvel étage, le 0, la chute (WireClimb), à tout le groupe
 const LAST := CLIMB
@@ -76,9 +75,7 @@ static func valid(data: PackedByteArray) -> bool:
 		LOOK:
 			return not WireView.read_look(data).is_empty()
 		MARKET:
-			return not WireMarket.read_rates(data).is_empty()
-		SALES:
-			return not WireMarket.read_sales(data).is_empty()
+			return not WireMarket.read_clock(data).is_empty()
 		RANK:
 			return not WireRank.read_rank(data).is_empty()
 		CLIMB:

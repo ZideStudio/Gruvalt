@@ -1,9 +1,13 @@
 # Machine à sous
 
-- **Machine à sous** (`SlotMachine`) : activée au terminal, lancée seulement au levier ; quelques coups par période, puis surchauffe. Son état
-  (`State`) se déduit de la partie (`_rest`) dès les rouleaux arrêtés : après le dernier coup, la surchauffe se voit et s'entend à l'arrêt même
-  (fumée, vapeur, lumières éteintes, « en surchauffe » sous le gain, puis compte à rebours), jamais après l'affichage du résultat ; un dernier
-  coup gagnant a quand même son spectacle.
+- **Machine à sous** (`SlotMachine`) : activée au terminal, lancée seulement au levier ; quelques coups (`slot_heat`), puis surchauffe. Son état
+  (`State`) se déduit de la partie (`_rest`) dès les rouleaux arrêtés.
+- **Surchauffe : machine entièrement éteinte** (voulu par le joueur) : après le dernier coup (perdu : aussitôt ; gagné : une fois son spectacle fini),
+  un jet de vapeur, puis plus rien, ni afficheur, ni néons, ni ampoules, ni signes des boutons. Aucun mot ni compte à rebours, nulle part : la durée
+  ne se lit qu'au terminal, sur la ligne « Refroidissement » (`slot_cool`, comptée depuis le dernier coup). C'est le carillon du rallumage
+  (`synth_slot_ready`, `Sfx.wide`) qui l'annonce, entendu de toute la salle, seulement si le joueur est à l'étage.
+- **Mise** (`SlotKey`, `GameState.slot_stake`) : boutons − et + sur la tablette, un cran de `slot.stakes` chacun ; mise maximale selon l'étage le plus
+  haut atteint (`slot_bets` de la phase) et l'amélioration « Mise maximale » (`SlotOdds.ceiling`).
 - **Afficheur** : la mise, ou le montant du gain, seul : jamais de description de la combinaison (voulu par le joueur), ni de « perdu ». Le montant
   grimpe de zéro au total pendant la sonnerie, de plus en plus vite, et l'atteint sur l'accord final (`SlotShow.CLIMB`, à régler avec
   `sfx_slots.py`), où il bondit ; l'argent, lui, est versé dès l'arrêt des rouleaux.

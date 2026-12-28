@@ -22,6 +22,7 @@ const FILES := {
 const HITS := 5  # coups de pioche enregistrés (sounds/pickaxe)
 const POOL := 16  # lecteurs 3D
 const FLAT := 3  # lecteurs d'interface
+const WIDE := 16.0  # m jusqu'où un son de salle (wide) garde tout son volume
 const HOVER_DB := -4.0  # survol d'un texte ou d'un bouton (menu, écrans du jeu)
 const LIMIT := {"clink": 0.035, "pick": 0.05, "whoosh": 0.07, "synth_sell_1": 0.03, "synth_sell_2": 0.03,
 	"synth_sell_3": 0.03, "synth_sell_4": 0.03, "synth_sell_5": 0.03, "synth_holo_step": 0.06, "synth_holo_hit": 0.04,
@@ -34,6 +35,7 @@ var w: MineFloor
 var _streams := {}
 var _players: Array[AudioStreamPlayer3D] = []
 var _flat: Array[AudioStreamPlayer] = []
+var _wide := AudioStreamPlayer3D.new()  # son de salle (wide), un à la fois
 var _last := {}  # son -> instant de sa dernière lecture (s)
 var _tick := 0
 var _mute := DisplayServer.get_name() == "headless"
@@ -50,6 +52,8 @@ func _ready() -> void:
 		p.max_distance = 45.0
 		add_child(p)
 		_players.append(p)
+	_wide.unit_size = WIDE
+	add_child(_wide)
 	for i in FLAT:
 		var p := AudioStreamPlayer.new()
 		p.process_mode = Node.PROCESS_MODE_ALWAYS  # sons du menu, partie en pause comprise
@@ -114,6 +118,19 @@ func _free() -> AudioStreamPlayer3D:
 			least = left
 			best = p
 	return best
+
+
+## Son placé dans le monde que toute la salle doit entendre (at se tait à 45 m, moins que d'un coin à l'autre) : db jusqu'à
+## WIDE m, 9 dB de moins au fond, et jamais plus fort de près.
+func wide(id: String, pos: Vector3, db := 0.0) -> void:
+	if _mute:
+		return
+	_wide.stream = _stream(id)
+	_wide.global_position = pos
+	_wide.volume_db = db
+	_wide.max_db = db
+	_wide.bus = AudioBuses.of(id)
+	_wide.play()
 
 
 ## Son en boucle placé dans le monde, jusqu'à stop_loop ; db : volume. null en headless.

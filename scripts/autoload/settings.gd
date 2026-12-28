@@ -36,7 +36,7 @@ var _resting := false  # rien ne bouge à l'écran (MenuIdle)
 var _window_mode: int = ProjectSettings.get_setting("display/window/size/mode")  # dernier mode demandé
 
 
-func _ready() -> void:
+func _init() -> void:  # avant tout _ready : la toute première partie (GameState, chargé avant) a déjà besoin des textes
 	for file in DirAccess.get_files_at(LANG_DIR):
 		var words = JSON.parse_string(FileAccess.get_file_as_string(LANG_DIR + file)) if file.ends_with(".json") else null
 		if not words is Dictionary:
@@ -58,6 +58,10 @@ func _ready() -> void:
 	if HoloPalette.favorites_of(data.get("holo_colors", [])).is_empty():  # première fois : une couleur au hasard, gardée
 		data.holo_colors = [randi() % HoloPalette.COUNT]
 		save()
+	TranslationServer.set_locale(get_value("language"))
+
+
+func _ready() -> void:
 	apply()
 
 

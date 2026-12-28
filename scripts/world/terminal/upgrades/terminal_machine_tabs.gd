@@ -32,12 +32,12 @@ static func _slot(t: Terminal) -> void:
 	if GameState.level("slot") == 0:
 		TerminalKit.state(t, t.tr("OUT_OF_ORDER"))
 		TerminalTabs.upgrade(t, "slot")
-		TerminalTabs.hidden(t, ["slot_speed", "slot_bet", "slot_heat"])
+		TerminalTabs.hidden(t, ["slot_bet", "slot_heat", "slot_cool", "slot_speed"])
 		return
-	TerminalKit.state(t, t.tr("SLOT_PERIOD") % roundi(Economy.data.slot.period / 60.0))
-	TerminalTabs.upgrade(t, "slot_speed")
 	TerminalTabs.upgrade(t, "slot_bet")
 	TerminalTabs.upgrade(t, "slot_heat")
+	TerminalTabs.upgrade(t, "slot_cool")
+	TerminalTabs.upgrade(t, "slot_speed")
 
 
 ## Switch sous la ligne line : une case par libellé, toujours une enfoncée, celle de pick() ; choose(k) au changement.

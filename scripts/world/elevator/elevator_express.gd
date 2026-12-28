@@ -28,10 +28,28 @@ func _init() -> void:
 	process_priority = 100  # après la caméra du joueur (secousse)
 
 
-## Trajet express de plus de express_after étages, si l'amélioration du sens est achetée ; null sinon.
+## Le trajet de l'étage a à l'étage b est-il express ? Plus de express_after étages, amélioration du sens achetée.
+static func due(a: int, b: int) -> bool:
+	return absi(b - a) > int(Economy.data.elevator.express_after) and GameState.level(_id(b < a)) > 0
+
+
+static func _id(going_down: bool) -> String:
+	return "elevator_down" if going_down else "elevator_up"
+
+
+## Durée du trajet de l'étage a à l'étage b (s), sans les portes. Express : express_floors (au niveau de l'amélioration du
+## sens) fois celle d'un étage.
+static func time(a: int, b: int) -> float:
+	var speed := Elevator.SPEED * GameState.value("elevator_speed")
+	if not due(a, b):
+		return Shaft.trip(a, b) / speed
+	var floors: Array = Economy.data.elevator.express_floors
+	return float(floors[clampi(GameState.level(_id(b < a)) - 1, 0, floors.size() - 1)]) * Shaft.PACE / speed
+
+
+## L'express du trajet qui part, null s'il ne l'est pas.
 static func start(el: Elevator, from: int, to: int) -> ElevatorExpress:
-	var id := "elevator_down" if to < from else "elevator_up"
-	if absi(to - from) <= int(Economy.data.elevator.express_after) or GameState.level(id) <= 0:
+	if not due(from, to):
 		return null
 	var x := ElevatorExpress.new()
 	x.e = el
@@ -43,13 +61,6 @@ static func start(el: Elevator, from: int, to: int) -> ElevatorExpress:
 ## Avancée de la cabine selon le temps (0 à 1) : elle accélère jusqu'au choc.
 static func ease(t: float) -> float:
 	return t * t
-
-
-## Durée du trajet : express_floors (au niveau de l'amélioration du sens) fois celle d'un étage, à la vitesse de la cabine.
-func duration(speed: float) -> float:
-	var floors: Array = Economy.data.elevator.express_floors
-	var lv := GameState.level("elevator_down" if down else "elevator_up")
-	return float(floors[clampi(lv - 1, 0, floors.size() - 1)]) * Shaft.PACE / speed
 
 
 ## Le joueur suit la cabine (dy) ; en descente il flotte, en montée il est écrasé au sol.

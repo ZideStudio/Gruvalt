@@ -67,16 +67,21 @@ static func of(p: int, f: int) -> Dictionary:
 	return out
 
 
-## Onglets et plafonds d'amélioration que l'étage f de la phase p débloque : [[clé de nom, détail]].
+## Ce que l'étage f de la phase p débloque : onglets, améliorations, et niveaux permis dès cet étage (phases.<p>.caps) :
+## [[clé de nom, niveau ou ""]].
 static func unlocks_at(p: int, f: int) -> Array:
+	var caps: Dictionary = root(p).get("caps", {})
+	var levels := {}
+	for id in caps:
+		if caps[id].has(str(f)):
+			levels[id] = str(int(caps[id][str(f)]))
 	var out := []
 	for id in Economy.data.unlocks:
 		var at := Economy.unlock_at(id)
 		if at[0] == p and at[1] == f:
 			var up: Dictionary = Economy.data.upgrades.get(id, {})
-			out.append([TerminalUpgrades.TAB_NAMES.get(id, up.get("name", ("TERM_" + id).to_upper())), ""])
-	for id in Economy.data.upgrades:
-		var u: Dictionary = Economy.data.upgrades[id]
-		if u.has("caps") and Economy.unlock_at(id)[0] == p and u.caps.has(str(f)):
-			out.append([u.name, "%d" % int(u.caps[str(f)])])
+			out.append([TerminalUpgrades.TAB_NAMES.get(id, up.get("name", ("TERM_" + id).to_upper())), levels.get(id, "")])
+			levels.erase(id)  # une seule ligne : elle s'ouvre ici, à ce niveau
+	for id in levels:
+		out.append([Economy.data.upgrades[id].name, levels[id]])
 	return out

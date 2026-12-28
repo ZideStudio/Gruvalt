@@ -4,7 +4,7 @@ extends RefCounted
 ## du 0 en haut au plus profond en bas, chaque étage surmonté de son étage de maintenance (deux fois plus haut
 ## au-dessus d'un boss découvert), qui défile (l'étage choisi centré à l'ouverture, la position gardée ensuite) ; à droite, la fiche de l'étage choisi (par défaut
 ## celui où l'on est) : grille, minerais, épreuves, boss, prix, déblocages, nos chiffres. Pas encore découvert :
-## « informations non récoltées », boss compris.
+## « informations non récoltées », boss compris. L'étage où vendre rapporte le plus porte un billet doré (SaleBadge).
 
 const BLOCK := Vector2(64, 14)
 const MAINT := 3.0  # hauteur d'un étage de maintenance (px), deux fois plus au-dessus d'un boss
@@ -35,6 +35,7 @@ static func build(t: Terminal) -> void:
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", 10)
 	t.content.add_child(row)
+	SaleBadge.advice()
 	_tower(t, row, p, f)
 	TerminalPrisonFacts.build(t, TerminalKit.scroller(row), p, f)  # fiche qui défile si elle est longue
 
@@ -77,7 +78,8 @@ static func _block(t: Terminal, p: int, g: int, chosen: bool, boss: bool) -> But
 	var base := TerminalKit.BUTTON if known else Color(0.03, 0.06, 0.18)
 	if chosen:
 		base = base.lightened(0.35)
-	var s := TerminalKit.box(base, BOSS_EDGE if boss else TerminalKit.EDGE)
+	var sold: bool = p == GameState.phase and g == SaleBadge.floor_num()
+	var s := TerminalKit.box(base, BOSS_EDGE if boss else (SaleBadge.GOLD if sold else TerminalKit.EDGE))
 	s.content_margin_top = 0
 	s.content_margin_bottom = 0
 	b.add_theme_stylebox_override("normal", s)
@@ -93,7 +95,10 @@ static func _block(t: Terminal, p: int, g: int, chosen: bool, boss: bool) -> But
 		if at != null:
 			t.scrolls["tower"] = at)
 	var here := p == GameState.phase and g == GameState.floor_num
-	t.describe(b, (t.tr("FLOOR_N") % g).to_upper() + (" · " + t.tr("YOU_ARE_HERE") if here else ""))
+	t.describe(b, (t.tr("FLOOR_N") % g).to_upper() + (" · " + t.tr("YOU_ARE_HERE") if here else "")
+		+ (" · " + t.tr("BEST_SALE") if sold else ""))
+	if sold:
+		SaleBadge.corner(b, BLOCK.y)
 	if here:
 		var mark := Icon.new("right", Color(0.45, 0.95, 0.5))
 		mark.size = Vector2(10, 10)

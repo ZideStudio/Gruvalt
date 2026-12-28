@@ -5,6 +5,7 @@ class_name MarketChart
 const BG := Color(0.015, 0.018, 0.022)  # fond des écrans
 const UP := Color(0.45, 0.85, 0.4)
 const DOWN := Color(0.9, 0.35, 0.3)
+const GOLD := Color(0.95, 0.72, 0.2)  # pénurie (Shortage), aussi dans les lunettes RA
 const P := 3.0  # pixel des flèches (px de l'écran)
 const N := 5  # rangées d'un triangle
 const STACK := 3  # décalage du second triangle (pixels)
@@ -32,6 +33,15 @@ static func arrow(d: float, p := P, h := H) -> Control:
 		_tri(c, cx, front - p if up else front + p, up, BG, p)  # liseré sombre qui détache le triangle de devant
 		_tri(c, cx, front, up, col, p))
 	return c
+
+
+## Fond doré de la ligne d'un minerai en pénurie.
+static func gold() -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(GOLD, 0.16)
+	s.border_color = GOLD
+	s.set_border_width_all(2)
+	return s
 
 
 ## Triangle de N rangées, pointe en haut (up) ou en bas.

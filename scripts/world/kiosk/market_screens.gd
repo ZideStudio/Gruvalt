@@ -3,7 +3,8 @@ extends Node3D
 ## Écrans de la Bourse (Market), un sur chaque flanc du collecteur (enfant de Collector, à son échelle) : une ligne
 ## par minerai croisé (pépite, nom, prix rond d'une pépite, flèche de tendance : MarketChart), sans en-tête, courbe
 ## ni chiffre de variation. Jusqu'à ROWS minerais, les deux écrans montrent la même chose ; au-delà, la page 1 à
-## gauche et la page 2 à droite (vus de la salle). Un minerai qui vaut plus que sa valeur de base tourne lentement.
+## gauche et la page 2 à droite (vus de la salle). Un minerai qui vaut plus que sa valeur de base tourne lentement ;
+## en pénurie (Shortage), sa ligne est dorée, son temps restant sous son nom.
 ## Noirs tant que la Bourse est fermée ; figés dans une salle voisine.
 
 const ROWS := 4  # lignes par page
@@ -15,12 +16,14 @@ const SPIN := 0.25  # leur rotation (rad/s)
 const FONT := 26
 const ROW := 56  # hauteur d'une ligne (px) : ROWS lignes remplissent l'écran
 const NUGGET := 52  # pépite ou icône (px)
+const CLOCK_FONT := 16
 
 var w: MineFloor
 var screens: Array[ScreenUI] = []  # gauche (flanc -x local), droite (+x)
 var _open := false
 var _count := 0  # minerais affichés
 var _rev := -1  # cours affiché (Market.rev)
+var _clocks: Array[Label] = []  # temps restant de la pénurie, un par écran qui la montre
 
 
 static func attach(c: Collector) -> MarketScreens:
@@ -67,6 +70,8 @@ func _screen(s: int) -> void:
 func _process(_delta: float) -> void:
 	if Market.is_open() != _open or Market.ores().size() != _count or Market.rev != _rev:
 		refresh()
+	for l in _clocks:
+		l.text = tr("SHORTAGE_LEFT") % Shortage.clock()
 
 
 ## Redessine les deux écrans (nouveau cours, Bourse ouverte, minerai croisé).
@@ -76,6 +81,7 @@ func refresh() -> void:
 	var ores := Market.ores()
 	_count = ores.size()
 	var paged := ores.size() > ROWS
+	_clocks.clear()
 	for k in screens.size():
 		var root := screens[k].root
 		for c in root.get_children():
@@ -105,7 +111,14 @@ func _row(box: VBoxContainer, m: String, spin: bool) -> void:
 	var row := HBoxContainer.new()
 	row.custom_minimum_size.y = ROW
 	row.add_theme_constant_override("separation", 8)
-	box.add_child(row)
+	var short := m == Shortage.ore()
+	if short:
+		var gold := PanelContainer.new()
+		gold.add_theme_stylebox_override("panel", MarketChart.gold())
+		box.add_child(gold)
+		gold.add_child(row)
+	else:
+		box.add_child(row)
 	if spin:
 		var v := NuggetView.make(w, m)
 		v.spin = SPIN
@@ -116,10 +129,16 @@ func _row(box: VBoxContainer, m: String, spin: bool) -> void:
 		holder.custom_minimum_size = Vector2(NUGGET, NUGGET)
 		row.add_child(holder)
 		UiKit.icon(holder, "cube", 30, Economy.color(m))
-	var label := UiKit.label(row, tr(Economy.mat(m).name), FONT)
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.clip_text = true
+	var names := VBoxContainer.new()
+	names.alignment = BoxContainer.ALIGNMENT_CENTER
+	names.add_theme_constant_override("separation", -4)
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(names)
+	UiKit.label(names, tr(Economy.mat(m).name), FONT).clip_text = true
+	if short:
+		var l := UiKit.label(names, tr("SHORTAGE_LEFT") % Shortage.clock(), CLOCK_FONT, MarketChart.GOLD)
+		l.clip_text = true
+		_clocks.append(l)
 	var price := UiKit.rich(row, UiKit.money(Market.price(m, float(Economy.mat(m).value))) + " {bill}", FONT)
 	price.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(MarketChart.arrow(Market.change(m)))

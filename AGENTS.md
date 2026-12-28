@@ -47,7 +47,7 @@ affichés) = `phase` (code) · groupe (multijoueur) `Net` · salles voisines `Ne
 ## Règles de code
 - **Scènes construites en code** : `scenes/main.tscn` ne contient que la racine. Ni `.tscn` ni `.tres` de plus, ni asset
   externe (sauf `fonts/`, `logo/`, `sounds/`, `addons/godotsteam/`).
-- Sons : `w.sfx.at(id, pos)`, `w.sfx.ui(id)`, `w.sfx.loop(id, pos)` / `stop_loop`, jamais un lecteur créé à la main.
+- Sons : `w.sfx.at(id, pos)`, `w.sfx.ui(id)`, `w.sfx.wide(id, pos)` (entendu de toute la salle), `w.sfx.loop(id, pos)` / `stop_loop`, jamais un lecteur créé à la main.
   Matériaux : `w.material(c)` (aplat toon), `w.surface(kind, c)` (shader, `ArtStyle.SURFACES`) ; décor par niveau de
   graphismes : `w.look.detail(node, niveau)` (règles : `scripts/world/render/CLAUDE.md`). Icônes via `Icon`.
 - **Formes franches, en pixels** (DA pixel-art carrée) : tout pavé visible par `Shapes.box(size)` ou `MineFloor.box()`,
@@ -78,7 +78,7 @@ affichés) = `phase` (code) · groupe (multijoueur) `Net` · salles voisines `Ne
   32 tapis (`Carpet.LAYER` : seules les pépites s'y posent), 64 outils posés (`ToolItem.LAYER`).
 - **Salles voisines** : mêmes constructeurs, `w.rival` rempli ; tout ce qui tourne (process, écran, lumières) s'y fige de lui-même.
 - **Réseau** : il ne fait que montrer les autres, rien de ce qu'il apporte ne modifie la partie locale (sauf le départ
-  d'une épreuve commune et le cours du marché, commun au groupe ; les statistiques multijoueur du Registre, affichage
+  d'une épreuve commune et le moment où changent les cours du marché, dont chacun garde ses valeurs ; les statistiques multijoueur du Registre, affichage
   seul, entrent dans la sauvegarde) ; tout ce qui arrive passe par `Net`, jamais de décodage générique ni d'appel piloté par le
   réseau (`scripts/net/CLAUDE.md`).
 - Debug seulement dans `AdminConsole` et F9 (`scripts/ui/console/CLAUDE.md`). Export : `make build`, `make deploy`

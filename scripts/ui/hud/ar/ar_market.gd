@@ -2,8 +2,8 @@ class_name ArMarket
 extends PanelContainer
 ## Cours de la Bourse des lunettes RA (ArOverlay), petit, à la place de l'InfoPanel (même coin) : l'un ou l'autre, la
 ## carte d'information passe devant. Sans titre ni nom : par minerai coté, sa pépite, son prix et sa flèche
-## (MarketChart, en petit) ; deux colonnes, la première moitié des minerais à gauche, le reste à droite. Un nouveau
-## cours fait briller le bloc.
+## (MarketChart, en petit) ; deux colonnes, la première moitié des minerais à gauche, le reste à droite ; dessous, la
+## pénurie en cours (Shortage) et son temps restant, dorés comme son prix. Un nouveau cours fait briller le bloc.
 
 const ICON := 10
 const FONT := 11
@@ -12,7 +12,10 @@ const ARROW_H := 10.0
 
 var _rev := -1
 var _count := -1
+var _box := VBoxContainer.new()
 var _cols := HBoxContainer.new()
+var _short: HBoxContainer  # ligne de la pénurie
+var _clock: Label
 
 
 func _ready() -> void:
@@ -25,11 +28,16 @@ func _ready() -> void:
 	offset_top = ArOverlay.MARGIN
 	_cols.add_theme_constant_override("separation", 10)
 	_cols.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_cols)
+	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_box.add_theme_constant_override("separation", 1)
+	add_child(_box)
+	_box.add_child(_cols)
 
 
 func _process(_delta: float) -> void:
 	var ores := Market.ores()
+	if is_instance_valid(_clock):
+		_clock.text = Shortage.clock()
 	if Market.rev == _rev and ores.size() == _count:
 		return
 	if _rev >= 0 and Market.rev != _rev:
@@ -48,6 +56,24 @@ func _process(_delta: float) -> void:
 		_cols.add_child(col)
 		for m in ores.slice(k * half, (k + 1) * half):
 			_row(col, m)
+	_shortage()
+
+
+## « [fer] PÉNURIE 9:42 », sous les cours ; rien sans pénurie.
+func _shortage() -> void:
+	if is_instance_valid(_short):
+		_short.free()
+	var m := Shortage.ore()
+	if m.is_empty():
+		return
+	_short = HBoxContainer.new()
+	_short.alignment = BoxContainer.ALIGNMENT_END
+	_short.add_theme_constant_override("separation", 3)
+	_short.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_box.add_child(_short)
+	UiKit.icon(_short, "cube", ICON, Economy.color(m)).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	UiKit.label(_short, tr("SHORTAGE"), FONT, MarketChart.GOLD)
+	_clock = UiKit.label(_short, Shortage.clock(), FONT, MarketChart.GOLD)
 
 
 func _row(col: VBoxContainer, m: String) -> void:
@@ -57,5 +83,7 @@ func _row(col: VBoxContainer, m: String) -> void:
 	col.add_child(row)
 	UiKit.icon(row, "cube", ICON, Economy.color(m)).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var price := UiKit.label(row, UiKit.money(Market.price(m, float(Economy.mat(m).value))), FONT)
+	if m == Shortage.ore():
+		price.modulate = MarketChart.GOLD
 	price.size_flags_horizontal = Control.SIZE_EXPAND_FILL  # le prix le plus long fait la colonne : flèches alignées
 	row.add_child(MarketChart.arrow(Market.change(m), ARROW_P, ARROW_H))

@@ -208,6 +208,8 @@ func _on_body_entered(body: Node3D) -> void:
 	tally.add(paid)
 	GameState.happened.emit("sell")
 	GameState.journal.record("sell", f.mat, f.count)
+	if f.mat == Shortage.ore():
+		GameState.journal.record("short", f.mat, f.count)
 	GameState.journal.record("earn", "", paid)
 	GameState.journal.count_sale(GameState.phase, GameState.floor_num, paid)
 	if f.gravity_scale < 1.0 and world.player.global_position.distance_to(global_position) >= float(Missions.cfg().trick_range):

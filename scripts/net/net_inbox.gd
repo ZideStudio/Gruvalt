@@ -32,8 +32,8 @@ static func message(n: Node, id: int, bytes: PackedByteArray) -> void:
 		n._pings.erase(t)
 	elif kind == Wire.WATCH or kind == Wire.UNWATCH:
 		n.watch_asked.emit(id, kind == Wire.WATCH)
-	elif (kind == Wire.MARKET and id == n.link.owner()) or (kind == Wire.SALES and n.host()):
-		n.received.emit(id, kind, bytes)  # le cours vient de l'hôte seul, les ventes ne vont qu'à lui
+	elif kind == Wire.MARKET and id == n.link.owner():
+		n.received.emit(id, kind, bytes)  # le moment du changement des cours vient de l'hôte seul
 	elif (kind in NEIGHBOR and (n.present(id) or id == n.watching)) or (kind in WATCHED and id == n.watching) \
 			or kind in ANYONE:
 		n.received.emit(id, kind, bytes)

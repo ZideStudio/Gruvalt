@@ -384,18 +384,21 @@ def hot() -> list:
 
 
 def ready() -> list:
-	"""La machine se rallume : le relais colle, le transformateur ronfle un instant, deux notes de carillon."""
+	"""La machine se rallume, seul signe qu'elle a refroidi : toute la salle doit l'entendre et la reconnaître. Le relais colle, le
+	transformateur monte, quatre notes de carillon grimpent l'accord de do, puis deux coups de cloche, « ding, ding », plus
+	hauts et plus serrés que ceux d'un petit gain, et sans pièces."""
 	r = random.Random(48)
-	x = [0.0] * samples(2.0)
+	x = [0.0] * samples(BEAT * 2 + 2.6)
 	add(x, _ring(samples(0.15), [(980.0, 0.5, 0.014), (1720.0, 0.4, 0.01), (2900.0, 0.2, 0.006)]), 0, 0.6)
 	add(x, _thump(0.1, 240.0, 130.0, 0.025), 0, 0.6)
 	add(x, _burst(r, 0.02, 0.003, 3200.0, 0.7), 0, 0.5)
 	n = samples(0.5)
 	hum = [(a + 0.5 * b) * math.sin(math.pi * i / n) for i, (a, b) in enumerate(zip(sine(100.0, n), sine(200.0, n)))]
 	add(x, hum, 0, 0.12)
-	add(x, _chime("G5"), samples(0.14), 0.5)
-	add(x, _chime("C6"), samples(0.27), 0.6)
-	return _hall(x, 0.3)
+	_run(x, ["C6", "E6", "G6", "C7"], 0.12, BEAT / 4.0, 0.5)
+	for k in range(2):
+		add(x, _gong(hz(midi("E7")), 1.4), samples(0.12 + BEAT * (1.0 + k / 2.0)), 0.5)
+	return _hall(_glue(x, 1.6), 0.35)
 
 
 SOUNDS = {"slot_notch": notch, "slot_lever": lever, "slot_return": back, "slot_jam": jam, "slot_motor": motor, "slot_tick": tick,

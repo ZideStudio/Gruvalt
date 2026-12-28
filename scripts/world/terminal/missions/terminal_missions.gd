@@ -12,7 +12,7 @@ const ICONS := {"break": "pickaxe", "break_ore": "pickaxe", "sell_ore": "collect
 	"clear": "cube", "trial": "target", "spin": "slot", "roombot": "roombot", "scoop": "bucket", "buy": "upgrade",
 	"jackpot": "slot", "boss_fast": "speed", "ride": "roombot", "trick": "throw", "full": "vacuum", "props": "gear",
 	"trials_all": "target", "all_ores": "records", "sell": "collector", "store": "crate", "boss": "speed", "claim": "missions",
-	"group_trial": "room", "gold": "medal_1", "podium": "medal_3"}
+	"group_trial": "room", "gold": "medal_1", "podium": "medal_3", "short": "up"}
 
 
 static func build(t: Terminal) -> void:
@@ -174,7 +174,7 @@ static func title(t: Node, m: Dictionary) -> String:
 			return t.tr(key) % [int(m.goal), "{ore:%s}" % m.detail]
 		"earn":
 			return t.tr(key) % UiKit.money(m.goal)
-		"break", "clear", "trial", "spin", "roombot", "scoop", "buy", "sell", "store", "boss", "claim", "ride", "trick", "jackpot",\
+		"break", "clear", "trial", "spin", "roombot", "scoop", "buy", "sell", "store", "boss", "claim", "ride", "trick", "jackpot", "short",\
 				"group_trial", "gold", "podium":
 			return t.tr(key) % int(m.goal)
 	return t.tr(key)

@@ -18,7 +18,7 @@ const ROWS := {"glove": ["grab", "grab_assist"],
 	"pickaxe": ["swing", "pick_auto", "splash", "pick_column", "pick_layer"],
 	"bucket": ["bucket", "bucket_grab", "bucket_reach", "bucket_size", "bucket_pour"],
 	"vacuum": ["vacuum", "suction", "range", "send", "throw_range", "fuse"], "backpack": ["backpack", "backpack_size"],
-	"slot": ["slot", "slot_speed", "slot_bet", "slot_heat"],
+	"slot": ["slot", "slot_bet", "slot_heat", "slot_cool", "slot_speed"],
 	"roombot": ["roombot", "roombot_count", "roombot_size", "roombot_speed", "roombot_brain"],
 	"ar_glasses": ["ar_glasses", "ar_needs", "ar_market", "ar_alerts", "ar_missions", "ar_boss"],
 	"elevator": ["elevator_speed", "elevator_down", "elevator_up"]}

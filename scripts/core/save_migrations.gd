@@ -2,7 +2,7 @@ class_name SaveMigrations
 ## Version des sauvegardes et chaîne de migrations : une sauvegarde est remise à la version du jeu, étape par étape
 ## (une fonction par version, de N à N + 1), avant que GameState n'en lise les champs. Sans champ : version 0.
 
-const CURRENT := 9  ## version écrite par ce jeu ; l'augmenter ajoute une étape à STEPS
+const CURRENT := 10  ## version écrite par ce jeu ; l'augmenter ajoute une étape à STEPS
 const KEY := "save_version"
 const TUTORIAL_V6 := [0, 1, 2, 3, 4, 4, 6, 6, 7, 8, 8, 9]  ## étape du tutoriel : ancien index -> nouveau (v6)
 
@@ -19,7 +19,7 @@ static func too_new(d: Dictionary) -> bool:
 
 ## Sauvegarde remise à la version CURRENT (à n'appeler que si too_new() est faux).
 static func migrate(d: Dictionary) -> Dictionary:
-	var steps := [_v0_to_v1, _v1_to_v2, _v2_to_v3, _v3_to_v4, _v4_to_v5, _v5_to_v6, _v6_to_v7, _v7_to_v8, _v8_to_v9]
+	var steps := [_v0_to_v1, _v1_to_v2, _v2_to_v3, _v3_to_v4, _v4_to_v5, _v5_to_v6, _v6_to_v7, _v7_to_v8, _v8_to_v9, _v9_to_v10]
 	for v in range(maxi(version(d), 0), CURRENT):
 		d = steps[v].call(d)
 		d[KEY] = v + 1
@@ -132,4 +132,14 @@ static func _v8_to_v9(d: Dictionary) -> Dictionary:
 	d["broken"] = []
 	if d.get("carried") is Array:
 		d["carried"] = d.carried.filter(func(t): return not str(t).begins_with("fuse_"))
+	return d
+
+
+## Machine à sous refaite (mise réglable, recharge améliorable) : moins de niveaux de mise et de lancers, ceux d'avant sont
+## ramenés aux nouveaux maximums.
+static func _v9_to_v10(d: Dictionary) -> Dictionary:
+	var ups: Dictionary = d.get("upgrades", {})
+	for id in ["slot_bet", "slot_heat"]:
+		if ups.has(id):
+			ups[id] = mini(int(ups[id]), Economy.upgrade_max(id, int(d.get("phase", 1))))
 	return d

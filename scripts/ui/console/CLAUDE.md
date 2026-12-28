@@ -20,6 +20,8 @@
   (`DeathFall`). Le tourbillon : `skipboss` au -1 de la phase 2 ; la montée : `floor 0`.
 - **Machine à sous** (`ConsoleSlot`) : `slot <symbole>` (trois fois ce symbole : `cherry bar bar2 bar3 bell heart diamond seven`), `slot bars`,
   `slot cherries`, `slot lose` : ligne du prochain coup (et fin de la surchauffe) ; `slot hot` : surchauffe ; `slot reset` : surchauffe remise à zéro, tous les coups rendus, où qu'on soit.
+- **Bourse** (`ConsoleMarket`) : `shortage [minerai]` : pénurie de ce minerai tout de suite (sans argument : un de ceux qui vaudraient une redescente, comme en jeu),
+  `shortage off` : finie ; `market` : cours suivant, sans attendre la fin du cycle.
 - **Étage de maintenance** (`ConsoleMaintenance`) : `maintenance <étage> [phase]` (phase en cours par défaut) : le joueur à pied
   au-dessus de cet étage, devant la baie (fermée d'un mur invisible) ; en phase 3, la salle de monitoring, gardée allumée et
   animée tant qu'il y est (redonnée au même étage : la pile et la machine repartent de zéro) ; change d'étage comme `floor` s'il le faut (la partie en cours avec) ; retour : `respawn`.

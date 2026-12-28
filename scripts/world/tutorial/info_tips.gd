@@ -3,7 +3,7 @@ extends RefCounted
 ## Cartes d'information hors tutoriel, chacune montrée une seule fois par joueur (InfoPanel.tip) : le premier groupe,
 ## le premier boss vaincu, le premier boss perdu, l'arrivée dans la phase 2 (puis ses nouveautés), s'accroupir (2 min de jeu après le tutoriel),
 ## le premier bloc de cuivre (il ouvre le cours du marché du collecteur, MarketScreens : repère sur son premier écran),
-## le premier versement du seau après un achat de « vitesse de vidage » (le secouer le vide plus vite : Bucket.rate),
+## la première pénurie de la Bourse (Shortage), le premier versement du seau après un achat de « vitesse de vidage » (le secouer le vide plus vite : Bucket.rate),
 ## les premières lunettes RA (ArOverlay) ; fin de la phase 2 : la caisse du boss, la deuxième mort dehors, la phase 3.
 
 const CROUCH_AFTER := 120.0  # temps de jeu après le tutoriel avant l'astuce de l'accroupi (s)
@@ -13,6 +13,7 @@ const WON := 10.0
 const LOST := 15.0
 const PHASE := 15.0
 const COPPER := 15.0
+const SHORTAGE := 18.0
 const SHAKE := 12.0
 const GLASSES := 15.0
 const STORY := 18.0  # fin de la phase 2 : réparer, comprendre, la vérité
@@ -20,7 +21,7 @@ const STORY := 18.0  # fin de la phase 2 : réparer, comprendre, la vérité
 
 const NEEDS := 21.0  # durée des cartes des besoins vitaux (s)
 
-const IDS := ["copper", "bucket_shake", "group", "boss_won", "boss_lost", "phase_2", "phase_2_news", "needs", "needs_food", "needs_toilet", "needs_sleep", "ar_glasses", "repair", "understood", "phase_3", "crouch"]  # dans l'ordre de l'onglet Tutoriels du terminal
+const IDS := ["copper", "bucket_shake", "group", "boss_won", "boss_lost", "phase_2", "phase_2_news", "shortage", "needs", "needs_food", "needs_toilet", "needs_sleep", "ar_glasses", "repair", "understood", "phase_3", "crouch"]  # dans l'ordre de l'onglet Tutoriels du terminal
 
 
 ## Carte de l'astuce id (aussi relue au terminal, TerminalGuide).
@@ -34,6 +35,8 @@ static func card(w: MineFloor, id: String) -> Dictionary:
 			return InfoPanel.card(w.tr("TIP_BOSS_LOST"), w.tr("TIP_BOSS_LOST_TEXT"), board(w), LOST, true)
 		"copper":
 			return InfoPanel.card(w.tr("TIP_COPPER"), w.tr("TIP_COPPER_TEXT"), collector(w), COPPER, true)
+		"shortage":
+			return InfoPanel.card(w.tr("TIP_SHORTAGE"), w.tr("TIP_SHORTAGE_TEXT"), collector(w), SHORTAGE, true)
 		"phase_2":
 			return InfoPanel.card(w.tr("TIP_PHASE_2"), w.tr("TIP_PHASE_2_TEXT"), InfoShot.green(w), PHASE, true)
 		"phase_2_news":
@@ -67,6 +70,10 @@ static func _needs_card(w: MineFloor, id: String) -> Dictionary:
 
 static func group(w: MineFloor) -> Dictionary:
 	return card(w, "group")
+
+
+static func shortage(w: MineFloor) -> void:
+	w.hud.info.tip("shortage", func(): return card(w, "shortage"))
 
 
 static func bucket_shake(w: MineFloor) -> void:

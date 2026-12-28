@@ -13,6 +13,7 @@ const INDEX_PATH := "user://saves.json"
 const SAVE_KEY := "zide-gruvalt-7f3c91ab"
 const TOOLS := ["pickaxe", "bucket", "vacuum"]
 const SNACKS := 3  # paninis sur soi au plus : trois outils et trois paninis remplissent les six emplacements
+const STAKE := 4  # cran de la mise à la machine à sous, au départ : le maximum, celle qui vaut le temps passé devant
 ## Tous les emplacements possibles : les outils, puis un par panini (panini_1 à panini_3), chacun à la place qu'on lui donne.
 ## Fin de la phase 2 : le tournevis (Toolbox) et les fusibles du tableau de la cabine, retirés (FuseBox).
 const SLOT_IDS := ["pickaxe", "bucket", "vacuum", "panini_1", "panini_2", "panini_3", "screwdriver", "fuse_burnt", "fuse_good"]
@@ -45,7 +46,8 @@ var bucket := {}  # le seau (outil 2) : même format, borné par sa capacité ; 
 var bosses := []  # étages dont le boss est battu
 var boss_fails := {}  # étage -> boss ratés : on y remonte moins cher (unlock_price)
 var kicked := 0  # étage dont le boss vient de chasser le joueur, tant qu'il n'en est pas parti (0 : aucun)
-var slot := {"used": 0, "until": 0.0}  # machine à sous : coups joués dans la période, fin de la période (temps Unix)
+var slot := {"used": 0, "until": 0.0}  # machine à sous : coups joués depuis la dernière recharge, instant de la prochaine (temps Unix)
+var slot_stake := STAKE  # cran de sa mise (balance.json, slot.stakes)
 var save_name := ""  # nom de la sauvegarde : solo ou multijoueur et sa date de création, sauf si on la renomme
 var rivals := []  # joueurs des salles voisines (gauche, droite) : tirés une fois pour toute la partie
 var prisoner := 0  # numéro du prisonnier (le joueur), tiré à la création de la partie
@@ -91,7 +93,7 @@ func _ready() -> void:
 	_autosave.autostart = true
 	_autosave.timeout.connect(save_game)
 	add_child(_autosave)
-	# Intervalle choisi dans les paramètres, appliqué une fois ceux-ci chargés (Settings vient après).
+	# Intervalle choisi dans les paramètres : Settings, prêt après nous, prévient en les appliquant.
 	Settings.changed.connect(func():
 		var every := float(Settings.get_value("autosave")) * 60.0
 		if not is_equal_approx(every, _autosave.wait_time):
@@ -116,8 +118,19 @@ func _notification(what: int) -> void:
 
 ## Nom d'une nouvelle sauvegarde : solo, ou multijoueur si on joue déjà à plusieurs, et sa date (jj.mm.aa).
 func _auto_name() -> String:
-	var d := Time.get_date_dict_from_system()
-	return tr("SAVE_NAME_MULTI" if online else "SAVE_NAME_SOLO") % ("%02d.%02d.%02d" % [d.day, d.month, d.year % 100])
+	return _dated("SAVE_NAME_MULTI" if online else "SAVE_NAME_SOLO", Time.get_date_dict_from_system())
+
+
+func _dated(key: String, d: Dictionary) -> String:
+	return tr(key) % ("%02d.%02d.%02d" % [d.day, d.month, d.year % 100])
+
+
+## Nom de la sauvegarde d lue dans path. Sans nom (ancienne sauvegarde) : la date du fichier ; nommée d'une clé brute (tout
+## premier lancement, quand les langues se chargeaient trop tard) : le nom prévu, à cette date.
+func _name_in(d: Dictionary, path: String) -> String:
+	var at := FileAccess.get_modified_time(path)
+	var title := str(d.get("name", Time.get_datetime_string_from_unix_time(at, true).left(16)))
+	return _dated(title, Time.get_date_dict_from_unix_time(at)) if title == "SAVE_NAME_SOLO" else title
 
 
 func reset() -> void:
@@ -138,6 +151,7 @@ func reset() -> void:
 	boss_fails = {}
 	kicked = 0
 	slot = {"used": 0, "until": 0.0}
+	slot_stake = STAKE
 	tools = SLOT_IDS.duplicate()
 	carried = ["pickaxe"]
 	tools_changed.emit()
@@ -204,6 +218,7 @@ func save_info(i: int) -> Dictionary:
 		return {}
 	if SaveMigrations.too_new(d):  # d'une version plus récente du jeu : affichée, jamais jouée ici
 		d.too_new = true
+	d.name = _name_in(d, save_path(i))
 	return d
 
 
@@ -316,8 +331,9 @@ func set_prestige(n: int, extra := 0) -> void:
 
 
 ## Phase qui repart de zéro (balance.json « reset », la 3) : toute la progression (argent, améliorations, pioche,
-## outils, stockage, machine à sous, cours de la Bourse) ; le connu reste : carnet (Registre, statistiques, missions
-## réclamées), besoins et leurs leçons, records, cosmétiques, cartes d'info vues.
+## outils, stockage, machine à sous, cours de la Bourse, missions pas encore réclamées : Missions.restart) ; le connu
+## reste : carnet (Registre, statistiques, missions réclamées), besoins et leurs leçons, records, cosmétiques, cartes
+## d'info vues.
 func _reset_progress() -> void:
 	money = 0.0
 	pickaxe = 0
@@ -328,10 +344,12 @@ func _reset_progress() -> void:
 	bucket = {}
 	market = {}
 	slot = {"used": 0, "until": 0.0}
+	slot_stake = STAKE
 	tools = SLOT_IDS.duplicate()
 	carried = []  # la pioche tombe de l'extracteur au premier largage (Items) : le tourbillon l'avait prise
 	roombots_off = false
 	switched_off = []
+	Missions.restart(journal)
 	tools_changed.emit()
 	items()
 
@@ -544,7 +562,7 @@ func _remove(d: Dictionary, m: String) -> float:
 func save_game() -> void:
 	if _frozen:
 		return
-	_write_save(save_path(current), {SaveMigrations.KEY: SaveMigrations.CURRENT, "name": save_name, "phase": phase, "comeback": comeback, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "needs": needs, "needs_tuto": needs_tuto, "records": records, "guide": guide, "stone": stone_blocks, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "market": market, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot, "tools": tools, "carried": carried, "forge": forge_stage, "fuses": fuses, "broken": broken, "toolbox": toolbox, "screws": screws, "outside_deaths": outside_deaths, "glass_said": glass_said, "prestige": prestige, "prestige_extra": prestige_extra, "roombots_off": roombots_off, "upgrade_tab": upgrade_tab, "switched_off": switched_off, "journal": journal.to_dict()})
+	_write_save(save_path(current), {SaveMigrations.KEY: SaveMigrations.CURRENT, "name": save_name, "phase": phase, "comeback": comeback, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "needs": needs, "needs_tuto": needs_tuto, "records": records, "guide": guide, "stone": stone_blocks, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "market": market, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot, "slot_stake": slot_stake, "tools": tools, "carried": carried, "forge": forge_stage, "fuses": fuses, "broken": broken, "toolbox": toolbox, "screws": screws, "outside_deaths": outside_deaths, "glass_said": glass_said, "prestige": prestige, "prestige_extra": prestige_extra, "roombots_off": roombots_off, "upgrade_tab": upgrade_tab, "switched_off": switched_off, "journal": journal.to_dict()})
 
 
 ## Charge l'emplacement en cours ; vide ou illisible, une nouvelle partie y commence.
@@ -557,9 +575,7 @@ func load_game() -> void:
 		reset()
 		return
 	d = SaveMigrations.migrate(d)
-	# Sans nom (ancienne sauvegarde) : la date du fichier.
-	var stamp := Time.get_datetime_string_from_unix_time(FileAccess.get_modified_time(save_path(current)), true)
-	save_name = d.get("name", stamp.left(16))
+	save_name = _name_in(d, save_path(current))
 	rivals = d.get("rivals", [])
 	if rivals.size() < 2:
 		rivals = Rivals.generate()
@@ -594,6 +610,7 @@ func load_game() -> void:
 	boss_fails = d.get("boss_fails", {})
 	kicked = int(d.get("kicked", 0))
 	slot = d.get("slot", slot)
+	slot_stake = clampi(int(d.get("slot_stake", STAKE)), 0, Economy.data.slot.stakes.size() - 1)
 	roombots_off = d.get("roombots_off", false)
 	upgrade_tab = str(d.get("upgrade_tab", "glove"))
 	switched_off = d.get("switched_off", [])

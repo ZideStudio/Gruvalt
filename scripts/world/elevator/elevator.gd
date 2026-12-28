@@ -321,9 +321,8 @@ func _ride(target: int, price: float) -> void:
 	_from_y = cabin.position.y
 	world.prepare_floor(target)
 	_target_y = world.level.position.y
-	var speed := SPEED * GameState.value("elevator_speed")
 	express = ElevatorExpress.start(self, GameState.floor_num, target)
-	_duration = express.duration(speed) if express else Shaft.trip(GameState.floor_num, target) / speed
+	_duration = ElevatorExpress.time(GameState.floor_num, target)
 	_ride_t = 0.0
 	moving = true
 	sound.ride()

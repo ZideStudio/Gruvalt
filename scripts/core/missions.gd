@@ -106,9 +106,11 @@ static func feat_kind(id: String) -> String:
 	return cfg().feats[id].get("kind", id)
 
 
-## Récompense fixe d'une mission globale : {"money"} ou {"ore", "count"}.
+## Récompense fixe d'une mission globale : {"money"}, {"ore", "count"} ou les deux ; la sienne (reward, phase 3 : les prix
+## y vont de 1 à 10 000) ou celle de sa difficulté.
 static func feat_reward(id: String) -> Dictionary:
-	return cfg().feat_rewards[str(int(cfg().feats[id].tier))]
+	var c: Dictionary = cfg().feats[id]
+	return c.get("reward", cfg().feat_rewards[str(int(c.tier))])
 
 
 ## Trop de contrats : les plus anciens, ni épinglés ni finis, s'en vont.
@@ -130,10 +132,27 @@ static func is_open(j: Journal, id: String) -> bool:
 	return j.missions.any(func(m): return m.feat and m.get("fid", m.kind) == id)
 
 
-## Étage d'ouverture d'une mission globale : [phase, étage] (un nombre seul : phase 1).
+## Étage d'ouverture d'une mission globale : [phase, étage] (un nombre seul : phase 1). Dans une phase qui repart de zéro
+## (restart), celles des phases passées se rouvrent au même étage, ou à « again » (étage) si elle prend toute la phase.
 static func feat_from(id: String) -> Array:
-	var f: Variant = cfg().feats[id].get("from", int(Economy.base.phases["1"].floor_min))
-	return [int(f[0]), int(f[1])] if f is Array else [1, int(f)]
+	var c: Dictionary = cfg().feats[id]
+	var f: Variant = c.get("from", int(Economy.base.phases["1"].floor_min))
+	var at: Array = [int(f[0]), int(f[1])] if f is Array else [1, int(f)]
+	if at[0] < GameState.phase and Economy.data.get("reset", false):
+		return [GameState.phase, int(c.get("again", at[1]))]
+	return at
+
+
+## Phase qui repart de zéro (GameState._reset_progress) : contrats et missions globales en cours, finies ou non, s'en vont
+## avec leur récompense (elle paierait les premiers étages) ; les globales sont à refaire, à leur étage (feat_from).
+## Celles déjà réclamées le restent.
+static func restart(j: Journal) -> void:
+	j.missions.clear()
+	j.claimed.clear()
+	for key in j.found.keys():
+		if str(key).begins_with("missions:"):  # sinon, plus aucun contrat aux étages déjà vus au passage d'avant
+			j.found.erase(key)
+	j.changed.emit()
 
 
 static func reached(at: Array) -> bool:
@@ -180,7 +199,7 @@ static func progress(j: Journal, what: String, detail: String, n: float) -> bool
 			continue
 		var before := float(m.n)
 		match m.kind:
-			"break", "sell", "store", "earn", "clear", "spin", "roombot", "scoop", "buy", "claim", "jackpot", "trick", "full", "ride",\
+			"break", "sell", "store", "earn", "clear", "spin", "roombot", "scoop", "buy", "claim", "jackpot", "trick", "full", "ride", "short",\
 				"group_trial", "gold", "podium":
 				if what == m.kind:  # compteur du même nom
 					m.n = before + n
@@ -201,8 +220,12 @@ static func progress(j: Journal, what: String, detail: String, n: float) -> bool
 					m.got.append(detail)
 					m.n = m.got.size()
 			"all_ores":
-				if what == "found":
-					m.n = TerminalOres.tally()[0]
+				if not Economy.data.get("reset", false):
+					if what == "found":
+						m.n = TerminalOres.tally()[0]
+				elif what == "ore" and not detail in m.got:  # tout est déjà au Registre : ce qu'on retrouve depuis
+					m.got.append(detail)
+					m.n = m.got.size()
 		if float(m.n) != before:
 			m.n = minf(float(m.n), float(m.goal))
 			moved = true

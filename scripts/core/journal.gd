@@ -144,13 +144,20 @@ func find(key: String) -> void:
 		found[key] = true
 		record("found")
 		changed.emit()
+	if key.begins_with("ore:"):  # aussi déjà connue : la mission des pépites repart de zéro avec la phase 3
+		_moved(Missions.progress(self, "ore", key, 1.0))
 
 
 ## Ce qui se passe en jeu, pour les missions (Missions.progress) : what (« break », « sell »…), son détail (minerai,
 ## épreuve…), sa quantité. Une seule mise à jour par image, même si tout bouge à la fois.
 func record(what: String, detail := "", n := 1.0) -> void:
 	totals[what] = float(totals.get(what, 0.0)) + (1.0 if what == "boss" else n)  # boss : n est la part du temps restant
-	if Missions.progress(self, what, detail, n) and not _queued:
+	_moved(Missions.progress(self, what, detail, n))
+
+
+## Une mission a avancé (yes) : prévenu une fois, en fin d'image.
+func _moved(yes: bool) -> void:
+	if yes and not _queued:
 		_queued = true
 		_emit.call_deferred()
 

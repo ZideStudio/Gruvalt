@@ -85,8 +85,7 @@ func _samples() -> Array[PackedByteArray]:
 		WireView.view(Wire.View.TRIAL, -7, 0, 255), WireView.lift(0.5, 1.0, -123.4, -7, "-12"), WireView.lift(0.0, 0.0, 0.0, 0, ""),
 		Wire.trial(PackedByteArray([3, 0, 8, 1, 7, 2, 6, 4, 5])),
 		WireView.look({"pickaxe": "neon", "room": "christmas", "pickaxe_deploy": "spin"}, 2),
-		WireMarket.rates(true, {"stone": -1.0, "copper": 0.25, "mithril": 2.0}), WireMarket.rates(false, {}),
-		WireMarket.sales(["stone", "iron"], {"copper": [40, 260.0], "gold": [3, 96.0]}), WireMarket.sales([], {}),
+		WireMarket.clock(true, 0.0), WireMarket.clock(false, 299.9),
 		WireRank.rank(45, true, Vector2(12.5, -3.0), 1250.0), WireRank.rank(1, false, Vector2.ZERO, -3.5e9),
 		WireClimb.climb(WireClimb.Step.FLOOR, -10, 1), WireClimb.climb(WireClimb.Step.FALL, -33, 3)]
 
@@ -146,22 +145,16 @@ func _roundtrips() -> void:
 	for bad in [[Wire.TRIAL, 2, 0, 0], [Wire.TRIAL, 2, 0, 2], [Wire.TRIAL, 0], [Wire.TRIAL, 3, 0, 1], [Wire.TRIAL, 2, 0, 1, 4], [Wire.TRIAL, 2, 0, 1, 1, 1]]:
 		if Wire.valid(PackedByteArray(bad)):
 			_fail("ordre d'épreuves invalide accepté", PackedByteArray(bad))
-	var mk := WireMarket.read_rates(WireMarket.rates(true, {"stone": -1.0, "copper": 0.25}))
-	if mk.is_empty() or not mk.turn or mk.x.size() != 2 or absf(mk.x.copper - 0.25) > 0.0001 or mk.x.stone != -1.0:
-		_fail("aller-retour MARKET", PackedByteArray())
-	var sa := WireMarket.read_sales(WireMarket.sales(["iron"], {"copper": [40, 260.0]}))
-	if sa.is_empty() or sa.reach != ["iron"] or sa.sold.copper != [40, 260.0]:
-		_fail("aller-retour SALES", PackedByteArray())
-	var dup := WireMarket.rates(false, {"stone": 0.0})
-	dup.append_array(dup.slice(3))
-	dup[2] = 2
-	var high := WireMarket.rates(false, {"stone": 0.0})
-	high.encode_s16(4, 30000)
-	var far := WireMarket.sales([], {})
-	far.encode_u32(1, 0xFFFFFFFF)
-	for bad in [dup, high, far]:
+	for turn in [true, false]:
+		var mk := WireMarket.read_clock(WireMarket.clock(turn, 123.4))
+		if mk.is_empty() or mk.turn != turn or absf(mk.at - 123.4) > 0.051:
+			_fail("aller-retour MARKET", PackedByteArray())
+	var odd := WireMarket.clock(true, 0.0)
+	odd[1] = 2
+	var old := PackedByteArray([15, 0, 0, 0, 0, 0])  # type retiré (ventes d'un membre)
+	for bad in [odd, old, WireMarket.clock(true, 5.0).slice(0, 3), WireMarket.clock(true, 5.0) + PackedByteArray([0])]:
 		if Wire.valid(bad):
-			_fail("cours du marché invalide accepté", bad)
+			_fail("signal des cours invalide accepté", bad)
 	var rk := WireRank.read_rank(WireRank.rank(0x85, true, Vector2(12.5, 3.0), 98765.25))
 	if rk.is_empty() or rk.key != 5 or not rk.won or absf(rk.score.x - 12.5) > 0.001 or absf(rk.score.y - 3.0) > 0.001 \
 			or absf(rk.stake - 98765.25) > 0.001:
