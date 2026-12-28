@@ -30,7 +30,7 @@ static func build(m: PauseMenu, c: VBoxContainer) -> void:
 		NetAvatars.make(r, g[0], name, 16)
 		MenuGroup.name_block(r, name, "")
 		_count(m, r, g[1], g[2])
-		PauseMenu._tint(MenuGroup.cmd(r, m.tr("NET_JOIN"), Net.join_group.bind(g[1])), MenuMain.PLAY, MenuMain.PLAY_HOVER)
+		PauseMenu._tint(MenuGroup.cmd(r, m.tr("NET_JOIN"), GroupMembers.ask.bind(m, "switch", g[1])), MenuMain.PLAY, MenuMain.PLAY_HOVER)
 
 
 ## « 3/30 » : au survol, la liste de ses joueurs ; la molette y défile (la liste des parties, elle, ne bouge pas).

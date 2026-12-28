@@ -3,7 +3,7 @@ extends RefCounted
 ## Onglet Touches des paramètres (MenuSettings) : les actions par sections (déplacements, actions, emplacements,
 ## interface et social), une par ligne, sa touche à droite (icône pour un bouton de souris), en rouge si elle est
 ## prise ailleurs (Settings.conflicts). Quitter l'onglet (autre onglet, Retour, Échap) tant qu'un conflit reste demande
-## confirmation (MenuModal) : la sortie attend dans PauseMenu.leaving.
+## confirmation (MenuModal) : la sortie attend dans PauseMenu.leaving. Réinitialiser aussi (PauseMenu.resetting).
 
 const SECTIONS := {
 	"KEYS_MOVEMENT": {"forward": "FORWARD", "back": "BACKWARD", "left": "LEFT", "right": "RIGHT", "jump": "JUMP", "crouch": "CROUCH"},
@@ -23,8 +23,12 @@ static func build(m: PauseMenu, rows: VBoxContainer) -> void:
 		for action: String in SECTIONS[section]:
 			_line(m, rows, action, SECTIONS[section][action], clash)
 	rows.add_child(PauseMenu._gap(6))
-	var reset := PauseMenu.item(rows, m.tr("RESET_CONTROLS"), Settings.set_value.bind("keys", {}), MenuSettings.SMALL)
+	var reset := PauseMenu.item(rows, m.tr("RESET_CONTROLS"), func():
+		m.listening = ""
+		m.resetting = true
+		m._go("settings"), MenuSettings.SMALL)
 	reset.size_flags_horizontal = Control.SIZE_SHRINK_END
+	reset.disabled = (Settings.get_value("keys") as Dictionary).is_empty()  # rien à défaire
 
 
 ## Une action : son nom, sa touche (cliquer pour la changer).
@@ -73,3 +77,15 @@ static func overlay(m: PauseMenu) -> void:
 		then.call()
 	MenuModal.open(m, m.tr("KEYS_CONFLICT_TITLE"), m.tr("KEYS_CONFLICT_LEAVE") % ", ".join(names), m.tr("KEYS_LEAVE_ANYWAY"),
 		go, leave.bind(m, Callable()), true, m.tr("KEYS_STAY"))
+
+
+## Demande par-dessus la page avant de rendre toutes les touches par défaut ; la page la rouvre tant que resetting.
+static func ask_reset(m: PauseMenu) -> void:
+	var no := func() -> void:
+		m.resetting = false
+		m._go("settings")
+	var yes := func() -> void:
+		m.resetting = false
+		Settings.set_value("keys", {})
+		m._go("settings")
+	MenuModal.open(m, m.tr("RESET_CONTROLS_TITLE"), m.tr("RESET_CONTROLS_TEXT"), m.tr("RESET"), yes, no)

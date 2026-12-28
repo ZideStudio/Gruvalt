@@ -113,6 +113,8 @@ static func build(m: PauseMenu, parent: Control) -> void:
 	MenuSticky.attach(frame, scroll, rows, heads)
 	if m.leaving.is_valid():
 		MenuKeys.overlay(m)
+	elif m.resetting:
+		MenuKeys.ask_reset(m)
 
 
 ## Ligne de réglage : intitulé à gauche (coupé d'une ellipse s'il manque de place), commande alignée à droite.

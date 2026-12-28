@@ -25,6 +25,7 @@ var sliding := false  # curseur tenu : la page attend son relâchement pour se r
 var renaming := 0  # emplacement qu'on renomme au clavier (0 = aucun)
 var name_buffer := ""
 var confirm := 0  # emplacement dont on a demandé l'effacement, à confirmer
+var resetting := false  # réinitialisation des touches demandée, à confirmer (MenuKeys)
 var leaving := Callable()  # sortie de l'onglet Touches qui attend confirmation (conflit restant, MenuKeys)
 var dismiss := Callable()  # ferme la liste, la palette ou la modale ouverte par-dessus la page (Échap)
 var _bg := ColorRect.new()
@@ -75,6 +76,7 @@ func open(hold := false) -> void:
 	listening = ""
 	renaming = 0
 	confirm = 0
+	resetting = false
 	leaving = Callable()
 	_show("menu")
 	visible = true
@@ -88,6 +90,7 @@ func close() -> void:
 	listening = ""
 	renaming = 0
 	confirm = 0
+	resetting = false
 	leaving = Callable()
 	holding = false
 	if _paused:
