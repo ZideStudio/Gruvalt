@@ -146,19 +146,17 @@ func _command(args: PackedStringArray) -> void:
 			_print("Boss du %d relancé" % GameState.floor_num)
 		"trial":  # trial [type] [niveau] [morceau d'Écho] : au hasard et au niveau de l'étage par défaut ; trial group : épreuve commune
 			if args.size() > 1 and args[1] == "group":  # seul aussi : synchrone, l'hologramme de test (holo) y entre
-				var first := ""  # trial group [type] [niveau] : ce type en tête de l'ordre, ce niveau pour nous seuls
+				var first := ""  # trial group [type] [niveau] : ce type à ce niveau pour tout le groupe (sinon : les nôtres)
 				var lv := 0
 				for a in args.slice(2):
 					if a.is_valid_int():
 						lv = clampi(a.to_int(), 1, 3)
 					else:
 						first = a
-				var why := world.trials.sync.trigger(first, lv)
-				var to := "envoyée au groupe" if world.trials.sync.active() else "seul (test : holo)"
-				_print(why if not why.is_empty() else "Épreuve commune : %s, %s" % [world.trials.last, to] \
-						+ (", niveau %d (les autres : le leur)" % lv if lv > 0 else ""))
-				if why.is_empty() and not world.trials.last in Economy.trial_kinds(world.level_floor):
-					_print("Hors des épreuves de cet étage : les autres prendront la première que leur étage tire")
+				var why := world.trials.sync.trigger(first, lv, true)
+				var to := "imposée à tout le groupe" if world.trials.sync.active() else "seul (test : holo)"
+				_print(why if not why.is_empty() else "Épreuve commune : %s, niveau %d, %s" \
+						% [world.trials.last, world.trials.current.level, to])
 				return
 			var kind := ""
 			var level := maxi(Economy.trial_level(GameState.floor_num), 1)

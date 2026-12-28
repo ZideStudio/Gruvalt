@@ -134,7 +134,10 @@ func _roundtrips() -> void:
 		_fail("aller-retour LIFT", PackedByteArray())
 	if Wire.read_trial(Wire.trial(PackedByteArray([2, 0, 1]))) != PackedByteArray([2, 0, 1]):
 		_fail("aller-retour TRIAL", PackedByteArray())
-	for bad in [[Wire.TRIAL, 2, 0, 0], [Wire.TRIAL, 2, 0, 2], [Wire.TRIAL, 0], [Wire.TRIAL, 3, 0, 1]]:
+	var forced := Wire.trial(PackedByteArray([2, 0, 1]), 3)
+	if Wire.read_trial(forced) != PackedByteArray([2, 0, 1]) or Wire.trial_level(forced) != 3:
+		_fail("aller-retour TRIAL imposé", forced)
+	for bad in [[Wire.TRIAL, 2, 0, 0], [Wire.TRIAL, 2, 0, 2], [Wire.TRIAL, 0], [Wire.TRIAL, 3, 0, 1], [Wire.TRIAL, 2, 0, 1, 4], [Wire.TRIAL, 2, 0, 1, 1, 1]]:
 		if Wire.valid(PackedByteArray(bad)):
 			_fail("ordre d'épreuves invalide accepté", PackedByteArray(bad))
 	var mk := WireMarket.read_rates(WireMarket.rates(true, {"stone": -1.0, "copper": 0.25}))

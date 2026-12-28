@@ -33,6 +33,7 @@ const KEY := 0x7F
 
 var ev: Trials
 var _order := PackedByteArray()  ## ordre reçu, en attente de pouvoir commencer
+var _level := 0  ## niveau imposé par la console du déclencheur (sa première épreuve pour tous), 0 : ordre ordinaire
 var _phase := 0  ## phase où il est arrivé
 var _mark := 0  ## instant publié, 0 : aucun
 var _at := 0  ## réception de l'ordre (ms, Time.get_ticks_msec)
@@ -58,15 +59,18 @@ func _process(_delta: float) -> void:
 		return
 	if GameState.phase != _phase or Economy.is_surface(ev.w.level_floor):
 		_order = PackedByteArray()  # le 0, puis une autre mine : elle n'a plus lieu d'être
-	elif ev.eligible() and ev.blocked().is_empty():
+	elif (_level > 0 or ev.eligible()) and ev.blocked().is_empty():
 		var synced := Time.get_ticks_msec() - _at <= LATE * 1000.0
-		ev.start(ev.pick(_order), Economy.trial_level(ev.w.level_floor), 0, shared(_order), synced)
+		var kind: String = Trials.KINDS[_order[0]] if _level > 0 else ev.pick(_order)
+		var lv := _level if _level > 0 else Economy.trial_level(ev.w.level_floor)
+		ev.start(kind, lv, 0, shared(_order), synced)
 		_order = PackedByteArray()
 
 
 ## Partie changée (MineFloor.restart : sauvegarde chargée, effacée, remise à zéro) : l'épreuve prévue est oubliée.
 func drop() -> void:
 	_order = PackedByteArray()
+	_level = 0
 
 
 ## Une épreuve reçue attend : aucune autre ne la double, en groupe ou seul.
@@ -94,9 +98,9 @@ func roll() -> bool:
 
 ## Déclenche l'épreuve commune (la chance a parlé, ou la console) : la nôtre, puis l'ordre au groupe ; renvoie ce qui
 ## l'en empêche, ou "" (rien n'est envoyé si la nôtre ne peut pas commencer). first (console) : la nôtre, même si notre
-## étage ne la tire pas, et en tête de l'ordre (les autres la prennent si leur étage la tire) ; level (console, tests) :
-## notre niveau à la place de celui de l'étage, l'ordre n'en porte pas (les autres gardent le leur).
-func trigger(first := "", level := 0) -> String:
+## étage ne la tire pas, et en tête de l'ordre (les autres la prennent si leur étage la tire). forced (console, tests) :
+## la même épreuve au même niveau pour tous (level, ou celui de notre étage), quels que soient leur étage et leur attente.
+func trigger(first := "", level := 0, forced := false) -> String:
 	var ks := range(Trials.KINDS.size())
 	var keys := {}  # mélange pondéré : la première que chacun peut tirer l'est selon son poids (Economy.trial_weight)
 	for k in ks:
@@ -105,15 +109,20 @@ func trigger(first := "", level := 0) -> String:
 	var i := ks.find(Trials.KINDS.find(ev.last))
 	if i >= 0:
 		ks.append(ks.pop_at(i))  # jamais deux fois la même d'affilée, si l'on a le choix
-	if first in Trials.KINDS:
-		ks.erase(Trials.KINDS.find(first))
-		ks.push_front(Trials.KINDS.find(first))
+	if not first.is_empty() and not first in Trials.KINDS:
+		return "Épreuve inconnue : %s (%s)" % [first, ", ".join(PackedStringArray(Trials.KINDS))]
+	var kind := first if not first.is_empty() else ev.pick(PackedByteArray(ks))
+	if forced and kind.is_empty():
+		kind = Trials.KINDS[ks[0]]  # étage sans épreuve : la première du mélange
+	if not kind.is_empty():  # en tête de l'ordre : imposée (forced) ou première tirée par les étages qui l'ont
+		ks.erase(Trials.KINDS.find(kind))
+		ks.push_front(Trials.KINDS.find(kind))
 	var order := PackedByteArray(ks)
-	var kind := first if first in Trials.KINDS else ev.pick(order)
-	var err := ev.start(kind, level if level > 0 else Economy.trial_level(ev.w.level_floor), 0, shared(order), true)
+	var lv := level if level > 0 else maxi(Economy.trial_level(ev.w.level_floor), 1 if forced else 0)
+	var err := ev.start(kind, lv, 0, shared(order), true)
 	if not err.is_empty():
 		return err
-	var bytes := Wire.trial(order)
+	var bytes := Wire.trial(order, lv if forced else 0)
 	for id in Net.members():
 		Net.send(id, bytes, true)
 	_publish(true)
@@ -124,7 +133,15 @@ func _on_message(from: int, kind: int, bytes: PackedByteArray) -> void:
 	if kind != Wire.TRIAL or not active():
 		return
 	var order := Wire.read_trial(bytes)
-	if order.size() != Trials.KINDS.size() or fresh() or NetPeople.trial_mark(from) == 0 or _cross(order):
+	if order.size() != Trials.KINDS.size():
+		return
+	if Wire.trial_level(bytes) > 0:  # console du déclencheur : imposée, remplace toute autre en attente
+		_order = order
+		_level = Wire.trial_level(bytes)
+		_phase = GameState.phase
+		_at = Time.get_ticks_msec()
+		return
+	if fresh() or NetPeople.trial_mark(from) == 0 or _cross(order):
 		return
 	if waiting() or is_instance_valid(ev.current) or ev.since_last() < _gap() or not _concerned():
 		return
@@ -132,6 +149,7 @@ func _on_message(from: int, kind: int, bytes: PackedByteArray) -> void:
 		ev.idle = 0.0  # notre part de l'épreuve commune, même si elle attend notre sortie de l'ascenseur
 		_publish(true)
 	_order = order
+	_level = 0
 	_phase = GameState.phase
 	_at = Time.get_ticks_msec()
 
@@ -146,7 +164,7 @@ func fresh() -> bool:
 func _cross(order: PackedByteArray) -> bool:
 	var theirs := shared(order)
 	if waiting():
-		if theirs < shared(_order):
+		if theirs < shared(_order) and _level == 0:
 			_order = order
 		return true
 	var cur := ev.current

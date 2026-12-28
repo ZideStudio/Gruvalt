@@ -247,24 +247,33 @@ static func read_cell(data: PackedByteArray) -> Dictionary:
 	return {"index": data[1], "stack": out[0]}
 
 
-## Ordre de tirage d'une épreuve commune : rangs dans Trials.KINDS, chacun une fois.
-static func trial(order: PackedByteArray) -> PackedByteArray:
+## Ordre de tirage d'une épreuve commune : rangs dans Trials.KINDS, chacun une fois ; level (1 à 3, console) : la
+## première, à ce niveau, imposée à tous.
+static func trial(order: PackedByteArray, level := 0) -> PackedByteArray:
 	var b := PackedByteArray([TRIAL, mini(order.size(), MAX_KINDS)])
 	b.append_array(order.slice(0, b[1]))
+	if level > 0:
+		b.append(clampi(level, 1, 3))
 	return b
 
 
 ## L'ordre d'un TRIAL (une permutation de 0 à n − 1), vide si le message est mal formé.
 static func read_trial(data: PackedByteArray) -> PackedByteArray:
-	if data.size() < 3 or data[0] != TRIAL or data[1] > MAX_KINDS or data.size() != 2 + data[1]:
+	if data.size() < 3 or data[0] != TRIAL or data[1] > MAX_KINDS or not data.size() - 2 - data[1] in [0, 1] \
+			or not trial_level(data) in [0, 1, 2, 3]:
 		return PackedByteArray()
-	var order := data.slice(2)
+	var order := data.slice(2, 2 + data[1])
 	var seen := {}
 	for k in order:
 		if k >= order.size() or seen.has(k):
 			return PackedByteArray()
 		seen[k] = true
 	return order
+
+
+## Niveau imposé d'un TRIAL (console), 0 : aucun.
+static func trial_level(data: PackedByteArray) -> int:
+	return data[2 + data[1]] if data.size() > 2 and data.size() == 3 + data[1] else 0
 
 
 ## Vrai si la séquence s est plus récente que last (compteur sur 16 bits qui reboucle).
