@@ -44,20 +44,21 @@ static func room(w: MineFloor, f: int, n: int, r: float, open := false, skip := 
 		dark(w, Vector3(0.5, roof - deck, wide), Vector3(-wx, (roof + deck) / 2, 0), dark_wall)
 	if skip != 1:
 		_side_wall(w, wx, deck, r, concrete, open)
-		var slot := MineFloor.HEIGHT + 0.5 + band.y  # haut de la fente des tapis
+		var slot := deck if ControlRoom.on() else deck + band.y  # haut de la fente des tapis (monitoring : mur plein)
 		dark(w, Vector3(0.5, roof - slot, wide), Vector3(wx, (roof + slot) / 2, 0), dark_wall)
-		for s in [-1, 1]:
+		for s in [] if ControlRoom.on() else [-1, 1]:
 			dark(w, Vector3(0.5, band.y, side), Vector3(wx, MineFloor.HEIGHT + 0.5 + band.y / 2, s * (gap + side / 2)), dark_wall)
+	var bay := ControlRoom.BAY if ControlRoom.on() else hw  # demi-largeur de la vitre de l'étage de maintenance
 	for s in [-1, 1]:
 		# Mur de la gaine en pans à arêtes franches : pas de joint visible au-dessus de la porte.
 		w.box(w.level, Vector3(r - hw, deck, 0.5), Vector3(s * (r + hw) / 2, deck / 2, -(r + 0.25)), concrete)
-		dark(w, Vector3(r - hw, roof - deck, 0.5), Vector3(s * (r + hw) / 2, (roof + deck) / 2, -(r + 0.25)), dark_wall)
+		dark(w, Vector3(r - bay, roof - deck, 0.5), Vector3(s * (r + bay) / 2, (roof + deck) / 2, -(r + 0.25)), dark_wall)
 	w.box(w.level, Vector3(r * 2, deck, 0.5), Vector3(0, deck / 2, r + 0.25), concrete)
 	dark(w, Vector3(r * 2, roof - deck, 0.5), Vector3(0, (roof + deck) / 2, r + 0.25), dark_wall)
 	var sill := MineFloor.HEIGHT + 1.0  # bas de la vitre de l'étage de maintenance
 	w.box(w.level, Vector3(hw * 2, deck - Elevator.DOOR_H, 0.5), Vector3(0, (deck + Elevator.DOOR_H) / 2, -(r + 0.25)), concrete)
-	dark(w, Vector3(hw * 2, sill - deck, 0.5), Vector3(0, (sill + deck) / 2, -(r + 0.25)), dark_wall)
-	dark(w, Vector3(hw * 2, 0.5, 0.5), Vector3(0, roof - 0.25, -(r + 0.25)), dark_wall)
+	dark(w, Vector3(bay * 2, sill - deck, 0.5), Vector3(0, (sill + deck) / 2, -(r + 0.25)), dark_wall)
+	dark(w, Vector3(bay * 2, 0.5, 0.5), Vector3(0, roof - 0.25, -(r + 0.25)), dark_wall)
 	w.outer_doors = []
 	for s in [-1, 1]:
 		var d := w.box(w.level, Vector3(hw, Elevator.DOOR_H, 0.12), Vector3(s * hw / 2, Elevator.DOOR_H / 2, -(r + 0.25)), w.surface("door", Color(0.2, 0.19, 0.18)))

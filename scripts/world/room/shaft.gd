@@ -5,6 +5,9 @@ extends RefCounted
 ## fois plus haut (il a livré le boss), ce qui décale tous les étages suivants.
 
 const BOSS_EXTRA := (MineFloor.ROOF - MineFloor.HEIGHT) * (Maintenance.BOSS_SCALE - 1.0)
+## Durée d'un étage à la vitesse 1 (s), et ce qu'un étage de boss y ajoute : le temps de trajet ne dépend pas des hauteurs.
+const PACE := 16.0
+const BOSS_PACE := 3.5
 
 
 ## Hauteur du sol de l'étage f.
@@ -21,7 +24,16 @@ static func gap(f: int) -> float:
 	return floor_y(f + 1) - floor_y(f)
 
 
-## Haut de l'étage de maintenance de l'étage f, en coordonnées de l'étage.
+## Durée du trajet de l'étage a à l'étage b, à la vitesse 1 (s).
+static func trip(a: int, b: int) -> float:
+	var out := 0.0
+	for f in range(mini(a, b), maxi(a, b)):
+		out += PACE + (BOSS_PACE if Economy.is_boss(f) else 0.0)
+	return out
+
+
+## Haut de l'étage de maintenance de l'étage f, en coordonnées de l'étage : le même à toutes les phases, qu'il soit
+## noir (Maintenance) ou qu'on y voie la salle de monitoring (ControlRoom).
 static func roof(f: int) -> float:
 	return MineFloor.ROOF + (BOSS_EXTRA if Economy.is_boss(f) else 0.0)
 

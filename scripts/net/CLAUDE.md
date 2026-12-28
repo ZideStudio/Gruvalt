@@ -34,7 +34,7 @@
   qu'elle est plus récente (numéro plus grand) ; une action du joueur (menu, Steam,
   exclusion) l'arrête pour la session. L'interface multijoueur (liste du grand écran, chat) n'apparaît qu'à deux
   (`Net.social()`). La phase s'affiche en mot (Novice, Vétéran, Légende : `NetPeople.rank`, rien qui trahisse le retour
-  au fond) ; listes triées par avancée (`NetPeople.ranking`) ; argent des autres en donnée de membre `m` et blocs cassés de leur partie en `k` (3 s au plus) ; places en anneau tirées par l'hôte (`Seating`, donnée du groupe `o`). Une partie à la fois
+  au fond) ; listes triées par avancée (`NetPeople.ranking`) ; argent des autres en donnée de membre `m` et blocs cassés de leur partie en `k` (3 s au plus) ; plus haut étage `u`, prestige `g` et supplémentaire `x` (salle de monitoring, `ControlPeople`) ; places en anneau tirées par l'hôte (`Seating`, donnée du groupe `o`). Une partie à la fois
   (`Net.join_group` quitte d'abord la sienne ; les autres parties ouvertes de nos amis s'affichent sous les joueurs,
   présences `gn` : joueurs, `gh` : hôte ; leurs joueurs : leur donnée `j` lue de loin, `SteamLink.members_of`,
   `requestLobbyData` toutes les 10 s au plus). Personne ne ferme la partie pour tous : l'hôte qui la quitte (ou quitte le

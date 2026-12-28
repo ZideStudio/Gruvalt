@@ -164,13 +164,9 @@ func _caption() -> String:
 
 
 func _drop() -> void:
-	block = BossBlock.new()
-	w.level.add_child(block)
-	block.nubs.single = bool(spec.single)
-	block.nubs.gold = int(spec.gold)
-	block.nubs.rounds = int(spec.rounds)
-	block.setup(w, int(spec.nubs), float(spec.size))
-	block.nubs.show_face(stage)
+	block = BossBlock.make(w.level, w, floor_num)
+	if stage > 0:
+		block.nubs.show_face(stage)
 	block.nubs.golden.connect(_on_golden)
 	block.landed.connect(func(): block.nubs.stage(stage))
 	block.nubs.cleared.connect(_on_cleared)

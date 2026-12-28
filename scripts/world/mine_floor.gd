@@ -11,7 +11,7 @@ const ROOM_SCALE := 3.0  # salles trois fois plus grandes au sol
 ## grilles plus grandes des phases suivantes (jusqu'à 13×13) y prennent la place, volontairement.
 const ROOM_HALF := (3 * CELL / 2.0 + 5.0) * ROOM_SCALE
 const HEIGHT := 10.0  # hauteur sous plafond
-const ROOF := HEIGHT + 3.5  # haut de l'étage de maintenance, au-dessus du plafond (plus haut sur un boss : Shaft.roof)
+const ROOF := HEIGHT + 7.5  # haut de l'étage de maintenance, au-dessus du plafond, à toutes les phases (plus haut sur un boss : Shaft.roof)
 ## Calque visuel de l'étage de maintenance, noir : seule sa lampe l'éclaire. Les lampes de la salle ont le
 ## masque ROOM_LIGHTS, ses matériaux ignorent la lumière ambiante (paramètre dark).
 const DARK := 2

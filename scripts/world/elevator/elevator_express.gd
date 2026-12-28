@@ -49,7 +49,7 @@ static func ease(t: float) -> float:
 func duration(speed: float) -> float:
 	var floors: Array = Economy.data.elevator.express_floors
 	var lv := GameState.level("elevator_down" if down else "elevator_up")
-	return float(floors[clampi(lv - 1, 0, floors.size() - 1)]) * Elevator.SPACING / speed
+	return float(floors[clampi(lv - 1, 0, floors.size() - 1)]) * Shaft.PACE / speed
 
 
 ## Le joueur suit la cabine (dy) ; en descente il flotte, en montée il est écrasé au sol.

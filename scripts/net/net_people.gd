@@ -4,8 +4,10 @@ extends RefCounted
 ## membre (entiers stricts et bornés, sinon absents), mot de leur phase à côté du pseudo (Novice, Vétéran, Légende), et
 ## leur ordre d'avancée.
 
-## Données de membre, bornées : étage, phase, état (Wire.View), n° de prisonnier.
-const INFO := {"f": Vector2i(-99, 0), "p": Vector2i(1, 9), "s": Vector2i(0, 9), "n": Vector2i(1, 99999)}
+## Données de membre, bornées : étage, phase, état (Wire.View), n° de prisonnier ; pour la salle de monitoring
+## (ControlPeople) : plus haut étage atteint, prestige, prestige supplémentaire (absents : version d'avant).
+const INFO := {"f": Vector2i(-99, 0), "p": Vector2i(1, 9), "s": Vector2i(0, 9), "n": Vector2i(1, 99999),
+	"u": Vector2i(-99, 0), "g": Vector2i(0, 99), "x": Vector2i(0, 99999)}
 const MONEY_DIGITS := 15  ## argent (`m`) : au-delà des entiers 32 bits des autres, lu à part
 const BLOCKS_DIGITS := 12  ## blocs cassés de sa partie (`k`, GroupWatch), lu à part aussi
 

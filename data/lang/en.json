@@ -1018,5 +1018,12 @@
 	"GLASS_GREEN_2": "LIES",
 	"GLASS_GREEN_3": "the grey",
 	"GLASS_GREEN_4": "KILLS",
-	"DOORS_BY_HAND": "No power: close the doors by hand"
+	"DOORS_BY_HAND": "No power: close the doors by hand",
+	"CONTROL_TITLE": "Prisoner monitoring",
+	"CONTROL_COUNT": "%d tracked",
+	"CONTROL_NAME": "Prisoner",
+	"CONTROL_RANK": "Title",
+	"CONTROL_MONEY": "Money",
+	"CONTROL_FLOOR": "Floor",
+	"CONTROL_MAX": "Max"
 }

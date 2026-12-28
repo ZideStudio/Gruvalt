@@ -3,7 +3,8 @@ extends RefCounted
 ## Étage de maintenance au-dessus du plafond d'un étage (visible depuis la cabine, très peu éclairé) : un
 ## tapis roulant par rangée de la grille arrive de la droite depuis un tunnel sans fin, file de blocs retenue par une
 ## barrière. Au-dessus d'un boss, l'étage de maintenance est BOSS_SCALE fois plus haut (Shaft.roof) et un seul tapis,
-## BOSS_SCALE fois plus large et vide, a livré le boss : la salle paraît vide.
+## BOSS_SCALE fois plus large et vide, a livré le boss : la salle paraît vide. Phases 1 et 2 ; en phase 3, la vraie
+## salle : ControlRoom.
 
 const BOSS_SCALE := 2.0
 
@@ -15,6 +16,9 @@ static func belt(f: int, n: int) -> Vector2:
 
 
 static func build(w: MineFloor, f: int, n: int, r: float) -> void:
+	if ControlRoom.on():
+		ControlRoom.build(w, w.level, f)
+		return
 	var boss := Economy.is_boss(f)
 	var k := BOSS_SCALE if boss else 1.0
 	var band := belt(f, n)
@@ -42,7 +46,7 @@ static func build(w: MineFloor, f: int, n: int, r: float) -> void:
 	RoomBuilder.dark(w, Vector3(bar, bar, half * 2 + 0.2), Vector3(x_end + 0.05, floor_y + 1.1 * k, 0), yellow)
 	for s in [-1, 1]:
 		RoomBuilder.dark(w, Vector3(bar * 0.8, 1.1 * k, bar * 0.8), Vector3(x_end + 0.05, floor_y + 0.55 * k, s * (half + 0.1)), yellow)
-	_lamp(w, Vector3(1.5, Shaft.roof(f) - 0.6, -r + 1.5), 7.0 * (1.6 if boss else 1.0), 0.3 * (1.5 if boss else 1.0))
+	_lamp(w, Vector3(1.5, floor_y + (8.0 if boss else 4.2), -r + 1.5), 15.0 if boss else 9.5, 0.5 if boss else 0.36)
 	if boss:  # au bout du tapis géant, qu'on devine depuis la cabine
 		_lamp(w, Vector3(x_end + 2.0, floor_y + band.y - 0.5, 0), 9.0, 0.45)
 

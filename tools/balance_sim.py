@@ -77,7 +77,7 @@ TRIALS = {
 	"dino": (37, 0.6), "rain": (40, 0.55), "freeze": (55, 0.6), "anomaly": (40, 0.6), "echo": (85, 0.6), "lasers": (50, 0.6), "flight": (45, 0.6), "gas": (55, 0.6), "stealth": (100, 0.55), "flood": (60, 0.55), "sort": (65, 0.55), "cube": (130, 0.5),
 }
 NUGGETS = 7  # pépites par bloc, par défaut (Blocks : block_loot de la phase, voir nuggets())
-SPACING = 16.0  # Elevator.SPACING : hauteur d'un étage dans la gaine (m)
+SPACING = 16.0  # Shaft.PACE : durée d'un étage à la vitesse 1 (s)
 ROOM_SCALE, MOUTH = 3.0, 1.3  # MineFloor.ROOM_SCALE, profondeur du collecteur (Collector.D)
 TABS = {"bucket": "bucket", "bucket_size": "bucket", "bucket_grab": "bucket", "bucket_reach": "bucket", "bucket_pour": "bucket", "vacuum": "vacuum", "suction": "vacuum", "range": "vacuum",
 	"send": "vacuum", "throw_range": "vacuum", "backpack": "backpack", "backpack_size": "backpack",

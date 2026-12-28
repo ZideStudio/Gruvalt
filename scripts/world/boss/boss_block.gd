@@ -24,6 +24,57 @@ var _struck := false  # le bloc a touché le joueur pendant ce largage (écran d
 var _shards := []  # [corps, instant où il part en poussière (s)]
 
 
+## Bloc du boss de l'étage f, sous parent, à son premier visage. Le hasard de ses pépites, de sa roche et de ses traits
+## est tiré d'une graine propre à ce combat (key) : celui de la salle de monitoring (statue) est exactement le même.
+static func make(parent: Node, world: MineFloor, f: int) -> BossBlock:
+	var spec := Economy.boss(f)
+	var b := BossBlock.new()
+	parent.add_child(b)
+	b.nubs.single = bool(spec.single)
+	b.nubs.gold = int(spec.gold)
+	b.nubs.rounds = int(spec.rounds)
+	b.nubs.key = key(f)
+	seed(b.nubs.key)
+	b.setup(world, int(spec.nubs), float(spec.size))
+	b.nubs.show_face(0)
+	randomize()
+	return b
+
+
+## Graine du prochain combat contre le boss de l'étage f : elle change à chaque échec, phase et prestige.
+static func key(f: int) -> int:
+	return hash([f, GameState.phase, GameState.prestige, GameState.prestige_extra, GameState.prisoner, int(GameState.boss_fails.get(str(f), 0))])
+
+
+## Le même, en décor sur le calque de l'étage de maintenance (ControlPile) : ni collision, ni coup possible.
+static func statue(parent: Node, world: MineFloor, f: int) -> BossBlock:
+	var b := make(parent, world, f)
+	b.rig.visible = true
+	for n in b.find_children("*", "GeometryInstance3D", true, false):
+		n.layers = MineFloor.DARK
+	b.nubs.process_mode = Node.PROCESS_MODE_DISABLED
+	return b
+
+
+## Construit hors de l'arbre (statue), le moteur rallume ses process en y entrant : sans cela, sans éclats à suivre,
+## il se supprimerait aussitôt.
+func _ready() -> void:
+	set_process(false)
+	set_physics_process(false)
+
+
+## Statue en vue (on) : ses pépites rouges, celles du début du combat, clignotent.
+func pose(on: bool) -> void:
+	if on and nubs.live.is_empty():
+		nubs.stage(0)
+		for s in nubs.slots[BossNubs.FRONT]:
+			if s.hit.collision_layer != 0:
+				s.mesh.material_override = nubs.red_mat  # déjà rouge : on ne fait que passer devant
+		for n in find_children("*", "StaticBody3D", true, false):
+			n.collision_layer = 0
+	nubs.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+
+
 func setup(world: MineFloor, count: int, side: float) -> void:
 	w = world
 	size = side

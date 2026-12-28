@@ -41,6 +41,7 @@ var live: Array[int] = []  # faces en jeu
 var chosen := 1  # côté choisi (1 ou 2) : le premier touché quand les deux sont en jeu
 var single := false  # une seule pépite rouge allumée à la fois par face (phase 2)
 var gold := 0  # pépites dorées par face
+var key := 0  # graine du combat (BossBlock.key), 0 : aucune
 var rounds := 1  # tours des quatre faces (balance.json : bosses), pour l'humeur du visage
 var used := []  # emplacements rouges et dorés, que les autres pépites évitent
 var plain := []  # par face (le dessus en dernier) : transformations de ses pépites au hasard
@@ -212,12 +213,16 @@ func _refill(k: int) -> void:
 func stage(k: int) -> void:
 	_refill(k)
 	live.assign(_faces_at(k))
+	if k == 0 and key != 0:  # la première pépite rouge aussi est celle qu'on a vue (BossBlock.statue)
+		seed(key + 1)
 	for f in live:
 		if single:
 			_light_next(f)
 		else:
 			for s in slots[f]:
 				_light(s, true)
+	if k == 0 and key != 0:
+		randomize()
 	set_process(true)
 
 

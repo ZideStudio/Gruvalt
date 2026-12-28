@@ -1018,5 +1018,12 @@
 	"GLASS_GREEN_2": "MENT",
 	"GLASS_GREEN_3": "le gris",
 	"GLASS_GREEN_4": "TUE",
-	"DOORS_BY_HAND": "Plus de courant : referme les portes à la main"
+	"DOORS_BY_HAND": "Plus de courant : referme les portes à la main",
+	"CONTROL_TITLE": "Surveillance des prisonniers",
+	"CONTROL_COUNT": "%d suivis",
+	"CONTROL_NAME": "Prisonnier",
+	"CONTROL_RANK": "Titre",
+	"CONTROL_MONEY": "Argent",
+	"CONTROL_FLOOR": "Étage",
+	"CONTROL_MAX": "Max"
 }

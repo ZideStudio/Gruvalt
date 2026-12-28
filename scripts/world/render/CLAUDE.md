@@ -23,7 +23,7 @@
   - Lumières : sans ombre et `light_volumetric_fog_energy = 0` sauf raison (la brume se paie par lampe). Toute
     lampe qui porte jusqu'au-dessus du plafond prend `light_cull_mask = MineFloor.ROOM_LIGHTS`. Ombres des projecteurs
     (`GridSpots`) : floues, atlas 2048 en 32 bits (`project.godot`), qu'exigent leurs biais faibles (ombres collées aux pieds).
-  - Étage de maintenance (au-dessus du plafond) : noir, seule sa lampe l'éclaire. Ses pièces passent par
+  - Étage de maintenance (au-dessus du plafond) : noir, seule sa lampe l'éclaire (phase 3 : salle de monitoring éclairée, `control/`). Ses pièces passent par
     `RoomBuilder.dark()` (calque `MineFloor.DARK`) avec des matériaux `dark` (`w.surface(kind, c, false, true)`,
     `w.material(c, false, true)` : sans lumière ambiante).
   - Vérifier aussi le rendu, sans `--headless` (les shaders n'y compilent pas) :

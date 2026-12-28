@@ -28,7 +28,8 @@
 - **Fin de la phase 2** : le boss du -1 arrache tous les outils et laisse un tournevis ; le joueur inverse les fusibles
   du tableau de la cabine, les portes s'ouvrent en grand au 0, les bouches aspirent ses outils, l'air du dehors tue ;
   il faut refermer les portes à la main, de l'intérieur, sans sortir (sorti, il meurt quand même) : leur fusible cède,
-  chute douce au fond de la phase 3, remise à zéro. Les vitres de la cabine mentaient (cratère vert) : le monde est
+  chute douce au fond de la phase 3, remise à zéro ; par la vitre, les étages de maintenance sont devenus de vraies
+  salles de monitoring (bureaux, suivi de tous les prisonniers, machine qui fabrique les blocs), revues à chaque trajet. Les vitres de la cabine mentaient (cratère vert) : le monde est
   mort. Fin de la phase 3 : au 0, mêmes portes à refermer, message des vitres en deux moitiés, « Bravo… », prestige (13 au plus, puis prestige supplémentaire : 13⁺¹…),
   recommencer.
 - **Fin et Cercles (ancienne idée)** : cinématique et générique au 0 ; retour au -13 dans le Cercle suivant (9 au total, 3–5 à la sortie), un modificateur par Cercle, des Âmes pour l'arbre de talents (Force, Avidité, Automatisation, Chance). Vraie fin : battre Gruvalt et devenir **Gruvalt II**.

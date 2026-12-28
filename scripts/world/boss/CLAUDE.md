@@ -5,6 +5,7 @@
   pioche, zone de frappe ×1,5) à casser face par face : devant (face à l'ascenseur), un côté au choix (le premier touché ;
   l'autre repasse au noir), derrière, l'autre côté ; autant de tours que `rounds` (-5 : 2, -1 : 3 ; pépites revenues, côté
   à rechoisir), bloc de côté `size` (plus grand à chaque boss). Chaque pépite rouge est d'abord noire et rougit en s'allumant.
+  Le bloc est tiré d'une graine par combat (`BossBlock.key` : change à chaque échec, phase, prestige) : celui de la salle de monitoring est le même (`statue`).
   Repère au-dessus de la face à frapper (`Hud.cue`, le plus proche des deux côtés au choix). Visage de pépites noires (`BossFace` : yeux, pupilles, sourcils, bouche, en relief) sur la face à attaquer (les deux côtés au
   choix) : en colère la première moitié des faces, surpris ensuite, triste sur la dernière ; variantes à chaque face. Entre deux faces : le bloc remonte dans l'extracteur, épreuve de
   salle (`Trials.for_boss`, parmi les `trials` du boss, cumulés : phase 1, -10 mouvements, remplir l'ascenseur, pluie de blocs ; -5 plus

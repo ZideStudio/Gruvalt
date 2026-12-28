@@ -13,8 +13,8 @@ extends Node3D
 ## closes, boutons sans effet (locked) tant que le joueur n'a pas appris à bouger (Tutorial). Au-dessus du dernier étage, le 0 (Surface) : la
 ## porte y force, puis la cabine tombe au fond de la phase suivante (ElevatorCrash).
 
-const SPACING := 16.0  # distance verticale entre deux étages (au-dessus de MineFloor.ROOF)
-const SPEED := 1.0  # vitesse moyenne (m/s), × l'amélioration elevator_speed
+const SPACING := 18.5  # distance verticale entre deux étages (au-dessus de MineFloor.ROOF)
+const SPEED := 1.0  # chemin de Shaft.trip parcouru par seconde, × l'amélioration elevator_speed
 const START := 0.6  # vitesse au départ (× la moyenne) : la cabine démarre franchement, puis freine en douceur
 const BOUNCE := 0.6  # durée du rebond à l'arrivée (s)
 const SCALE := 1.25  # emprise de la cabine par rapport à l'humain de référence
@@ -323,7 +323,7 @@ func _ride(target: int, price: float) -> void:
 	_target_y = world.level.position.y
 	var speed := SPEED * GameState.value("elevator_speed")
 	express = ElevatorExpress.start(self, GameState.floor_num, target)
-	_duration = express.duration(speed) if express else absf(_target_y - _from_y) / speed
+	_duration = express.duration(speed) if express else Shaft.trip(GameState.floor_num, target) / speed
 	_ride_t = 0.0
 	moving = true
 	sound.ride()

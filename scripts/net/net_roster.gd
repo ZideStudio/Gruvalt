@@ -112,10 +112,11 @@ static func present(n: Node) -> Array[int]:
 
 
 ## Nos données de membre, au changement seulement : étage, phase, état, n° de prisonnier, dernière épreuve (TrialSync),
-## argent et blocs cassés de la partie (statistiques du groupe, GroupWatch).
+## plus haut étage, prestige et supplémentaire (ControlPeople), argent et blocs cassés de la partie (GroupWatch).
 static func publish(n: Node) -> void:
 	var now := {"f": GameState.floor_num, "p": GameState.phase, "s": n.state, "n": GameState.prisoner, "e": n.trial_mark,
-		"h": HoloPalette.encode_favorites(NetColors.mine()), "t": "1" if n.is_open() else "0"}
+		"h": HoloPalette.encode_favorites(NetColors.mine()), "t": "1" if n.is_open() else "0",
+		"u": GameState.max_floor, "g": GameState.prestige, "x": mini(GameState.prestige_extra, 99999)}
 	for k in now:
 		var v := str(now[k])
 		if n._published.get(k) != v:
