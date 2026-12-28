@@ -255,9 +255,9 @@
 		"critical": 0.85,
 		"nap_gap": 1800,
 		"sleep_game_time": 30,
-		"food": { "start": 1800, "max": 3600, "floor": -23, "relief": 0.5, "gap": [40, 10], "from": 0.5, "cramp_gap": [50, 12], "cramp": [0.8, 1.8] },
-		"drink": { "start": 1200, "max": 3600, "floor": -23, "relief": 1.0, "from": 0.5, "gap": [40, 12], "blur": 3.0 },
-		"sleep": { "start": 4800, "max": 7200, "floor": -22, "relief": 1.0, "gap": [30, 9] },
+		"food": { "start": 1800, "max": 3600, "floor": -22, "relief": 0.5, "gap": [40, 10], "from": 0.5, "cramp_gap": [50, 12], "cramp": [0.8, 1.8] },
+		"drink": { "start": 1200, "max": 3600, "floor": -22, "relief": 1.0, "from": 0.5, "gap": [40, 12], "blur": 3.0 },
+		"sleep": { "start": 4800, "max": 7200, "floor": -21, "relief": 1.0, "gap": [30, 9] },
 		"bladder": { "start": 3600, "max": 5400, "floor": -21, "relief": 1.0, "from": 0.5, "sit": [1, 5], "slow": 0.4 },
 		"bowel": { "start": 5400, "max": 9000, "floor": -21, "relief": 1.0, "from": 0.5, "sit": [5, 10], "gap": [90, 14] }
 	},

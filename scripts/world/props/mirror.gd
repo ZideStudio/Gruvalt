@@ -54,8 +54,7 @@ void fragment() {
 	c *= 1.0 - 0.5 * smoothstep(0.7, 0.85, fbm(p * 40.0 + 3.0));
 	float edge = min(min(UV.x, 1.0 - UV.x) * size.x, min(UV.y, 1.0 - UV.y) * size.y);
 	c *= mix(0.5, 1.0, smoothstep(0.0, 0.08, edge - 0.03 * noise(p * 30.0)));
-	ALBEDO = c * 0.85;
-	EMISSION = c * 0.15;  // un miroir renvoie la lumière : il ne doit pas tomber dans le noir
+	ALBEDO = c * 0.85;  // éclairé comme les murs : le reflet prend la couleur de la lumière du lieu
 	ROUGHNESS = 0.25 + 0.4 * smudge;
 }
 """

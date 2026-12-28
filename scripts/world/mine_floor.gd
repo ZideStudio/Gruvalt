@@ -15,7 +15,10 @@ const ROOF := HEIGHT + 3.5  # haut de l'étage de maintenance, au-dessus du plaf
 ## Calque visuel de l'étage de maintenance, noir : seule sa lampe l'éclaire. Les lampes de la salle ont le
 ## masque ROOM_LIGHTS, ses matériaux ignorent la lumière ambiante (paramètre dark).
 const DARK := 2
-const ROOM_LIGHTS := 0xFFFFF & ~DARK
+## Calque de l'intérieur de la cabine, porte fermée (Elevator.seal) : les lampes sont sans ombres et traverseraient
+## ses parois ; seule sa lampe l'éclaire alors.
+const CABIN := 4
+const ROOM_LIGHTS := 0xFFFFF & ~DARK & ~CABIN
 const TUNNEL := 70.0  # longueur du tunnel des tapis roulants : son origine se perd dans le noir
 const QUEUE := 40  # blocs en file par tapis
 const NUB := 0.16  # taille d'un carré de butin (= un fragment)
@@ -243,7 +246,8 @@ func build_level(f: int, keep := false) -> void:
 	var r := ROOM_HALF
 	var boss := Economy.is_boss(f)
 	var intro := GameState.intro and f == int(Economy.data.floor_min) and GameState.phase == 1 and not keep
-	var dark := not intro and Arrival.pending(f)  # étage découvert : éteint jusqu'à la sortie de la cabine (Arrival)
+	# Étage découvert, ou fond d'une nouvelle phase (Comeback) : éteint jusqu'à la sortie de la cabine (Arrival).
+	var dark := not intro and (Arrival.pending(f) or GameState.comeback and not boss)
 	level = Node3D.new()
 	level.position = Vector3(0, Shaft.floor_y(f), r)
 	add_child(level)

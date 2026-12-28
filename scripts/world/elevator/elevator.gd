@@ -34,6 +34,9 @@ var world: MineFloor
 var shaft: Node3D  # murs de la gaine, refaits quand la phase change (sa hauteur avec)
 var cabin := Node3D.new()
 var lamp := OmniLight3D.new()
+var spill_in := OmniLight3D.new()  # lumière de la salle qui entre par la porte (CabinLight)
+var spill_out := OmniLight3D.new()  # celle du plafonnier qui en sort
+var fuses: FuseBox  # tableau électrique : il fume en phase 2
 var purge: CabinPurge  # avale les pépites de la cabine avant chaque trajet
 var sound: ElevatorSound  # musique d'attente, carillon, portes
 var fixture_mat := StandardMaterial3D.new()  # plafonnier, qui s'allume comme la lampe
@@ -64,6 +67,7 @@ var _close_timer := 0.0
 var _reroll := false  # skin aléatoire (Cosmetics) : nouveau tirage à la prochaine fermeture sans le joueur
 var _orange := 0.0  # clignotement orange restant (s), lors d'une panne de porte
 var _red := 0.0  # clignotement rouge restant (s) : alarme du 0, chute
+var _warn := 0.0  # clignotement rouge et orange restant (s) : porte qui force au 0
 var _from_y := 0.0
 var _target_y := 0.0
 var _ride_t := 0.0
@@ -105,6 +109,15 @@ func alarm(sec: float) -> void:
 	_red = sec
 
 
+## Panne qui s'annonce : rouge et orange en alternance pendant sec (0 : arrêt) ; l'alarme (rouge) passe devant.
+func warn(sec: float) -> void:
+	_warn = sec
+
+
+func warning() -> bool:
+	return _warn > 0.0
+
+
 ## Place la cabine, portes fermées, à l'étage de hauteur y.
 func place(y: float, doors: Array) -> void:
 	cabin.position = Vector3(0, y, CABIN_Z)
@@ -117,6 +130,7 @@ func place(y: float, doors: Array) -> void:
 	entry = ""
 	_keys = ""
 	_shown_floor = Shaft.floor_at(y)
+	_lamp(0.0)
 	screen_level.text = str(_shown_floor)
 
 
@@ -387,22 +401,36 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_message_time -= delta
-	var energy := 0.8
-	lamp.light_color = Color.WHITE
+	_lamp(delta)
+	ElevatorCabin.screens(self)
+
+
+## Plafonnier (couleur de la phase, clignotements d'alarme), lampes du seuil, décor lumineux. Aussi à la pose de la
+## cabine (place) : le jeu démarre en pause, sous le menu, et la cabine doit déjà avoir sa lumière.
+func _lamp(delta: float) -> void:
+	var tone := CabinLight.tone()
+	var energy: float = CabinLight.LAMP_ENERGY * tone[1]
+	lamp.light_color = tone[0]
 	if _orange > 0.0:
 		_orange -= delta
 		lamp.light_color = Color(1, 0.5, 0.1)
 		energy = 0.9 * float(int(_orange * 14) % 2)
+	if _warn > 0.0:
+		_warn -= delta
+		lamp.light_color = Color(1, 0.08, 0.05) if int(_warn * 3.0) % 2 == 0 else Color(1, 0.5, 0.1)
+		energy = 1.0
 	if _red > 0.0:
 		_red -= delta
 		lamp.light_color = Color(1, 0.08, 0.05)
 		energy = 1.1 * float(int(_red * 5) % 2)
-	lamp.light_energy = energy if powered and (light_on or _orange > 0.0 or _red > 0.0) else glow
+	lamp.light_energy = energy if powered and (light_on or _orange > 0.0 or _red > 0.0 or _warn > 0.0) else glow
+	if fuses:
+		fuses.smoking(GameState.phase == 2)  # la cabine abîmée par la chute
 	fixture_mat.albedo_color = lamp.light_color.darkened(0.5)
 	fixture_mat.emission = lamp.light_color
 	fixture_mat.emission_energy_multiplier = lamp.light_energy * 2.5
+	CabinLight.update(self)
 	if decor_lit != (powered and light_on):
 		decor_lit = powered and light_on
 		for m in decor:
 			m.emission_enabled = decor_lit
-	ElevatorCabin.screens(self)

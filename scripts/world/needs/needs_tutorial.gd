@@ -1,10 +1,10 @@
 class_name NeedsTutorial
 extends Node
 ## Tutoriel forcé des besoins (phase 2) : une leçon par besoin, lancée dès que son poste existe sur l'étage où l'on est
-## (nutrition et hydratation au -23, vigilance au -22, vessie et transit au -21, ou plus tard pour une partie déjà
-## avancée). La jauge est mise à GAUGE pour que le geste serve vraiment ; chaque étape est une carte du panneau
+## (nutrition et hydratation au -22, vessie et transit au -21, puis vigilance au -21 aussi, ou plus tard pour une
+## partie déjà avancée). La toute première est précédée du principe des besoins (InfoTips « needs »). La jauge est mise à GAUGE pour que le geste serve vraiment ; chaque étape est une carte du panneau
 ## d'information qu'on ne peut pas passer, validée par le geste lui-même (sauf les cartes minutées de TIMED, passables :
-## courir à l'évier, surveiller ses jauges, le mot de la fin) ; l'ascenseur est coupé et aucune épreuve ne
+## courir à l'évier, surveiller ses jauges, le mot de la fin après le sommeil) ; l'ascenseur est coupé et aucune épreuve ne
 ## démarre tant que la leçon n'est pas finie. Les leçons faites sont sauvegardées (`GameState.needs_tuto`) : le joueur a
 ## essayé chaque poste une fois, il saura s'en servir le moment venu.
 
@@ -13,8 +13,8 @@ const POLL := 0.5  # intervalle entre deux recherches de leçon (s)
 const LESSONS := [
 	{"id": "food", "needs": ["food"], "post": "Microwave", "steps": ["ORDER", "TAKE", "EAT", "CLOSE_DOOR"], "icon": "food"},
 	{"id": "drink", "needs": ["drink"], "post": "WaterTap", "steps": ["RUSH", "FILL", "DRINK", "WATCH"], "icon": "drink"},
-	{"id": "sleep", "needs": ["sleep"], "post": "Bed", "steps": ["BED"], "icon": "sleep"},
-	{"id": "toilet", "needs": ["bladder", "bowel"], "post": "Toilet", "steps": ["LID", "SIT", "CLOSE_LID", "ALL"], "icon": "bladder"},
+	{"id": "toilet", "needs": ["bladder", "bowel"], "post": "Toilet", "steps": ["LID", "SIT", "CLOSE_LID"], "icon": "bladder"},
+	{"id": "sleep", "needs": ["sleep"], "post": "Bed", "steps": ["BED", "ALL"], "icon": "sleep"}  # la dernière : le mot de la fin,
 ]
 const TIMED := {"RUSH": 10.0, "WATCH": 15.0, "ALL": 15.0}  # cartes sans geste : leur durée (s), passables
 const ALL := ["food", "drink", "sleep", "bladder", "bowel"]  # icônes de la carte de fin
@@ -94,6 +94,8 @@ func _begin(l: Dictionary, post: Node3D) -> void:
 		GameState.needs[Needs.WAIT] = 0.0  # le lit doit servir tout de suite
 	w.elevator.locked = true
 	var tips: Array = Settings.get_value("tips")  # les fiches de la leçon se relisent ensuite dans l'onglet Tutoriels
+	if not "needs" in tips:  # première leçon : le principe d'abord (la carte de la leçon attend derrière)
+		w.hud.info.push(InfoTips.card(w, "needs"))
 	var add: Array = ["needs", {"food": "needs_food", "drink": "needs_food", "sleep": "needs_sleep", "toilet": "needs_toilet"}[l.id]]
 	for t in add:
 		if not t in tips:

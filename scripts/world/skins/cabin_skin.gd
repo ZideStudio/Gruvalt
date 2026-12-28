@@ -88,6 +88,7 @@ static func refresh(e: Elevator) -> void:
 	if old:
 		old.free()
 	apply(e, e.world)
+	CabinLight.seal(e)  # le nouveau décor, au calque de la cabine
 
 
 ## Matériau qui luit, à nous : éteint avec la lampe de la cabine.

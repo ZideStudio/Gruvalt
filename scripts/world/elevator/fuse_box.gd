@@ -2,9 +2,12 @@ class_name FuseBox
 extends Node3D
 ## Tableau électrique de la cabine : boîtier gris, capot tenu par quatre vis, étiquette de danger. Plus tard, on
 ## dévissera les vis (nœuds "Screw0" à "Screw3", groupe "fuse_screws") pour changer le fusible du dedans.
-## Origine = centre du dos, contre la paroi ; façade vers +z local.
+## Origine = centre du dos, contre la paroi ; façade vers +z local. En phase 2 (cabine abîmée par la chute), une fumée
+## grise s'échappe du haut du capot (smoking).
 
 const SIZE := Vector3(0.3, 0.42, 0.11)
+
+var smoke := CPUParticles3D.new()
 
 
 func setup(w: MineFloor) -> void:
@@ -46,6 +49,51 @@ func setup(w: MineFloor) -> void:
 			slot.material_override = w.material(Color(0.08, 0.08, 0.08))
 			screw.add_child(slot)
 			k += 1
+	_smoke(w)
+
+
+## Fumée (Elevator, à chaque image) : seulement au changement.
+func smoking(on: bool) -> void:
+	if smoke.emitting != on:
+		smoke.emitting = on
+
+
+## Fumée en cubes de pixels, par la fente entre le capot et le boîtier, en haut : elle monte en s'étalant et
+## s'efface. Dans le repère de la cabine (elle la suit pendant un trajet), éclairée par son plafonnier.
+func _smoke(w: MineFloor) -> void:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var mesh := w.cube(0.035).duplicate() as BoxMesh
+	mesh.material = m
+	smoke.mesh = mesh
+	smoke.amount = 14
+	smoke.lifetime = 2.4
+	smoke.emitting = false
+	smoke.position = Vector3(0, SIZE.y / 2 - 0.01, SIZE.z + 0.01)
+	smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	smoke.emission_box_extents = Vector3(SIZE.x / 2 - 0.03, 0.005, 0.008)
+	smoke.direction = Vector3(0, 1, 0.5)
+	smoke.spread = 25.0
+	smoke.gravity = Vector3(0, 0.05, 0)
+	smoke.initial_velocity_min = 0.06
+	smoke.initial_velocity_max = 0.16
+	smoke.damping_min = 0.02
+	smoke.damping_max = 0.05
+	smoke.angle_min = -30.0
+	smoke.angle_max = 30.0
+	smoke.scale_amount_min = 0.6
+	smoke.scale_amount_max = 1.1
+	var curve := Curve.new()  # elle s'étale
+	curve.add_point(Vector2(0.0, 0.5))
+	curve.add_point(Vector2(1.0, 1.8))
+	smoke.scale_amount_curve = curve
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.3, 1.0])
+	g.colors = PackedColorArray([Color(0.2, 0.2, 0.21, 0.0), Color(0.3, 0.3, 0.31, 0.75), Color(0.5, 0.5, 0.52, 0.0)])
+	smoke.color_ramp = g
+	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(smoke)
 
 
 func _part(size: Vector3, pos: Vector3, mat: Material) -> void:

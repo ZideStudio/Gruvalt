@@ -1,7 +1,7 @@
 class_name InfoTips
 extends RefCounted
 ## Cartes d'information hors tutoriel, chacune montrée une seule fois par joueur (InfoPanel.tip) : le premier groupe,
-## le premier boss vaincu, le premier boss perdu, l'arrivée dans la phase 2, s'accroupir (2 min de jeu après le tutoriel),
+## le premier boss vaincu, le premier boss perdu, l'arrivée dans la phase 2 (puis ses nouveautés), s'accroupir (2 min de jeu après le tutoriel),
 ## le premier bloc de cuivre (il ouvre le cours du marché du collecteur, MarketScreens : repère sur son premier écran),
 ## le premier versement du seau après un achat de « vitesse de vidage » (le secouer le vide plus vite : Bucket.rate).
 
@@ -17,7 +17,7 @@ const SHAKE := 12.0
 
 const NEEDS := 21.0  # durée des cartes des besoins vitaux (s)
 
-const IDS := ["copper", "bucket_shake", "group", "boss_won", "boss_lost", "phase_2", "needs", "needs_food", "needs_sleep", "needs_toilet", "crouch"]  # dans l'ordre de l'onglet Tutoriels du terminal
+const IDS := ["copper", "bucket_shake", "group", "boss_won", "boss_lost", "phase_2", "phase_2_news", "needs", "needs_food", "needs_toilet", "needs_sleep", "crouch"]  # dans l'ordre de l'onglet Tutoriels du terminal
 
 
 ## Carte de l'astuce id (aussi relue au terminal, TerminalGuide).
@@ -33,6 +33,8 @@ static func card(w: MineFloor, id: String) -> Dictionary:
 			return InfoPanel.card(w.tr("TIP_COPPER"), w.tr("TIP_COPPER_TEXT"), collector(w), COPPER, true)
 		"phase_2":
 			return InfoPanel.card(w.tr("TIP_PHASE_2"), w.tr("TIP_PHASE_2_TEXT"), InfoShot.green(w), PHASE, true)
+		"phase_2_news":
+			return InfoPanel.card(w.tr("TIP_PHASE_2_NEWS"), w.tr("TIP_PHASE_2_NEWS_TEXT"), BoardPhase.art(2), PHASE, true)
 		"bucket_shake":
 			var art := InfoArt.icon("bucket")
 			art.kind = "shake"  # flèches gauche et droite autour du seau
@@ -88,7 +90,8 @@ static func copper(w: MineFloor) -> void:
 static func phase(w: MineFloor) -> void:
 	if GameState.phase == 2:
 		w.hud.info.tip("phase_2", func(): return card(w, "phase_2"))
-		w.hud.info.tip("needs", func(): return card(w, "needs"))  # le principe ; les gestes sont des leçons forcées (NeedsTutorial)
+		w.hud.info.tip("phase_2_news", func(): return card(w, "phase_2_news"))  # nouvelles améliorations et mécaniques
+		# Le principe des besoins attend leur arrivée (-22) : il ouvre la première leçon (NeedsTutorial).
 
 
 ## Mot de la fin du tutoriel : les hologrammes attendent qu'il s'en aille (Holograms.hush), puis reviennent avec l'info

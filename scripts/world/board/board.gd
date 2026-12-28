@@ -3,7 +3,7 @@ extends StaticBody3D
 ## Écran géant qui couvre presque tout le mur face à l'ascenseur, légèrement incurvé (coque : BoardFrame). Accueil
 ## (BoardStatus) : nom du joueur, argent (billet), stockage et inventaire, lisibles de loin. Pendant un boss,
 ## tout l'écran sert à l'alerte (BoardAlert) et les LED de derrière s'allument ; à la bienvenue d'une nouvelle partie
-## (Tutorial), aussi ; pendant la course du dino (DinoTrial), au jeu (BoardDino). En groupe
+## (Tutorial), aussi ; pendant la course du dino (DinoTrial), au jeu (BoardDino) ; nouvelle Ascension : BoardPhase. En groupe
 ## (multijoueur), l'accueil devient BoardGroup : liste des joueurs, et caméra de celui qu'on choisit (SpectateView).
 ## Le nôtre se vise et se clique au réticule de plus loin que la main (REACH, groupe far_screens).
 
@@ -43,6 +43,7 @@ var alert := {"text": "", "bg": Color.BLACK, "fg": Color.WHITE, "sub": "", "word
 var dino: DinoRun  # course du dino en cours (DinoTrial), dessinée par BoardDino
 var freeze: FreezeTrial  # « 1, 2, 3 soleil » en cours, dessiné par BoardFreeze
 var ranking: TrialRanking  # classement d'une épreuve commune, dessiné par BoardRanking
+var phase_info := {}  # écran de nouvelle Ascension (BoardPhase) : phase, prestige, bonus, suite
 var alert_label: Label
 var alert_sub: Label
 var alert_words: VBoxContainer
@@ -259,7 +260,8 @@ func _show(p: String) -> void:
 	_stale = false
 	for c in screen.root.get_children():
 		c.free()
-	var pages := {"alert": BoardAlert.build, "dino": BoardDino.build, "freeze": BoardFreeze.build, "ranking": BoardRanking.build}
+	var pages := {"alert": BoardAlert.build, "dino": BoardDino.build, "freeze": BoardFreeze.build, "ranking": BoardRanking.build,
+		"phase": BoardPhase.build}
 	if pages.has(p):
 		pages[p].call(self)
 		return

@@ -7,7 +7,7 @@ extends CanvasLayer
 ## versions exportées n'y ont pas accès ; ² et F1 restent alors sans effet. Le code tapé est retenu (DEV_FILE) : la
 ## console reste ouverte d'une session à l'autre, jusqu'à logout.
 
-const COMMANDS := "money [n] · give <minerai> [n] [s|e] · floor [auto] <étage> [phase : 1, 2, 3] · pick <palier> · boss · skipboss · trial [moves|colors|fill|pressure|targets|dino|rain|freeze|anomaly|echo|lasers|flight|gas|stealth|flood] [niveau] · trial group [type] [niveau] · skiptrial · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>|spectate] · " + ConsoleSkins.HELP + " · " + ConsoleCine.HELP + " · holo [on|off] · logout"
+const COMMANDS := "money [n] · give <minerai> [n] [s|e] · floor [auto] <étage> [phase : 1, 2, 3] · pick <palier> · boss · skipboss · trial [moves|colors|fill|pressure|targets|dino|rain|freeze|anomaly|echo|lasers|flight|gas|stealth|flood] [niveau] · trial group [type] [niveau] · skiptrial · ascension [phase] [prestige] [bonus] · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>|spectate] · " + ConsoleSkins.HELP + " · " + ConsoleCine.HELP + " · holo [on|off] · logout"
 ## SHA-256 du code de l'ascenseur : seule son empreinte est dans le jeu exporté.
 const CODE := "41c8fa7d060badc5618a28326dc00cf07e1ce22a79a94a1fed94f271d3127447"
 ## Code retenu, chiffré comme les sauvegardes : on garde le code lui-même (vérifié par CODE), pas un simple drapeau, pour
@@ -191,6 +191,9 @@ func _command(args: PackedStringArray) -> void:
 			_print("Boss battu" if not boss.is_empty() and boss[0].skip() else "Pas de boss en cours")
 		"skiptrial":
 			_print("Épreuve gagnée" if world.trials.skip() else "Pas d'épreuve en cours")
+		"ascension":  # ascension [phase] [prestige] [bonus] : écran de nouvelle Ascension (BoardPhase)
+			BoardPhase.play(world.board, int(args[1]) if args.size() > 1 else GameState.phase,
+				int(args[2]) if args.size() > 2 else 0, int(args[3].trim_prefix("+")) if args.size() > 3 else 0)
 		"net":
 			_net(args)
 		"holo":
@@ -333,20 +336,27 @@ func _floor(f: int, p: int, auto := false) -> void:
 		if c is ElevatorCrash or c is ElevatorExpress:  # chute ou trajet express en cours
 			c.free()
 	world.elevator.express = null
-	if p != GameState.phase:
-		GameState.start_phase(p)
-		GameState.comeback = false
-		world.elevator.build_shaft()
+	Economy.set_phase(p)  # bornes de la phase demandée
 	var low := int(Economy.data.floor_min)
 	var top := int(Economy.data.last_floor) + (1 if Economy.has_phase(p + 1) else 0)
+	Economy.set_phase(GameState.phase)
 	if f < low or f > top:
 		_print("Phase %d : étages %d à %d" % [p, low, top])
 		return
+	var fell := f == low and p > 1  # le fond d'une phase suivante : comme tombé du 0 (ElevatorCrash), sans la chute
+	if p != GameState.phase or fell:
+		var shaft := p != GameState.phase
+		GameState.start_phase(p)
+		if shaft:
+			world.elevator.build_shaft()
 	if auto:
 		var err := DevStates.apply(f)
 		if not err.is_empty():
 			_print(err)
 			return
+	GameState.comeback = fell
+	if fell:
+		GameState.objective_seen = false  # étage à découvrir, éteint jusqu'à la sortie de la cabine (Arrival)
 	world.player.pick.refresh()  # partie simulée ou progression remise à zéro (phase 3)
 	if not world.player.tool in world.player.unlocked_tools():
 		world.player.tool = Player.Tool.PICKAXE
@@ -362,4 +372,4 @@ func _floor(f: int, p: int, auto := false) -> void:
 		world.elevator.go(f)
 	GameState.save_game()
 	_print(("Phase %d : montée du %d au 0" % [p, at] if surface else "Phase %d, étage %d" % [p, f])
-		+ (" (partie simulée)" if auto else ""))
+		+ (" (partie simulée)" if auto else "") + (", tombé du 0" if fell else ""))

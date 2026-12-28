@@ -10,6 +10,7 @@ const DROP := 1.2  # de l'allumage au premier largage (s)
 var w: MineFloor
 var floor_num := 0
 var lights: RoomLights
+var lit := false  # lumières revenues (Comeback attend ce moment)
 
 
 ## Étage f encore à découvrir : pas encore atteint, ou atteint sans que la porte se soit refermée derrière le joueur
@@ -47,6 +48,7 @@ func _process(_delta: float) -> void:
 
 
 func _lit() -> void:
+	lit = true
 	_powered(true)
 	get_tree().create_timer(DROP, false).timeout.connect(_drop)
 

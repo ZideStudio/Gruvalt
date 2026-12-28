@@ -68,7 +68,10 @@ static func build(e: Elevator, w: MineFloor) -> void:
 	fuses.rotation.z = 0.02
 	cabin.add_child(fuses)
 	fuses.setup(w)
+	e.fuses = fuses
 	CabinSkin.apply(e, w)  # décor du skin de l'ascenseur
+	CabinLight.build(e)
+	CabinLight.seal(e)  # tout est bâti : au calque de la cabine
 
 
 ## Une paroi : plinthe, trois panneaux de teinte un peu différente séparés par des joints, rivets aux coins,
@@ -133,6 +136,8 @@ static func _doors(e: Elevator, w: MineFloor) -> void:
 	glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass_mat.albedo_color = Color(0.6, 0.8, 0.9, 0.2)
 	glass_mat.roughness = 0.05
+	glass_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED  # pas de point brillant du plafonnier dans les vitres
+	glass_mat.metallic_specular = 0.0  # ni son reflet
 	var panel := Elevator.DOOR_W / 4
 	var z := Elevator.HALF.z - WALL / 2
 	for side in [-1, 1]:
@@ -161,7 +166,7 @@ static func _light(e: Elevator, w: MineFloor) -> void:
 	e.lamp.position = Vector3(0, y - 0.25, 0)
 	e.lamp.omni_range = 6
 	e.lamp.light_energy = 0.8
-	e.lamp.light_cull_mask = MineFloor.ROOM_LIGHTS  # l'étage de maintenance, au passage, reste noir
+	e.lamp.light_cull_mask = MineFloor.CABIN  # CabinLight ; l'étage de maintenance, au passage, reste noir
 	e.cabin.add_child(e.lamp)
 
 

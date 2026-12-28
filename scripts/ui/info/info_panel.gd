@@ -34,6 +34,7 @@ const SWEEP := 0.3  # la ligne verte se remplit (s)
 const HOLD := 0.45  # ligne verte pleine, avant l'effacement (s)
 const OUT := 0.35  # effacement (s)
 const SHIFT := 12.0  # glissement à l'apparition et à l'effacement (px)
+const SETTLE := 4  # images au moins avant l'apparition d'une carte (mise en page, images rendues : InfoShot)
 const WARN := 2.5  # durée d'un avertissement (s)
 const HOVER_ALPHA := 0.15  # souris dessus
 const FADE := 8.0  # vitesse du passage d'une opacité à l'autre (/s)
@@ -57,6 +58,7 @@ var _sweep := 0.0  # ligne verte, de 0 à 1
 var _shift := 0.0
 var _warn_left := 0.0
 var _tween: Tween
+var _settle := 0  # images restantes avant l'apparition : la carte se met en page (et à l'échelle) cachée
 
 
 ## Carte : titre, texte, image (Control, libérée avec la carte), durée (0 : jusqu'à complete), passable par Échap,
@@ -176,6 +178,14 @@ func _open(c: Dictionary) -> void:
 	_warn_left = 0.0
 	_fade = 0.0
 	_shift = SHIFT
+	_settle = SETTLE
+	if _tween:
+		_tween.kill()
+
+
+## Carte posée : elle apparaît, d'un seul tenant.
+func _reveal() -> void:
+	_settle = 0
 	if _tween:
 		_tween.kill()
 	_tween = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -203,15 +213,20 @@ func _fill(c: Dictionary, hint: String, warning: String) -> void:
 	_tab.set_title(c.title, TEXT)
 
 
-## Trop haute pour la moitié de l'écran : textes un cran plus petits, une fois la mise en page posée.
-func _fit() -> void:
+## Trop haute pour la moitié de l'écran : textes un cran plus petits, une fois la mise en page posée. Vrai quand
+## elle tient, mise en page posée.
+func _fit() -> bool:
 	var h := _box.size.y
 	var stable := is_equal_approx(h, _measured)
 	_measured = h
-	if stable and h > get_viewport_rect().size.y * 0.5 - MARGIN and _k > MIN_SCALE:
+	if not stable:
+		return false
+	if h > get_viewport_rect().size.y * 0.5 - MARGIN and _k > MIN_SCALE:
 		_k = maxf(_k - 0.08, MIN_SCALE)
 		_measured = 0.0
 		_fill(current, _hint.text if _hint.visible else "", _warn.text if _warn.visible else "")
+		return false
+	return true
 
 
 ## Image dans un cadre aux coins arrondis, qui la rogne (le lent zoom des vues en déborde).
@@ -290,6 +305,13 @@ func _process(delta: float) -> void:
 	_box.visible = not small
 	_tab.visible = small
 	if current.is_empty():
+		return
+	if _settle > 0:  # cachée le temps de sa mise en page et de ses images : rien ne court
+		_box.modulate.a = 0.0
+		_tab.modulate.a = 0.0
+		_settle = maxi(_settle - 1, 1)
+		if small or (_fit() and _settle == 1):
+			_reveal()
 		return
 	_box.modulate.a = _fade
 	_tab.modulate.a = _fade

@@ -18,7 +18,7 @@
   sont des clés. Les montants s'affichent via `UiKit.money()` (exacts et groupés sous 10 000, puis trois chiffres et un suffixe :
   12,3K, 1,23M, 12,3B, zéros finaux ôtés : 63K, 1,2M ; `DECIMAL_SEP`, `NUM_K`…), suivis de l'icône billet, jamais
   de « $ » : `{bill}` dans les textes du terminal, de l'aide (HUD) et des objectifs du tutoriel. En français, on tutoie
-  le joueur partout.
+  le joueur partout, sauf au grand écran (`Board`), qui le vouvoie (voix de l'administration de la prison).
 - **Chiffres qui roulent** (`Roll.to`) : un compteur qui change glisse de l'ancienne valeur à la nouvelle (argent du
   grand écran et du terminal, ventes du collecteur, progression des missions du grand écran) ; un libellé refait repart
   de la valeur affichée par l'ancien (méta « roll »).

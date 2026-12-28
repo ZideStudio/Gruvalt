@@ -83,15 +83,17 @@ static func room(w: MineFloor, f: int, n: int, r: float, open := false, skip := 
 		w.rig.strip_lights.append(fill)
 
 
-## Panneau « EXIT » au-dessus des portes palières, vert et blanc : il luit par son émission (le bloom) et une faible lampe.
+## Panneau « EXIT » au-dessus des portes palières, aux couleurs de la lampe de l'ascenseur (CabinLight.LAMP, selon la
+## phase), texte blanc : il luit par son émission (le bloom) et une faible lampe.
 static func _exit_sign(w: MineFloor, r: float) -> void:
 	var sign := Node3D.new()
 	sign.name = "ExitSign"  # noms du mobilier : AnomalyTrial les retrouve
 	sign.position = Vector3(0, Elevator.DOOR_H + 0.6, -r + 0.07)  # centré sur la porte, seulement penché
 	sign.rotation = Vector3(0.04, -0.02, 0.03)
 	w.level.add_child(sign)
-	w.box(sign, Vector3(0.96, 0.36, 0.08), Vector3.ZERO, w.material(Color(0.04, 0.6, 0.24), true))
-	w.box(sign, Vector3(0.84, 0.25, 0.01), Vector3(0, 0, 0.042), w.material(Color(0.02, 0.42, 0.16), true))
+	var tone: Color = CabinLight.tone()[0]
+	w.box(sign, Vector3(0.96, 0.36, 0.08), Vector3.ZERO, w.material(tone.darkened(0.4), true))
+	w.box(sign, Vector3(0.84, 0.25, 0.01), Vector3(0, 0, 0.042), w.material(tone.darkened(0.6), true))
 	var l := Label3D.new()
 	l.text = w.tr("EXIT_SIGN")
 	l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -103,7 +105,7 @@ static func _exit_sign(w: MineFloor, r: float) -> void:
 	sign.add_child(l)
 	if not w.rival.is_empty():  # salle voisine : derrière les vitres dépolies, la lampe ne se verrait pas
 		return
-	# Lueur verte à peine perceptible sur le mur et le sol autour ; décollée du mur et peu atténuée, pour une tache
+	# Lueur à peine perceptible sur le mur et le sol autour ; décollée du mur et peu atténuée, pour une tache
 	# diffuse plutôt qu'un point chaud. Hors de RoomLights : éclairage de secours, il reste allumé pendant une épreuve.
 	var glow := OmniLight3D.new()
 	glow.name = "ExitGlow"
@@ -111,7 +113,8 @@ static func _exit_sign(w: MineFloor, r: float) -> void:
 	glow.omni_range = 4.5
 	glow.omni_attenuation = 0.5
 	glow.light_energy = 0.3
-	glow.light_color = Color(0.25, 1.0, 0.45)
+	glow.light_color = tone
+	glow.light_cull_mask = MineFloor.ROOM_LIGHTS  # pas au travers de la cabine fermée
 	glow.light_specular = 0.1
 	glow.light_volumetric_fog_energy = 0.0
 	w.level.add_child(glow)

@@ -4,15 +4,17 @@ extends Node3D
 ## au fond d'un cratère. Ses vitres mentent : elles montrent un cratère vert (monde à part, rendu dans un SubViewport
 ## au cadrage de la vue du joueur, SurfaceShaders.PORTAL) ; ce qu'il y a vraiment, entrevu par l'entrebâillement de la
 ## porte, est mort (SurfaceNature, ciel gris, cendres, brume au sol et sur les crêtes). À l'arrivée, la porte vitrée force, à peine entrouverte (on ne
-## passe pas), trois à cinq fois, puis l'alarme sonne, la lumière clignote en rouge, et la cabine tombe jusqu'au fond
+## passe pas), trois à cinq fois, lumière rouge et orange et bouches d'aspiration en marche dès la première ; puis
+## l'alarme sonne, la lumière clignote en rouge, et la cabine tombe jusqu'au fond
 ## de la phase suivante (ElevatorCrash). Rien n'y est sauvegardé : quitter avant la chute ramène au dernier étage.
 
 const OUTSIDE := 1 << 16  # calque 17 : paysage et abri, les seuls qu'éclaire le soleil de leur monde
-const AJAR := 0.14  # ouverture de la porte qui force (part de sa course) : on ne passe toujours pas
+const AJAR := 0.07  # ouverture de la porte qui force (part de sa course) : on ne passe toujours pas
 const TRIES := Vector2i(3, 5)
 const ALARM := 3.2  # alarme et lumière rouge, avant la chute (s)
 const HOUSING_H := Elevator.HALF.y + 0.6  # hauteur intérieure de l'abri
 const LIE_FROM := -2.4  # vitres au-dessus de cette hauteur (sous le sol) : elles montrent le cratère vert
+const PRIME := 4.0  # le cratère vert se rend déjà ce temps de montée plus bas (m) : à jour quand les vitres le montrent
 const MIST_SEED := 77
 const GROUND_MIST := 36  # nappes au ras du sol, dans le fond
 const RIM_MIST := 26  # bancs le long de la crête d'en face
@@ -28,6 +30,7 @@ var _sky := {}  # réglages de l'environnement du jeu, rendus au départ
 var _steps := []  # arrivée : [attente (s), Callable] restants
 var _t := 0.0
 var _left := false
+var warming := false  # préchauffe en cours (SurfaceWarm) : elle tient la caméra des vitres
 
 
 func _init(world: MineFloor) -> void:
@@ -43,6 +46,7 @@ func _ready() -> void:
 	_mist(land)
 	_vp.own_world_3d = true
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_vp.size = _view_size()  # dès maintenant : redimensionné à l'arrivée, il rendrait une image vide
 	add_child(_vp)
 	_vp.add_child(_green)
 	housing(w, _green)
@@ -58,6 +62,7 @@ func _ready() -> void:
 	_portal.shader = sh
 	_portal.set_shader_parameter("view", _vp.get_texture())
 	weather()
+	SurfaceWarm.start(self)  # tout compilé pendant la montée, pas à l'arrivée
 
 
 ## L'abri : murs de côté et de fond, toit débordant, encadrement de porte, seuil ; sous le sol, le mur de la gaine
@@ -228,6 +233,9 @@ func arrived() -> void:
 
 func _ajar(open: bool) -> void:
 	var e := w.elevator
+	if open and not e.warning():  # dès la première poussée : lumière rouge et orange, bouches qui aspirent dehors
+		e.warn(99.0)
+		_draft(true)
 	e._set_doors(AJAR if open else 0.0, 0.35 if open else 0.25)
 	if open:
 		e.sound.stuck()
@@ -258,8 +266,15 @@ func _process(delta: float) -> void:
 	if _left:
 		return
 	var e := w.elevator
-	_lie(e.cabin.position.y > global_position.y + LIE_FROM)
-	if _glass.is_empty():
+	var y := e.cabin.position.y - global_position.y
+	_lie(y > LIE_FROM)
+	var live := y > LIE_FROM - PRIME or not _glass.is_empty()
+	if not warming:
+		_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if live else SubViewport.UPDATE_DISABLED
+	var size := _view_size()
+	if _vp.size != size:
+		_vp.size = size
+	if not live or warming:
 		return
 	var cam := w.player.cam
 	_cam.global_transform = global_transform.affine_inverse() * cam.global_transform
@@ -270,13 +285,21 @@ func _process(delta: float) -> void:
 	_lamp.position = to_local(e.lamp.global_position)
 	_lamp.light_color = e.lamp.light_color
 	_lamp.light_energy = e.lamp.light_energy
-	var root := get_tree().root  # même taille que le rendu 3D du jeu (réduit, ArtStyle.QUALITY)
-	var size := Vector2i((Vector2(root.size) * root.scaling_3d_scale).max(Vector2.ONE))
-	if _vp.size != size:
-		_vp.size = size
 
 
-## Vitres qui mentent (on) : elles prennent l'image du cratère vert, rendu seulement tant qu'elles la montrent.
+## Taille du rendu du cratère vert : celle du rendu 3D du jeu (réduit, ArtStyle.QUALITY).
+func _view_size() -> Vector2i:
+	var root := get_tree().root
+	return Vector2i((Vector2(root.size) * root.scaling_3d_scale).max(Vector2.ONE))
+
+
+## Bouches d'aspiration du bas de la cabine (CabinPurge) : elles aspirent l'air du dehors, porte forcée.
+func _draft(on: bool) -> void:
+	for v in w.elevator.purge.vents:
+		v.emitting = on
+
+
+## Vitres qui mentent (on) : elles prennent l'image du cratère vert, rendu un peu avant et tant qu'elles la montrent.
 func _lie(on: bool) -> void:
 	if on != _glass.is_empty():
 		return
@@ -289,12 +312,14 @@ func _lie(on: bool) -> void:
 			mi.material_override = _glass[mi]
 	if not on:
 		_glass.clear()
-	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 
 
-## Départ (la chute) : vitres et ciel rendus à la mine.
+## Départ (la chute, ou étage refait) : vitres, ciel, lumière et bouches de la cabine rendus à la mine.
 func leave() -> void:
 	_lie(false)
+	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_draft(false)
+	w.elevator.warn(0.0)
 	_left = true
 	for k in _sky:
 		w.env.set(k, _sky[k])

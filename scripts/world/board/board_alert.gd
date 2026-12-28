@@ -50,6 +50,8 @@ static func paint(b: Board) -> void:
 	b.alert_sub.add_theme_font_size_override("font_size", UiKit.size(roundi(SUB * (LONG if long else 1.0))))
 	b.alert_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if long else TextServer.AUTOWRAP_OFF
 	b.alert_sub.custom_minimum_size.x = room.x * 0.9 if long else 0.0
+	if not long and not sub.is_empty():
+		b.alert_sub.add_theme_font_size_override("font_size", _sub_size(b.alert_sub, sub, room.x))
 	if long:
 		room.y = b.res.y * LONG_TITLE
 	elif not sub.is_empty():
@@ -139,6 +141,20 @@ static func fit(text: String, room: Vector2) -> int:
 			break
 		size -= 8
 	return size
+
+
+## Sous-titre court, sur une ou deux lignes sans retour automatique : plus petit tant qu'une ligne déborde.
+static func _sub_size(l: Label, text: String, width: float) -> int:
+	var font := l.get_theme_font("font")
+	var px := UiKit.size(SUB)
+	while px > UiKit.size(SUB) / 2:
+		var widest := 0.0
+		for line in text.split("\n"):
+			widest = maxf(widest, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+		if widest <= width:
+			break
+		px -= 2
+	return px
 
 
 ## Petit coup de zoom (chaque seconde du décompte).
