@@ -32,8 +32,9 @@
 - **Emotes** (`HologramEmote`, `Pose.emote`) : signe de la main gauche, pioche levée au-dessus de la tête (sa main de vue
   montée), seau retourné sur la tête (le bras le lâche), étoile (il bascule en arrière, la tête descend tout droit,
   bras et jambes écartés : `HologramRig.emote`).
-- **Sons** (`HologramSounds`, synthétisés : `holo_*`) : pas et bourdonnement discrets, tout près seulement ; ses coups
-  de pioche (`Pose.strikes`) bien audibles, même caché dans nos blocs : on entend miner tout le groupe.
+- **Sons** (`HologramSounds`, synthétisés : `holo_*`) : pas seulement, pas de bourdonnement ; pas discrets, métalliques
+  et brouillés (pas de vrais pas), tout près seulement ; ses coups de pioche (`Pose.strikes`) audibles même caché dans
+  nos blocs, mais bas : ils ne doivent jamais gêner.
 - **Fondus** (`Hologram`) : toujours la dissolution en pixels, jamais une simple opacité. `presence` (`FADE` s dans
   les deux sens) à 0 au 0, sur un boss, en épreuve (sauf commune : ses participants) ou pendant notre trajet (`Holograms.open`), quand il se tait
   (`STALE` : son épreuve, son boss, son 0), dans sa cabine (reportée sur la nôtre), dans nos blocs ; `near` au

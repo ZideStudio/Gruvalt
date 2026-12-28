@@ -3,6 +3,7 @@ Les boucles se referment sans couture (seamless) ou durent un nombre entier de p
 """
 
 import math
+import random
 
 from dsp import RATE, add, envelope, hz, noise, samples, seamless, sine, svf, rng
 
@@ -188,22 +189,35 @@ def _crush(x: list, hold: int, bits: int) -> list:
 
 
 def holo_step() -> list:
-	"""Pas d'un hologramme : petit coup sourd et tic numérique, très court (joué bas)."""
-	n = samples(0.14)
-	x = sine(95.0, n, 0.0, 0.035)
-	add(x, [v * math.exp(-i / RATE / 0.012) for i, v in enumerate(svf(noise(n), 2600.0, 1.4, "bp"))], 0, 0.5)
-	return _crush(x, 3, 7)
-
-
-def holo_hum() -> list:
-	"""Bourdonnement d'un hologramme (boucle d'une seconde, périodes entières) : nappe douce qui palpite, scintillement."""
-	n = samples(1.0)
-	base = [0.5 * a + 0.2 * b + 0.08 * c for a, b, c in zip(sine(220.0, n), sine(440.0, n), sine(660.0, n))]
-	out = []
-	for i, (v, s) in enumerate(zip(base, sine(1760.0, n))):
-		t = i / RATE
-		out.append(v * (0.75 + 0.25 * math.sin(2.0 * math.pi * 6.0 * t)) + 0.05 * s * (0.5 + 0.5 * math.sin(2.0 * math.pi * 3.0 * t)))
-	return out
+	"""Pas d'un hologramme : tintement de métal inharmonique (partiels de barre, modulé à 1310 Hz) et petite décharge
+	qui plonge, hachés en tranches de 7 ms répétées ou étouffées, puis numérisés à grain changeant : un pas brouillé
+	de projection, pas un vrai pas (joué bas)."""
+	n = samples(0.2)
+	r = random.Random(3)  # hachage propre au son : ne dépend pas de l'ordre de rendu
+	x = sine(120.0, n, 0.0, 0.02)
+	for f, g, d in [(540.0, 0.5, 0.07), (1490.0, 0.35, 0.05), (2390.0, 0.25, 0.035), (3770.0, 0.12, 0.025)]:
+		add(x, sine(f, n, 0.0, d), 0, g)
+	x = [v * (0.55 + 0.45 * m) for v, m in zip(x, sine(1310.0, n))]
+	add(x, [v * math.exp(-i / RATE / 0.006) for i, v in enumerate(svf(noise(n), 3200.0, 1.6, "bp"))], 0, 0.35)
+	add(x, _sweep(samples(0.06), lambda t: 2400.0 * math.exp(-t / 0.03) + 700.0, lambda t: math.exp(-t / 0.025)), samples(0.012), 0.2)
+	k = samples(0.007)
+	for s in range(2 * k, n - k, k):
+		roll = r.random()
+		if roll < 0.3:
+			x[s:s + k] = x[s - k:s]  # bégaiement
+		elif roll < 0.42:
+			x[s:s + k] = [v * 0.15 for v in x[s:s + k]]  # trou
+	q = 2 ** 4
+	out = [0.0] * n
+	v = 0.0
+	hold = 3
+	for i, s in enumerate(x):
+		if i % k == 0:
+			hold = r.choice((2, 3, 5, 8))
+		if i % hold == 0:
+			v = round(s * q) / q
+		out[i] = v
+	return envelope(out, 0.001, 0.04)
 
 
 def holo_hit() -> list:
@@ -220,6 +234,6 @@ def holo_hit() -> list:
 
 SOUNDS = {"hiss": hiss, "valve": valve, "water": water, "splash": splash,
 	"laser_charge": laser_charge, "laser_hum": laser_hum, "laser_zap": laser_zap, "hoop": hoop, "rotor": rotor, "tile": tile,
-	"rumble": rumble, "holo_step": holo_step, "holo_hum": holo_hum, "holo_hit": holo_hit, "fart": fart, "gulp": gulp, "flush": flush,
+	"rumble": rumble, "holo_step": holo_step, "holo_hit": holo_hit, "fart": fart, "gulp": gulp, "flush": flush,
 	"sell_1": lambda: _sell(1), "sell_2": lambda: _sell(2), "sell_3": lambda: _sell(3), "sell_4": lambda: _sell(4),
 	"sell_5": lambda: _sell(5), "market_news": market_news}

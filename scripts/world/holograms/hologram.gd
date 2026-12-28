@@ -121,10 +121,6 @@ func leave() -> bool:
 	return _shown and transfer.start(w.cams.nearest(center()), true)
 
 
-func _exit_tree() -> void:
-	_sounds.stop(w)
-
-
 ## Parti et tout repris par la caméra : à libérer.
 func ended() -> bool:
 	return leaving and presence <= 0.0 and not transfer.running()
