@@ -4,7 +4,8 @@ extends Control
 ## "power" (quitter), "crate" (stockage), "left" / "right" / "up" / "down" (flèches, de la couleur color), "cube" (de la
 ## couleur color), "lock", "exit" (sortie, rouge) ; terminal : "upgrade", "records", "missions", "guide", "prestige" (couronne),
 ## "cosmetics" (palette), "room" / "elevator" (onglets des cosmétiques, ascenseur des améliorations), "random" (dés), "star" / "star_full" (suivi),
-## "jump" / "crouch" (bonshommes de l'épreuve des mouvements, de la couleur color, cernés de sombre) ; "mouse_n"
+## "jump" / "crouch" (bonshommes de l'épreuve des mouvements, de la couleur color, cernés de sombre), "wave" /
+## "starfish" (emotes, de même) ; "mouse_n"
 ## (souris au bouton n allumé, IconMouse) ;
 ## pictos des achats du terminal : "target", "speed", "suction", "range", "throw", "flame". Dessinée pour une boîte de
 ## 34 px, mise à l'échelle de la taille du contrôle.
@@ -137,6 +138,12 @@ func _draw() -> void:
 			_figure([[Vector2(-4, -17), Vector2(-4, -13)], [Vector2(0, -18), Vector2(0, -14)], [Vector2(4, -17), Vector2(4, -13)],
 				[Vector2(0, -2), Vector2(0, 5)], [Vector2(-7, 4), Vector2(0, 0), Vector2(7, 4)],
 				[Vector2(-3, 15), Vector2(-8, 9), Vector2(0, 5), Vector2(8, 9), Vector2(3, 15)]], Vector2(0, -6))
+		"wave":  # emote : une main levée qui s'agite
+			_figure([[Vector2(0, -5), Vector2(0, 5)], [Vector2(-5, 3), Vector2(0, -3), Vector2(6, -8), Vector2(6, -15)],
+				[Vector2(-4, 15), Vector2(0, 5), Vector2(4, 15)], [Vector2(10, -17), Vector2(12, -13)], [Vector2(11, -9), Vector2(13, -7)]], Vector2(0, -9))
+		"starfish":  # emote : couché bras et jambes écartés
+			_figure([[Vector2(0, -4), Vector2(0, 5)], [Vector2(-13, -11), Vector2(0, -2), Vector2(13, -11)],
+				[Vector2(-10, 16), Vector2(0, 5), Vector2(10, 16)]], Vector2(0, -9))
 		"slot":
 			_rect(-12, -13, 20, 27, Color(0.75, 0.12, 0.12))
 			_rect(-9, -7, 14, 10, Color(0.96, 0.93, 0.85))

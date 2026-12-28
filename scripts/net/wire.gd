@@ -131,15 +131,15 @@ static func pose(p: Pose) -> PackedByteArray:
 	b.encode_s8(11, clampi(roundi(p.pitch / (PI / 2) * 127.0), -127, 127))
 	b.encode_u8(12, clampi(roundi(p.crouch * 255.0), 0, 255))
 	b.encode_u8(13, int(p.on_floor) | int(p.sliding) << 1 | int(p.in_cabin) << 2 | int(p.inspecting) << 3 | int(p.acting) << 4 \
-		| (clampi(p.posture, 0, 3) << 5))
-	b.encode_u8(14, clampi(p.tool, 0, 4))  # 4 : le panini
+		| (clampi(p.posture, 0, 3) << 5) | int(p.riding) << 7)
+	b.encode_u8(14, clampi(p.tool, 0, 4) | clampi(p.emote, 0, 4) << 3 | (p.strikes & 3) << 6)  # outil 4 : le panini
 	b.encode_u8(15, clampi(roundi(p.gesture * 255.0), 0, 255))
 	return b
 
 
 ## Lit une POSE dans into ; faux, into intact, si le message est mal formé.
 static func read_pose(data: PackedByteArray, into: Pose) -> bool:
-	if data.size() != _POSE_SIZE or data[0] != POSE or data[13] > 127 or data[14] > 4:
+	if data.size() != _POSE_SIZE or data[0] != POSE or data[14] & 7 > 4 or (data[14] >> 3) & 7 > 4:
 		return false
 	into.seq = data.decode_u16(1)
 	into.pos = Vector3(data.decode_s16(3), data.decode_s16(5), data.decode_s16(7)) / 100.0
@@ -152,7 +152,10 @@ static func read_pose(data: PackedByteArray, into: Pose) -> bool:
 	into.inspecting = data[13] & 8 != 0
 	into.acting = data[13] & 16 != 0
 	into.posture = (data[13] >> 5) & 3
-	into.tool = data[14]
+	into.riding = data[13] & 128 != 0
+	into.tool = data[14] & 7
+	into.emote = (data[14] >> 3) & 7
+	into.strikes = data[14] >> 6
 	into.gesture = data[15] / 255.0
 	return true
 

@@ -50,16 +50,10 @@ func _build() -> void:
 	contact_monitor = true
 	max_contacts_reported = 1
 	body_entered.connect(_hit)
-	var m := _copy()
-	for n in m.find_children("*", "", true, false):  # sons et particules de la main : pas au sol
-		if n is AudioStreamPlayer3D or n is GPUParticles3D or n is CPUParticles3D or n is Light3D or n.has_meta(ToolAura.META):
-			n.get_parent().remove_child(n)
-			n.free()
-	m.transform = Transform3D.IDENTITY
-	m.visible = true
+	var m := model_of(w, kind, tier)
 	model.add_child(m)
 	add_child(model)
-	var box := _bounds(m)
+	var box := bounds(m)
 	_size = LENGTH[kind] / maxf(box.get_longest_axis_size(), 0.01)
 	m.position = -box.get_center()
 	model.scale = Vector3.ONE * _size
@@ -70,15 +64,26 @@ func _build() -> void:
 	add_child(col)
 
 
-func _copy() -> Node3D:
-	match kind:
+## Modèle d'un outil (k : « pickaxe », « bucket », « vacuum », « panini »), copié de la main sans script, sans ses
+## sons, particules, lampes ni aura, repère remis à zéro : celui posé au sol, et celui que tient un hologramme.
+static func model_of(world: MineFloor, k: String, t: int) -> Node3D:
+	var m: Node3D
+	match k:
 		"panini":
-			return Snack.model(w)
+			m = Snack.model(world)
 		"bucket":
-			return w.player.bucket.duplicate(0)  # sans script ni signaux : les maillages seuls
+			m = world.player.bucket.duplicate(0)  # sans script ni signaux : les maillages seuls
 		"vacuum":
-			return w.player.vac.duplicate(0)
-	return Pickaxe.model(w, Color.html(Economy.pickaxe(tier).color), Cosmetics.worn("pickaxe"))
+			m = world.player.vac.duplicate(0)
+		_:
+			m = Pickaxe.model(world, Color.html(Economy.pickaxe(t).color), Cosmetics.worn("pickaxe"))
+	for n in m.find_children("*", "", true, false):  # sons et particules de la main : ni au sol, ni en hologramme
+		if n is AudioStreamPlayer3D or n is GPUParticles3D or n is CPUParticles3D or n is Light3D or n.has_meta(ToolAura.META):
+			n.get_parent().remove_child(n)
+			n.free()
+	m.transform = Transform3D.IDENTITY
+	m.visible = true
+	return m
 
 
 ## Skin porté changé : la copie prend ses couleurs.
@@ -93,7 +98,7 @@ func reskin() -> void:
 
 
 ## Boîte englobante des maillages de root, dans son repère.
-static func _bounds(root: Node3D) -> AABB:
+static func bounds(root: Node3D) -> AABB:
 	var box := AABB()
 	var first := true
 	for mi in root.find_children("*", "MeshInstance3D", true, false):

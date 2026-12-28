@@ -9,7 +9,8 @@ extends Node3D
 ## Téléportation et de la Pixelisation (ToolBits), copies de l'Écho (ToolGhosts), préparés d'avance (_prepare : au
 ## lancement et au changement de skin, pas au milieu d'une sortie) ; aura (ToolAura) : néon de la Surtension, feu du
 ## skin Forgé. Skin ou animation tirés au hasard (restyle) : l'outil en main rentre comme avant, ressort au nouveau.
-## Inspection (inspect, touche Y) : variante de l'animation jouée sur l'outil en main, sans le ranger.
+## Inspection (inspect, touche Y) : variante de l'animation jouée sur l'outil en main, sans le ranger. Emotes : pioche
+## levée, seau sur la tête (emote, emote_k ; Emotes.hand).
 ## Porteur p : le joueur, ou la main de la vue d'un autre joueur (SpectateHand) ; il fournit cam, world, tool, pick,
 ## bucket, vac et reskin() ; skins et palier de pioche lus par worn et tier (les nôtres par défaut).
 
@@ -25,6 +26,8 @@ var fx := Node3D.new()
 var bits := ToolBits.new()
 var ghosts := ToolGhosts.new()
 var inspect := ToolInspect.new()
+var emote := 0  ## Emotes.PICK ou BUCKET : l'outil en main sert à l'emote (Emotes.hand)
+var emote_k := 0.0  ## 0 à 1 : de sa pose en main à celle de l'emote ; au-dessus de 0, il ne sert pas
 var _restyle := false  # tirage au hasard en cours : l'outil en main rentre à l'ancien skin (_old_key), puis tout se rhabille
 var _old_key := ""
 var _tools := {}  # Player.Tool -> [nœud, main dans la vue, milieu dans la vue]
@@ -37,7 +40,7 @@ func setup(player) -> void:
 	_tools[Player.Tool.PANINI] = [p.snacker.model if p is Player else p.snack, SnackUse.REST]
 	for t in _tools:  # milieu de l'outil au repos, d'après ses maillages
 		var n: Node3D = _tools[t][0]
-		_tools[t].append(n.transform * ToolItem._bounds(n).get_center())
+		_tools[t].append(n.transform * ToolItem.bounds(n).get_center())
 	add_child(aura)
 	inspect.d = self
 	add_child(inspect)
@@ -50,7 +53,7 @@ func setup(player) -> void:
 
 ## Outil en main, sorti et prêt à servir.
 func steady() -> bool:
-	return shown == p.tool and k >= 1.0
+	return shown == p.tool and k >= 1.0 and emote_k <= 0.0
 
 
 ## L'outil en main part d'un coup (lancé, rendu à la forge) : pas de rangement.
@@ -119,7 +122,8 @@ func apply() -> void:
 	var q := inspect.pose(DeployAnims.pose(anim, k, shown != p.tool or _restyle))
 	var c: Vector3 = _tools[shown][2 if q.get("center", false) else 1]
 	var tool: Node3D = _tools[shown][0]
-	transform = inspect.smooth(DeployAnims.hand(q, c))
+	var e := emote if [emote, shown] in [[Emotes.PICK, Player.Tool.PICKAXE], [Emotes.BUCKET, Player.Tool.BUCKET]] else Emotes.NONE
+	transform = Emotes.hand(e, emote_k, inspect.smooth(DeployAnims.hand(q, c)), tool)
 	visible = q.shown
 	var key := _old_key if _restyle else _key(shown)
 	var glow := "neon" if anim == "surge" else ("fire" if key.get_slice(":", 1) == "forge" else "")

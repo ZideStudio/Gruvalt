@@ -18,6 +18,7 @@ var marker := InfoMarker.new()
 var cue := InfoMarker.new()  # même repère, pour une épreuve ou un boss : la note à regarder, la face à frapper
 var delivery := InfoMarker.new()  # même repère, ambre : la livraison ouverte (Dispenser)
 var charge := ThrowCharge.new()  # arc de charge du lancer d'outil, autour du réticule (ToolThrow)
+var wheel := EmoteWheel.new()  # roue des emotes (touche « emote »)
 var screen_view := false  # devant un écran (Terminal) : seul le panneau d'information reste
 
 
@@ -54,6 +55,8 @@ func _ready() -> void:
 	delivery.player = player
 	delivery.color = Dispenser.AMBER
 	add_child(delivery)
+	wheel.player = player
+	add_child(wheel)
 	fade.color = Color(0, 0, 0, 0)
 	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE

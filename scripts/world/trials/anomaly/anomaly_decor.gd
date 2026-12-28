@@ -107,7 +107,7 @@ static func apply(a: Anomalies, id: String) -> Array[AABB]:
 			w.collector.scale *= 0.85
 			return [before]
 		"double_cam":
-			var cams := w.cams.room_cams().filter(func(c): return c.position.x > 0.0)  # celle de la borne
+			var cams := w.cams.room_cams().filter(func(c): return c.position.x > MineFloor.ROOM_HALF - 1.0)  # celle de la borne
 			if cams.is_empty():
 				return []
 			var cam: SecurityCam = cams[0]

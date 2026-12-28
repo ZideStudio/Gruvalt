@@ -21,6 +21,7 @@ var hmap: Array  # hauteur de chaque cellule (Economy.heights)
 var refill_pending := false
 var shadow: MeshInstance3D  # ombre au sol qui annonce la dalle
 var veins := Vector3.ZERO  # décalage du bruit des franges (ArtShaders), tiré à chaque dalle
+var strikes := 0  # coups de pioche portés (pas ceux de l'amplitude) : notre hologramme les fait entendre (Pose.strikes)
 
 
 func _init(world: MineFloor, n: int, spec_floor: int) -> void:
@@ -178,6 +179,8 @@ func hit(body: Node3D, point: Vector3, spread := true) -> void:
 		return
 	w.dust(point, MineFloor.GREY)
 	w.sfx.hit(int(b.hits) + 1, point, -6.0 if not spread else 0.0)  # coups 1, 2, 3… dans l'ordre, à chaque bloc
+	if spread:
+		strikes += 1
 	var needed := Economy.hits_needed(b.mat, GameState.pickaxe)
 	if spread and (BlockLayer.roll(self, i, s) or BlockColumn.roll(self, i)):  # séisme : la couche ; percée : la colonne
 		return

@@ -5,11 +5,12 @@ extends RefCounted
 ## (NetGuard) : trop d'écarts, sourdine pour la session.
 
 ## Ce qu'envoie un voisin présent (même étage) ou le joueur que l'on regarde.
-const NEIGHBOR := [Wire.POSE, Wire.STATUS, Wire.GRID, Wire.GRID_CELL]
+const NEIGHBOR := [Wire.STATUS, Wire.GRID, Wire.GRID_CELL]
 ## Ce que seul le joueur regardé envoie.
-const WATCHED := [Wire.FRAGS, Wire.VIEW, Wire.LIFT, Wire.LOOK]
-## Ce que tout membre peut envoyer (son destinataire juge s'il le suit : TrialSync).
-const ANYONE := [Wire.TRIAL]
+const WATCHED := [Wire.FRAGS, Wire.VIEW, Wire.LIFT]
+## Ce que tout membre peut envoyer : sa pose et ses skins (son hologramme chez chacun, Holograms ; sa silhouette chez
+## ses voisins), sa dernière épreuve (son destinataire juge s'il la suit : TrialSync).
+const ANYONE := [Wire.POSE, Wire.LOOK, Wire.TRIAL]
 
 
 static func message(n: Node, id: int, bytes: PackedByteArray) -> void:

@@ -16,10 +16,12 @@
   arrêter Steam) tant que le moteur vit : GodotSteam est détruit après lui et faisait planter le jeu en groupe. Tout
   signal branché sur l'extension passe par la liste `_links` de `SteamLink`.
 - **Débit** (`NetGuard` côté récepteur : 120 messages et 48 Ko par seconde et par émetteur) : la vue d'un joueur
-  regardé coûte ~3 Ko/s en régime et ≤ 12 Ko/s en pointe par spectateur (jusqu'à 9) ; tout passe par les relais de
-  Steam, donc tout ajout se chiffre (console `net spectate` : débits par type). `POSE` et `FRAGS` portent l'heure de
+  regardé coûte ~3 Ko/s en régime et ≤ 12 Ko/s en pointe par spectateur (jusqu'à 29) ; tout passe par les relais de
+  Steam, donc tout ajout se chiffre (console `net spectate` : débits par type). `POSE` part à tout le groupe tant
+  qu'on est en salle (hologrammes, `Holograms` ; elle porte aussi l'emote et un compteur de coups de pioche sur 2 bits) : 16 o × 20/s × 29 ≈ 9 Ko/s montants au plus ; reçue de tout membre, comme `LOOK` (ses outils
+  d'hologramme : envoyé une fois à chaque membre, puis à chaque changement). `POSE` et `FRAGS` portent l'heure de
   l'émetteur (`NetClock`), `STATUS` le remplissage du sac, `LOOK` les skins (indices dans `data/cosmetics.json`).
-- **Groupe** (`Net`) : jusqu'à 10 joueurs (lobby Steam), chacun dans sa salle et sa partie ; sur invitation par défaut ou
+- **Groupe** (`Net`) : jusqu'à 30 joueurs (`Seating.MAX` ; Steam en permet 250 par lobby), chacun dans sa salle et sa partie ; sur invitation par défaut ou
   ouvert aux amis. **Multijoueur automatique** (`NetAuto`, paramètre `auto_multiplayer` de la page Multijoueur, actif par défaut, si le compte
   Steam est connecté) : au lancement, la partie ouverte d'un ami est rejointe, sinon une partie ouverte aux amis est
   hébergée en silence ; seul, on rejoint celle d'un ami de numéro plus petit ; une action du joueur (menu, Steam,

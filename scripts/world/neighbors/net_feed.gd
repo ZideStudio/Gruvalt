@@ -1,13 +1,14 @@
 class_name NetFeed
 extends Node
-## Ce que notre salle envoie (multijoueur). Aux voisins présents (même numéro d'étage) : notre pose (silhouette derrière
-## les vitres), notre grand écran (argent, sac, stockage) et notre grille. À ceux qui regardent notre caméra (sur leur
+## Ce que notre salle envoie (multijoueur). À tout le groupe : notre pose et nos skins (nos hologrammes chez chacun,
+## Holograms ; la silhouette derrière les vitres chez nos voisins présents). Aux voisins présents (même numéro d'étage) : notre grand
+## écran (argent, sac, stockage) et notre grille. À ceux qui regardent notre caméra (sur leur
 ## grand écran) : la même chose, plus l'état de la vue (salle, ascenseur, boss, épreuve) et nos pépites. Rien sans
 ## destinataire ; un nouveau reçoit tout, puis seulement ce qui change. Le 0 ne se montre pas (le plus gros spoiler) :
 ## brouillage croissant pendant la montée, total au 0, pendant la chute et jusqu'à la sortie de cabine en bas ; brouillé,
 ## seul l'état part. Une épreuve ne se montre pas non plus : le groupe a la sienne au même moment (TrialSync). Décidé ici, chez l'émetteur : rien à débrouiller chez les autres.
-## Pose et pépites portent notre heure (NetClock, chez eux : interpolées) ; nos skins (Wire.LOOK) partent à ceux qui
-## regardent, à leur arrivée puis à chaque changement. Grille : comparée case par case à 20 Hz (empreinte entière, sans
+## Pose et pépites portent notre heure (NetClock, chez eux : interpolées) ; nos skins (Wire.LOOK) partent une fois à chaque
+## membre (et à chaque nouveau spectateur), puis à chaque changement. Grille : comparée case par case à 20 Hz (empreinte entière, sans
 ## allocation), seules les cases changées partent. Au-delà de CROWD spectateurs, pépites moitié moins souvent et moins
 ## nombreuses (débit montant borné : Steam relaie tout).
 
@@ -25,11 +26,12 @@ var w: MineFloor
 var watchers := {}  ## id -> vrai : ceux qui regardent notre caméra
 var _known := {}  ## id -> vrai : destinataire qui a déjà tout reçu
 var _pose := Pose.new()
-var _timers := {"pose": 0.0, "grid": 0.0, "status": 0.0, "frags": 0.0}
+var _timers := {"pose": 0.0, "grid": 0.0, "status": 0.0, "frags": 0.0, "look": 0.0}
 var _grid := []  ## dernière grille envoyée (piles)
 var _grid_key := ""  ## étage, phase et côté de cette grille
 var _sigs := PackedInt64Array()  ## empreinte de chaque case envoyée
 var _look := PackedByteArray()  ## derniers skins envoyés (Wire.LOOK)
+var _looked := {}  ## id -> vrai : membre qui a déjà nos skins
 var _status := PackedByteArray()
 var _view := PackedByteArray()
 var _lift := PackedByteArray()  ## dernier état de l'ascenseur envoyé
@@ -46,6 +48,7 @@ func setup(world: MineFloor) -> void:
 		if not Net.in_group():
 			watchers.clear()
 			_known.clear()
+			_looked.clear()
 			watchers_changed.emit())
 
 
@@ -63,9 +66,11 @@ func _process(delta: float) -> void:
 	for id in neighbors:
 		if id not in all:
 			all.append(id)
+	var hidden := scramble >= 255  # ni pose, ni grille, ni pépites
+	_send_pose(scramble)
+	_send_look()
 	if all.is_empty():
 		return
-	var hidden := scramble >= 255  # ni pose, ni grille, ni pépites
 	if _grid_key.is_empty() and not hidden:  # première grille : celle que recevront les nouveaux
 		_snapshot()
 	for id in _known.keys():
@@ -83,28 +88,15 @@ func _process(delta: float) -> void:
 		if st != _status:
 			_status = st
 			_to(_known.keys(), st)
-		var look := _look_state()
-		if look != _look:
-			_look = look
-			_to(watchers.keys().filter(func(id: int) -> bool: return _known.has(id)), look)
 	for id in all:  # nouveau destinataire : tout l'état d'un coup
 		if not _known.has(id):
 			_known[id] = true
 			Net.send(id, _status_bytes(), true)
 			if id in watchers:
 				Net.send(id, view, true)
-				Net.send(id, _look_state(), true)
+				Net.send(id, look_state(), true)
 			if not hidden and not _grid.is_empty():
 				Net.send(id, Wire.grid(GameState.floor_num, GameState.phase, _grid_n(), _grid), true)
-	if _timers.pose <= 0.0 and (scramble == 0 or not hidden):
-		_timers.pose = POSE_DT
-		_fill_pose()
-		var bytes := Wire.pose(_pose)
-		_to(watchers.keys() if scramble > 0 else all, bytes, false)  # brouillé : plus rien aux voisins
-		var lift := _lift_state()
-		if lift != _lift and not watchers.is_empty():
-			_lift = lift
-			_to(watchers.keys(), lift)
 	if _timers.frags <= 0.0 and not hidden and not watchers.is_empty():
 		var crowd := watchers.size() > CROWD
 		var dt := FRAGS_DT * (2.0 if crowd else 1.0)
@@ -112,6 +104,24 @@ func _process(delta: float) -> void:
 		var items := _frags.pick(w, Wire.MAX_FRAGS / (2 if crowd else 1), dt)
 		if not items.is_empty():
 			_to(watchers.keys(), WireView.frags(Time.get_ticks_msec() & 0xFFFF, items), false)
+
+
+## Notre pose, 20 fois par seconde : en salle (brouillage nul), à tout le groupe (nos hologrammes chez chacun, notre
+## silhouette chez nos voisins) ; brouillée mais pas cachée (montée vers le 0), à ceux qui regardent seulement ;
+## cachée (0, chute, boss, épreuve), à personne : nos hologrammes se dissolvent. Notre ascenseur à ceux qui regardent.
+func _send_pose(scramble: int) -> void:
+	if _timers.pose > 0.0 or scramble >= 255:
+		return
+	var to: Array = watchers.keys() if scramble > 0 else Net.members().filter(func(id: int) -> bool: return id != Net.me())
+	if to.is_empty():
+		return
+	_timers.pose = POSE_DT
+	fill_pose(w, _pose)
+	_to(to, Wire.pose(_pose), false)
+	var lift := _lift_state()
+	if lift != _lift and not watchers.is_empty():
+		_lift = lift
+		_to(watchers.keys(), lift)
 
 
 func _on_watch(id: int, on: bool) -> void:
@@ -129,6 +139,7 @@ func _on_watch(id: int, on: bool) -> void:
 
 func _forget(id: int) -> void:
 	_known.erase(id)
+	_looked.erase(id)
 	if watchers.erase(id):
 		watchers_changed.emit()
 
@@ -194,34 +205,53 @@ func _grid_n() -> int:
 	return w.blocks.field.size if is_instance_valid(w.blocks) else 1
 
 
-func _fill_pose() -> void:
+## Notre pose (Wire.POSE) écrite dans into : envoyée aux autres, rejouée par l'hologramme de test (console holo).
+static func fill_pose(w: MineFloor, into: Pose) -> void:
 	var p := w.player
-	_pose.seq = Time.get_ticks_msec() & 0xFFFF
-	_pose.in_cabin = w.elevator._player_inside()
-	var frame: Node3D = w.elevator.cabin if _pose.in_cabin else w.level  # dans la cabine : position dans la cabine
-	_pose.pos = frame.to_local(p.global_position) if is_instance_valid(frame) else Vector3.ZERO
-	_pose.yaw = p.global_rotation.y
-	_pose.pitch = p.cam.rotation.x
+	into.seq = Time.get_ticks_msec() & 0xFFFF
+	into.in_cabin = w.elevator._player_inside()
+	var frame: Node3D = w.elevator.cabin if into.in_cabin else w.level  # dans la cabine : position dans la cabine
+	into.pos = frame.to_local(p.global_position) if is_instance_valid(frame) else Vector3.ZERO
+	into.yaw = p.global_rotation.y
+	into.pitch = p.cam.rotation.x
 	var span := PlayerMovement.STAND_H - PlayerMovement.CROUCH_H
-	_pose.crouch = clampf((PlayerMovement.STAND_H - p.motion.cap.height) / span, 0.0, 1.0)
-	_pose.on_floor = p.is_on_floor()
-	_pose.sliding = p.motion.sliding
-	_pose.tool = p.tool
-	_pose.inspecting = p.deploy.inspect.t >= 0.0
-	_pose.acting = (p.tool == Player.Tool.VACUUM and p.vac._sucking > 0.0) \
+	into.crouch = clampf((PlayerMovement.STAND_H - p.motion.cap.height) / span, 0.0, 1.0)
+	into.on_floor = p.is_on_floor()
+	into.sliding = p.motion.sliding
+	into.tool = p.tool
+	into.inspecting = p.deploy.inspect.t >= 0.0
+	into.acting = (p.tool == Player.Tool.VACUUM and p.vac._sucking > 0.0) \
 		or (p.tool == Player.Tool.BUCKET and p.bucket.pouring) or (p.tool == Player.Tool.PANINI and p.snacker.eating)
-	_pose.posture = w.needs.posture()
-	_pose.gesture = 0.0
+	into.posture = w.needs.posture()
+	into.riding = is_instance_valid(w.roombots) and w.roombots.ride.carrier() != null
+	into.strikes = w.blocks.strikes & 3 if w.blocks != null else 0
+	into.emote = p.emotes.current
+	into.gesture = 0.0
 	if p.tool == Player.Tool.PANINI:
-		_pose.gesture = p.snacker.progress()
+		into.gesture = p.snacker.progress()
 	elif p.tool == Player.Tool.PICKAXE:
-		_pose.gesture = Pickaxe.gesture_of(p.pick.rotation.x)
+		into.gesture = Pickaxe.gesture_of(p.pick.rotation.x)
 	elif p.tool == Player.Tool.BUCKET:
-		_pose.gesture = clampf((Bucket.LOOK.x - p.bucket.rotation.x) / (Bucket.LOOK.x - Bucket.POUR.x), 0.0, 1.0)
+		into.gesture = clampf((Bucket.LOOK.x - p.bucket.rotation.x) / (Bucket.LOOK.x - Bucket.POUR.x), 0.0, 1.0)
+
+
+## Nos skins (Wire.LOOK) à tout le groupe (outils de notre hologramme chez chacun, vue regardée) : à chaque
+## changement, et une fois à chaque nouveau membre.
+func _send_look() -> void:
+	if _timers.look > 0.0:
+		return
+	_timers.look = STATUS_DT
+	var look := look_state()
+	var changed := look != _look
+	_look = look
+	var to := Net.members().filter(func(id: int) -> bool: return id != Net.me() and (changed or not _looked.has(id)))
+	for id in to:
+		_looked[id] = true
+	_to(to, look)
 
 
 ## Nos skins (Wire.LOOK) : celui porté de chaque liste, et le palier de la pioche (couleur de sa tête).
-func _look_state() -> PackedByteArray:
+static func look_state() -> PackedByteArray:
 	var worn := {}
 	for k in WireView.look_lists():
 		worn[k] = Cosmetics.worn(k)

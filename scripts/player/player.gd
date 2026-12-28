@@ -81,6 +81,7 @@ var auto := PickAuto.new()  # frappe continue de la pioche (amélioration)
 var snacker := SnackUse.new()  # panini : modèle en main, le prendre, le manger
 var thrower := ToolThrow.new()  # lancer l'outil en main (touche « throw »)
 var deploy := ToolDeploy.new()  # main de la vue : porte les outils, les range et les sort (animation de déploiement)
+var emotes := Emotes.new()  # signe, pioche levée, seau sur la tête, étoile au sol (roue : EmoteWheel)
 
 
 func _ready() -> void:
@@ -105,6 +106,8 @@ func _ready() -> void:
 	add_child(thrower)
 	add_child(snacker)
 	shadow.setup(self)  # après les outils, dont elle reprend les gestes
+	emotes.setup(self)
+	add_child(emotes)  # le dernier : il voit les gestes avant les outils
 	equip(Tool.PICKAXE)
 	if tool == Tool.NONE:  # pioche pas sur soi (jetée avant de quitter) : aucun outil visible en main
 		show_tools(true)
@@ -360,7 +363,7 @@ func _walk(delta: float) -> void:
 	var dir := Vector3.ZERO
 	var want_crouch := false
 	var jump := false
-	if not locked and not menu_open and not motion.pushing():
+	if not locked and not menu_open and not motion.pushing() and not emotes.pinned():
 		var v := Input.get_vector("left", "right", "forward", "back")
 		if not inverted.is_empty():
 			v = Vector2.ZERO

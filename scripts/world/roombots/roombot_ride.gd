@@ -25,6 +25,11 @@ func on(b: Roombot) -> bool:
 	return _on == b
 
 
+## Robot qui porte le joueur à la dernière frame physique, null sinon (sa pose le dit : hologramme).
+func carrier() -> Roombot:
+	return _on if Engine.get_physics_frames() - _frame <= 1 and is_instance_valid(_on) else null
+
+
 func _find() -> Roombot:
 	var p := fleet.w.player
 	if not p.is_on_floor() or p.velocity.y > 0.5:

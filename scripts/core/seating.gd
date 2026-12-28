@@ -3,7 +3,7 @@ extends RefCounted
 ## Places autour de l'anneau des salles (multijoueur). L'hôte tire la place de chaque arrivant et écrit l'ordre dans
 ## les données du groupe (`o`) ; chacun en déduit les mêmes voisins. Gauche : place − 1 (côté −x), droite : place + 1.
 
-const MAX := 10  ## joueurs dans un groupe
+const MAX := 30  ## joueurs dans un groupe (Steam : 250 par lobby au plus)
 
 
 ## Ordre des places : celui du groupe pour les membres présents, puis les autres triés par identifiant (le temps que

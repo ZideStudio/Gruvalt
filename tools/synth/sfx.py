@@ -1,4 +1,4 @@
-"""Bruitages des épreuves, tous synthétisés (sounds/synth/<nom>.wav, mono) : détecteur, gaz, inondation, lasers, vol.
+"""Bruitages des épreuves et des hologrammes, tous synthétisés (sounds/synth/<nom>.wav, mono) : détecteur, gaz, inondation, lasers, vol.
 Les boucles se referment sans couture (seamless) ou durent un nombre entier de périodes.
 """
 
@@ -175,8 +175,51 @@ def market_news() -> list:
 	return envelope(x, 0.003, 0.08)
 
 
+def _crush(x: list, hold: int, bits: int) -> list:
+	"""Grain numérique des hologrammes : échantillons tenus hold fois et quantifiés sur bits."""
+	q = 2 ** (bits - 1)
+	out = [0.0] * len(x)
+	v = 0.0
+	for i, s in enumerate(x):
+		if i % hold == 0:
+			v = round(s * q) / q
+		out[i] = v
+	return out
+
+
+def holo_step() -> list:
+	"""Pas d'un hologramme : petit coup sourd et tic numérique, très court (joué bas)."""
+	n = samples(0.14)
+	x = sine(95.0, n, 0.0, 0.035)
+	add(x, [v * math.exp(-i / RATE / 0.012) for i, v in enumerate(svf(noise(n), 2600.0, 1.4, "bp"))], 0, 0.5)
+	return _crush(x, 3, 7)
+
+
+def holo_hum() -> list:
+	"""Bourdonnement d'un hologramme (boucle d'une seconde, périodes entières) : nappe douce qui palpite, scintillement."""
+	n = samples(1.0)
+	base = [0.5 * a + 0.2 * b + 0.08 * c for a, b, c in zip(sine(220.0, n), sine(440.0, n), sine(660.0, n))]
+	out = []
+	for i, (v, s) in enumerate(zip(base, sine(1760.0, n))):
+		t = i / RATE
+		out.append(v * (0.75 + 0.25 * math.sin(2.0 * math.pi * 6.0 * t)) + 0.05 * s * (0.5 + 0.5 * math.sin(2.0 * math.pi * 3.0 * t)))
+	return out
+
+
+def holo_hit() -> list:
+	"""Coup de pioche d'un hologramme : choc métallique numérisé et petite décharge qui plonge, bien différent des
+	nôtres (sounds/pickaxe) : on entend miner les autres."""
+	n = samples(0.38)
+	x = [0.0] * n
+	for f, g, d in [(1180.0, 0.5, 0.09), (1830.0, 0.35, 0.07), (2710.0, 0.25, 0.05), (420.0, 0.6, 0.06)]:
+		add(x, sine(f, n, 0.0, d), 0, g)
+	add(x, [v * math.exp(-i / RATE / 0.01) for i, v in enumerate(noise(n))], 0, 0.6)
+	add(x, _sweep(samples(0.16), lambda t: 1600.0 * math.exp(-t / 0.05) + 250.0, lambda t: math.exp(-t / 0.06)), samples(0.02), 0.45)
+	return _crush(x, 4, 5)
+
+
 SOUNDS = {"hiss": hiss, "valve": valve, "water": water, "splash": splash,
 	"laser_charge": laser_charge, "laser_hum": laser_hum, "laser_zap": laser_zap, "hoop": hoop, "rotor": rotor, "tile": tile,
-	"rumble": rumble, "fart": fart, "gulp": gulp, "flush": flush,
+	"rumble": rumble, "holo_step": holo_step, "holo_hum": holo_hum, "holo_hit": holo_hit, "fart": fart, "gulp": gulp, "flush": flush,
 	"sell_1": lambda: _sell(1), "sell_2": lambda: _sell(2), "sell_3": lambda: _sell(3), "sell_4": lambda: _sell(4),
 	"sell_5": lambda: _sell(5), "market_news": market_news}

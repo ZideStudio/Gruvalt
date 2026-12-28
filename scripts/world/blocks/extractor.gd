@@ -58,6 +58,7 @@ func setup(world: MineFloor, half_size: float, boss := false) -> void:
 	for s in [-1, 1]:
 		_flap(s)
 	_beacons(outer)
+	SecurityCams.extractor(w, self)
 	# Dedans, rien qu'un vide noir (sans lumière ambiante) : trappes ouvertes, on ne voit pas le plafond, et les
 	# blocs en sortent.
 	_mesh(Vector3(half * 2 - 0.02, depth - 0.15, half * 2 - 0.02), Vector3(0, (depth + 0.15) / 2, 0), w.material(Color.BLACK, false, true))

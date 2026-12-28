@@ -21,6 +21,7 @@ var look := {}  ## liste de cosmétiques -> skin porté (Wire.LOOK)
 var tier := 0  ## palier de sa pioche
 var _model: Node3D  ## modèle de la pioche, sous son pivot
 var _inspect := false  ## drapeau d'inspection de sa pose, à l'image d'avant
+var _emote := [Emotes.NONE, 0.0]  ## son emote (Emotes.follow)
 var _pending := false  ## inspection commencée chez lui, à lancer dès que l'outil est en main
 var _roll := 1.0
 var _sliding := false
@@ -120,6 +121,11 @@ func drive(p: Pose, base: Vector3, delta: float) -> void:
 		_roll = [-1.0, 1.0].pick_random()
 	_sliding = p.sliding
 	var eye := PlayerMovement.STAND_H - 0.2 - p.crouch * (PlayerMovement.STAND_H - PlayerMovement.CROUCH_H)
+	Emotes.follow(_emote, p.emote, delta)  # pioche levée, seau sur la tête (vue dedans), œil au sol (étoile)
+	deploy.emote = _emote[0]
+	deploy.emote_k = _emote[1]
+	if _emote[0] == Emotes.STAR:
+		eye = lerpf(eye, Emotes.LOW, smoothstep(0.0, 1.0, _emote[1]))
 	cam.position = base + p.pos + Vector3(0, eye, 0)
 	var roll := lerpf(cam.rotation.z, -ROLL * _roll if p.sliding else 0.0, minf(delta * 8.0, 1.0))
 	cam.rotation = Vector3(p.pitch, p.yaw, roll)

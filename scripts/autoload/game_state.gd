@@ -18,7 +18,7 @@ const SLOT_IDS := ["pickaxe", "bucket", "vacuum", "panini_1", "panini_2", "panin
 const KEYS := {
 	"forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "jump": KEY_SPACE,
 	"grab": KEY_E, "tool_1": KEY_1, "tool_2": KEY_2, "tool_3": KEY_3, "crouch": KEY_C, "toggle_hud": KEY_H, "fullscreen": KEY_F11,
-	"inventory": KEY_TAB, "chat": KEY_ENTER, "throw": KEY_Q, "inspect": KEY_Y,
+	"inventory": KEY_TAB, "chat": KEY_ENTER, "throw": KEY_Q, "inspect": KEY_Y, "emote": KEY_G,
 	"tool_4": KEY_4, "tool_5": KEY_5, "tool_6": KEY_6,
 	"hit": -MOUSE_BUTTON_LEFT, "alt": -MOUSE_BUTTON_RIGHT,  # actions principale et secondaire
 	"debug_reset": KEY_F9, "console": KEY_QUOTELEFT,

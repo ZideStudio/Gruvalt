@@ -14,7 +14,8 @@ const DEFAULTS := {
 	"tips": [],  # astuces déjà montrées (InfoPanel.tip)
 }
 const LANG_DIR := "res://data/lang/"
-const REBINDABLE := ["forward", "back", "left", "right", "jump", "crouch", "hit", "alt", "grab", "tool_1", "tool_2", "tool_3", "tool_4", "tool_5", "tool_6", "throw", "inspect", "inventory", "chat", "toggle_hud", "fullscreen"]
+const SPARE := {"emote": [KEY_B, KEY_V, KEY_X, KEY_J]}  ## touches de repli d'une action nouvelle (code)
+const REBINDABLE := ["forward", "back", "left", "right", "jump", "crouch", "hit", "alt", "grab", "tool_1", "tool_2", "tool_3", "tool_4", "tool_5", "tool_6", "throw", "inspect", "emote", "inventory", "chat", "toggle_hud", "fullscreen"]
 ## Mode de la fenêtre, lu par Godot avant de la créer (application/config/project_settings_override) : elle
 ## s'ouvre directement en plein écran ou agrandie, sans redimensionnement visible au démarrage.
 ## Modes du menu : fenêtré, plein écran fenêtré (sans bordure, multi-fenêtres), plein écran exclusif.
@@ -146,9 +147,17 @@ func _mute() -> void:
 	AudioServer.set_bus_mute(0, float(get_value("volume")) <= 0.0 or (not _focused and not get_value("background_audio")))
 
 
-## Code lié à l'action : touche physique, ou bouton de souris en négatif (voir GameState.input_event).
+## Code lié à l'action : touche physique, ou bouton de souris en négatif (voir GameState.input_event). Une action
+## jamais réglée dont la touche par défaut est déjà prise ailleurs prend la première libre de SPARE.
 func code(action: String) -> int:
-	return int(get_value("keys").get(action, GameState.KEYS[action]))
+	var keys: Dictionary = get_value("keys")
+	if keys.has(action) or not SPARE.has(action):
+		return int(keys.get(action, GameState.KEYS[action]))
+	var taken := REBINDABLE.filter(func(a): return a != action and not SPARE.has(a)).map(code)
+	for k: int in [GameState.KEYS[action]] + SPARE[action]:
+		if not k in taken:
+			return k
+	return GameState.KEYS[action]
 
 
 ## Actions dont la touche est prise ailleurs (autre action, console, F9) : en rouge dans les paramètres et sans effet

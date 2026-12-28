@@ -23,7 +23,7 @@ const POOL := 16  # lecteurs 3D
 const FLAT := 3  # lecteurs d'interface
 const HOVER_DB := -4.0  # survol d'un texte ou d'un bouton (menu, écrans du jeu)
 const LIMIT := {"clink": 0.035, "pick": 0.05, "whoosh": 0.07, "synth_sell_1": 0.03, "synth_sell_2": 0.03,
-	"synth_sell_3": 0.03, "synth_sell_4": 0.03, "synth_sell_5": 0.03}  # écart minimal entre deux lectures (s)
+	"synth_sell_3": 0.03, "synth_sell_4": 0.03, "synth_sell_5": 0.03, "synth_holo_step": 0.06, "synth_holo_hit": 0.04}  # écart minimal entre deux lectures (s)
 const IMPACT := 1.2  # saut de vitesse d'une pépite entre deux passages qui fait un choc (m/s)
 const EAR := 10.0  # m autour du joueur : chocs de pépites suivis (au-delà, à peine audibles ; des milliers en phase 3)
 const HEARD := 384  # pépites suivies au plus à chaque passage

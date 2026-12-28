@@ -12,6 +12,7 @@ const RED := Color(1.0, 0.08, 0.05)
 var reach := 1.5  # lacet permis de part et d'autre de -z (moins dans un coin)
 var on := false
 var jammed := false  # anomalie (AnomalyTrial) : tournée vers le mur, éteinte, plus rien ne la réveille
+var facing := Vector3.ZERO  # sur l'extracteur : normale de sa face (repère de son parent) ; nul : voit toute la salle
 var _w: MineFloor
 var _pan := Node3D.new()
 var _tilt := Node3D.new()
@@ -61,6 +62,20 @@ func follow(target: Vector3, delta: float) -> void:
 	var yaw := clampf(atan2(-d.x, -d.z), -reach, reach)
 	var pitch := clampf(atan2(d.y, Vector2(d.x, d.z).length()), PITCH.x, PITCH.y)
 	_turn(Vector2(yaw, pitch), FOLLOW, delta)
+
+
+## Voit at (global) : sur l'extracteur, seulement devant sa face, et pas si bas que sa tête ne s'y penche pas (sous
+## l'extracteur, ou tout près) ; au mur, toute la salle.
+func sees(at: Vector3) -> bool:
+	if facing == Vector3.ZERO:
+		return true
+	var d := at - lens()
+	return d.dot(get_parent_node_3d().global_basis * facing) > 0.3 and atan2(-d.y, Vector2(d.x, d.z).length()) < -PITCH.x
+
+
+## Objectif, en global : d'où partent les faisceaux d'un hologramme (HologramBeams).
+func lens() -> Vector3:
+	return _tilt.to_global(Vector3(0, -0.08, -0.31))
 
 
 ## Anomalie : tête tournée vers le mur, voyant éteint ; stuck faux : rendue (elle reprend d'elle-même).

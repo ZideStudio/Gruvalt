@@ -22,6 +22,9 @@ var acting := false  ## action maintenue : aspirateur qui aspire, seau qui ramas
 var tool := 0  ## Player.Tool
 var gesture := 0.0  ## 0 à 1 : avancée du coup de pioche (Pickaxe.gesture_of), seau renversé, panini mangé
 var posture := STAND  ## STAND, SIT, BED, FLOOR
+var riding := false  ## debout sur un Roombot qui le porte (RoombotRide)
+var emote := 0  ## Emotes.WAVE… ; 0 : aucune
+var strikes := 0  ## coups de pioche portés à un bloc, compteur sur 2 bits (Blocks.strikes) : on les entend
 
 
 func copy_from(o: Pose) -> void:
@@ -38,3 +41,6 @@ func copy_from(o: Pose) -> void:
 	tool = o.tool
 	gesture = o.gesture
 	posture = o.posture
+	riding = o.riding
+	emote = o.emote
+	strikes = o.strikes
