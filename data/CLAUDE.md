@@ -40,7 +40,7 @@
   fusionnée, en log : `Fragment.grown`) ; pépites au sol : `fragment_cap` (`scripts/world/blocks/CLAUDE.md`) ; seau :
   `bucket_shake` ([rad d'un aller de la vue, s où il compte, s pour que l'efficacité monte de 0 à 1 en secouant, s pour qu'elle retombe] : `BucketShake`, `Bucket.rate`) ; collecteur : `collector_tally`
   (s sans vente avant que son petit écran s'éteigne) ; pioche : `pick_column` (brise-colonne) et `pick_layer` (brise-couche), chance
-  par coup, phases 2 et 3. Amélioration `"toggle": true` (frappe continue) : au maximum, le terminal la coupe ou la
+  par coup, phases 2 et 3. Amélioration `"toggle": true` (frappe continue, lunettes RA `ar_*`) : au maximum, le terminal la coupe ou la
   rend (`GameState.enabled`, `switched_off`).
 - **Phases** (`GameState.phase`, trois) : chacune remonte sa propre mine jusqu'au 0 ;
   l'argent, les améliorations et les pépites restent, boss et étages repartent de zéro (`GameState.start_phase`) ; une

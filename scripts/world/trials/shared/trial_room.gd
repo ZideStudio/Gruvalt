@@ -42,6 +42,7 @@ func finish() -> void:
 		var cut := float(Economy.data.trials.group_bonus if trial.won else Economy.data.trials.group_relief)
 		note = w.board.tr("TRIAL_GROUP_BONUS" if trial.won else "TRIAL_GROUP_RELIEF") % roundi(cut * 100.0)
 	w.board.show_status(GameState.money - before, before, "TRIAL_REWARD" if trial.won else "TRIAL_PENALTY", note)
+	w.hud.ar.gain(GameState.money - before, "TRIAL_REWARD" if trial.won else "TRIAL_PENALTY", note)
 	w.elevator.set_powered(true)
 	w.blocks.resume()
 

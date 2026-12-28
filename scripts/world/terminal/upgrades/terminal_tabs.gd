@@ -12,6 +12,7 @@ const PICTOS := {"grab": "glove", "grab_assist": "target", "forge": "pickaxe", "
 	"backpack_size": "bag", "slot": "slot",
 	"slot_speed": "speed", "slot_bet": "bill", "slot_heat": "flame", "roombot": "roombot",
 	"roombot_count": "roombot", "roombot_size": "crate", "roombot_speed": "speed", "roombot_brain": "gear",
+	"ar_glasses": "glasses", "ar_alerts": "missions", "ar_missions": "star_full", "ar_market": "cube", "ar_needs": "food",
 	"elevator_speed": "speed", "elevator_down": "down", "elevator_up": "up", "pick_auto": "pickaxe", "splash": "range", "pick_column": "down", "pick_layer": "right",
 	"fuse": "bag"}
 ## Effet chiffré d'une amélioration : format de la valeur (ou cas à part, voir _fx) et unité (clé de langue, ou icône).
@@ -61,6 +62,9 @@ static func build(t: Terminal, id: String) -> void:
 			upgrade(t, "fuse")
 		"backpack":
 			_backpack(t)
+		"ar_glasses":
+			TerminalKit.title(t, t.tr("AR_GLASSES").to_upper())
+			_ar(t, TerminalUpgrades.ROWS.ar_glasses)
 		_:  # machines : machine à sous, Roombot, ascenseur
 			TerminalMachineTabs.build(t, id)
 
@@ -115,6 +119,18 @@ static func _backpack(t: Terminal) -> void:
 		return
 	TerminalKit.state(t, t.tr("INVENTORY_COUNT") % [GameState.bag_count(), GameState.bag_capacity()])
 	upgrade(t, "backpack_size")
+
+
+## Onglet des lunettes RA (ArOverlay) : les lunettes, puis leurs modules, brouillés tant qu'elles ne sont pas achetées.
+static func _ar(t: Terminal, ids: Array) -> void:
+	for id in ids:
+		if id == "ar_glasses" or GameState.level("ar_glasses") > 0:
+			upgrade(t, id)
+		elif not later(id):
+			if TerminalUpgrades.row_news(id):  # brouillée : son plafond passe pour vu, comme hidden()
+				GameState.journal.see("cap:" + id, GameState.cap(id))
+			var lock := _lock(t, id) if not GameState.available(id) else t.tr("AR_GLASSES_FIRST")
+			TerminalRow.hidden(t, id, t.tr(Economy.upgrade(id).name).to_upper(), Economy.upgrade_max(id, GameState.phase), lock)
 
 
 ## Effet d'une amélioration au niveau lvl : sa valeur, puis « → » la suivante tant qu'il en reste ; l'unité à la fin.

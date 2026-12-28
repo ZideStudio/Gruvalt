@@ -3,7 +3,8 @@ extends RefCounted
 ## Cartes d'information hors tutoriel, chacune montrée une seule fois par joueur (InfoPanel.tip) : le premier groupe,
 ## le premier boss vaincu, le premier boss perdu, l'arrivée dans la phase 2 (puis ses nouveautés), s'accroupir (2 min de jeu après le tutoriel),
 ## le premier bloc de cuivre (il ouvre le cours du marché du collecteur, MarketScreens : repère sur son premier écran),
-## le premier versement du seau après un achat de « vitesse de vidage » (le secouer le vide plus vite : Bucket.rate).
+## le premier versement du seau après un achat de « vitesse de vidage » (le secouer le vide plus vite : Bucket.rate),
+## les premières lunettes RA (ArOverlay).
 
 const CROUCH_AFTER := 120.0  # temps de jeu après le tutoriel avant l'astuce de l'accroupi (s)
 const CROUCH := 15.0
@@ -13,11 +14,12 @@ const LOST := 15.0
 const PHASE := 15.0
 const COPPER := 15.0
 const SHAKE := 12.0
+const GLASSES := 15.0
 
 
 const NEEDS := 21.0  # durée des cartes des besoins vitaux (s)
 
-const IDS := ["copper", "bucket_shake", "group", "boss_won", "boss_lost", "phase_2", "phase_2_news", "needs", "needs_food", "needs_toilet", "needs_sleep", "crouch"]  # dans l'ordre de l'onglet Tutoriels du terminal
+const IDS := ["copper", "bucket_shake", "group", "boss_won", "boss_lost", "phase_2", "phase_2_news", "needs", "needs_food", "needs_toilet", "needs_sleep", "ar_glasses", "crouch"]  # dans l'ordre de l'onglet Tutoriels du terminal
 
 
 ## Carte de l'astuce id (aussi relue au terminal, TerminalGuide).
@@ -39,6 +41,9 @@ static func card(w: MineFloor, id: String) -> Dictionary:
 			var art := InfoArt.icon("bucket")
 			art.kind = "shake"  # flèches gauche et droite autour du seau
 			return InfoPanel.card(w.tr("TIP_BUCKET_SHAKE"), w.tr("TIP_BUCKET_SHAKE_TEXT"), art, SHAKE, true)
+		"ar_glasses":
+			return InfoPanel.card(w.tr("TIP_AR_GLASSES"), w.tr("TIP_AR_GLASSES_TEXT") % Settings.key_label("toggle_hud"),
+				InfoArt.icon("glasses"), GLASSES, true)
 	if id.begins_with("needs"):
 		return _needs_card(w, id)
 	return InfoPanel.card(w.tr("TIP_CROUCH"), w.tr("TIP_CROUCH_TEXT") % Settings.key_label("crouch"), InfoArt.icon("crouch"), CROUCH, true)
@@ -59,6 +64,10 @@ static func group(w: MineFloor) -> Dictionary:
 
 static func bucket_shake(w: MineFloor) -> void:
 	w.hud.info.tip("bucket_shake", func(): return card(w, "bucket_shake"))
+
+
+static func ar_glasses(w: MineFloor) -> void:
+	w.hud.info.tip("ar_glasses", func(): return card(w, "ar_glasses"))
 
 
 static func boss_won(w: MineFloor) -> void:

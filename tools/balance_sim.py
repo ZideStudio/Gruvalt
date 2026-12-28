@@ -53,6 +53,7 @@ PLAYER = {
 	"boss_gap": 25,  # entre deux faces d'un boss : remontée du bloc, épreuve
 	"horizon": 600,  # un achat doit se rembourser avant la fin de l'étage, plus ce délai
 	"stock": 3,  # redescente : pépites rapportées, en nombre d'achats pareils à celui qui les demande
+	"ar": 4.0,  # lunettes RA et modules (rien à gagner, mais voulus) : achetés dès qu'ils coûtent moins que ces minutes de revenu
 	"cheap_idle": 0.1,  # ce qui ne rapporte rien (machine à sous, seau quand l'aspirateur fait mieux) : bien moins
 	"bundle": 1,  # et de quoi faire une fois les autres achats qui coûtent au plus ces minutes de revenu, tant qu'à descendre
 	"forge": 240,  # une pioche est forgée dès qu'elle coûte au plus ce temps de revenu (s), pépites comprises
@@ -84,8 +85,9 @@ TABS = {"bucket": "bucket", "bucket_size": "bucket", "bucket_grab": "bucket", "b
 	"slot_bet": "slot", "slot_heat": "slot", "elevator_speed": "elevator", "elevator_down": "elevator",
 	"elevator_up": "elevator", "roombot": "roombot", "roombot_count": "roombot", "pick_auto": "pick_auto",
 	"splash": "splash", "fuse": "fuse", "pick_column": "pick_column", "pick_layer": "pick_layer",
-	"roombot_size": "roombot", "roombot_speed": "roombot", "roombot_brain": "roombot"}
-NEEDS = {"fuse": "vacuum", "bucket_grab": "bucket", "bucket_reach": "bucket", "bucket_pour": "bucket", "bucket_size": "bucket", "suction": "vacuum", "range": "vacuum",
+	"roombot_size": "roombot", "roombot_speed": "roombot", "roombot_brain": "roombot",
+	"ar_glasses": "ar_glasses", "ar_alerts": "ar_glasses", "ar_missions": "ar_glasses", "ar_market": "ar_glasses", "ar_needs": "ar_glasses"}
+NEEDS = {"ar_alerts": "ar_glasses", "ar_missions": "ar_glasses", "ar_market": "ar_glasses", "ar_needs": "ar_glasses", "fuse": "vacuum", "bucket_grab": "bucket", "bucket_reach": "bucket", "bucket_pour": "bucket", "bucket_size": "bucket", "suction": "vacuum", "range": "vacuum",
 	"send": "vacuum", "throw_range": "vacuum", "backpack": "vacuum", "backpack_size": "backpack",
 	"slot_speed": "slot", "slot_bet": "slot", "slot_heat": "slot", "roombot_count": "roombot", "roombot_size": "roombot",
 	"roombot_speed": "roombot", "roombot_brain": "roombot"}
@@ -268,7 +270,7 @@ def rates(eco, st, f):
 	bots = 0.0  # part des pépites que ramassent les Roombots, au plus BOT_SHARE
 	if st.l("roombot") > 0:
 		c, speed = v("roombot_size"), v("roombot_speed")
-		trip = c * BOT_GAP[int(v("roombot_brain"))] / speed + 2.0 * far / speed + BOT_DUMP
+		trip = c * BOT_GAP[min(int(v("roombot_brain")), len(BOT_GAP) - 1)] / speed + 2.0 * far / speed + BOT_DUMP
 		made = NUG / mine  # pépites tirées par seconde de minage
 		bots = min(BOT_SHARE, v("roombot_count") * c / trip / made)
 	t = blocks * (mine + NUG * best * (1.0 - auto) * (1.0 - bots)) + slab
@@ -314,6 +316,8 @@ def is_unlock(eco, st, c):
 	dès qu'il a dû redescendre une fois dans la phase."""
 	if c[0] == "forge":  # nouvelle pioche : forgée dès qu'elle ne coûte plus que PLAYER["forge"] de revenu
 		return True
+	if c[1].startswith("ar_"):  # lunettes RA : ne rapportent rien, achetées quand elles ne coûtent que PLAYER["ar"] de revenu
+		return False
 	if c[1] == "elevator_speed":
 		return st.l(c[1]) < 2
 	if c[1] == "elevator_up":
@@ -464,7 +468,7 @@ def choose(eco, st, f, price, inc, mr, blocked):
 	if best:
 		return best
 	cheap = [(c, k) for c, k, trip in feas
-		if k + trip * inc <= PLAYER["cheap" if c[1] in useful else "cheap_idle"] * 60.0 * inc]
+		if k + trip * inc <= PLAYER["ar" if c[1].startswith("ar_") else "cheap" if c[1] in useful else "cheap_idle"] * 60.0 * inc]
 	return min(cheap, key=lambda x: x[1])[0] if cheap else None
 
 

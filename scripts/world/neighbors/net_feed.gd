@@ -232,6 +232,7 @@ static func fill_pose(w: MineFloor, into: Pose) -> void:
 	into.strikes = w.blocks.strikes & 3 if w.blocks != null else 0
 	into.emote = p.emotes.current
 	into.trial = w.trials.tag()
+	into.glasses = GameState.enabled("ar_glasses")
 	into.gesture = 0.0
 	if p.tool == Player.Tool.PANINI:
 		into.gesture = p.snacker.progress()

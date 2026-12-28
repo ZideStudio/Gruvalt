@@ -123,7 +123,7 @@ func _draw() -> void:
 			_rect(-3, -16, 6, 9, brick)
 			_rect(-13, -8, 26, 22, brick)
 			_rect(-8, 0, 16, 9, Color(0.02, 0.02, 0.025))
-		"eye", "eye_off", "speaker", "speaker_off", "kick", "ban", "solo", "multi":  # joueurs : tracé propre, à part
+		"eye", "eye_off", "speaker", "speaker_off", "kick", "ban", "solo", "multi", "glasses":  # joueurs : tracé propre, à part
 			IconNet.draw(self, kind)
 		"cosmetics", "room", "elevator", "random":  # cosmétiques : tracé propre, à part
 			IconCosmetics.draw(self, kind)

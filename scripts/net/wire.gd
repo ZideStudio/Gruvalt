@@ -35,7 +35,7 @@ const FLOORS := Vector2i(-99, 0)  ## étages acceptés (0 : la surface)
 const PHASES := Vector2i(1, 9)
 enum View { ROOM, ELEVATOR, BOSS, TRIAL, SCRAMBLED }
 
-const _POSE_SIZE := 17
+const _POSE_SIZE := 18
 const FRAG_SIZE := 9  ## octets d'une pépite (FRAGS)
 
 static var _materials := PackedStringArray()
@@ -141,6 +141,7 @@ static func pose(p: Pose) -> PackedByteArray:
 	b.encode_u8(14, clampi(p.tool, 0, 4) | clampi(p.emote, 0, 4) << 3 | (p.strikes & 3) << 6)  # outil 4 : le panini
 	b.encode_u8(15, clampi(roundi(p.gesture * 255.0), 0, 255))
 	b.encode_u8(16, clampi(p.trial, 0, 255))
+	b.encode_u8(17, int(p.glasses))
 	return b
 
 
@@ -165,6 +166,7 @@ static func read_pose(data: PackedByteArray, into: Pose) -> bool:
 	into.strikes = data[14] >> 6
 	into.gesture = data[15] / 255.0
 	into.trial = data[16]
+	into.glasses = data[17] & 1 != 0
 	return true
 
 

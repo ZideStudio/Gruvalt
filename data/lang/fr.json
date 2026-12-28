@@ -942,5 +942,20 @@
 	"NET_KICKED": "Tu as été exclu de la partie",
 	"NET_OPEN_SHORT": "Ouverte aux amis",
 	"NET_TIP_OPEN": "Tes amis Steam peuvent rejoindre la partie, même s'ils ne sont pas amis avec l'hôte",
-	"NET_TIP_HOLOGRAMS": "Les autres joueurs en hologramme dans ta salle"
+	"NET_TIP_HOLOGRAMS": "Les autres joueurs en hologramme dans ta salle",
+	"AR_GLASSES": "Lunettes RA",
+	"AR_ALERTS": "Alertes",
+	"AR_MISSIONS": "Missions",
+	"AR_MARKET": "Bourse",
+	"AR_NEEDS": "Besoins",
+	"DESC_AR_GLASSES": "TON ARGENT ET TES GAINS D'ÉPREUVE, TOUJOURS SOUS LES YEUX",
+	"DESC_AR_ALERTS": "LES NOUVEAUTÉS DU TERMINAL ET LES NOUVEAUX COURS, OÙ QUE TU SOIS",
+	"DESC_AR_MISSIONS": "TES MISSIONS ÉPINGLÉES DU COIN DE L'ŒIL",
+	"DESC_AR_MARKET": "LE COURS DE LA BOURSE DU COIN DE L'ŒIL",
+	"DESC_AR_NEEDS": "LES JAUGES DE TES BESOINS DU COIN DE L'ŒIL",
+	"AR_GLASSES_FIRST": "ACHÈTE D'ABORD LES LUNETTES RA",
+	"AR_TERMINAL_NEWS": "GRUVALT-OS : nouveauté",
+	"AR_NEW_RATES": "Nouveau cours de la Bourse",
+	"TIP_AR_GLASSES": "Lunettes RA",
+	"TIP_AR_GLASSES_TEXT": "Ton *argent* s'affiche maintenant du coin de l'œil.\n\nD'autres *modules* s'achètent dans l'onglet *Lunettes RA* du terminal : *besoins*, *Bourse*, *alertes* et *missions*. Tu les *actives ou désactives* au même endroit.\n\n*[%s]* cache toute l'interface."
 }

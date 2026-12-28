@@ -8,19 +8,22 @@ extends RefCounted
 ## lignes a la sienne (plafond relevé : elle s'éteint à la sortie de son survol ou au clic, seen).
 
 const TAB_W := 46  # neuf onglets tiennent sur la largeur de l'écran ; au-delà, la rangée défile à l'horizontale
-const TABS := ["glove", "pickaxe", "bucket", "vacuum", "backpack", "slot", "roombot", "elevator"]
+const TABS := ["glove", "pickaxe", "bucket", "vacuum", "backpack", "slot", "roombot", "ar_glasses", "elevator"]  # dans l'ordre des déblocages
 const ICONS := {"glove": "glove", "pickaxe": "pickaxe", "bucket": "bucket", "vacuum": "vacuum", "backpack": "bag", "slot": "slot",
-	"roombot": "roombot", "elevator": "elevator"}
+	"roombot": "roombot", "ar_glasses": "glasses", "elevator": "elevator"}
 const TAB_NAMES := {"glove": "GLOVES", "pickaxe": "PICKAXE", "bucket": "BUCKET", "vacuum": "VACUUM", "backpack": "BACKPACK",
-	"slot": "SLOT_MACHINE", "roombot": "ROOMBOT", "elevator": "ELEVATOR"}
+	"slot": "SLOT_MACHINE", "roombot": "ROOMBOT", "ar_glasses": "AR_GLASSES", "elevator": "ELEVATOR"}
 ## Améliorations de chaque onglet : leurs plafonds relevés allument sa pastille.
-const ROWS := {"glove": ["grab", "grab_assist"], "pickaxe": ["swing", "pick_auto", "splash", "pick_column", "pick_layer"], "bucket": ["bucket", "bucket_grab", "bucket_reach", "bucket_size", "bucket_pour"],
+const ROWS := {"glove": ["grab", "grab_assist"],
+	"pickaxe": ["swing", "pick_auto", "splash", "pick_column", "pick_layer"],
+	"bucket": ["bucket", "bucket_grab", "bucket_reach", "bucket_size", "bucket_pour"],
 	"vacuum": ["vacuum", "suction", "range", "send", "throw_range", "fuse"], "backpack": ["backpack", "backpack_size"],
 	"slot": ["slot", "slot_speed", "slot_bet", "slot_heat"],
 	"roombot": ["roombot", "roombot_count", "roombot_size", "roombot_speed", "roombot_brain"],
+	"ar_glasses": ["ar_glasses", "ar_needs", "ar_market", "ar_alerts", "ar_missions"],
 	"elevator": ["elevator_speed", "elevator_down", "elevator_up"]}
 ## Onglets qui affichent des pépites (inventaire, stockage, coûts en pépites) : reconstruits quand elles changent.
-const SHOWS_ITEMS := ["glove", "pickaxe", "bucket", "vacuum", "backpack", "slot", "roombot"]
+const SHOWS_ITEMS := ["glove", "pickaxe", "bucket", "vacuum", "backpack", "slot", "roombot", "ar_glasses"]
 
 
 ## Onglets dévoilés (Cosmétiques : les skins d'un outil restent brouillés avant) : ceux qui sont ouverts, plus le

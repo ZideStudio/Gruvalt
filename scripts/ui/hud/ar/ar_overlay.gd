@@ -1,0 +1,102 @@
+class_name ArOverlay
+extends Control
+## Lunettes RA (réalité augmentée), dans le HUD : besoins vitaux (BoardNeeds, en petit) puis argent et gains d'épreuve
+## (ArWallet) en haut à gauche, cours de la Bourse (ArMarket) à la place de l'InfoPanel quand il n'a pas de carte,
+## notifications (ArAlerts) en haut au centre, missions épinglées (ArMissions) en bas à droite. Chaque élément est une
+## amélioration à achat unique, interrupteur du terminal (GameState.enabled) ; lunettes coupées, rien ne s'affiche.
+## Caché avec le HUD (paramètre « HUD », touche toggle_hud) et devant un écran (Hud.screen_view).
+
+const MARGIN := 8.0  # au bord de l'écran, comme l'InfoPanel
+const BG := Color(0, 0, 0, 0.6)
+const BOOT := 0.3  # apparition d'un élément allumé (s)
+
+var hud: Hud
+var w: MineFloor
+var wallet := ArWallet.new()
+var needs := BoardNeeds.new(12.0)
+var market := ArMarket.new()
+var alerts := ArAlerts.new()
+var missions := ArMissions.new()
+var _needs_box: PanelContainer
+var _parts := {}  # id de l'amélioration -> Control qu'elle montre
+var _on := {}  # id -> allumé à l'image d'avant (apparition)
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var left := VBoxContainer.new()
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	left.add_theme_constant_override("separation", 4)
+	left.position = Vector2(MARGIN, MARGIN)
+	add_child(left)
+	_needs_box = panel(left)
+	_needs_box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_needs_box.add_child(needs)
+	wallet.w = w
+	left.add_child(wallet)
+	add_child(market)
+	alerts.w = w
+	alerts.wallet = wallet
+	add_child(alerts)
+	add_child(missions)
+	_parts = {"ar_glasses": wallet, "ar_needs": _needs_box, "ar_market": market, "ar_alerts": alerts, "ar_missions": missions}
+
+
+## Fond des éléments : noir translucide aux coins à peine arrondis.
+static func style() -> StyleBoxFlat:
+	var st := UiKit.flat(BG, 3)
+	st.content_margin_left = 5
+	st.content_margin_right = 5
+	st.content_margin_top = 3
+	st.content_margin_bottom = 3
+	return st
+
+
+static func panel(parent: Control) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", style())
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(p)
+	return p
+
+
+## Gain ou perte d'argent d'une épreuve (TrialRoom), à côté du montant ; caption : clé de la mention, note : déjà traduite.
+func gain(amount: float, caption: String, note := "") -> void:
+	if amount != 0.0:
+		wallet.gain(amount, tr(caption), note)
+
+
+func _process(_delta: float) -> void:
+	var worn := GameState.enabled("ar_glasses")
+	var shown: bool = worn and Settings.get_value("hud") and not hud.screen_view
+	if worn and not _on.get("ar_glasses", false):
+		InfoTips.ar_glasses(w)  # premières lunettes : la carte qui les présente, une seule fois
+	for id in _parts:
+		var on := worn and GameState.enabled(id) and _wanted(id)
+		if on and not _on.get(id, false):
+			_boot(_parts[id])
+		_on[id] = on
+		_parts[id].visible = on and shown
+	alerts.listening = worn and GameState.enabled("ar_alerts")
+
+
+## Un module allumé a-t-il quelque chose à montrer ?
+func _wanted(id: String) -> bool:
+	match id:
+		"ar_needs":
+			return Needs.IDS.any(func(n): return Needs.unlocked(n))
+		"ar_market":
+			return Market.is_open() and hud.info.current.is_empty()  # l'un ou l'autre : la carte d'information passe devant
+		"ar_missions":
+			return not Missions.pinned().is_empty()
+	return true
+
+
+## Apparition par à-coups, comme un affichage qui s'allume.
+func _boot(c: Control) -> void:
+	c.modulate.a = 0.0
+	var t := c.create_tween()
+	for a in [0.6, 0.15, 0.85, 0.4, 1.0]:
+		t.tween_property(c, "modulate:a", a, 0.0)
+		t.tween_interval(BOOT / 5.0)

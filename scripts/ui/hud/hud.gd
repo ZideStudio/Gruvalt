@@ -2,7 +2,7 @@ class_name Hud
 extends CanvasLayer
 ## Interface minimale : réticule, aide contextuelle (touche + action), barre d'outils (ToolBar : les outils débloqués,
 ## dans l'ordre de l'inventaire), panneau d'information en haut à droite (InfoPanel) et repère de l'objectif
-## (InfoMarker), fondu au noir. L'inventaire s'affiche sur le grand écran de la salle. Le paramètre « HUD » (ou sa
+## (InfoMarker), lunettes RA (ArOverlay), fondu au noir. L'inventaire s'affiche sur le grand écran de la salle. Le paramètre « HUD » (ou sa
 ## touche) cache tout le visuel : barre, réticule, aides, informations.
 
 
@@ -20,6 +20,7 @@ var delivery := InfoMarker.new()  # même repère, ambre : la livraison ouverte 
 var charge := ThrowCharge.new()  # arc de charge du lancer d'outil, autour du réticule (ToolThrow)
 var shake := ShakeGauge.new()  # jauge de la secousse du seau, sous le réticule (Bucket)
 var wheel := EmoteWheel.new()  # roue des emotes (touche « emote »)
+var ar := ArOverlay.new()  # lunettes RA : argent, besoins, Bourse, notifications, missions
 var screen_view := false  # devant un écran (Terminal) : seul le panneau d'information reste
 
 
@@ -50,6 +51,9 @@ func _ready() -> void:
 	add_child(Chat.new())  # chat du groupe (multijoueur), sous le fondu au noir
 	info.world = player.world
 	add_child(info)
+	ar.hud = self
+	ar.w = player.world
+	add_child(ar)
 	marker.player = player
 	add_child(marker)  # repères par-dessus le panneau d'information, quand ils glissent au bord droit
 	cue.player = player

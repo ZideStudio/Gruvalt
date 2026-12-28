@@ -1,0 +1,14 @@
+# Lunettes RA (réalité augmentée)
+
+- `ArOverlay` (enfant de `Hud`) : besoins (`BoardNeeds` en petit) puis argent et gain d'épreuve (`ArWallet`) en haut à
+  gauche ; Bourse (`ArMarket`, deux colonnes : pépite, prix, flèche) au coin de l'InfoPanel, **l'un ou l'autre** (la
+  carte passe devant) ; notifications (`ArAlerts` : nouveauté du terminal, nouveau cours) en haut au centre, pastille
+  du non-lu sur le billet ; missions épinglées (`ArMissions`) en bas à droite.
+- Chaque élément est une amélioration à achat unique et interrupteur du terminal (`"toggle"`, `GameState.enabled`) :
+  `ar_glasses` (argent ; sans elles, rien), puis `ar_needs`, `ar_market`, `ar_alerts`, `ar_missions`, tous dans l'onglet
+  Lunettes RA du terminal (entre Roombot et Ascenseur, ordre des déblocages) ; seul `ar_glasses` a un déblocage
+  (`unlocks` : -14 de la phase 2, -33 de la phase 3), les modules sont brouillés avant les lunettes (`TerminalTabs._ar`).
+- Caché avec le HUD (paramètre « HUD », `toggle_hud`) et devant un écran (`Hud.screen_view`). Fond commun, sans liseré :
+  `ArOverlay.style()`. Une notification consomme les signaux du terminal (`TerminalNews.unheard`) et du collecteur
+  (`GameState.market.news`) : pas de double bip.
+- Portées, elles se voient sur l'hologramme (visière, `Pose.glasses`).

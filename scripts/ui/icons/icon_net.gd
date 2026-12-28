@@ -3,7 +3,7 @@ extends RefCounted
 ## Icônes de la liste des joueurs (Icon, GroupMembers), en pavés francs de la couleur de l'icône : "eye" / "eye_off"
 ## (hologramme montré, masqué), "speaker" / "speaker_off" (sourdine), "kick" (botte : exclure), "ban" (marteau :
 ## bannir) ; carrière du Registre : "solo" (un bonhomme), "multi" (trois, superposés). Cernées de sombre pour rester
-## lisibles sur le fond éclairé du survol.
+## lisibles sur le fond éclairé du survol. Et "glasses" (lunettes RA, ArOverlay).
 
 const INK := Color(0.05, 0.05, 0.06, 0.9)
 
@@ -56,6 +56,14 @@ static func draw(ic: Icon, kind: String) -> void:
 			ic._poly([Vector2(-2, -9), Vector2(6, -17), Vector2(17, -6), Vector2(9, 2)], INK)
 			ic._poly([Vector2(-1, -9), Vector2(6, -16), Vector2(16, -6), Vector2(9, 1)], c)
 			ic._poly([Vector2(6, -16), Vector2(8, -14), Vector2(1, -7), Vector2(-1, -9)], c.lightened(0.3))
+		"glasses":  # lunettes RA : bandeau sombre, deux verres qui luisent, branches
+			ic._rect(-16, -7, 32, 12, INK)
+			ic._rect(-15, -6, 30, 3, Color(0.75, 0.78, 0.8))
+			for x in [-13.0, 2.0]:
+				ic._rect(x, -3, 11, 7, Color(0.35, 0.85, 1.0))
+				ic._rect(x + 1, -2, 3, 2, Color(0.85, 0.97, 1.0))  # reflet
+			ic._rect(-17, -6, 2, 3, Color(0.75, 0.78, 0.8))
+			ic._rect(15, -6, 2, 3, Color(0.75, 0.78, 0.8))
 
 
 ## Bonhomme en pavés (tête, épaules, buste) centré en (x, y), à l'échelle s, cerné de sombre.

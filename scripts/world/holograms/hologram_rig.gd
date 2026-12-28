@@ -43,6 +43,7 @@ var striped: ShaderMaterial  ## tenue rayée : bassin, buste, bras, jambes
 var _pelvis := Node3D.new()
 var _torso := Node3D.new()
 var _head := Node3D.new()
+var _visor := Node3D.new()  ## lunettes RA (Pose.glasses) : bandeau devant les yeux et branches, en pavés
 var _shoulders: Array[Node3D] = []
 var _elbows: Array[Node3D] = []
 var _hands: Array[Node3D] = []
@@ -72,6 +73,15 @@ func setup(a: ShaderMaterial, b: ShaderMaterial) -> void:
 	skull.material_override = plain
 	skull.position = Vector3(0, 0.12, -0.005)
 	_head.add_child(skull)
+	_head.add_child(_visor)
+	for v in [[Vector3(0.17, 0.03, 0.016), Vector3(0, 0.135, -0.116)], [Vector3(0.012, 0.016, 0.1), Vector3(-0.094, 0.138, -0.066)],
+			[Vector3(0.012, 0.016, 0.1), Vector3(0.094, 0.138, -0.066)]]:
+		var part := MeshInstance3D.new()
+		part.mesh = Shapes.box(v[0])
+		part.material_override = plain
+		part.position = v[1]
+		_visor.add_child(part)
+	_visor.visible = false
 	for side in [-1.0, 1.0]:
 		var sh := _pivot(_torso, Vector3(SHOULDER.x * side, SHOULDER.y, 0))
 		var el := _pivot(sh, Vector3(0, -UPPER, 0))
@@ -101,6 +111,7 @@ func setup(a: ShaderMaterial, b: ShaderMaterial) -> void:
 ## Pose à montrer ; moved : distance parcourue au sol depuis l'image d'avant (m).
 func drive(p: Pose, moved: float, delta: float) -> void:
 	var k := 1.0 - exp(-SMOOTH * delta)
+	_visor.visible = p.glasses
 	var stand := p.posture == Pose.STAND
 	var walk := minf(moved / maxf(delta, 0.001) / Player.SPEED, 1.0) if p.on_floor and stand and not p.sliding else 0.0
 	_pace = lerpf(_pace, walk, k)
