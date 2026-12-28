@@ -2,7 +2,8 @@ class_name ArOverlay
 extends Control
 ## Lunettes RA (réalité augmentée), dans le HUD : besoins vitaux (BoardNeeds, en petit) puis argent et gains d'épreuve
 ## (ArWallet) en haut à gauche, cours de la Bourse (ArMarket) à la place de l'InfoPanel quand il n'a pas de carte,
-## notifications (ArAlerts) en haut au centre, missions épinglées (ArMissions) en bas à droite. Chaque élément est une
+## notifications (ArAlerts) en haut au centre, missions épinglées (ArMissions) en bas à droite, décompte d'un boss
+## (ArBoss) en haut au centre. Chaque élément est une
 ## amélioration à achat unique, interrupteur du terminal (GameState.enabled) ; lunettes coupées, rien ne s'affiche.
 ## Caché avec le HUD (paramètre « HUD », touche toggle_hud) et devant un écran (Hud.screen_view).
 
@@ -17,6 +18,7 @@ var needs := BoardNeeds.new(12.0)
 var market := ArMarket.new()
 var alerts := ArAlerts.new()
 var missions := ArMissions.new()
+var boss := ArBoss.new()
 var _needs_box: PanelContainer
 var _parts := {}  # id de l'amélioration -> Control qu'elle montre
 var _on := {}  # id -> allumé à l'image d'avant (apparition)
@@ -40,7 +42,9 @@ func _ready() -> void:
 	alerts.wallet = wallet
 	add_child(alerts)
 	add_child(missions)
-	_parts = {"ar_glasses": wallet, "ar_needs": _needs_box, "ar_market": market, "ar_alerts": alerts, "ar_missions": missions}
+	boss.w = w
+	add_child(boss)
+	_parts = {"ar_glasses": wallet, "ar_needs": _needs_box, "ar_market": market, "ar_alerts": alerts, "ar_missions": missions, "ar_boss": boss}
 
 
 ## Fond des éléments : noir translucide aux coins à peine arrondis.
@@ -78,6 +82,8 @@ func _process(_delta: float) -> void:
 			_boot(_parts[id])
 		_on[id] = on
 		_parts[id].visible = on and shown
+	# Pendant un boss, les alertes passent sous son décompte.
+	alerts.offset_top = MARGIN + (boss.size.y + 4.0 if boss.visible else 0.0)
 	alerts.listening = worn and GameState.enabled("ar_alerts")
 
 
@@ -90,6 +96,8 @@ func _wanted(id: String) -> bool:
 			return Market.is_open() and hud.info.current.is_empty()  # l'un ou l'autre : la carte d'information passe devant
 		"ar_missions":
 			return not Missions.pinned().is_empty()
+		"ar_boss":
+			return boss.fight() != null
 	return true
 
 

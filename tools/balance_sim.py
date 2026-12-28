@@ -86,8 +86,8 @@ TABS = {"bucket": "bucket", "bucket_size": "bucket", "bucket_grab": "bucket", "b
 	"elevator_up": "elevator", "roombot": "roombot", "roombot_count": "roombot", "pick_auto": "pick_auto",
 	"splash": "splash", "fuse": "fuse", "pick_column": "pick_column", "pick_layer": "pick_layer",
 	"roombot_size": "roombot", "roombot_speed": "roombot", "roombot_brain": "roombot",
-	"ar_glasses": "ar_glasses", "ar_alerts": "ar_glasses", "ar_missions": "ar_glasses", "ar_market": "ar_glasses", "ar_needs": "ar_glasses"}
-NEEDS = {"ar_alerts": "ar_glasses", "ar_missions": "ar_glasses", "ar_market": "ar_glasses", "ar_needs": "ar_glasses", "fuse": "vacuum", "bucket_grab": "bucket", "bucket_reach": "bucket", "bucket_pour": "bucket", "bucket_size": "bucket", "suction": "vacuum", "range": "vacuum",
+	"ar_glasses": "ar_glasses", "ar_alerts": "ar_glasses", "ar_missions": "ar_glasses", "ar_market": "ar_glasses", "ar_needs": "ar_glasses", "ar_boss": "ar_glasses"}
+NEEDS = {"ar_alerts": "ar_glasses", "ar_missions": "ar_glasses", "ar_market": "ar_glasses", "ar_needs": "ar_glasses", "ar_boss": "ar_glasses", "fuse": "vacuum", "bucket_grab": "bucket", "bucket_reach": "bucket", "bucket_pour": "bucket", "bucket_size": "bucket", "suction": "vacuum", "range": "vacuum",
 	"send": "vacuum", "throw_range": "vacuum", "backpack": "vacuum", "backpack_size": "backpack",
 	"slot_speed": "slot", "slot_bet": "slot", "slot_heat": "slot", "roombot_count": "roombot", "roombot_size": "roombot",
 	"roombot_speed": "roombot", "roombot_brain": "roombot"}

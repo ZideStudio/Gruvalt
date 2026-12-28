@@ -3,9 +3,11 @@
 - `ArOverlay` (enfant de `Hud`) : besoins (`BoardNeeds` en petit) puis argent et gain d'épreuve (`ArWallet`) en haut à
   gauche ; Bourse (`ArMarket`, deux colonnes : pépite, prix, flèche) au coin de l'InfoPanel, **l'un ou l'autre** (la
   carte passe devant) ; notifications (`ArAlerts` : nouveauté du terminal, nouveau cours) en haut au centre, pastille
-  du non-lu sur le billet ; missions épinglées (`ArMissions`) en bas à droite.
+  du non-lu sur le billet ; missions épinglées (`ArMissions`) en bas à droite ; pendant un boss seulement (`ArBoss`, en haut au centre, les
+  notifications passent dessous) : temps restant, et selon la phase pépites rouges cassées X/N de la face, malus d'une
+  épreuve ratée, ou faces finies (décompte en pause pendant l'épreuve). Il suit le boss de l'étage.
 - Chaque élément est une amélioration à achat unique et interrupteur du terminal (`"toggle"`, `GameState.enabled`) :
-  `ar_glasses` (argent ; sans elles, rien), puis `ar_needs`, `ar_market`, `ar_alerts`, `ar_missions`, tous dans l'onglet
+  `ar_glasses` (argent ; sans elles, rien), puis `ar_needs`, `ar_market`, `ar_alerts`, `ar_missions`, `ar_boss`, tous dans l'onglet
   Lunettes RA du terminal (entre Roombot et Ascenseur, ordre des déblocages) ; seul `ar_glasses` a un déblocage
   (`unlocks` : -14 de la phase 2, -33 de la phase 3), les modules sont brouillés avant les lunettes (`TerminalTabs._ar`).
 - Caché avec le HUD (paramètre « HUD », `toggle_hud`) et devant un écran (`Hud.screen_view`). Fond commun, sans liseré :
