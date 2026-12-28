@@ -28,15 +28,19 @@
   aux amis** : chaque membre pour les siens (réglage `friends_open`, `Net.set_open`, donnée de membre `t`) : il annonce
   la partie dans sa présence Steam (`connect`), ses amis la rejoignent même sans être amis de l'hôte ; l'hôte ouvre le
   lobby (Steam, donnée du groupe `t`) dès qu'un membre l'ouvre (`NetRoster.sync_open`). **Multijoueur automatique** (`NetAuto`, paramètre `auto_multiplayer` de la page Multijoueur, actif par défaut, si le compte
-  Steam est connecté) : au lancement, la partie ouverte d'un ami est rejointe, sinon une partie est hébergée en
+  Steam est connecté) : au lancement, la partie ouverte d'un ami est rejointe (plusieurs : au hasard parmi celles des
+  amis favoris, réglage `favorite_friends`, identifiants en texte, sinon parmi toutes : `NetGames`), sinon une partie est hébergée en
   silence ; seul dans la sienne, on rejoint celle d'un ami, sauf s'il y est seul lui aussi (présence `ga`) et
   qu'elle est plus récente (numéro plus grand) ; une action du joueur (menu, Steam,
   exclusion) l'arrête pour la session. L'interface multijoueur (liste du grand écran, chat) n'apparaît qu'à deux
   (`Net.social()`). La phase s'affiche en mot (Novice, Vétéran, Légende : `NetPeople.rank`, rien qui trahisse le retour
-  au fond) ; listes triées par avancée (`NetPeople.ranking`) ; argent des autres en donnée de membre `m` et blocs cassés de leur partie en `k` (3 s au plus) ; places en anneau tirées par l'hôte (`Seating`, donnée du groupe `o`). Une partie à la fois (quitter la
-  sienne avant d'en rejoindre une autre). L'hôte qui la quitte (ou quitte le jeu) passe la main : Steam désigne un autre
-  membre, le groupe continue (`Net.host_changed`, avis dans le chat) ; il peut aussi céder sa place (`Net.give_host`) ou
-  la fermer pour tous (donnée `c`, après confirmation). **Exclure** (`Net.kick`, donnée `y`) : l'exclu honnête part
+  au fond) ; listes triées par avancée (`NetPeople.ranking`) ; argent des autres en donnée de membre `m` et blocs cassés de leur partie en `k` (3 s au plus) ; places en anneau tirées par l'hôte (`Seating`, donnée du groupe `o`). Une partie à la fois
+  (`Net.join_group` quitte d'abord la sienne ; les autres parties ouvertes de nos amis s'affichent sous les joueurs,
+  présences `gn` : joueurs, `gh` : hôte ; leurs joueurs : leur donnée `j` lue de loin, `SteamLink.members_of`,
+  `requestLobbyData` toutes les 10 s au plus). Personne ne ferme la partie pour tous : l'hôte qui la quitte (ou quitte le
+  jeu) passe la main au plus ancien membre (ordre d'arrivée tenu par l'hôte, donnée du groupe `j` ; `Net._hand_over`,
+  et si Steam en a désigné un autre, celui-ci la lui rend : `NetRoster.eldest`), le groupe continue
+  (`Net.host_changed`, avis dans le chat) ; il peut aussi céder sa place (`Net.give_host`). **Exclure** (`Net.kick`, donnée `y`) : l'exclu honnête part
   (`NET_KICKED`), les autres l'ignorent, l'hôte le retire de `y` dès qu'il a quitté le lobby (il peut revenir) ;
   **bannir** (`Net.exclude`, donnée `x`) jusqu'au prochain changement d'hôte : le nouvel hôte vide `x` et `y`. Invitation
   seul (`Net.invite`) : la partie se crée (ouverte selon `friends_open`), l'ami est invité à l'entrée (`_queued`).

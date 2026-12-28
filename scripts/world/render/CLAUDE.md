@@ -18,7 +18,7 @@
     `ArtStyle.QUALITY`.
   - **Optimisation** : la 3D n'est jamais rendue à la résolution native (Retina : GPU saturé), même en épique
     (`ArtStyle.QUALITY`, agrandie en FSR) ; graphismes « épique » par défaut. Tout rendu secondaire (SubViewport) ne se rend que s'il sert (écran éteint caché, image
-    d'une carte d'information rendue quelques fois à son ouverture, puis figée) ; un suivi de contacts ou un process ne tourne que
+    d'une carte d'information ou d'un bloc de mode de jeu rendue quelques fois à son ouverture, puis figée) ; un suivi de contacts ou un process ne tourne que
     le temps où il sert.
   - Lumières : sans ombre et `light_volumetric_fog_energy = 0` sauf raison (la brume se paie par lampe). Toute
     lampe qui porte jusqu'au-dessus du plafond prend `light_cull_mask = MineFloor.ROOM_LIGHTS`. Ombres des projecteurs

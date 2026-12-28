@@ -2,10 +2,9 @@ class_name GroupLobby
 extends RefCounted
 ## Milieu de la page Multijoueur (MenuGroup). Seul : « Rejoindre » (invitations reçues, la plus récente d'abord, puis
 ## parties ouvertes de nos amis ; Steam fait le reste) et « Héberger » (créer une partie, ouverte aux amis selon le
-## réglage rapide). En partie : « Partie » (hôte, nombre de joueurs, ouverte ou non ; quitter, et pour l'hôte fermer
-## pour tous, après confirmation) et la liste des joueurs (GroupMembers). Sans Steam, ou en attente : une carte d'état.
-
-const GAME := 150.0  ## carte de la partie
+## réglage rapide), sous le bloc du mode de jeu (GroupModes). En partie : les modes de jeu (GroupModes), puis la
+## carte « Partie » (joueurs / places dans son titre) : ses joueurs, les autres parties de nos amis et Quitter
+## (GroupMembers). Sans Steam, ou en attente : une carte d'état.
 
 
 static func build(m: PauseMenu, center: VBoxContainer) -> void:
@@ -20,8 +19,8 @@ static func build(m: PauseMenu, center: VBoxContainer) -> void:
 	elif Net.pending:
 		MenuGroup.text(MenuGroup.card(cards, m.tr("MULTIPLAYER")), m.tr("NET_WAIT"))
 	elif Net.in_group():
-		_game(m, MenuGroup.card(cards, m.tr("NET_GAME"), GAME))
-		GroupMembers.build(m, MenuGroup.card(cards, m.tr("NET_MEMBERS") + "  %d/%d" % [Net.members().size(), Seating.MAX]))
+		GroupModes.column(m, cards)
+		GroupMembers.build(m, MenuGroup.card(cards, m.tr("NET_GAME"), 0.0, "%d/%d" % [Net.members().size(), Seating.MAX]))
 	else:
 		_join(m, MenuGroup.card(cards, m.tr("NET_JOIN_TITLE")))
 		_host(m, MenuGroup.card(cards, m.tr("NET_HOST")))
@@ -54,6 +53,8 @@ static func _offer(m: PauseMenu, rows: VBoxContainer, who: int, what: String, lo
 
 
 static func _host(m: PauseMenu, c: VBoxContainer) -> void:
+	GroupModes.block(m, c, GroupModes.LIVE).custom_minimum_size.y = GroupModes.HOST_H
+	MenuGroup.text(c, m.tr("MODE_HOST_HINT"))
 	MenuGroup.text(c, m.tr("NET_HOST_INFO"), UiKit.DIM)
 	var open: bool = Settings.get_value("friends_open")
 	MenuGroup.text(c, m.tr("NET_OPEN") % m.tr("NET_YES" if open else "NET_NO"), UiKit.DIM, MenuGroup.SMALL)
@@ -61,16 +62,3 @@ static func _host(m: PauseMenu, c: VBoxContainer) -> void:
 	var create := func() -> void: Net.create_group(Settings.get_value("friends_open"))
 	PauseMenu._tint(PauseMenu.item(c, m.tr("NET_CREATE"), create, MenuGroup.TITLE + 3), MenuMain.PLAY, MenuMain.PLAY_HOVER)
 
-
-static func _game(m: PauseMenu, c: VBoxContainer) -> void:
-	var owner := Net.link.owner()
-	var r := MenuGroup.row(c)
-	NetAvatars.make(r, owner, Net.name_of(owner), 16, NetColors.of(owner))
-	MenuGroup.name_block(r, m.tr("NET_YOU_HOST") if Net.host() else Net.name_of(owner), m.tr("NET_HOST_TAG"))
-	MenuGroup.text(c, m.tr("NET_PLAYERS") % [Net.members().size(), Seating.MAX], UiKit.DIM)
-	c.add_child(PauseMenu._push())
-	# Quitter : la partie continue sans nous (Steam donne la place d'hôte à un autre) ; fermer : pour tous.
-	PauseMenu._tint(MenuGroup.cmd(c, m.tr("NET_LEAVE"), Net.leave_group), MenuMain.QUIT, MenuMain.QUIT_HOVER)
-	if Net.host():
-		var shut := MenuGroup.cmd(c, m.tr("NET_CLOSE"), GroupMembers.ask.bind(m, "close", 0))
-		PauseMenu._tint(shut, MenuMain.QUIT, MenuMain.QUIT_HOVER)

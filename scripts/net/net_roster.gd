@@ -1,7 +1,7 @@
 class_name NetRoster
 extends RefCounted
-## Le groupe tenu par Net (n, l'autoload) : entrée (version, partie fermée), membres et exclus relus du groupe,
-## arrivées et départs, places et voisins, ordre des places et couleurs (NetColors) tenus par l'hôte, nos données de
+## Le groupe tenu par Net (n, l'autoload) : entrée (version), membres et exclus relus du groupe, arrivées et départs,
+## places et voisins, ordre des places, ordre d'arrivée et couleurs (NetColors) tenus par l'hôte, nos données de
 ## membre et notre présence Steam publiées, exclusion (`y` : on peut revenir), bannissement (`x` : jusqu'au prochain
 ## changement d'hôte, qui vide les deux listes) et sourdine.
 
@@ -22,8 +22,8 @@ static func entered(n: Node, ok: bool, reason: String) -> void:
 		link.set_data("v", n.version())
 		link.set_data("o", str(link.me))
 		link.set_data("t", "1" if n._want_open else "0")  # ouvert : nos amis le trouvent (multijoueur automatique)
-	elif link.data("v") != n.version() or link.data("c") == "1":
-		n.error = "NET_VERSION" if link.data("v") != n.version() else "NET_CLOSED"
+	elif link.data("v") != n.version():
+		n.error = "NET_VERSION"
 		link.leave()
 		reset(n)
 		return
@@ -46,8 +46,8 @@ static func refresh(n: Node) -> void:
 	var link: NetLink = n.link
 	n._excluded = Seating.decode(link.data("x"), n.EXCLUDED_MAX)
 	n._kicked = Seating.decode(link.data("y"), n.EXCLUDED_MAX)
-	if link.me in n._excluded or link.me in n._kicked or link.data("c") == "1":  # banni, exclu, ou partie fermée
-		n.error = "NET_EXCLUDED" if link.me in n._excluded else ("NET_KICKED" if link.me in n._kicked else "NET_CLOSED")
+	if link.me in n._excluded or link.me in n._kicked:
+		n.error = "NET_EXCLUDED" if link.me in n._excluded else "NET_KICKED"
 		n.leave_group()
 		return
 	var now := present(n)
@@ -66,6 +66,7 @@ static func refresh(n: Node) -> void:
 	n._members = now
 	if n.host():
 		_seat_newcomers(n)
+		_keep_arrivals(n)
 		_forget_kicked(n)
 		NetColors.assign(n)
 		sync_open(n)
@@ -76,15 +77,29 @@ static func refresh(n: Node) -> void:
 	GameState.online = now.size() >= 2
 	link.advertise(n.is_open(), n.version())
 	var owner := link.owner()
-	if owner != n._owner:  # l'hôte parti, Steam en désigne un autre : le groupe continue sans lui
+	if owner != n._owner:  # l'hôte parti, la place passe à un autre : le groupe continue sans lui
 		var first: bool = n._owner == 0
+		var gone: bool = n._owner not in now
 		n._owner = owner
+		var heir := eldest(n, 0)
 		if not first and owner > 0:
 			if owner == link.me:  # nouvel hôte : bannis et exclus de l'ancien sont libres
 				link.set_data("x", "")
 				link.set_data("y", "")
-			n.host_changed.emit(owner)
+			if owner == link.me and gone and heir > 0 and heir != owner:  # Steam a choisi : le plus ancien la reprend
+				link.set_owner(heir)
+			else:
+				n.host_changed.emit(owner)
 	n.members_changed.emit()
+
+
+## Le membre présent arrivé le premier (donnée `j`, puis ordre de Steam), but excepté ; 0 : personne.
+static func eldest(n: Node, but: int) -> int:
+	for list in [Seating.decode(n.link.data("j")), n._members]:
+		for id in list:
+			if id != but and id in n._members:
+				return id
+	return 0
 
 
 ## Membres du groupe, sans les bannis ni les exclus.
@@ -119,10 +134,12 @@ static func publish(n: Node) -> void:
 
 ## Présence Steam, au changement : `gv` (« étage:phase ») : nos amis voient où on en est (NetPeople.friend) ; `ga`
 ## (« 1 » : seuls dans une partie hébergée par le multijoueur automatique, « 0 » sinon) : NetAuto d'un ami seul aussi
-## ne rejoint que la plus ancienne des deux, l'autre vient à nous.
+## ne rejoint que la plus ancienne des deux, l'autre vient à nous ; `gn` (joueurs de notre partie) et `gh` (« 1 » :
+## on l'héberge) : ses amis la voient dans leurs listes (NetGames).
 static func presence(n: Node) -> void:
 	var now := {"gv": "%d:%d" % [GameState.floor_num, GameState.phase],
-		"ga": "1" if n.auto.hosted and n.in_group() and n.members().size() <= 1 else "0"}
+		"ga": "1" if n.auto.hosted and n.in_group() and n.members().size() <= 1 else "0",
+		"gn": str(n.members().size()), "gh": "1" if n.host() else "0"}
 	for k in now:
 		if n._published.get(k) != now[k]:
 			n._published[k] = now[k]
@@ -196,6 +213,20 @@ static func mute(n: Node, id: int, on: bool) -> void:
 	if on and n.link:
 		n.link.close(id)
 	n.members_changed.emit()
+
+
+## L'hôte tient l'ordre d'arrivée (donnée `j`) : les partis en sortent, les arrivants s'ajoutent au bout.
+static func _keep_arrivals(n: Node) -> void:
+	var order: Array[int] = []
+	for id in Seating.decode(n.link.data("j")):
+		if id in n._members:
+			order.append(id)
+	for id in n._members:
+		if id not in order:
+			order.append(id)
+	var text := Seating.encode(order)
+	if text != n.link.data("j"):
+		n.link.set_data("j", text)
 
 
 ## L'hôte place chaque arrivant à une place tirée au hasard et retire les partis.

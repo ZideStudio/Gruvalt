@@ -1,12 +1,13 @@
 class_name NetAuto
 extends RefCounted
 ## Multijoueur automatique (paramètre auto_multiplayer, actif par défaut), si Steam le permet (compte connecté). Au
-## lancement, on cherche la partie ouverte d'un ami en ligne (même version) et on la rejoint ; sinon, au bout de
-## SEARCH secondes, on héberge en silence (ouverte à nos amis selon friends_open). Seul dans la sienne, on surveille
+## lancement, on cherche la partie ouverte d'un ami en ligne (même version) et on la rejoint (plusieurs : au hasard
+## parmi celles des amis favoris, sinon parmi toutes, NetGames) ; sinon, au bout de SEARCH secondes, on héberge en
+## silence (ouverte à nos amis selon friends_open). Seul dans la sienne, on surveille
 ## ses amis : l'un a une partie ouverte, on la rejoint ; s'il y est seul lui aussi, hébergée par le multijoueur
 ## automatique (présence `ga`, NetRoster.presence ; inconnue : comme seul), seulement si elle est plus ancienne (numéro
 ## plus petit) : deux amis lancés ensemble finissent dans une seule partie, sans aller-retour. Un groupe où l'on n'a
-## pas pu entrer est écarté pour la session. Le joueur reprend la main (quitter, fermer, créer, rejoindre ; exclu) : plus rien d'automatique
+## pas pu entrer est écarté pour la session. Le joueur reprend la main (quitter, créer, rejoindre ; exclu) : plus rien d'automatique
 ## jusqu'au prochain lancement, sauf s'il rallume le paramètre.
 
 const SEARCH := 4.0  ## s laissées aux présences des amis avant d'héberger
@@ -89,22 +90,23 @@ func _alone() -> bool:
 	return hosted and n.in_group() and n.members().size() <= 1
 
 
-## La partie ouverte d'un ami la plus ancienne (numéro le plus petit), hors celles écartées ; seuls dans la nôtre,
-## celle d'un ami seul lui aussi ne compte que si elle est plus ancienne. 0 : aucune.
+## Une partie ouverte d'un ami, au hasard parmi celles des favoris, sinon parmi toutes, hors celles écartées ; seuls
+## dans la nôtre, celle d'un ami seul lui aussi ne compte que si elle est plus ancienne. 0 : aucune.
 func _pick() -> int:
-	if n.link == null:
-		return 0
-	var best := 0
-	var mine: int = n.link.lobby if n.in_group() else 0
-	for g in n.link.open_games(n.version()):  # même dans la nôtre (Net.open_games n'en donne plus)
+	var mine: int = n.link.lobby if n.link and n.in_group() else 0
+	var fav := []
+	var all := []
+	for g in NetGames.list(n):  # seul dans une partie d'ami, il y en aurait plusieurs : ses autres amis
 		var lobby: int = g[1]
 		if _skip.has(lobby) or lobby == mine:
 			continue
 		if mine and n.link.presence(g[0], "ga") != "0" and lobby > mine:
 			continue
-		if best == 0 or lobby < best:
-			best = lobby
-	return best
+		all.append(lobby)
+		if g[3] > 0:
+			fav.append(lobby)
+	var from := fav if not fav.is_empty() else all
+	return from.pick_random() if not from.is_empty() else 0
 
 
 func _join(lobby: int) -> void:

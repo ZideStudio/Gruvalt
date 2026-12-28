@@ -1,18 +1,20 @@
 class_name MenuGroup
 extends RefCounted
 ## Page Multijoueur du menu (PauseMenu). En haut, notre profil et notre couleur d'hologramme (GroupProfile) ; au
-## milieu, seul : « Rejoindre » et « Héberger », en partie : sa gestion et ses joueurs (GroupLobby, GroupMembers) ; à
-## droite, les amis à inviter (GroupFriends) ; en bas, Retour et les réglages rapides (GroupQuick). Une partie à la
-## fois ; chacun joue sa propre sauvegarde. La page ne se refait que si ce qu'elle montre change (signature) : ses
-## défilements, la modale et la palette ouvertes sont gardés ici et rouverts.
+## milieu, seul : « Rejoindre » et « Héberger » (avec le mode de jeu), en partie : les modes de jeu (GroupModes) et la
+## partie : ses joueurs, les autres parties des amis, Quitter (GroupLobby, GroupMembers, GroupGames) ; à droite, les
+## amis à inviter (GroupFriends) ;
+## en bas, Retour et les réglages rapides (GroupQuick). Une partie à la fois ; chacun joue sa propre sauvegarde. La
+## page ne se refait que si ce qu'elle montre change (signature) : ses défilements, la modale et la palette ouvertes
+## sont gardés ici et rouverts.
 
 const TITLE := 11  ## titre d'une carte
 const TEXT := 10  ## textes
 const SMALL := 9  ## sous-titres (étage, état)
 const REFRESH := 3.0  ## s : amis et parties ouvertes relus
-const SIDE := 172.0  ## colonne des amis
+const SIDE := 150.0  ## colonne des amis
 
-static var confirm := {}  ## modale ouverte : {kind: kick, ban, host, close ; id}
+static var confirm := {}  ## modale ouverte : {kind: kick, ban, host ; id}
 static var palette := -1  ## favorite dont la palette est ouverte (0 à 2), -1 : aucune
 static var scroll := {}  ## liste -> défilement
 static var _sig := ""
@@ -38,13 +40,20 @@ static func watch(m: PauseMenu) -> void:
 ## Tout ce que la page affiche, en texte : sans changement, rien à refaire (l'argent des autres ne s'y voit pas).
 static func signature(m: PauseMenu) -> String:
 	var bits := [Net.online(), Net.pending, Net.in_group(), Net.host(), Net.is_open(), Net.error, Net.my_name(),
-		Settings.get_value("holo_colors"), NetColors.holders(), Net.invites, Net.open_games()]
+		Settings.get_value("holo_colors"), NetColors.holders(), Net.invites, _games()]
 	for id in Net.members():
 		bits.append([id, Net.name_of(id), NetPeople.where(id), NetColors.index_of(id), Net.guard.muted(id),
 			m.world.holos.hidden.has(id)])
 	for f in GroupFriends.shown():
 		bits.append([f[0], f[1], f[2], NetPeople.friend(f[0])])
 	return str(bits)
+
+
+## Parties des amis, sans leurs favoris : une étoile cochée ne refait pas la page sous la souris.
+static func _games() -> Array:
+	var out := Net.open_games().map(func(g: Array) -> Array: return g.slice(0, 3))
+	out.sort()
+	return out
 
 
 static func build(m: PauseMenu, parent: Control) -> void:
@@ -74,8 +83,9 @@ static func build(m: PauseMenu, parent: Control) -> void:
 		m.get_tree().process_frame.connect(func() -> void: GroupProfile.open_palette(m, palette), CONNECT_ONE_SHOT)
 
 
-## Carte : cadre discret à angles vifs, titre ; renvoie la colonne où ranger son contenu.
-static func card(parent: Control, title: String, width := 0.0) -> VBoxContainer:
+## Carte : cadre discret à angles vifs, titre (aside : plus petit, à sa droite) ; renvoie la colonne où ranger son
+## contenu.
+static func card(parent: Control, title: String, width := 0.0, aside := "") -> VBoxContainer:
 	var c := PanelContainer.new()
 	c.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if width > 0.0:
@@ -90,7 +100,11 @@ static func card(parent: Control, title: String, width := 0.0) -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 3)
 	c.add_child(box)
-	UiKit.label(box, title.to_upper(), TITLE, UiKit.ACCENT)
+	var head := HBoxContainer.new()
+	box.add_child(head)
+	UiKit.label(head, title.to_upper(), TITLE, UiKit.ACCENT).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not aside.is_empty():
+		UiKit.label(head, aside, SMALL, UiKit.DIM)
 	return box
 
 

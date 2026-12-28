@@ -118,6 +118,7 @@ func _process(delta: float) -> void:
 
 func _exit_tree() -> void:
 	if link:
+		_hand_over()
 		link.shutdown()  # avant la destruction de l'extension (plantage à la fermeture sinon)
 		link = null
 
@@ -180,8 +181,11 @@ func create_group(open := false) -> void:
 	_create(open)
 
 
+## Depuis une autre partie (liste du menu, Steam), on quitte d'abord la sienne : une partie à la fois.
 func join_group(lobby: int) -> void:
 	auto.stop()
+	if link and lobby > 0 and lobby != link.lobby and not pending:
+		_leave()
 	_join(lobby)
 
 
@@ -233,17 +237,17 @@ func _join(lobby: int) -> void:
 func _leave() -> void:
 	if not in_group():
 		return
+	_hand_over()
 	link.leave()
 	_reset()
 
 
-## Hôte : ferme la partie pour tous (les clients honnêtes partent en lisant `c`) ; un membre la quitte seulement.
-func close_group() -> void:
+## Hôte qui part : sa place revient au plus ancien des autres (NetRoster.eldest), pas à celui que Steam tirerait.
+func _hand_over() -> void:
 	if host():
-		link.set_data("c", "1")
-		link.set_open(false)
-	leave_group()
-	error = ""
+		var heir := NetRoster.eldest(self, link.me)
+		if heir:
+			link.set_owner(heir)
 
 
 ## Hôte : groupe ouvert aux amis des membres, ou sur invitation seulement.
@@ -279,16 +283,16 @@ func invite_dialog() -> void:
 		link.invite_dialog()
 
 
-## Parties ouvertes de nos amis (même version du jeu) : [[ami, groupe], …].
+## Parties ouvertes de nos amis (même version du jeu), hors la nôtre : [[ami, groupe, joueurs, favori], …] (NetGames).
 func open_games() -> Array:
-	return link.open_games(version()) if link and not in_group() else []
+	return NetGames.list(self)
 
 
 func friends() -> Array:
 	return link.friends() if link else []
 
 
-## Hôte : cède sa place à id (Steam la lui donne ; l'hôte qui quitte la partie la cède de lui-même).
+## Hôte : cède sa place à id (Steam la lui donne ; l'hôte qui quitte la partie la cède au plus ancien).
 func give_host(id: int) -> void:
 	if host() and id in _members and id != link.me:
 		link.set_owner(id)

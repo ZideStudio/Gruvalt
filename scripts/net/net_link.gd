@@ -85,6 +85,11 @@ func open_games(_mark: String) -> Array:
 	return []
 
 
+## Joueurs d'une autre partie (sa donnée `j`, lue de loin), vide tant qu'on ne les sait pas.
+func members_of(_game: int) -> Array[int]:
+	return []
+
+
 ## Hôte : cède sa place à id.
 func set_owner(_id: int) -> bool:
 	return false

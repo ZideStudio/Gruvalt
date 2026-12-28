@@ -3,7 +3,10 @@ extends TextureRect
 ## Image d'une carte d'information (InfoPanel) : la vue figée d'une caméra posée dans la salle (at), rendue dans un
 ## petit SubViewport le temps de quelques images à l'ouverture de la carte (ombres, matériaux, écrans en place), puis
 ## plus jamais. Les outils en main du joueur lui sont cachés (calque HIDDEN, le temps de ces images).
-## green : le cratère vert vu de la cabine, dans un monde à part (Surface, SurfaceNature).
+## green : le cratère vert vu de la cabine, dans un monde à part (Surface, SurfaceNature) ; scene : tout autre monde à
+## part (fonds des modes de jeu, ModeShots ; on_ready le bâtit une fois dans l'arbre, pour les constructeurs qui le
+## demandent). fit : l'image prend les proportions du contrôle (sinon celles d'InfoPanel). keep : l'image figée est
+## gardée sous cette clé pour la session (kept) et le monde à part libéré.
 
 const HIDDEN := 1 << 18  # calque 19 : ce que les images ne montrent pas
 const FRAMES := 4  # images rendues avant de figer (les écrans vus se mettent à jour à la deuxième)
@@ -13,6 +16,16 @@ var _vp := SubViewport.new()
 var _cam := Camera3D.new()
 var _left := FRAMES
 var _own := false  # monde à part : rien du joueur à cacher
+var fit := false
+var keep := ""
+var on_ready: Callable
+
+static var _kept := {}  # clé -> image figée
+
+
+## Image figée gardée sous key (keep), null si elle n'a pas encore été rendue.
+static func kept(key: String) -> Texture2D:
+	return _kept.get(key)
 
 
 ## Vue de la salle : caméra en from, visant to (coordonnées globales).
@@ -21,13 +34,36 @@ static func at(world: MineFloor, from: Vector3, to: Vector3, fov := 42.0) -> Inf
 	s.w = world
 	s._cam.fov = fov
 	s._cam.cull_mask = 0xFFFFF & ~HIDDEN
-	var env: Environment = world.env.duplicate()  # petite image : sans les effets les plus chers
+	s._cam.environment = _env(world)
+	s._cam.transform = Transform3D(Basis(), from).looking_at(to, Vector3.UP)
+	return s
+
+
+## Monde à part bâti sous root (contours de la DA ajoutés), vu de from vers to, sous l'environnement du jeu.
+static func scene(world: MineFloor, root: Node3D, from: Vector3, to: Vector3, fov := 42.0) -> InfoShot:
+	var s := InfoShot.new()
+	s.w = world
+	s._own = true
+	s._vp.own_world_3d = true
+	s._vp.add_child(root)
+	CelShading.outlines(world, root)
+	s._cam.fov = fov
+	s._cam.environment = _env(world)
+	s._cam.transform = Transform3D(Basis(), from).looking_at(to, Vector3.UP)
+	return s
+
+
+## Petite image : l'environnement du jeu, sans ses effets les plus chers.
+static func _env(world: MineFloor) -> Environment:
+	var env: Environment = world.env.duplicate()
 	env.ssao_enabled = false
 	env.ssil_enabled = false
 	env.volumetric_fog_enabled = false
-	s._cam.environment = env
-	s._cam.transform = Transform3D(Basis(), from).looking_at(to, Vector3.UP)
-	return s
+	return env
+
+
+func env() -> Environment:
+	return _cam.environment
 
 
 ## Le cratère vert, vu depuis la cabine par la porte de l'abri : herbe, arbres, ciel bleu.
@@ -60,6 +96,8 @@ func _ready() -> void:
 	_vp.add_child(_cam)
 	_cam.current = true
 	texture = _vp.get_texture()
+	if on_ready.is_valid():
+		on_ready.call()
 
 
 ## Quelques images d'affilée, la première fois que la carte est à l'écran, puis l'image reste telle quelle.
@@ -68,7 +106,16 @@ func _process(_delta: float) -> void:
 		if not _own:
 			_hide_tools(false)
 		set_process(false)
+		var img := _vp.get_texture().get_image() if not keep.is_empty() else null
+		if img and not img.is_empty():  # une fois pour la session : l'image reste, le monde à part s'en va
+			_kept[keep] = ImageTexture.create_from_image(img)
+			texture = _kept[keep]
+			_vp.queue_free()
 		return
+	if fit:  # proportions du contrôle, une fois placé
+		if size.x < 1.0 or size.y < 1.0:
+			return
+		_vp.size = Vector2i((size * 2.0).round())
 	_left -= 1
 	if not _own:
 		_hide_tools(true)

@@ -3,7 +3,7 @@ extends RefCounted
 ## Avatars Steam des joueurs (menu Multijoueur) : la petite image (32 px) vérifiée par le lien (taille, tampon),
 ## gardée en texture, affichée en pixels francs (filtre nearest) dans un cadre noir. Pas encore arrivée : un carré à
 ## l'initiale du pseudo, remplacé sur place quand elle arrive (Net.avatar_loaded, ou son profil reçu), sans refaire la
-## page.
+## page. L'image posée, le carré (fond, initiale) disparaît : une ligne estompée ne le laisse pas voir à travers.
 
 static var _cache := {}  ## id -> ImageTexture
 static var _waiting := {}  ## id -> [WeakRef de TextureRect]
@@ -36,9 +36,10 @@ static func make(parent: Control, id: int, name: String, px: int, tint := UiKit.
 	tex.offset_top = 1
 	tex.offset_right = -1
 	tex.offset_bottom = -1
+	tex.set_meta("initial", l)
 	var t := texture(id)
 	if t:
-		tex.texture = t
+		_fill(tex, t)
 	elif id > 0:
 		var list: Array = _waiting.get_or_add(id, [])
 		list.append(weakref(tex))
@@ -73,5 +74,16 @@ static func _arrived(id: int) -> void:
 	for w: WeakRef in _waiting[id]:
 		var r = w.get_ref()
 		if r:
-			r.texture = t
+			_fill(r, t)
 	_waiting.erase(id)
+
+
+## Pose l'image et ôte le carré d'attente dessous (le bord noir reste).
+static func _fill(tex: TextureRect, t: Texture2D) -> void:
+	tex.texture = t
+	var l = tex.get_meta("initial", null)
+	if is_instance_valid(l):
+		l.hide()
+	var box := tex.get_parent().get_theme_stylebox("panel") as StyleBoxFlat
+	if box:
+		box.bg_color.a = 0.0

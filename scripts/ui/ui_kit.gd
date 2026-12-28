@@ -78,6 +78,15 @@ static func icon(parent: Control, kind: String, px: int, c := Color.WHITE) -> Ic
 	return i
 
 
+## Icône posée à cheval sur le coin haut droit de c, débordant de lui (couronne de l'hôte, étoile d'un favori).
+static func corner(c: Control, kind: String, px: int, tint := Color.WHITE) -> Icon:
+	var i := Icon.new(kind, tint)
+	c.add_child(i)
+	i.size = Vector2(px, px)
+	i.position = Vector2(c.custom_minimum_size.x - px / 2.0, -px / 2.0)
+	return i
+
+
 static func flat(bg: Color, radius := 4, border := Color(0, 0, 0, 0), bottom := 0) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg

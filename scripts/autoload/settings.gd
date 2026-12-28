@@ -13,6 +13,7 @@ const DEFAULTS := {
 	"sfx_ui": 1.0, "sfx_world": 1.0, "sfx_blocks": 1.0, "sfx_nuggets": 1.0, "sfx_players": 1.0,  # bus des bruitages (AudioBuses)
 	"holograms": true, "friends_open": true,  # multijoueur : hologrammes des autres ; nos amis peuvent rejoindre notre partie
 	"holo_colors": [],  # couleurs d'hologramme favorites, dans l'ordre (NetColors) : tirée au hasard au premier lancement
+	"favorite_friends": [],  # amis favoris (NetGames), identifiants Steam en texte : leur partie rejointe d'abord
 	"crosshair": true, "hints": true, "hud": true, "aberration": true, "autosave": 5, "discord": false, "auto_multiplayer": true, "keys": {},
 	"tips": [],  # astuces déjà montrées (InfoPanel.tip)
 }
@@ -96,12 +97,21 @@ func force(key: String, value: Variant) -> void:
 	forced[key] = value
 
 
+## Réglage sans effet sur le jeu (amis favoris) : enregistré sans tout réappliquer ni prévenir (le menu ne se refait
+## pas sous la souris).
+func store(key: String, value: Variant) -> void:
+	forced.erase(key)
+	data[key] = value
+	save()
+
+
 func save() -> void:
 	FileAccess.open(PATH, FileAccess.WRITE).store_string(JSON.stringify(data))
 
 
 func reset() -> void:
-	data = {"language": _system_language(), "holo_colors": get_value("holo_colors")}
+	data = {"language": _system_language(), "holo_colors": get_value("holo_colors"),
+		"favorite_friends": get_value("favorite_friends")}
 	apply()
 	save()
 

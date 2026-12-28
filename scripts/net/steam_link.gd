@@ -31,6 +31,7 @@ var _names := {}  ## id -> pseudo nettoyé et filtré (oublié quand Steam signa
 var _asked := -100000  ## dernière demande des présences de nos amis (ms)
 var _links := []  ## [signal, Callable] branchés sur l'extension : débranchés à la fermeture
 var _advertised := 0  ## groupe annoncé dans notre présence Steam (« Rejoindre la partie »), 0 : aucun
+var _peeked := {}  ## autre groupe -> dernière demande de ses données (ms)
 
 
 func start() -> String:
@@ -177,6 +178,18 @@ func open_games(mark: String) -> Array:
 		if game > 0 and game != lobby and str(_steam.getFriendRichPresence(f[0], "gruvalt")) == mark:
 			out.append([f[0], game])
 	return out
+
+
+## Ordre d'arrivée (`j`) d'un groupe d'ami où l'on n'est pas : ses données redemandées toutes les 10 s au plus.
+func members_of(game: int) -> Array[int]:
+	if game <= 0 or game == lobby:
+		return []
+	if Time.get_ticks_msec() - int(_peeked.get(game, -100000)) > 10000:
+		if _peeked.size() > 64:
+			_peeked.clear()
+		_peeked[game] = Time.get_ticks_msec()
+		_steam.requestLobbyData(game)
+	return Seating.decode(str(_steam.getLobbyData(game, "j")))
 
 
 func set_open(open: bool) -> void:
