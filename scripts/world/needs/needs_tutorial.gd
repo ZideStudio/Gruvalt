@@ -93,7 +93,7 @@ func _begin(l: Dictionary, post: Node3D) -> void:
 	if l.id == "sleep":
 		GameState.needs[Needs.WAIT] = 0.0  # le lit doit servir tout de suite
 	w.elevator.locked = true
-	var tips: Array = Settings.get_value("tips")  # les fiches de la leçon se relisent ensuite dans l'onglet Tutoriels
+	var tips: Array = Settings.get_value("tips")  # les fiches de la leçon se relisent ensuite aux Archives du terminal
 	if not "needs" in tips:  # première leçon : le principe d'abord (la carte de la leçon attend derrière)
 		w.hud.info.push(InfoTips.card(w, "needs"))
 	var add: Array = ["needs", {"food": "needs_food", "drink": "needs_food", "sleep": "needs_sleep", "toilet": "needs_toilet"}[l.id]]

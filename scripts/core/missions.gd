@@ -161,6 +161,8 @@ static func reached(at: Array) -> bool:
 
 ## Prérequis d'une mission globale : une amélioration achetée (needs), son étage atteint (from).
 static func feat_open(id: String) -> bool:
+	if Edition.locked(id):  # infaisable dans cette édition
+		return false
 	var c: Dictionary = cfg().feats[id]
 	if c.has("needs") and GameState.level(c.needs) <= 0:
 		return false
@@ -172,7 +174,7 @@ static func feat_open(id: String) -> bool:
 ## Mission globale encore fermée qu'on laisse deviner (brouillée) : son étage est le prochain, ou elle n'attend plus
 ## que son outil.
 static func teased(j: Journal, id: String) -> bool:
-	if j.feats.has(id) or is_open(j, id) or (cfg().feats[id].get("group", false) and not grouped(j)):
+	if Edition.locked(id) or j.feats.has(id) or is_open(j, id) or (cfg().feats[id].get("group", false) and not grouped(j)):
 		return false
 	var at := feat_from(id)
 	return reached(at) or (at[0] == GameState.phase and at[1] == GameState.max_floor + 1)
@@ -281,6 +283,7 @@ static func claim(w: MineFloor, m: Dictionary) -> void:
 		m["paid"] = r
 		j.claimed.append(m)
 	j.record("claim")
+	Telemetry.note("mission", {"id": m.get("fid", m.kind), "feat": m.feat, "goal": m.goal, "money": r.money, "ore": r.ore, "n": r.count})
 	GameState.money += r.money
 	if r.count > 0 and is_instance_valid(w.dispenser):
 		w.dispenser.expel(r.ore, r.count)

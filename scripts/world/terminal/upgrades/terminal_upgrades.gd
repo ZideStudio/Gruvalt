@@ -122,7 +122,7 @@ static func seen(t: Terminal, id: String, dot: Object = null) -> void:  # Object
 	GameState.journal.see("cap:" + id, GameState.cap(id))
 	if is_instance_valid(dot):
 		dot.queue_free()
-	var tab_dot = t.get_meta("tab_dot", null)
+	var tab_dot = t.get_meta("tab_dot") if t.has_meta("tab_dot") else null
 	if is_instance_valid(tab_dot) and not _news(t.tab, TerminalNews.pending(["up:", "cap:"])):
 		tab_dot.queue_free()
 	t.refresh_alert()  # c'était peut-être la dernière nouveauté : le voyant de la coque et la flèche de retour suivent

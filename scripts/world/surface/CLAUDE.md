@@ -25,6 +25,7 @@
   figeraient l'arrivée ; seule exception aux `BoxShape3D`), posée seulement si les portes s'ouvriront en grand
   (`Fuses`) ; murs invisibles juste au-delà de la crête, tout autour (`_rim`) : on peut grimper les pentes, pas les
   passer. Le terrain est troué à l'aplomb de la gaine.
+- **Bêta fermée** : la partie s'arrête ici, en phase 2, « Vous n'auriez PAS dû » finie, portes encore closes (`SurfaceArrival._plan` → `EditionEnd`, `scripts/world/ending/CLAUDE.md`).
 - **Arrivée** (`SurfaceArrival`) selon le fusible des portes (`Fuses.doors`) : le bon (phase 1, et phase 2 avant
   l'échange) : la porte force (7 %, trois à cinq fois ; dès la première, lumière rouge et orange et bouches
   d'aspiration en marche), alarme, chute très rapide au fond de la phase suivante (`ElevatorCrash` : le joueur flotte

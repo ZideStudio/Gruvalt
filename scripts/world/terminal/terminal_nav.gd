@@ -116,14 +116,10 @@ static func label(t: Terminal, i: int) -> String:
 	var id: String = t.path[i]
 	match i:
 		0:
-			return t.tr({"upgrades": "TERM_UPGRADES", "registry": "TERM_REGISTRY", "missions": "TERM_MISSIONS",
-				"guide": "TERM_GUIDE"}.get(id, id)).to_upper()
+			return t.tr(TerminalHome.NAMES.get(id, id)).to_upper()
 		1:
-			match t.path[0]:
-				"registry":
-					return t.tr({"ores": "REG_ORES", "stats": "REG_STATS", "career": "REG_CAREER"}.get(id, "REG_PRISON")).to_upper()
-				"guide":
-					return TerminalGuide.short(t, id)
+			if t.path[0] == "registry":
+				return t.tr({"ores": "REG_ORES", "stats": "REG_STATS", "career": "REG_CAREER"}.get(id, "REG_PRISON")).to_upper()
 		2:
 			if t.path[1] == "ores":
 				return TerminalOres.name(t, id).replace("\n", " ").to_upper()

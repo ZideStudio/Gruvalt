@@ -1,11 +1,12 @@
 class_name MenuSaves
 extends RefCounted
-## Page Sauvegardes du menu (PauseMenu) : neuf emplacements solo, trois par page. Chevron droit dès que la page est
-## pleine (ou que la suivante sert déjà), chevron gauche hors de la première. Chaque emplacement montre la vignette
-## de son étage (SaveShot), son nom (solo ou multijoueur et sa date, GameState._auto_name ; renommable au clavier,
-## SaveNameField ; police réduite jusqu'à NAME_MIN pour tenir, sinon coupé d'une ellipse, en entier dans une
-## infobulle), son argent et son étage le plus haut (entre parenthèses, celui où l'on s'est arrêté s'il diffère). Jouer charge l'emplacement et rend la main au
-## jeu ; Supprimer demande confirmation (MenuModal). « Retour » en bas à gauche.
+## Page Sauvegardes du menu (PauseMenu) : les emplacements de cette édition (GameState.slots), trois par page. Chevron
+## droit dès que la page est pleine (ou que la suivante sert déjà), chevron gauche hors de la première. Chaque
+## emplacement montre la vignette de son étage (SaveShot), son nom (solo ou multijoueur et sa date,
+## GameState._auto_name ; renommable au clavier, SaveNameField ; police réduite jusqu'à NAME_MIN pour tenir, sinon coupé
+## d'une ellipse, en entier dans une infobulle), son argent et son étage le plus haut (entre parenthèses, celui où l'on
+## s'est arrêté s'il diffère). Une partie finie en démo ou en bêta porte une pastille penchée (_badge). Jouer charge
+## l'emplacement et rend la main au jeu ; Supprimer demande confirmation (MenuModal). « Retour » en bas à gauche.
 
 const NAME_MAX := 32
 const NAME := 12  # taille du nom, réduite jusqu'à NAME_MIN s'il est long
@@ -15,6 +16,8 @@ const WIDTH := 160.0
 const HEIGHT := 196.0  # au-dessus du contenu d'une carte pleine : même taille, vide ou non
 const TEXT := 12  # détail des cartes
 const CHEVRON := Vector2(30, 60)
+const TILT := 0.13  # pastille d'une partie finie (rad)
+const OVER := Vector2(12, -9)  # elle dépasse du coin de la carte d'autant
 
 static var field: SaveNameField  # saisie du nom en cours
 
@@ -31,14 +34,14 @@ static func build(m: PauseMenu, parent: Control) -> void:
 	row.add_theme_constant_override("separation", 10)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(row)
-	var pages := ceili(GameState.SAVES / float(PER_PAGE))
+	var pages := ceili(GameState.slots() / float(PER_PAGE))
 	m.saves_page = clampi(m.saves_page, 0, pages - 1)
 	var first := m.saves_page * PER_PAGE + 1
 	var full := true
 	for i in range(first, first + PER_PAGE):
 		full = full and not GameState.save_info(i).is_empty()
 	var later := false  # la page suivante sert déjà : on ne la cache pas derrière un emplacement vide
-	for i in range(first + PER_PAGE, GameState.SAVES + 1):
+	for i in range(first + PER_PAGE, GameState.slots() + 1):
 		later = later or FileAccess.file_exists(GameState.save_path(i))
 	_chevron(m, row, "left", m.saves_page > 0, -1)
 	for i in range(first, first + PER_PAGE):
@@ -133,6 +136,41 @@ static func _card(m: PauseMenu, row: HBoxContainer, i: int) -> void:
 	box.add_child(tools)
 	PauseMenu.item(tools, m.tr("RENAME"), _rename.bind(m, i, str(info.get("name", ""))), TEXT)
 	PauseMenu.item(tools, m.tr("DELETE"), _delete.bind(m, i), TEXT)
+	_badge(m, card, Edition.known(str(info.get("finished", ""))))
+
+
+## Pastille d'une partie finie dans l'édition done, à cheval sur le coin haut droit de sa carte : finie dans celle-ci, ou
+## à reprendre si celle-ci va plus loin (GameState.resume l'ôte une fois reprise).
+static func _badge(m: PauseMenu, card: Control, done: String) -> void:
+	if done.is_empty():
+		return
+	var again := Edition.past(done)
+	var over := Control.new()  # par-dessus la carte, sans place dans sa mise en page
+	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(over)
+	var tag := PanelContainer.new()
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fill := UiKit.TEXT if again else UiKit.ACCENT
+	var style := UiKit.flat(fill, 0, Color(0.05, 0.05, 0.06))
+	style.set_border_width_all(2)
+	style.content_margin_left = 6
+	style.content_margin_right = 6
+	style.content_margin_top = 1
+	style.content_margin_bottom = 2
+	style.shadow_color = Color(0, 0, 0, 0.5)
+	style.shadow_size = 1
+	style.shadow_offset = Vector2(2, 3)
+	tag.add_theme_stylebox_override("panel", style)
+	over.add_child(tag)
+	var l := UiKit.label(tag, m.tr("SAVE_RESUME" if again else "SAVE_DONE_" + done.to_upper()), TEXT, Color(0.08, 0.07, 0.06))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_constant_override("outline_size", 0)
+	l.add_theme_constant_override("line_spacing", -4)
+	tag.size = tag.get_combined_minimum_size()
+	tag.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_KEEP_SIZE)
+	tag.position += OVER
+	tag.pivot_offset = tag.size / 2.0
+	tag.rotation = TILT
 
 
 ## Nom de la sauvegarde, sur une ligne : police réduite pour qu'il tienne, sinon coupé d'une ellipse et montré en

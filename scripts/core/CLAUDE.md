@@ -1,5 +1,8 @@
 # Données pures
 
+- **Édition** (`Edition`) : jeu complet, démo ou bêta fermée (`beta` dans le code, « bêta fermée » dans les textes affichés). `BUILT`, écrite par `make build` le temps de l'export, toujours vide dans le
+  dépôt ; la console peut en forcer une (`DevFile`). Une fonction fermée est une ligne de `LOCKS` : le reste du code demande `Edition.locked(id)`, jamais l'édition. Où la partie
+  s'arrête : `last_phase`, `over`. Missions infaisables dans une édition : dans `LOCKS` aussi (`Missions.feat_open`).
 - **Missions** (`Missions`, `balance.json` « missions ») : à chaque nouvel étage atteint, `per_floor` (5) contrats (au plus `open_max`)
   et quelques missions globales (`feats` : id → genre `kind`, but `goal`, difficulté `tier` de 1 à 6, étage d'ouverture `from`,
   outil `needs`, `group` : seulement pour qui a déjà joué à plusieurs, `Missions.grouped` ; une fois chacune ; leur onglet s'ouvre d'abord s'il n'y a pas de contrat ; triées : à réclamer, épinglées,

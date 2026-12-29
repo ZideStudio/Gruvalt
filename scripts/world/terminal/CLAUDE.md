@@ -1,11 +1,11 @@
 # Terminal
 
 - **Terminal** (GRUVALT-OS) : accueil à 6 cases (3 × 2), Améliorations (les onglets d'achat), Prestige (à venir : fermée, nom brouillé), Cosmétiques (voir ce mot), Registre (débloqué au -9 : Pépites, Prison, Statistiques, Carrière), Missions
-  (débloquées au -4), Tutoriels (toujours, liste et fiche sur une page) ; écran 16:9. S'en servir (clic ou E) l'allume et cadre la vue
+  (débloquées au -4), Archives (voir ce mot) ; écran 16:9. S'en servir (clic ou E) l'allume et cadre la vue
   devant lui (`TerminalView`) : petite pioche pour curseur, action secondaire = retour, molette (ou glissé à deux doigts du trackpad : `ScreenUI._pan`) = liste qui défile,
   jamais de pagination (`TerminalKit.scroller`, position retenue par `TerminalKit.keep` tant qu'on reste sur la page) ; Échap bref : page précédente ; Échap tenu 100 ms (le bouton rouge se remplit),
   Échap à l'accueil, ou le joueur emporté (Roombot) : vue rendue au joueur, écran allumé sur sa page ; le bouton rouge : pareil, terminal
-  éteint, accueil au retour. Barre du bas : description de ce que vise le curseur, sinon « Maintenir Échap » à 20 % ; « Tout marquer comme lu » à droite, à l'accueil. Tutoriels : rouverts sur la première fiche nouvelle, sinon la dernière lue (`GameState.guide`). Seul le panneau
+  éteint, accueil au retour. Barre du bas : description de ce que vise le curseur, sinon « Maintenir Échap » à 20 % ; « Tout marquer comme lu » à droite, à l'accueil. Seul le panneau
   d'information du HUD reste (`Hud.screen_view`). Ce qui n'est pas encore trouvé : silhouette noire, texte brouillé (`Scramble`).
   Fil d'Ariane en haut. Tout titre de section (`TerminalKit.title`) qui suit déjà quelque chose dans sa colonne a un écart `GAP` au-dessus. Notifications (`TerminalNews`, `Journal.seen`) : pastille rouge qui pulse (`NotifDot`), sur la flèche
   de retour s'il en reste ailleurs, voyant rouge de la coque, un bip une fois par nouveauté près du terminal
@@ -13,6 +13,11 @@
   la sortie de son survol (`TerminalNews.dot`), sinon jusqu'à la sortie de la page. Une clé n'existe (`TerminalNews.current`)
   que si une ligne peut la montrer : rien des améliorations d'une phase suivante, ni des skins d'un onglet fermé. Allumé à
   l'arrivée dans une salle, son bouton l'éteint ou le rallume (`TerminalPower`) ; hors tension sur un étage de boss.
+- **Archives** (`archives/` : `ArchivesIndex`, les catégories et leurs fiches ; `TerminalArchives`, la page) : tutoriels, astuces, épreuves, boss, bonus et besoins déjà vus, en
+  sous-onglets (`TerminalKit.tab`). Une catégorie s'ouvre à sa première fiche vue ; avant, silhouette noire et nom brouillé. Découverte : pastille (`arch:<catégorie>`) jusqu'à
+  l'ouverture de son onglet. La page s'ouvre sur la première fiche nouvelle, sinon sur la dernière lue (`GameState.guide`). Nouvelle carte d'information (`InfoTips`) : la ranger dans `ArchivesIndex.TIPS`.
+- **Fermé dans cette édition** (`Edition.LOCKS` : Cosmétiques, Prestige, Statistiques, Carrière en démo et en bêta fermée) : case brouillée, sans effet, étiquette « VERSION FINALE »
+  (`TerminalKit.tile`) ; jamais de pastille. Les chiffres se comptent quand même.
 - **Améliorations** : les onglets de la phase en cours seulement (rien des suivantes : onglets, lignes, crans) ; des
   fermés, seul le prochain à s'ouvrir (ou ceux du même étage) en silhouette noire, cliquable : « Rendez-vous à l'étage
   X » (`TAB_GO_FLOOR`) ; dernier onglet choisi retenu dans la sauvegarde (`GameState.upgrade_tab`) ; machines dans

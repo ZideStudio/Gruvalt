@@ -1,6 +1,7 @@
 extends Node
-## Autoload : état de la partie et sauvegarde JSON chiffrée, sur neuf emplacements solo (user://save_N.sav, avec la
-## vignette de l'étage en save_N.png ; l'emplacement en cours dans user://saves.json). Déclare aussi les actions
+## Autoload : état de la partie et sauvegarde JSON chiffrée, sur neuf emplacements solo, trois en démo et en bêta fermée
+## (user://save_N.sav, avec la vignette de l'étage en save_N.png ; l'emplacement en cours et la dernière édition jouée
+## dans user://saves.json, communs à toutes les éditions). Déclare aussi les actions
 ## en touches physiques (KEY_W = Z sur un clavier AZERTY) ; un code négatif désigne un bouton de souris.
 
 signal money_changed  ## l'argent a bougé (écrans qui l'affichent, terminal qui grise ses achats)
@@ -8,7 +9,8 @@ signal items_changed  ## l'inventaire ou le stockage a bougé (une fois par fram
 signal tools_changed  ## outils sur soi ou leur ordre (barre d'outils)
 signal happened(what: String)  ## faits que suit le tutoriel : "break" (bloc cassé), "sell" (vendue), "store" (stockée)
 
-const SAVES := 9
+const SAVES := 9  # emplacements du jeu complet (slots)
+const SAVES_LIMITED := 3  # en démo et en bêta fermée (Edition)
 const INDEX_PATH := "user://saves.json"
 const SAVE_KEY := "zide-gruvalt-7f3c91ab"
 const TOOLS := ["pickaxe", "bucket", "vacuum"]
@@ -57,8 +59,11 @@ var needs_tuto: Array = []  # leçons du tutoriel des besoins faites (NeedsTutor
 var needs := {}  # besoins vitaux (Needs) : secondes écoulées depuis le dernier soulagement, par besoin ; « nap_wait » : attente avant le prochain dodo
 var records := {}  # meilleurs scores des mini-jeux du lit (Minigames), par jeu
 var tutorial := 0  # étape du tutoriel en cours (Tutorial.STEPS) ; au-delà de la dernière, il est fini
-var guide := ""  # dernière fiche lue aux Tutoriels du terminal (TerminalGuide) : la page s'y rouvre
+var guide := ""  # dernière fiche lue aux Archives du terminal (TerminalArchives) : la page s'y rouvre
 var current := 1  # emplacement de sauvegarde en cours
+var finished := ""  # édition où cette partie a été finie (EditionEnd : Edition.DEMO ou BETA), "" : aucune
+var upgraded := ""  # édition jouée la dernière fois, plus courte que celle-ci : écran d'accueil à montrer (WelcomeScreen)
+var _hidden := 0  # emplacement choisi en jeu complet, caché dans cette édition : retrouvé au retour (0 : aucun)
 var _frozen := false  # aucun emplacement lisible par cette version (tous plus récents) : la partie n'est jamais écrite
 var roombots_off := false  # Roombots arrêtés au terminal : rangés, éteints
 var upgrade_tab := "glove"  # dernier onglet des Améliorations choisi au terminal : il s'y rouvre
@@ -88,6 +93,7 @@ func _ready() -> void:
 	var f1 := InputEventKey.new()
 	f1.physical_keycode = KEY_F1
 	InputMap.action_add_event("console", f1)
+	DevFile.recall()  # édition forcée par la console : elle décide des emplacements
 	_load_index()
 	load_game()
 	_autosave.wait_time = 300.0
@@ -178,6 +184,7 @@ func reset() -> void:
 	records = {}
 	tutorial = 0
 	guide = ""
+	finished = ""
 	stone_blocks = int(Economy.data.tutorial_stone)
 	TerminalNews.ack_existing()  # ce qui est ouvert d'emblée n'a rien de nouveau
 	save_game()
@@ -204,16 +211,56 @@ func shot_path(i: int) -> String:
 	return "user://save_%d.png" % i
 
 
-## Emplacement en cours.
+## Emplacements de l'édition en cours ; les autres restent sur le disque, cachés.
+func slots() -> int:
+	return SAVES_LIMITED if Edition.limited() else SAVES
+
+
+## Emplacement en cours (le premier si cette édition le cache), et dernière édition jouée ; une installation d'avant les
+## éditions n'en a pas de retenue : elle passe pour complète, sans écran d'accueil.
 func _load_index() -> void:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(INDEX_PATH)) if FileAccess.file_exists(INDEX_PATH) else null
-	current = clampi(int(d.get("current", 1)), 1, SAVES) if d is Dictionary else 1
+	var at := clampi(int(d.get("current", 1)), 1, SAVES) if d is Dictionary else 1
+	_hidden = at if at > slots() else 0
+	current = at if _hidden == 0 else 1
+	var was := Edition.known(str(d.get("edition", ""))) if d is Dictionary else ""
+	upgraded = was if Edition.past(was) else ""
+	if upgraded.is_empty() and was != Edition.mode():
+		_store_index()
+
+
+## Relit l'emplacement en cours, comme au lancement (édition changée à la console). À l'appelant de sauvegarder avant,
+## et de reconstruire le monde après (MineFloor.restart).
+func reload() -> void:
+	_frozen = false
+	_load_index()
+	load_game()
+
+
+## Écran d'accueil vu : il ne reviendra pas.
+func welcomed() -> void:
+	upgraded = ""
+	_store_index()
+
+
+## Partie finie dans cette édition (EditionEnd) : sa carte le dit (MenuSaves).
+func finish() -> void:
+	if finished.is_empty() or Edition.past(finished):
+		finished = Edition.mode()
+	save_game()
+
+
+## Partie finie dans une édition plus courte, reprise dans celle-ci (EditionEnd) : sa carte ne le dit plus.
+func resume() -> void:
+	if Edition.past(finished):
+		finished = ""
+		save_game()
 
 
 ## Résumé d'un emplacement pour le menu (nom, argent, étages) ; {} s'il est vide.
 func save_info(i: int) -> Dictionary:
 	if i == current and not _frozen:
-		return {"name": save_name, "money": money, "max_floor": max_floor, "floor": floor_num, "phase": phase}
+		return {"name": save_name, "money": money, "max_floor": max_floor, "floor": floor_num, "phase": phase, "finished": finished}
 	var d = _read_save(save_path(i))
 	if not d is Dictionary:
 		return {}
@@ -230,12 +277,16 @@ func switch_save(i: int) -> void:
 		return
 	save_game()
 	current = i
+	_hidden = 0
 	_store_index()
 	load_game()
 
 
 func _store_index() -> void:
-	FileAccess.open(INDEX_PATH, FileAccess.WRITE).store_string(JSON.stringify({"current": current}))
+	var f := FileAccess.open(INDEX_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"current": _hidden if _hidden > 0 else current,
+			"edition": Edition.mode() if upgraded.is_empty() else upgraded}))
 
 
 ## Efface l'emplacement i ; si c'est la partie en cours, elle recommence de zéro.
@@ -291,8 +342,10 @@ func value(id: String) -> float:
 
 
 ## Onglet du terminal (aspirateur, sac à dos, machine à sous, collecteur, extracteur) débloqué par l'étage atteint,
-## ou par une phase passée.
+## ou par une phase passée ; jamais s'il est fermé dans cette édition.
 func available(id: String) -> bool:
+	if Edition.locked(id):
+		return false
 	var at := Economy.unlock_at(id)
 	return phase > at[0] or (phase == at[0] and max_floor >= at[1])
 
@@ -574,7 +627,7 @@ func _remove(d: Dictionary, m: String) -> float:
 func save_game() -> void:
 	if _frozen:
 		return
-	_write_save(save_path(current), {SaveMigrations.KEY: SaveMigrations.CURRENT, "name": save_name, "phase": phase, "comeback": comeback, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "needs": needs, "needs_tuto": needs_tuto, "records": records, "guide": guide, "stone": stone_blocks, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "market": market, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot, "slot_stake": slot_stake, "tools": tools, "carried": carried, "forge": forge_stage, "fuses": fuses, "broken": broken, "toolbox": toolbox, "screws": screws, "outside_deaths": outside_deaths, "glass_said": glass_said, "prestige": prestige, "prestige_extra": prestige_extra, "roombots_off": roombots_off, "upgrade_tab": upgrade_tab, "switched_off": switched_off, "journal": journal.to_dict()})
+	_write_save(save_path(current), {SaveMigrations.KEY: SaveMigrations.CURRENT, "name": save_name, "phase": phase, "comeback": comeback, "rivals": rivals, "prisoner": prisoner, "intro": intro, "tutorial": tutorial, "needs": needs, "needs_tuto": needs_tuto, "records": records, "guide": guide, "stone": stone_blocks, "money": money, "floor": floor_num, "max_floor": max_floor, "objective_seen": objective_seen, "pickaxe": pickaxe, "upgrades": upgrades, "inventory": inventory, "storage": storage, "bucket": bucket, "market": market, "bosses": bosses, "boss_fails": boss_fails, "kicked": kicked, "slot": slot, "slot_stake": slot_stake, "tools": tools, "carried": carried, "forge": forge_stage, "fuses": fuses, "broken": broken, "toolbox": toolbox, "screws": screws, "outside_deaths": outside_deaths, "glass_said": glass_said, "finished": finished, "prestige": prestige, "prestige_extra": prestige_extra, "roombots_off": roombots_off, "upgrade_tab": upgrade_tab, "switched_off": switched_off, "journal": journal.to_dict()})
 
 
 ## Charge l'emplacement en cours ; vide ou illisible, une nouvelle partie y commence.
@@ -600,6 +653,7 @@ func load_game() -> void:
 	intro = d.get("intro", false)
 	tutorial = int(d.get("tutorial", 1000))  # ancienne sauvegarde : tutoriel fini
 	guide = str(d.get("guide", ""))
+	finished = Edition.known(str(d.get("finished", "")))
 	needs = d.get("needs", {})
 	needs_tuto = d.get("needs_tuto", [])
 	records = d.get("records", {})
@@ -657,7 +711,7 @@ func load_game() -> void:
 ## Emplacement en cours écrit par une version plus récente du jeu : laissé intact, la partie passe au premier
 ## emplacement jouable (vide ou lisible) ; s'il n'y en a aucun, une nouvelle partie qui ne s'écrit nulle part.
 func _refuse() -> void:
-	for i in range(1, SAVES + 1):
+	for i in range(1, slots() + 1):
 		if i != current and not save_info(i).get("too_new", false):
 			current = i
 			_store_index()

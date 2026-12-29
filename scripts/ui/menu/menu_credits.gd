@@ -11,7 +11,8 @@ static func build(m: PauseMenu, parent: Control) -> void:
 	UiKit.title(column, m.tr("CREDITS"), 26)
 	column.add_child(PauseMenu._push())
 	var version: String = ProjectSettings.get_setting("application/config/version", "0.1")
-	for part in [["GRUVALT", 36, UiKit.ACCENT], [m.tr("CLOSED_ALPHA_DEMO"), MenuSettings.FONT, UiKit.ACCENT],
+	for part in [["GRUVALT", 36, UiKit.ACCENT],
+			[m.tr(Edition.label()) if Edition.limited() else "", MenuSettings.FONT, UiKit.ACCENT],
 			[m.tr("GAME_BY") % "Zide Studio", MenuSettings.FONT, UiKit.TEXT], [m.tr("VERSION") % version, MenuSettings.SMALL, UiKit.DIM],
 			["", MenuSettings.SMALL, UiKit.DIM],
 			[m.tr("MADE_WITH_GODOT") % Engine.get_version_info().string, MenuSettings.SMALL, UiKit.DIM],

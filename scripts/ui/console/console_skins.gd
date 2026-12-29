@@ -1,8 +1,8 @@
 class_name ConsoleSkins
 extends RefCounted
 ## Commandes cosmétiques de la console (AdminConsole) : saison forcée, DLC simulé, skins tous débloqués (simulé aussi :
-## rien n'est gagné) ou oubliés. Saison, DLC et déblocage restent dans le fichier du mode dev (AdminConsole.DEV_FILE),
-## effacés par logout.
+## rien n'est gagné) ou oubliés. Saison, DLC et déblocage restent dans le fichier du mode dev (DevFile), effacés par
+## logout.
 
 const HELP := "season [christmas|newyear|easter|halloween|off|auto] · dlc [on|off] · skins [unlock|lock|reset]"
 
@@ -61,10 +61,4 @@ static func _state() -> String:
 
 
 static func _store() -> void:
-	var d = GameState._read_save(AdminConsole.DEV_FILE)
-	if not d is Dictionary:
-		return
-	d.season = Seasons.forced
-	d.dlc = Cosmetics.dlc_forced
-	d.skins = Cosmetics.all_forced
-	GameState._write_save(AdminConsole.DEV_FILE, d)
+	DevFile.store({"season": Seasons.forced, "dlc": Cosmetics.dlc_forced, "skins": Cosmetics.all_forced})

@@ -10,7 +10,8 @@ extends Node
 ## fusible cède (FuseBox.blow), la cabine retrouve son courant, les vitres montrent le vrai dehors et finissent leur
 ## phrase (GlassWords.after), puis chute douce vers la phase suivante. Sorti avant de les refermer, il est perdu : la
 ## cabine tombe quand même, mais sans fin ni changement de phase (ElevatorCrash doomed), jusqu'à sa mort. Sans courant
-## (fusible des portes déjà cédé) : rien ne bouge, vitres vraies ; « Sage décision », alarme et chute douce.
+## (fusible des portes déjà cédé) : rien ne bouge, vitres vraies ; « Sage décision », alarme et chute douce. En bêta
+## fermée, la partie s'arrête là, la phrase finie, avant que les portes s'ouvrent (EditionEnd).
 
 const OPEN_AFTER := 4.0  # sans mots, attente avant que les portes s'ouvrent en grand (s)
 const OPEN_TIME := 1.8
@@ -48,6 +49,9 @@ func _plan() -> void:
 	s.words = GlassWords.say(s)
 	var read := s.words.duration() + READ if s.words else 0.0  # les portes attendent que la phrase soit partie
 	_steps = [[Elevator.BELL, Callable()]]
+	if Fuses.doors() != "stuck" and Edition.over(GameState.phase + 1):  # bêta fermée : elles restent closes, c'est fini
+		_steps.append([maxf(OPEN_AFTER, read), EditionEnd.begin.bind(w)])
+		return
 	match Fuses.doors():
 		"wide":
 			_steps.append([maxf(OPEN_AFTER, read), _open])

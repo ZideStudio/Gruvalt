@@ -44,7 +44,7 @@ static func _count(m: PauseMenu, r: Control, game: int, players: int) -> void:
 		if b == null or not b.pressed or b.button_index not in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			return
 		l.accept_event()
-		var tip = l.get_meta("tip", null)
+		var tip = l.get_meta("tip") if l.has_meta("tip") else null
 		if is_instance_valid(tip):
 			for sc in tip.find_children("*", "ScrollContainer", true, false):
 				sc.scroll_vertical += int(LINE) * (-1 if b.button_index == MOUSE_BUTTON_WHEEL_UP else 1))

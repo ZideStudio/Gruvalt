@@ -1,7 +1,7 @@
 # Rendu
 
 - **Un seul rendu** (`Look`, via `w.look`) : la DA d'`ArtStyle`, au niveau de graphismes des paramètres (moyen,
-  haut, épique). Plus de mode alpha.
+  haut, épique).
   - **Formes franches** : pavés à arêtes vives (`Shapes.box`). Seuls les **détails des textures** sont en pixels (stries,
     tôle, rouille, trame, taches), pas les aplats ni la lumière ni les contours.
   - `w.material(c)` : aplat de couleur, ombrage toon (mobilier secondaire, boutons, écrans, pépites).

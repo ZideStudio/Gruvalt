@@ -2,9 +2,9 @@ class_name Terminal
 extends StaticBody3D
 ## Terminal (GRUVALT-OS) : machine du milieu de la borne (Kiosk, décor : TerminalDesk), écran cathodique bleu 16:9 au
 ## fond d'une niche (ScreenUI) ; s'en servir (clic ou E)
-## l'allume et place la vue devant lui (TerminalView). Accueil à quatre cases (TerminalHome) : Améliorations (TerminalUpgrades, contenu des
+## l'allume et place la vue devant lui (TerminalView). Accueil à six cases (TerminalHome) : Améliorations (TerminalUpgrades, contenu des
 ## onglets : TerminalTabs), Registre (pépites : TerminalOres ; étages : TerminalPrison), Missions (TerminalMissions),
-## Tutoriels (TerminalGuide). En haut, le fil d'Ariane (TerminalNav) ; en bas, la description de ce que vise le
+## Cosmétiques (TerminalCosmetics), Archives (TerminalArchives). En haut, le fil d'Ariane (TerminalNav) ; en bas, la description de ce que vise le
 ## curseur. Pastilles et voyant rouge de la coque pour ce qui est nouveau (TerminalNews), un bip une fois par
 ## nouveauté quand on est près. L'écran suit l'argent et les pépites en temps réel. Marche/arrêt : TerminalPower.
 
@@ -26,10 +26,10 @@ var content := VBoxContainer.new()
 var body: Control  # où les lignes de la page s'ajoutent : content, ou la liste qui défile sous les onglets
 var scrolls := {}  # défilement des listes de la page (TerminalKit.scroller), oublié en changeant de page
 var quit: Button  # bouton rouge, rempli pendant qu'Échap est tenu (hold)
-var path: Array = []  # page : [] l'accueil, ["upgrades"], ["registry", "ores", "copper"], ["guide", "BREAK"]…
+var path: Array = []  # page : [] l'accueil, ["upgrades"], ["registry", "ores", "copper"]…
 var tail := ""  # dernier niveau du fil sans page à lui (onglet d'amélioration, sous-onglet des missions)
 var tab := "glove"  # onglet des améliorations
-var sub := ""  # sous-onglet ou choix de la page (missions, ascension de la prison)
+var sub := ""  # sous-onglet ou choix de la page (missions, ascension de la prison, fiche des archives)
 var flash := ""  # achat qui vient d'être fait : sa ligne s'illumine à la reconstruction
 var flip := {}  # mission réclamée : position des lignes avant, pour qu'elles glissent à la reconstruction (TerminalMissions)
 var news := TerminalNews.new()
@@ -274,8 +274,8 @@ func refresh_alert() -> void:
 
 
 func _refresh() -> void:
-	if not path.is_empty() and not GameState.available(path[0]):  # page plus ouverte (autre partie chargée)
-		path = []
+	if not path.is_empty() and (not GameState.available(path[0]) or path.size() > 1 and Edition.locked(str(path[1]))):
+		path = []  # page plus ouverte (autre partie chargée, autre édition)
 	_described.clear()
 	checks.clear()
 	TerminalKit.use(skin)
@@ -291,8 +291,8 @@ func _refresh() -> void:
 			TerminalRegistry.build(self)
 		"missions":
 			TerminalMissions.build(self)
-		"guide":
-			TerminalGuide.build(self)
+		"archives":
+			TerminalArchives.build(self)
 		"cosmetics":
 			TerminalCosmetics.build(self)
 		_:

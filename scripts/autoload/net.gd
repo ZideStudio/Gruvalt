@@ -330,9 +330,11 @@ func ping_all() -> void:
 	NetInbox.ping_all(self)
 
 
-## Version du protocole et du jeu : un groupe n'accueille que la même.
+## Version du protocole et du jeu, et édition (démo, bêta fermée) : un groupe n'accueille que la même. Les vitres et le
+## grand écran montrent la salle des autres : celle d'un joueur bien plus avancé dévoilerait la suite.
 func version() -> String:
-	return PROTOCOL + "/" + str(ProjectSettings.get_setting("application/config/version", "0"))
+	var v := PROTOCOL + "/" + str(ProjectSettings.get_setting("application/config/version", "0"))
+	return v + "/" + Edition.mode() if Edition.limited() else v
 
 
 ## +connect_lobby <id> : Steam lance le jeu pour rejoindre un groupe (invitation acceptée, jeu fermé).

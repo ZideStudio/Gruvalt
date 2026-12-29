@@ -201,6 +201,8 @@ func end(win: bool) -> void:
 	if ranking:
 		ranking.mine(won, _score, stake)
 	GameState.journal.trial_done(kind, won, boss, share.common >= 0)
+	Telemetry.note("trial", {"do": "end", "kind": kind, "lvl": level, "boss": boss, "common": share.common >= 0,
+		"rush": [rush.x, rush.y], "won": won, "s": snappedf(play_time, 0.1), "stake": 0.0 if boss else snappedf(stake, 0.01)})
 	stop()
 	w.board.set_lost(false)
 	w.blocks.crumble()  # ce qui reste d'une dalle de l'épreuve
@@ -278,6 +280,7 @@ func _play() -> void:
 	w.music.trial = kind
 	venue.sweep()
 	begin()
+	Telemetry.note("trial", {"do": "start", "kind": kind, "lvl": level, "boss": boss, "common": share.common >= 0, "rush": [rush.x, rush.y]})
 
 
 func _next(p: Phase) -> void:

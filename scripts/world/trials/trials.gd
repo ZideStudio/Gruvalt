@@ -64,7 +64,7 @@ func blocked() -> String:
 	if w.needs.busy() or w.needs.tutorial.active():
 		return "Le joueur est occupé (besoin)"
 	if w.elevator.riding or w.elevator._player_near():
-		return "Sortez d'abord de l'ascenseur"
+		return "Sors d'abord de l'ascenseur"
 	if Economy.is_boss(w.level_floor):
 		return "Pas d'épreuve sur un étage de boss"
 	if is_instance_valid(w.level) and w.level.get_children().any(func(c: Node) -> bool: return c is Arrival):

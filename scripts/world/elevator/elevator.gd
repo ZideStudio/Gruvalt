@@ -282,18 +282,22 @@ func press(k: String) -> void:
 	elif target == top + 1:
 		var price := GameState.unlock_price(top)
 		if Economy.is_boss(top) and not GameState.boss_beaten(top):
-			_say(tr("BOSS_FIRST"))
-			world.sfx.ui("error", -6.0)
+			_refuse("BOSS_FIRST", target)
 		elif GameState.money < price:
-			_say(tr("INSUFFICIENT_FUNDS"))
-			world.sfx.ui("error", -6.0)
+			_refuse("INSUFFICIENT_FUNDS", target, price)
 		elif Economy.is_last_floor(top) and not Economy.playable(GameState.phase + 1) and not Economy.data.get("reset", false):
 			_say(tr("DEMO_END"), 6.0)  # la dernière phase (reset) boucle sur elle-même : prestige
 		else:
 			_ride(target, price)
 	else:
-		_say(tr("ACCESS_DENIED"))
-		world.sfx.ui("error", -6.0)
+		_refuse("ACCESS_DENIED", target)
+
+
+## Trajet refusé : why, clé du message affiché.
+func _refuse(why: String, target: int, price := 0.0) -> void:
+	_say(tr(why))
+	world.sfx.ui("error", -6.0)
+	Telemetry.note("refused", {"why": why, "to": target, "price": price, "money": GameState.money})
 
 
 ## Console : trajet jusqu'à target, sans payer (même un étage pas encore atteint).
@@ -314,6 +318,7 @@ func _ride(target: int, price: float) -> void:
 		return
 	await purge.run()
 	GameState.money -= price
+	Telemetry.note("ride", {"from": GameState.floor_num, "to": target, "price": price, "left": GameState.money})
 	if target > GameState.max_floor and not GameState.boss_fails.has(str(target)):  # pas un boss raté qu'on retente
 		NetClimb.announce(WireClimb.Step.SURFACE if target == 0 else WireClimb.Step.FLOOR, target)
 	_passing.clear()

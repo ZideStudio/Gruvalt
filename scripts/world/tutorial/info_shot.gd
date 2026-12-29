@@ -4,9 +4,9 @@ extends TextureRect
 ## petit SubViewport le temps de quelques images à l'ouverture de la carte (ombres, matériaux, écrans en place), puis
 ## plus jamais. Les outils en main du joueur lui sont cachés (calque HIDDEN, le temps de ces images).
 ## green : le cratère vert vu de la cabine, dans un monde à part (Surface, SurfaceNature) ; scene : tout autre monde à
-## part (fonds des modes de jeu, ModeShots ; on_ready le bâtit une fois dans l'arbre, pour les constructeurs qui le
-## demandent). fit : l'image prend les proportions du contrôle (sinon celles d'InfoPanel). keep : l'image figée est
-## gardée sous cette clé pour la session (kept) et le monde à part libéré.
+## part (fonds des modes de jeu, ModeShots ; écran de fin, EndViews ; on_ready le bâtit une fois dans l'arbre, pour les
+## constructeurs qui le demandent). fit : l'image prend les proportions du contrôle (sinon celles d'InfoPanel). keep :
+## l'image figée est gardée sous cette clé pour la session (still) et le monde à part libéré.
 
 const HIDDEN := 1 << 18  # calque 19 : ce que les images ne montrent pas
 const FRAMES := 4  # images rendues avant de figer (les écrans vus se mettent à jour à la deuxième)
@@ -17,15 +17,23 @@ var _cam := Camera3D.new()
 var _left := FRAMES
 var _own := false  # monde à part : rien du joueur à cacher
 var fit := false
+var sharp := 2.0  # fit : pixels rendus par pixel de l'interface (plus : contours plus fins, nette en plein écran)
 var keep := ""
 var on_ready: Callable
 
 static var _kept := {}  # clé -> image figée
 
 
-## Image figée gardée sous key (keep), null si elle n'a pas encore été rendue.
-static func kept(key: String) -> Texture2D:
-	return _kept.get(key)
+## Image figée gardée sous key (keep), prête à poser à la place de la vue ; null si elle n'a pas encore été rendue.
+static func still(key: String) -> TextureRect:
+	if not _kept.has(key):
+		return null
+	var t := TextureRect.new()
+	t.texture = _kept[key]
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
 
 
 ## Vue de la salle : caméra en from, visant to (coordonnées globales).
@@ -115,7 +123,7 @@ func _process(_delta: float) -> void:
 	if fit:  # proportions du contrôle, une fois placé
 		if size.x < 1.0 or size.y < 1.0:
 			return
-		_vp.size = Vector2i((size * 2.0).round())
+		_vp.size = Vector2i((size * sharp).round())
 	_left -= 1
 	if not _own:
 		_hide_tools(true)

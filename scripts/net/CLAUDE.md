@@ -12,7 +12,7 @@
   décodage générique de données reçues (`bytes_to_var`, `str_to_var`, JSON), ni RPC ou `MultiplayerSynchronizer` ; aucun
   `call`, `get_node`, `load`, `Expression` piloté par le réseau. Steam : relais seulement (ICE désactivé : aucune IP
   échangée, aucun port). Texte venu d'ailleurs (pseudos, chat) : `SafeText`, filtre de Steam, `Label` sans BBCode, jamais
-  comme format de `tr()`/`format()`. Nouveau type de message : `Wire`, `Net.PROTOCOL` augmenté, `tools/net_fuzz.gd`
+  comme format de `tr()`/`format()`. `Net.version()` : protocole, version du jeu et édition ; un groupe n'accueille que la même (la salle d'un ami bien plus avancé dévoilerait la suite à qui joue la démo). Nouveau type de message : `Wire`, `Net.PROTOCOL` augmenté, `tools/net_fuzz.gd`
   complété. App ID dans le réglage de GodotSteam `steam/initialization/app_data/app_id` (480, Spacewar, jusqu'à la
   publication) ; sous Windows, hors de Steam, l'API ne le voit que par `steam_appid.txt` à côté de l'exe.
   Fermeture : `Net._exit_tree` appelle `NetLink.shutdown()` (quitter le groupe, débrancher les signaux de l'extension,

@@ -3,8 +3,8 @@ extends RefCounted
 ## Notifications du terminal : ce qui s'est ouvert, a été trouvé ou relevé depuis la dernière visite de sa page. Une
 ## clé est nouvelle tant que sa valeur courante dépasse celle déjà vue (Journal.seen) : onglet ouvert (up:, page:),
 ## plafond d'amélioration relevé (cap:), pépite trouvée (ore:), étage découvert (floor:), mission arrivée (1) ou finie
-## (2) (mission:), skin gagné (cos:), fiche d'épreuve ou de boss à lire aux Tutoriels (guide:). La page qui l'affiche la marque vue ;
-## sa pastille y reste tant qu'on ne quitte pas la page (shown).
+## (2) (mission:), skin gagné (cos:), catégorie des Archives découverte (arch:), fiche à y lire (guide:). La page qui
+## l'affiche la marque vue ; sa pastille y reste tant qu'on ne quitte pas la page (shown).
 ## Chaque nouvelle clé sonne une fois (Journal.seen sous « heard: »), près du terminal.
 
 var shown := {}  # clés nouvelles à l'entrée de la page en cours
@@ -14,6 +14,7 @@ var shown := {}  # clés nouvelles à l'entrée de la page en cours
 static func current() -> Dictionary:
 	var out := {}
 	var j := GameState.journal
+	ArchivesIndex.adopt(j)
 	for tab in TerminalUpgrades.TABS:
 		if not GameState.available(tab):
 			continue
@@ -31,9 +32,8 @@ static func current() -> Dictionary:
 				out[k] = 1
 		for f in FloorFacts.discovered(GameState.phase):  # la phase en cours seulement, comme le Registre
 			out["floor:%d:%d" % [GameState.phase, f]] = 1
-	for id in TerminalGuide.NOTIFY:  # épreuves et boss rencontrés : leur fiche est à lire
-		if j.has(id):
-			out["guide:" + id] = 1
+	for k in ArchivesIndex.news():
+		out[k] = 1
 	if GameState.available("missions"):
 		out["page:missions"] = 1
 		for m in j.missions:

@@ -87,6 +87,9 @@ static func build(m: PauseMenu, parent: Control) -> void:
 			_row(rows, m.tr("FIELD_OF_VIEW"), _stepper("fov", 5, 60, 100, "%d°"))
 			_row(rows, m.tr("AUTOSAVE"), _slider(m, "autosave", AUTOSAVE, func(v: float) -> String: return m.tr("MINUTES") % v))
 			_row(rows, m.tr("DISCORD"), _toggle(m, "discord"))
+			if Edition.limited():  # le testeur renvoie lui-même ses logs d'analyse (Telemetry)
+				_row(rows, m.tr("BETA_LOGS"), PauseMenu.item(null, m.tr("BETA_LOGS_OPEN"), Telemetry.open_folder, SMALL))
+				_note(rows, m.tr("BETA_LOGS_NOTE"), UiKit.DIM)
 		"INTERFACE":
 			_row(rows, m.tr("CROSSHAIR"), _toggle(m, "crosshair"))
 			_row(rows, m.tr("HINTS"), _toggle(m, "hints"))

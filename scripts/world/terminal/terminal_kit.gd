@@ -1,10 +1,11 @@
 class_name TerminalKit
 extends RefCounted
 ## Briques des pages du terminal (Terminal) : lignes de texte, bloc d'état, titre, bouton d'achat au prix rougi s'il
-## manque quelque chose, grandes cases (accueil, registre), listes qui
+## manque quelque chose, grandes cases (accueil, registre), onglets à icône (Cosmétiques, Archives), listes qui
 ## défilent (et leur défilement retenu), texte brouillé de ce qui n'est pas trouvé.
 
 const LOCKED := Color(0.45, 0.45, 0.5)
+const TAB_TEXT := 8  ## taille du nom des onglets : une rangée tient sur une ligne
 const GAP := 10  ## au-dessus d'un titre qui n'ouvre pas sa colonne : les sections ne se collent pas
 ## Couleurs de l'écran, selon le skin de la salle (SkinPalettes.SCREENS) : posées par use() avant chaque page.
 static var PANEL := Color(0.01, 0.04, 0.22)
@@ -157,6 +158,44 @@ static func tile(t: Terminal, parent: Control, kind: String, name: String, sub: 
 		s.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(s)
 	return b
+
+
+## Onglet d'une rangée : icône à gauche, nom en petit à droite. Fermé : silhouette noire, nom brouillé, sans effet ;
+## on : celui affiché ; dot : du nouveau l'y attend.
+static func tab(t: Terminal, row: Control, kind: String, name: String, open: bool, on: bool, dot: bool, fn: Callable,
+		desc: String) -> void:
+	var b := Button.new()
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.disabled = not open
+	b.modulate = Color(1, 1, 1, 1.0 if on else 0.6) if open else LOCKED
+	if open:
+		b.pressed.connect(fn)
+	row.add_child(b)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 2)
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(line)
+	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var icon := Icon.new(kind)
+	icon.custom_minimum_size = Vector2(16, 16)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if not open:
+		icon.modulate = Color(0, 0, 0, 0.9)
+	line.add_child(icon)
+	if open:
+		var l := Label.new()
+		l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED  # mesuré aussitôt, et « MARKET » est aussi une clé
+		l.text = name
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.add_theme_font_size_override("font_size", UiKit.size(TAB_TEXT))
+		line.add_child(l)
+	else:
+		Scramble.make(line, name, TAB_TEXT).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.custom_minimum_size = Vector2(line.get_combined_minimum_size().x + 4, 26)  # un nom long prend sa place aux courts
+	if dot and not on:
+		NotifDot.on(b)
+	t.describe(b, desc)
 
 
 ## Colonne qui défile (barre fine à droite, molette en vue écran) ; la renvoie pour qu'on la remplisse.

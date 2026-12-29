@@ -155,6 +155,7 @@ func _stopped() -> void:
 	_gain = _bet * mult
 	GameState.money += _gain  # versé tout de suite : partir pendant la fête ne fait rien perdre
 	GameState.journal.record("spin")
+	Telemetry.note("slot", {"bet": _bet, "gain": _gain})
 	if tier == SlotOdds.Tier.JACKPOT:
 		GameState.journal.record("jackpot")
 	_result_left = SlotShow.climb(tier) + RESULT_TIME if _gain > 0.0 else 0.0

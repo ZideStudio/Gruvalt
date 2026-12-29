@@ -28,19 +28,34 @@ Ouvrir le projet dans Godot, puis F5
 - Machine à sous (à droite de l'ascenseur, à activer au terminal) : clic maintenu sur le levier en baissant la vue, seule façon de la lancer ; boutons − et + sous la vitre : la mise. Après 5 coups (8 au mieux), elle surchauffe et s'éteint ; un carillon annonce qu'elle est rallumée (5 minutes plus tard, 2 au mieux : « Refroidissement » au terminal)
 - Toilettes : E pour relever / rabattre la lunette
 - Nouvelle partie (ou premier lancement) : mains vides (1 pour prendre la pioche), HUD caché jusqu'à « Amusez-vous bien » (H pour le rafficher plus tôt) ; la cabine monte fermée depuis le -14 (affiché -13), le grand écran souhaite la bienvenue au prisonnier (numéro tiré de 1 à 3 333), puis, une fois sorti, montre en vue en jeu le bloc, les pépites, le collecteur, le terminal et l'ascenseur ; on peut jouer pendant ce temps. F9 pour la rejouer (remise à zéro)
-- Ascenseur : action principale (clic gauche par défaut, réglable) sur le bouton orange à droite de la porte pour l'ouvrir ; dans la cabine, taper l'étage sur le pavé (clic sur chaque touche, ex. `-` `1` `2` `OK` ; le bouton rouge est l'appel d'urgence) : tout étage déjà atteint (gratuit, montée ou descente) ou le suivant (payant). Au -6, l'objectif du -5 s'affiche, mais la démo s'arrête là. On peut bouger pendant le trajet. Les portes se referment 5 s après ta sortie ; sur un nouvel étage, le prix du suivant ne s'affiche dans la cabine qu'une fois la porte refermée derrière toi.
+- Ascenseur : action principale (clic gauche par défaut, réglable) sur le bouton orange à droite de la porte pour l'ouvrir ; dans la cabine, taper l'étage sur le pavé (clic sur chaque touche, ex. `-` `1` `2` `OK` ; le bouton rouge est l'appel d'urgence) : tout étage déjà atteint (gratuit, montée ou descente) ou le suivant (payant). On peut bouger pendant le trajet. Les portes se referment 5 s après ta sortie ; sur un nouvel étage, le prix du suivant ne s'affiche dans la cabine qu'une fois la porte refermée derrière toi.
 - Étages : grille 3×3 dès le -11 ; au -9, -8, -7 et -6, des blocs par-dessus (1, 3 en ligne, 5 en croix, 9) qui retombent quand on casse celui du dessous. Resté sous un bloc (ou un boss) qui tombe, on est projeté contre les murs ; les pépites sous un bloc qui tombe sont écrasées
 - Boss (-10) : il se lance en sortant de l'ascenseur (éteint pendant l'alerte) ; pas encore de combat : après le décompte, il est battu et donne de quoi payer le -9 (son prix s'affiche une fois le boss battu). Tout dépenser oblige à retourner au -11
 - H : cacher / afficher le HUD (réglable, aussi dans Paramètres → Interface)
 - F11 : plein écran / fenêtré (réglable, aussi dans Paramètres → Vidéo) ; fenêtré, l'image remplit toute la fenêtre
 - Échap : menu (le jeu continue derrière ; au lancement, il attend en pause qu'on quitte le menu) : Jouer, Sauvegardes, Paramètres, Quitter (sauvegarde d'abord)
-- Sauvegardes (menu) : 9 emplacements solo, 3 par page (chevrons dès qu'une page est pleine), avec vignette de l'étage, argent et étage ; jouer, renommer (au clavier, Entrée pour valider), supprimer (deux clics). Sauvegarde automatique toutes les 5 min (réglable de 2 à 20 min)
+- Sauvegardes (menu) : 9 emplacements solo (3 en démo et en bêta fermée), 3 par page (chevrons dès qu'une page est pleine), avec vignette de l'étage, argent et étage ; jouer, renommer (au clavier, Entrée pour valider), supprimer (deux clics). Sauvegarde automatique toutes les 5 min (réglable de 2 à 20 min)
 - Paramètres : langue, souris, champ de vision, sauvegarde automatique, interface (réticule, aides, secousses, HUD), vidéo et graphismes moyens / hauts / épiques, son (curseur de volume), touches (dont les actions principale et secondaire, clic gauche et clic droit par défaut ; clavier ou souris, en rouge si deux actions partagent la même ; la liste défile à la molette). Anglais par défaut, français dans Général. Enregistrés dans `user://settings.json`, ils survivent au reset.
 
 ## Mode dev (aussi dans les versions exportées ; sur Mac : fn + touche F)
 
-- ² / ` (touche sous Échap) ou F1 : console admin (`money [n]`, `floor <n>`, `pick <palier>`, `boss`(rejoue le boss de l'étage),`reset`(partie),`resetall`(partie + paramètres),`help`)
+- ² / ` (touche sous Échap) ou F1 : console admin (`money [n]`, `floor <n>`, `pick <palier>`, `boss`(rejoue le boss de l'étage),`reset`(partie),`resetall`(partie + paramètres),`help`), fermée tant que le code n'a pas été tapé au clavier de l'ascenseur
 - F9 : réinitialise la sauvegarde en cours (`user://save_N.json`), sans confirmation
+
+## Démo et bêta fermée
+
+- `make build` demande la version, puis l'édition : complète, démo ou bêta fermée (ou directement `make build MODE=demo`, `beta`, `complet`). `make deploy` rappelle laquelle il envoie.
+- La démo s'arrête à la sortie de la cabine, à la première chute au fond de la mine ; la bêta fermée, devant les portes du 0, à la deuxième montée. Un écran de fin prend le relais, et la partie se reprend telle quelle dans une édition plus longue.
+- Pour l'essayer sans exporter : `mode demo`, `mode beta`, `mode off` (jeu complet) ou `mode auto` à la console admin.
+- Ces deux éditions s'exportent en débogage (sinon Godot avale les erreurs de script) et écrivent des logs d'analyse (jeu, bugs, performance), sans pseudo ni rien qui désigne le testeur. Rien ne part tout seul : il ouvre le dossier (Paramètres → Général → Ouvrir le dossier des logs), le zippe et l'envoie.
+
+  | Système | Dossier |
+  |---|---|
+  | Windows | `%APPDATA%\ZideStudio\Gruvalt\beta_logs\` |
+  | macOS | `~/Library/Application Support/ZideStudio/Gruvalt/beta_logs/` |
+  | Linux | `~/.local/share/ZideStudio/Gruvalt/beta_logs/` |
+
+- Les lire : `python3 tools/beta_logs.py logs1.zip logs2.zip` (dossiers ou zips, autant qu'on veut) donne un résumé : temps par étage face au joueur simulé, achats, épreuves, boss, bugs, performances. Autres vues : `--sessions`, `--timeline <session>`, `--raw`.
 
 ## Exporter et publier sur itch.io (https://zidestudio.itch.io/gruvalt)
 

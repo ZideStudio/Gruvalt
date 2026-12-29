@@ -81,7 +81,7 @@ static func _arrived(id: int) -> void:
 ## Pose l'image et ôte le carré d'attente dessous (le bord noir reste).
 static func _fill(tex: TextureRect, t: Texture2D) -> void:
 	tex.texture = t
-	var l = tex.get_meta("initial", null)
+	var l = tex.get_meta("initial") if tex.has_meta("initial") else null
 	if is_instance_valid(l):
 		l.hide()
 	var box := tex.get_parent().get_theme_stylebox("panel") as StyleBoxFlat

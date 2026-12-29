@@ -78,14 +78,7 @@ static func respawn(w: MineFloor) -> void:
 	GameState.max_floor = mini(GameState.max_floor, GameState.floor_num)
 	GameState.save_game()
 	w.needs.effects.override = false
-	for c in e.get_children():
-		if c is ElevatorCrash:  # chute perdue (sorti, puis portes refermées) : elle s'arrête là
-			c.queue_free()
-	e.set_powered(true, false)
-	e.riding = false
-	e.warn(0.0)
-	e.alarm(0.0)
-	e._message_time = 0.0
+	CabinPower.restore(e)  # chute perdue (sorti, puis portes refermées) : elle s'arrête là
 	w.build_level(GameState.floor_num)
 	e.fuses.rebuild()
 	SleepSequence.wake_in(w)

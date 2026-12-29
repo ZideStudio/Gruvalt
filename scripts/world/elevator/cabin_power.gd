@@ -11,6 +11,25 @@ const TONES := {0: Color(0.1, 0.1, 0.1), 1: Color(0.4, 1, 0.5), 2: Color(1.0, 0.
 const BRAVO_SIZE := 13  # « Bravo… » sur l'écran du prix, pendant la chute de fin de phase 3 (px)
 
 
+## Cabine remise en marche quoi qu'il s'y passe (mort au 0, partie rechargée en pleine chute, fin d'une édition) : chute,
+## express et étages traversés ôtés, courant rétabli, alarmes éteintes. À l'appelant de reconstruire l'étage (place).
+static func restore(e: Elevator) -> void:
+	for c in e.get_children():
+		if c is ElevatorCrash or c is ElevatorExpress:
+			c.free()
+	e.express = null
+	for shell in e._shells.values():
+		shell.free()
+	e._shells.clear()
+	e.locked = false
+	e.set_powered(true, false)
+	e.riding = false
+	e.moving = false
+	e.warn(0.0)
+	e.alarm(0.0)
+	e._message_time = 0.0
+
+
 ## Puissance du plafonnier : réduite par le fusible de la lumière ; sur le grillé, elle vacille (CabinFlicker).
 static func energy(e: Elevator, delta: float) -> float:
 	var k := Fuses.light()

@@ -198,6 +198,11 @@ static func _pay(money: float, frags: Dictionary) -> void:
 	GameState.money -= money
 
 
+static func _bought(id: String, lvl: int, price: float, frags: Dictionary) -> void:
+	GameState.journal.record("buy")
+	Telemetry.note("buy", {"id": id, "lvl": lvl, "price": price, "frags": frags, "left": GameState.money})
+
+
 static func _forge(t: Terminal) -> void:
 	var next := Economy.pickaxe(GameState.pickaxe + 1)
 	if next.is_empty() or GameState.forge_stage > 0 or not affordable(next.cost_money, next.cost_fragments):
@@ -208,7 +213,7 @@ static func _forge(t: Terminal) -> void:
 	_pay(next.cost_money, next.cost_fragments)
 	GameState.save_game()
 	t.world.sfx.ui("upgrade", -6.0)
-	GameState.journal.record("buy")
+	_bought("pickaxe", GameState.pickaxe, next.cost_money, next.cost_fragments)
 	t.flash = "forge"
 	t._queue(2)
 
@@ -281,7 +286,7 @@ static func _buy(t: Terminal, id: String) -> void:
 	TerminalUpgrades.seen(t, id)  # le clic vaut lecture de sa pastille
 	GameState.upgrades[id] = lvl + 1
 	_pay(price, frags)  # après le niveau : l'écran se reconstruit avec le nouveau
-	GameState.journal.record("buy")
+	_bought(id, lvl + 1, price, frags)
 	Missions.arrive()  # un outil acheté ouvre ses faits d'armes
 	if id in ["bucket", "vacuum"]:
 		GameState.items()  # le grand écran montre désormais l'inventaire

@@ -8,6 +8,7 @@ extends Control
 ## "starfish" (emotes, de même) ; "mouse_n"
 ## (souris au bouton n allumé, IconMouse) ; "eye" / "eye_off", "speaker" / "speaker_off", "kick", "ban" (liste des
 ## joueurs, IconNet), "solo" / "multi" (carrière, IconNet) ; "medal_1" / "medal_2" / "medal_3" (or, argent, bronze : IconMedal) ; "bonus_<id>" (IconBonus) ;
+## "archives", "boss", "siren", "steam" (IconSigns) ;
 ## pictos des achats du terminal : "target", "speed", "suction", "range", "throw", "flame". Dessinée pour une boîte de
 ## 34 px, mise à l'échelle de la taille du contrôle.
 
@@ -158,6 +159,8 @@ func _draw() -> void:
 			IconCosmetics.draw(self, kind)
 		"food", "drink", "sleep", "bladder", "bowel", "panini", "stats":  # besoins vitaux : tracé propre, à part
 			IconNeeds.draw(self, kind)
+		"archives", "boss", "siren", "steam":  # tracé propre, à part
+			IconSigns.draw(self, kind)
 		"medal_1", "medal_2", "medal_3":  # médailles du classement : tracé propre, à part
 			IconMedal.draw(self, kind)
 		"roombot":  # robot rond : coque, verre et ses pépites, couvercle, antenne au voyant vert

@@ -25,15 +25,15 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant. Rendu touché (shader
 (`scripts/net/`, `SafeText`, `Seating`) : `$G --headless --path . --script tools/net_fuzz.gd --quit-after 5 2>&1 | grep -iE "error|failed|échec"`.
 
 ## Dossiers
-- `scripts/autoload/` : `Economy`, `GameState`, `Settings`, `Cosmetics`, `DiscordPresence`, `Net` (chemins dans `project.godot`).
-- `scripts/core/` : données pures, sans nœuds. `scripts/net/` : multijoueur. `scripts/cosmetics/` : saisons, palettes des skins.
+- `scripts/autoload/` : `Economy`, `GameState`, `Telemetry`, `Settings`, `Cosmetics`, `DiscordPresence`, `Net` (chemins dans `project.godot`).
+- `scripts/core/` : données pures, sans nœuds. `scripts/net/` : multijoueur. `scripts/telemetry/` : logs d'analyse des testeurs. `scripts/cosmetics/` : saisons, palettes des skins.
 - `scripts/world/` : `mine_floor.gd` (`MineFloor`, racine du jeu, chemin dans `scenes/main.tscn`) ; un sous-dossier par
-  domaine : `render/`, `room/`, `blocks/`, `elevator/`, `control/` (salles de monitoring de la phase 3), `surface/`, `boss/`, `trials/` (+ un par épreuve), `board/`,
+  domaine : `render/`, `room/`, `blocks/`, `elevator/`, `control/` (salles de monitoring de la phase 3), `surface/`, `ending/` (fin de la démo et de la bêta), `boss/`, `trials/` (+ un par épreuve), `board/`,
   `terminal/`, `kiosk/`, `roombots/`, `slots/`, `bonus/`, `props/`, `audio/`, `neighbors/`, `holograms/`, `tutorial/`, `items/`, `skins/`.
 - `scripts/player/` (+ `tools/` : pioche, seau, aspistolet, gants ; `emotes/`). `scripts/ui/` : `hud/` (+ `ar/` : lunettes RA), `info/`, `menu/`, `console/`,
   `icons/`, `trial_art/`.
 - `data/` (JSON : équilibrage, langues, partitions, cosmétiques), `sounds/`, `fonts/` (les trois seules polices, licences
-  OFL), `logo/`, `tools/` (simulation d'équilibrage, synthèse des sons, fuzz réseau).
+  OFL), `logo/`, `tools/` (simulation d'équilibrage, lecture des logs de testeurs, synthèse des sons, fuzz réseau).
 - `addons/godotsteam/` : GodotSteam 4.24 (GDExtension) ; son greffon « Updater » reste désactivé (il téléchargerait des binaires seul).
 
 ## Glossaire (mot du jeu → code)
@@ -42,7 +42,7 @@ Pépite `Fragment` · bloc `Blocks` · collecteur (bouche d'aspiration qui vend)
 `Pickaxe` · gants `Gloves` · outil posé au sol `ToolItem`, `Items` · grand écran `Board` · terminal (GRUVALT-OS) `Terminal` · ascenseur, cabine `Elevator` ·
 extracteur `Extractor` · épreuve (jamais « événement » dans les textes) `Trials`, `RoomTrial` · boss `BossTrial` · le 0 `Surface` · Ascension (textes
 affichés) = `phase` (code) · groupe (multijoueur) `Net` · salles voisines `Neighbors` · hologrammes des autres joueurs `Holograms`, `Hologram` · Roombot `Roombots` · emotes, leur roue `Emotes`, `EmoteWheel` · missions
-`Missions` · bonus de la salle, bloc bonus `Bonuses`, `BonusBlock` · lunettes RA (HUD) `ArOverlay` · registre `TerminalRegistry` · cosmétiques `Cosmetics` · tutoriel `Tutorial` · étage de maintenance `Maintenance`, salle de monitoring (phase 3) `ControlRoom`.
+`Missions` · bonus de la salle, bloc bonus `Bonuses`, `BonusBlock` · lunettes RA (HUD) `ArOverlay` · registre `TerminalRegistry` · cosmétiques `Cosmetics` · tutoriel `Tutorial` · Archives (tutoriels et fiches du terminal) `TerminalArchives` · édition (démo, bêta fermée = `beta`), fonctions fermées `Edition`, `Edition.LOCKS` · logs d'analyse `Telemetry` · étage de maintenance `Maintenance`, salle de monitoring (phase 3) `ControlRoom`.
 
 ## Règles de code
 - **Scènes construites en code** : `scenes/main.tscn` ne contient que la racine. Ni `.tscn` ni `.tres` de plus, ni asset
@@ -81,6 +81,7 @@ affichés) = `phase` (code) · groupe (multijoueur) `Net` · salles voisines `Ne
   d'une épreuve commune et le moment où changent les cours du marché, dont chacun garde ses valeurs ; les statistiques multijoueur du Registre, affichage
   seul, entrent dans la sauvegarde) ; tout ce qui arrive passe par `Net`, jamais de décodage générique ni d'appel piloté par le
   réseau (`scripts/net/CLAUDE.md`).
+- **Logs d'analyse** : un nouveau fait de jeu utile à l'équilibrage se note (`Journal.record`, ou `Telemetry.note` ; `scripts/telemetry/CLAUDE.md`), jamais rien qui dise qui joue.
 - Debug seulement dans `AdminConsole` et F9 (`scripts/ui/console/CLAUDE.md`). Export : `make build`, `make deploy`
   (en-tête du `Makefile`).
 

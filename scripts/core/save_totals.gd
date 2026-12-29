@@ -29,7 +29,7 @@ static func records() -> Dictionary:
 
 static func _refresh() -> void:
 	var stamp := str(GameState.current)
-	for i in range(1, GameState.SAVES + 1):
+	for i in range(1, GameState.slots() + 1):
 		var p := GameState.save_path(i)
 		if i != GameState.current:
 			stamp += "|%d" % (FileAccess.get_modified_time(p) if FileAccess.file_exists(p) else 0)
@@ -38,7 +38,7 @@ static func _refresh() -> void:
 	_stamp = stamp
 	_others = Journal.new()
 	_records = {}
-	for i in range(1, GameState.SAVES + 1):
+	for i in range(1, GameState.slots() + 1):
 		if i == GameState.current:
 			continue
 		var d := GameState.save_info(i)

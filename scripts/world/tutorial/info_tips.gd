@@ -1,6 +1,7 @@
 class_name InfoTips
 extends RefCounted
-## Cartes d'information hors tutoriel, chacune montrée une seule fois par joueur (InfoPanel.tip) : le premier groupe,
+## Cartes d'information hors tutoriel, chacune montrée une seule fois par joueur (InfoPanel.tip), puis relue aux
+## Archives du terminal (rangées par ArchivesIndex.TIPS) : le premier groupe,
 ## le premier boss vaincu, le premier boss perdu, l'arrivée dans la phase 2 (puis ses nouveautés), s'accroupir (2 min de jeu après le tutoriel),
 ## le premier bloc de cuivre (il ouvre le cours du marché du collecteur, MarketScreens : repère sur son premier écran),
 ## la première pénurie de la Bourse (Shortage), le premier versement du seau après un achat de « vitesse de vidage » (le secouer le vide plus vite : Bucket.rate),
@@ -18,14 +19,10 @@ const SHAKE := 12.0
 const GLASSES := 15.0
 const BONUS := 15.0
 const STORY := 18.0  # fin de la phase 2 : réparer, comprendre, la vérité
-
-
 const NEEDS := 21.0  # durée des cartes des besoins vitaux (s)
 
-const IDS := ["copper", "bucket_shake", "group", "boss_won", "boss_lost", "phase_2", "phase_2_news", "bonus", "shortage", "needs", "needs_food", "needs_toilet", "needs_sleep", "ar_glasses", "repair", "understood", "phase_3", "crouch"]  # dans l'ordre de l'onglet Tutoriels du terminal
 
-
-## Carte de l'astuce id (aussi relue au terminal, TerminalGuide).
+## Carte de l'astuce id (aussi relue au terminal, TerminalArchives).
 static func card(w: MineFloor, id: String) -> Dictionary:
 	match id:
 		"group":

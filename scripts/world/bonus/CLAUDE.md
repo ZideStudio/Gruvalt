@@ -16,5 +16,6 @@
   s'efface, puis revient, après la carte « Bonus ».
 - **En groupe** : `Pose.bonus` ; l'hologramme de qui a un bonus en cours brille comme le gagnant d'une épreuve (`HologramView.glow`), sans ses faisceaux.
 - **Affichage** : grand écran pour tous (`BoardBonus`) ; HUD seulement avec les lunettes RA et leur module `ar_bonus` (`ArBonus`) : sans elles, rien d'un bonus en cours. Salle, musique et sons : `BonusShow`, qui tient l'éclairage comme `SlotShow` (`w.rig.show`).
+- **Archives** : la première fois de chaque effet est notée au carnet (`bonus:<effet>`), ce qui ouvre sa fiche au terminal.
 - Nouveau bonus : `Bonuses.IDS`, `bonuses` de `balance.json`, `IconBonus.MAPS`, textes `BONUS_<ID>` et `BONUS_<ID>_TEXT`, `tools/balance_bonus.py`.
 - Essais : `bonus` à la console (`scripts/ui/console/CLAUDE.md`).

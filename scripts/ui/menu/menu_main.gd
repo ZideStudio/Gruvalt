@@ -21,7 +21,7 @@ static func build(m: PauseMenu, parent: Control) -> void:
 	parent.add_child(column)
 	column.add_child(PauseMenu._push())
 	_breakable(m, UiKit.logo(column, "GRUVALT", 52), LOGO_HITS)
-	_breakable(m, UiKit.label(column, m.tr("CLOSED_ALPHA_DEMO") + "  ·  Zide Studio", 13, UiKit.DIM), TAGLINE_HITS)
+	_breakable(m, UiKit.label(column, (m.tr(Edition.label()) + "  ·  " if Edition.limited() else "") + "Zide Studio", 13, UiKit.DIM), TAGLINE_HITS)
 	column.add_child(PauseMenu._gap(18))
 	PauseMenu._shadow(PauseMenu._tint(PauseMenu.item(column, m.tr("PLAY"), m.close, 22, true), PLAY, PLAY_HOVER), PLAY_SHADOW, 22)
 	PauseMenu.item(column, m.tr("SAVES"), m._go_saves, 22, true)

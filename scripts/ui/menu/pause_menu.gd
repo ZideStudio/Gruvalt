@@ -4,9 +4,10 @@ extends CanvasLayer
 ## continue selon le paramètre `pause_music` : fond flouté et assombri qui apparaît en fondu, textes
 ## cliquables (survol : couleur, léger grossissement, son), cernés de noir pour rester lisibles si le fond est clair ;
 ## une option bloquée est assombrie (MenuTheme). Pages : accueil (MenuMain), Sauvegardes (MenuSaves), Multijoueur
-## (MenuGroup), Paramètres (MenuSettings), Crédits (MenuCredits). Par-dessus une page : liste (MenuSelect), modale
-## (MenuModal), infobulle (MenuTip), dans le menu lui-même (top) pour rester sous la pioche ; Échap ferme d'abord ce
-## qui est ouvert (dismiss). Au lancement, la partie reste en pause derrière le menu tant qu'on ne l'a pas quitté (la
+## (MenuGroup), Paramètres (MenuSettings), Crédits (MenuCredits) ; écran de fin de la démo et de la bêta fermée
+## (EndScreen), écran d'accueil d'une édition plus longue (WelcomeScreen). Par-dessus une page : liste (MenuSelect),
+## modale (MenuModal), infobulle (MenuTip), dans le menu lui-même (top) pour rester sous la pioche ; Échap ferme d'abord
+## ce qui est ouvert (dismiss). Au lancement, la partie reste en pause derrière le menu tant qu'on ne l'a pas quitté (la
 ## montée de l'ascenseur ne se joue pas sans le joueur).
 
 const FADE := 0.25
@@ -64,8 +65,8 @@ func _ready() -> void:
 	MenuGroup.watch(self)
 
 
-## hold : pause même en réseau, jusqu'à la fermeture (lancement du jeu).
-func open(hold := false) -> void:
+## hold : pause même en réseau, jusqu'à la fermeture (lancement du jeu, écran de fin d'une édition) ; first : page montrée.
+func open(hold := false, first := "menu") -> void:
 	if is_open:
 		return
 	is_open = true
@@ -81,7 +82,7 @@ func open(hold := false) -> void:
 	confirm = 0
 	resetting = false
 	leaving = Callable()
-	_show("menu")
+	_show(first)
 	visible = true
 	_fade_to(1.0)
 
@@ -199,9 +200,9 @@ func _show(p: String) -> void:
 		c.free()
 	var margin := MarginContainer.new()
 	for side in ["left", "right"]:
-		margin.add_theme_constant_override("margin_" + side, 40 if p == "menu" else 28)
+		margin.add_theme_constant_override("margin_" + side, 40 if p == "menu" else 20 if p == EndScreen.PAGE else 28)
 	for side in ["top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 24)
+		margin.add_theme_constant_override("margin_" + side, 16 if p in [EndScreen.PAGE, WelcomeScreen.PAGE] else 24)
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -214,6 +215,10 @@ func _show(p: String) -> void:
 			MenuGroup.build(self, margin)
 		"credits":
 			MenuCredits.build(self, margin)
+		EndScreen.PAGE:
+			EndScreen.build(self, margin)
+		WelcomeScreen.PAGE:
+			WelcomeScreen.build(self, margin)
 		_:
 			MenuSettings.build(self, margin)
 	wire(_root)

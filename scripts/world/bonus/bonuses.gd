@@ -4,7 +4,8 @@ extends Node
 ## tombe parfois avec la dalle ; cassé, ses étoiles tournent autour du joueur (BonusStars), puis son effet part, un seul à la
 ## fois. Le tirage suit le temps passé sans bonus ; le tout premier est garanti dès la première dalle, bien en vue. Chaque
 ## effet se lit là où il agit (on, mult) ; ici : tirage, durée, pause pendant une épreuve commune, fin. Rien n'est
-## sauvegardé, sauf le premier bonus cassé (carnet, FIRST). Affichage : BoardBonus, ArBonus ; salle et sons : BonusShow.
+## sauvegardé, sauf le premier bonus cassé (carnet, FIRST) et les effets déjà vus (« bonus:<id> », fiches des Archives).
+## Affichage : BoardBonus, ArBonus ; salle et sons : BonusShow.
 
 const IDS := ["frenzy", "haste", "sale", "sweep", "pour", "vacuum", "column", "vein"]
 const FIRST := "bonus:first"  # carnet : premier bloc bonus cassé
@@ -27,6 +28,8 @@ var _block: Node3D  # bloc bonus de la grille, pas encore cassé
 var _held := false  # en pause à l'image d'avant
 var _column_at := 0.0  # dernière colonne brisée (s, horloge du moteur)
 var _count := 0.0
+var _since := 0  # départ de l'effet (ms) et ventes d'alors : durée et gain, pour les logs d'analyse
+var _earned := 0.0
 
 
 func _init(world: MineFloor) -> void:
@@ -112,12 +115,14 @@ func place(body: Node3D) -> void:
 	due = false
 	_block = body
 	BonusBlock.dress(w, body)
+	Telemetry.note("bonus", {"do": "block"})
 
 
 ## Grille effondrée par une épreuve : son bloc bonus pas encore cassé reviendra à la dalle suivante.
 func lost() -> void:
 	if is_instance_valid(_block):
 		due = not _first()  # le premier revient de lui-même
+		Telemetry.note("bonus", {"do": "lost"})
 	_block = null
 
 
@@ -151,10 +156,14 @@ func start(kind: String) -> void:
 	stop()
 	id = kind
 	last = kind
+	GameState.journal.find("bonus:" + kind)
 	left = float(cfg(kind).get("time", 0.0))
 	if kind == "vein":
 		left = vein.begin(w)
 	span = maxf(left, 1.0)
+	_since = Time.get_ticks_msec()
+	_earned = GameState.journal.totals.get("earn", 0.0)
+	Telemetry.note("bonus", {"do": "start", "id": id})
 	_held = false
 	_teach = InfoTips.fresh("bonus")
 	_switch(true)
@@ -171,6 +180,8 @@ func stop(leaving := false) -> void:
 	_teach = false  # les cartes restent retenues jusqu'à la sienne
 	_switch(false)
 	var pour := id == "pour" and not leaving and not halted()
+	Telemetry.note("bonus", {"do": "end", "id": id, "s": snappedf((Time.get_ticks_msec() - _since) / 1000.0, 0.1),
+		"gain": snappedf(GameState.journal.totals.get("earn", 0.0) - _earned, 0.01), "cut": leaving})
 	id = ""
 	idle = 0.0
 	vein.bodies.clear()

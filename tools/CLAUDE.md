@@ -13,6 +13,8 @@
     rien) ; déblocages et pioches d'office (`is_unlock`), lunettes RA dès qu'elles coûtent moins de `ar` minutes ; Bourse cycle par cycle (`market`), pénuries sur plusieurs horloges (`SPREAD` : d'une partie à
     l'autre, elles ne tombent pas au même étage), redescente pour vendre si elle rapporte `market_margin` de plus ; machine à sous jouée à chaque recharge, mise au maximum (`slot_rate`) ; missions payées
     quand le joueur les finit vraiment (`missions`, `feats_done`, `contracts_done`) ; seau, aspiration, fusion, amplitude, cartes `heights`, plafonds `caps` et reset de la phase 3 compris.
+- `beta_logs.py` (`beta_report.py` : équilibrage face au joueur simulé ; `beta_health.py` : bugs et performances) : lit les logs des testeurs (dossiers, zips), format dans
+  `scripts/telemetry/CLAUDE.md`. Les parties où la console dev a servi ne comptent pas dans l'équilibrage (`--dev`).
 - `floor_shapes.py` : cartes de hauteurs (`heights`) toutes faites (pyramide, losange, anneau, cratère, croix, damier,
   marches, murs, tours), à une taille de grille et une hauteur données, avec leur total de blocs.
 - `music_levels.py` (ffmpeg) : gain de chaque musique pour un même volume perçu, dans `data/music_levels.json`, appliqué par `Music` (à relancer après tout ajout de musique ; retouches à l'oreille dans `EAR`).

@@ -3,7 +3,7 @@ extends RefCounted
 ## Fiches dessinées des épreuves ajoutées après les neuf premières (TrialArt leur passe la main) : même manière, aux
 ## couleurs du jeu, sans asset.
 
-const KINDS := ["echo", "lasers", "flight", "gas", "stealth", "flood"]
+const KINDS := ["echo", "lasers", "flight", "gas", "stealth", "flood", "cube", "sort"]
 const WATER := Color(0.2, 0.45, 0.85)
 const GAS := Color(0.75, 0.85, 0.25)
 const BEAM := Color(1.0, 0.18, 0.12)
@@ -71,3 +71,30 @@ static func draw(a: TrialArt, kind: String) -> void:
 				a.draw_arc(Vector2(c.x - 74.0 + i * 21.0, ground - 22.0), 6.0, PI, TAU, 8, Color(a.INK, 0.6), 1.5)
 			for i in 6:  # les petits extracteurs du plafond
 				a._round(Rect2(c.x - 80.0 + i * 27.0, 2.0, 25.0, 8.0), a.CAP, 2)
+		"cube":
+			var gone := [Vector2i(2, 0), Vector2i(0, 1)]  # trous du modèle, à gauche : à casser dans la pleine, à droite
+			for full in [false, true]:
+				for x in 3:
+					for y in 3:
+						var at := Vector2(c.x + (30.0 if full else -64.0) + x * 17.0, c.y + (y - 1) * 17.0)
+						var hole := Vector2i(x, y) in gone
+						if full or not hole:
+							a._block(at, 16.0)
+						if hole:
+							var r := Rect2(at - Vector2.ONE * 8.0, Vector2.ONE * 16.0)
+							a.draw_rect(r, Color(TrialArt.GREEN, 0.4 if full else 0.08))
+							a.draw_rect(r, Color(TrialArt.GREEN, 1.0 if full else 0.4), false, 2.0)
+			a._arrow(Vector2(c.x - 14.0, c.y), Vector2(c.x + 15.0, c.y), a.INK)
+		"sort":
+			var belt := c.y + 4.0
+			a.draw_colored_polygon(PackedVector2Array([Vector2(c.x - 5.0, 0), Vector2(c.x + 5.0, 0), Vector2(c.x + 22.0, belt),
+				Vector2(c.x - 22.0, belt)]), Color(a.LIT, 0.16))  # la lampe, sur la pépite à trier
+			a._round(Rect2(c.x - 84.0, belt, 168.0, 10.0), a.CAP, 4)
+			for i in 9:
+				a.draw_circle(Vector2(c.x - 76.0 + i * 19.0, belt + 5.0), 2.6, a.CAP_EDGE)
+			for i in 5:
+				var side := 14.0 if i == 2 else 11.0
+				a.draw_rect(Rect2(c.x + (i - 2) * 34.0 - side / 2.0, belt - side, side, side), TrialArt.RED if i == 2 else TrialArt.ORE[i % 4])
+			for s in [-1.0, 1.0]:  # vert : la garder ; rouge : au feu
+				a._round(Rect2(c.x + s * 24.0 - 14.0, ground - 9.0, 28.0, 14.0), a.CAP_EDGE, 4)
+				a._round(Rect2(c.x + s * 24.0 - 11.0, ground - 13.0, 22.0, 10.0), TrialArt.GREEN.darkened(0.15) if s < 0.0 else TrialArt.RED, 3)

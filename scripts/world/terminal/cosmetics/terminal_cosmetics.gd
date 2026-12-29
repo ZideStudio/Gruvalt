@@ -10,11 +10,9 @@ extends RefCounted
 const NAMES := {"room": "COS_ROOM", "elevator": "COS_ELEVATOR", "pickaxe": "PICKAXE", "bucket": "BUCKET", "vacuum": "VACUUM",
 	"roombot": "ROOMBOT"}
 const ALWAYS := ["room", "elevator"]  # onglets toujours ouverts
-const TAB_TEXT := 8  # taille du nom des onglets
 const SECTIONS := ["standard", "seasonal"]
 const COLUMNS := 5
 const DICE := {"id": Cosmetics.RANDOM}  # carte « Aléatoire »
-
 
 
 static func is_open(slot: String) -> bool:
@@ -63,41 +61,12 @@ static func _order() -> Array:
 
 static func _tab(t: Terminal, row: Control, id: String, on: bool, dot: bool) -> void:
 	var open := is_open(id)
-	var b := Button.new()
-	b.custom_minimum_size = Vector2(0, 26)
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.disabled = not open
-	b.modulate = Color(1, 1, 1, 1.0 if on else 0.6) if open else Color(0.45, 0.45, 0.5)
-	b.pressed.connect(func() -> void:
+	var name := t.tr(NAMES[id]).to_upper()
+	TerminalKit.tab(t, row, id, name, open, on, dot, func() -> void:
 		t.sub = id
 		t.scrolls.erase("cos:" + id)  # nouvel onglet : en haut
 		t.news.leave()
-		t._queue(2))
-	row.add_child(b)
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 2)
-	line.alignment = BoxContainer.ALIGNMENT_CENTER
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(line)
-	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var icon := Icon.new(id)
-	icon.custom_minimum_size = Vector2(16, 16)
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	if not open:
-		icon.modulate = Color(0, 0, 0, 0.9)
-	line.add_child(icon)
-	var name := t.tr(NAMES[id]).to_upper()
-	if open:
-		var l := Label.new()
-		l.text = name
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		l.add_theme_font_size_override("font_size", UiKit.size(TAB_TEXT))
-		line.add_child(l)
-	else:
-		Scramble.make(line, name, TAB_TEXT).size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	if dot and not on:
-		NotifDot.on(b)
-	t.describe(b, name if open else t.tr("TAB_LOCKED") % Economy.unlock_at(id)[1])
+		t._queue(2), name if open else t.tr("TAB_LOCKED") % Economy.unlock_at(id)[1])
 
 
 static func _grid(t: Terminal, parent: Control, slot: String, list: Array) -> void:

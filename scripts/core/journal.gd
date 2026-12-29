@@ -152,6 +152,7 @@ func find(key: String) -> void:
 ## épreuve…), sa quantité. Une seule mise à jour par image, même si tout bouge à la fois.
 func record(what: String, detail := "", n := 1.0) -> void:
 	totals[what] = float(totals.get(what, 0.0)) + (1.0 if what == "boss" else n)  # boss : n est la part du temps restant
+	Telemetry.tally(what, detail, 1.0 if what == "boss" else n)
 	_moved(Missions.progress(self, what, detail, n))
 
 

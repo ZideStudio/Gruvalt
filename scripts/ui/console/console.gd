@@ -4,17 +4,11 @@ extends CanvasLayer
 ## commandes sont toujours rappelées en haut. Une commande validée referme la console, et le menu s'il est ouvert
 ## (sauf `net` seule : l'état du réseau reste affiché pour se lire) ; flèche du haut : la dernière commande revient.
 ## Fermée tant que le code n'a pas été tapé au clavier de l'ascenseur, puis OK (Elevator.press) : les joueurs des
-## versions exportées n'y ont pas accès ; ² et F1 restent alors sans effet. Le code tapé est retenu (DEV_FILE) : la
+## versions exportées n'y ont pas accès ; ² et F1 restent alors sans effet. Le code tapé est retenu (DevFile) : la
 ## console reste ouverte d'une session à l'autre, jusqu'à logout.
 
-const COMMANDS := "money [n] · give <minerai> [n] [s|e] · floor [auto] <étage> [phase : 1, 2, 3] [prestige] [supplémentaire] · pick <palier> · boss · skipboss · " + ConsoleTrial.HELP + " · skiptrial · ascension [phase] [prestige] [bonus] · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>|spectate] · " + ConsoleSkins.HELP + " · " + ConsoleCine.HELP + " · " + ConsoleStory.HELP + " · " + ConsoleMaintenance.HELP + " · " + ConsoleSlot.HELP + " · " + ConsoleMarket.HELP + " · " + ConsoleBonus.HELP + " · holo [on|off] · logout"
-## SHA-256 du code de l'ascenseur : seule son empreinte est dans le jeu exporté.
-const CODE := "41c8fa7d060badc5618a28326dc00cf07e1ce22a79a94a1fed94f271d3127447"
-## Code retenu, chiffré comme les sauvegardes : on garde le code lui-même (vérifié par CODE), pas un simple drapeau, pour
-## que personne ne fabrique ce fichier sans le connaître.
-const DEV_FILE := "user://dev.sav"
+const COMMANDS := "money [n] · give <minerai> [n] [s|e] · floor [auto] <étage> [phase : 1, 2, 3] [prestige] [supplémentaire] · pick <palier> · boss · skipboss · " + ConsoleTrial.HELP + " · skiptrial · ascension [phase] [prestige] [bonus] · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>|spectate] · " + ConsoleSkins.HELP + " · " + ConsoleMode.HELP + " · " + ConsoleCine.HELP + " · " + ConsoleStory.HELP + " · " + ConsoleMaintenance.HELP + " · " + ConsoleSlot.HELP + " · " + ConsoleMarket.HELP + " · " + ConsoleBonus.HELP + " · holo [on|off] · logout"
 
-static var unlocked := false  # code tapé sur l'ascenseur (aussi pour le raccourci F9 de MineFloor)
 static var _live: AdminConsole  # la console en service (note)
 var world: MineFloor
 var panel := PanelContainer.new()
@@ -27,11 +21,8 @@ var _last := ""  # dernière commande validée
 
 func _ready() -> void:
 	_live = self
-	var d = GameState._read_save(DEV_FILE)
-	if not unlocked:
-		unlocked = d is Dictionary and str(d.get("code", "")).sha256_text() == CODE
-	if unlocked and d is Dictionary:
-		ConsoleSkins.load_dev(d)  # saison et DLC forcés
+	if DevFile.unlocked:
+		ConsoleSkins.load_dev(DevFile.data)  # saison et DLC forcés
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS  # utilisable depuis le menu, partie en pause
 	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -53,7 +44,7 @@ func _ready() -> void:
 
 
 func _input(e: InputEvent) -> void:
-	if not unlocked or not e.is_action_pressed("console"):
+	if not DevFile.unlocked or not e.is_action_pressed("console"):
 		return
 	get_viewport().set_input_as_handled()
 	_show(not panel.visible)
@@ -81,7 +72,7 @@ func _on_key(e: InputEvent) -> void:
 
 ## Ligne de debug, lue seulement à l'ouverture de la console (une fois débloquée) : rien pour les joueurs.
 static func note(text: String) -> void:
-	if unlocked and is_instance_valid(_live):
+	if DevFile.unlocked and is_instance_valid(_live):
 		_live._print(text)
 
 
@@ -99,6 +90,7 @@ func _run(text: String) -> void:
 	if args.is_empty():
 		return
 	_last = text.strip_edges()
+	Telemetry.note("dev", {"cmd": args[0]})  # son seul nom ; la session n'est plus une vraie partie
 	_command(args)
 	if args[0] == "net" and (args.size() == 1 or args[1] == "spectate"):
 		return  # l'état du réseau reste affiché, pour se lire
@@ -109,13 +101,11 @@ func _run(text: String) -> void:
 
 ## Touches de l'ascenseur jusqu'à OK : finies par le code, elles déverrouillent la console (et F9), retenue jusqu'à logout.
 static func unlock(keys: String) -> bool:
-	if unlocked:
+	if DevFile.unlocked:
 		return false
 	for i in keys.length():
-		var code := keys.substr(i)
-		if code.sha256_text() == CODE:
-			unlocked = true
-			GameState._write_save(DEV_FILE, {"code": code})
+		if DevFile.open(keys.substr(i)):
+			Telemetry.note("dev", {"cmd": "unlock"})
 			return true
 	return false
 
@@ -184,6 +174,8 @@ func _command(args: PackedStringArray) -> void:
 			_print(ConsoleMarket.run(world, args))
 		"bonus":
 			_print(ConsoleBonus.run(world, args))
+		"mode":
+			_print(ConsoleMode.run(world, args))
 		"maintenance":
 			var said := ConsoleMaintenance.run(world, args, _floor)
 			if not said.is_empty():
@@ -208,11 +200,11 @@ func _command(args: PackedStringArray) -> void:
 			GameState.journal.changed.emit()
 			_print("Notifications remises")
 		"logout":  # mode dev quitté : code oublié, ², F1 et F9 sans effet jusqu'au prochain code
-			unlocked = false
+			DevFile.forget()
 			world.player.cine.toggle(world.player, false)
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(DEV_FILE))
 			ConsoleSkins.load_dev({})
 			world.season_check(true)
+			ConsoleMode.force(world, Edition.AUTO)
 		_:
 			if not ConsoleSkins.run(self, args):
 				_print("Commande inconnue : " + args[0])

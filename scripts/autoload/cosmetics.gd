@@ -5,10 +5,12 @@ extends Node
 ## se retire seul à sa sortie (retour au skin d'avant, restore), puis reste à rééquiper à volonté. Skins DLC (cadre
 ## doré) : à qui possède le DLC (console : dlc). Animations de déploiement des outils (ToolDeploy) : listes à part,
 ## « <outil>_deploy », à la page de l'outil. Skin gagné en jouant (unlock : [phase, étage d'un boss]) : à nous pour
-## toujours dès ce boss battu (check_unlocks). Skin de prestige (outils et Roombot en blanc) : possédé onglet par onglet
+## toujours dès ce boss battu (check_unlocks). Skin prestige (outils et Roombot) : possédé onglet par onglet
 ## (« <onglet>:<skin> » dans owned) ; son achat reste à faire. Aléatoire (RANDOM, choisi comme un skin) : tiré parmi les
 ## favoris s'il y en a plus d'un, sinon parmi tous ceux à nous, à chaque nouvelle salle (MineFloor.build_level), et pour
 ## l'ascenseur quand il se referme sans le joueur après un trajet (Elevator) : le changement ne se voit pas.
+## Démo et bêta fermée (Edition.LOCKS) : seul l'origine se porte, les choix du joueur restent sur le disque ; les skins
+## de saison et de boss s'y gagnent en silence, pour le jeu complet.
 
 signal changed  # skin équipé, gagné ou perdu (DLC) : salle, outils et icônes se rhabillent
 
@@ -81,6 +83,8 @@ func worn(slot: String) -> String:
 
 
 func usable(slot: String, id: String) -> bool:
+	if Edition.locked("cosmetics"):
+		return id == stock(slot)
 	if id == RANDOM:
 		return true
 	var s := skin(slot, id)
@@ -171,6 +175,15 @@ func news_keys() -> Array:
 ## 1 : changé, 2 : une saison commence.
 func check_season() -> int:
 	var now := Seasons.current()
+	if Edition.locked("cosmetics"):  # gagnés, mais la saison n'est pas notée vue : elle habillera le jeu complet
+		var had := owned.size()
+		for slot in slots():
+			var id := _skin_of(slot, now)
+			if not id.is_empty() and not id in owned:
+				owned.append(id)
+		if owned.size() > had:
+			_save()
+		return 0
 	if now == season:
 		return 0
 	var old := season

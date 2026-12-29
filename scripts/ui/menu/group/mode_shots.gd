@@ -11,13 +11,8 @@ const STEPS := [0.75, 1.1, 0.5]  ## hauteur des marches, de gauche à droite
 
 ## Fond d'un mode ; null s'il n'y a rien à montrer (pas de grand écran : au 0).
 static func make(w: MineFloor, mode: String) -> Control:
-	var done := InfoShot.kept(mode)
-	if done:
-		var still := TextureRect.new()
-		still.texture = done
-		still.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		still.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		still.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var still := InfoShot.still(mode)
+	if still:
 		return still
 	var s: InfoShot
 	match mode:

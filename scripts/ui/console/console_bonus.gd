@@ -34,6 +34,6 @@ static func run(w: MineFloor, args: PackedStringArray) -> String:
 	if Economy.is_boss(w.level_floor) or Economy.is_surface(w.level_floor) or w.elevator.riding or b.halted():
 		return "Pas de bonus sur un boss, au 0, en ascenseur ni pendant une épreuve"
 	if what == "vein" and not BonusVein.worth(w):
-		return "Filon impossible : trop peu de blocs debout, ou un seul minerai à cet étage"
+		return "Filon impossible : trop peu de blocs debout ou un seul minerai à cet étage"
 	b.start(what)
 	return "Bonus : " + what

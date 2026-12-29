@@ -1,6 +1,6 @@
 class_name TrialArt
 extends InfoArt
-## Image dessinée de la fiche d'une épreuve (Tutoriels du terminal, TerminalGuide), sans asset et figée : une petite
+## Image dessinée de la fiche d'une épreuve (Archives du terminal, TerminalArchives), sans asset et figée : une petite
 ## scène par épreuve (Trials.KINDS), aux couleurs du jeu. Le dino reprend les dessins de BoardDino.
 
 const FLOOR := Color(0.24, 0.25, 0.28)

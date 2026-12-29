@@ -154,11 +154,14 @@ func trial_weight(kind: String) -> float:
 	return maxf(float(data.trials.get(kind, {}).get("weight", 1.0)), 0.01)
 
 
-## Épreuves que le jeu peut tirer, toutes phases (listes des phases, des boss, des étages) : les autres ne viennent
-## que de la console.
-func drawn_trials() -> Array:
+## Épreuves que le jeu peut tirer jusqu'à la phase last, toutes par défaut (listes des phases, des boss, des étages) : les
+## autres ne viennent que de la console.
+func drawn_trials(last := 99) -> Array:
 	var out: Array = []
-	for ph in base.phases.values():
+	for p in base.phases:
+		var ph: Dictionary = base.phases[p]
+		if int(p) > last:
+			continue
 		var lists: Array = [ph.get("trial_kinds", [])]
 		for b in ph.get("bosses", {}).values():
 			lists.append(b.get("trials", []))

@@ -107,11 +107,12 @@ func _ready() -> void:
 	tools.world = self
 	add_child(tools)
 	add_child(GameCursor.new())  # jamais la souris de l'OS : la pioche du jeu partout
-	menu.open(true)
+	add_child(WorldWatch.new(self))  # logs d'analyse (démo et bêta fermée)
+	menu.open(true, WelcomeScreen.first())
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e.is_action_pressed("debug_reset") and AdminConsole.unlocked:  # raccourci de debug : derrière le mot de passe
+	if e.is_action_pressed("debug_reset") and DevFile.unlocked:  # raccourci de debug : derrière le mot de passe
 		GameState.reset()
 		restart()
 
@@ -119,6 +120,9 @@ func _unhandled_input(e: InputEvent) -> void:
 ## Reconstruit le monde d'après la partie chargée (sauvegarde changée, effacée ou remise à zéro).
 func restart() -> void:
 	trials.sync.drop()  # une épreuve commune reçue appartenait à l'autre partie
+	if is_instance_valid(_old_level) and _old_level != level:  # rechargée pendant un trajet
+		_old_level.free()
+	CabinPower.restore(elevator)
 	player.pick.refresh()
 	if not player.tool in player.unlocked_tools():  # l'outil en main n'est pas sur soi dans cette partie
 		player.empty_hands()
@@ -301,6 +305,7 @@ func build_level(f: int, keep := false) -> void:
 		blocks.drop(blocks.field.empty_cells())
 	if f == int(Economy.data.last_floor) and rival.is_empty():  # le 0 se prépare déjà, par tranches (SurfacePrep)
 		_after(2.0, func(): SurfacePrep.start(self))
+	EditionEnd.watch(self)  # démo et bêta fermée : la partie s'arrête à la sortie de la cabine
 	if not keep:
 		_after(4.0, func(): SaveShot.take(self))  # vignette de la sauvegarde, une fois les blocs tombés
 		Missions.arrive()

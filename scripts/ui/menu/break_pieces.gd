@@ -89,7 +89,7 @@ static func _theme(n: Node) -> Theme:
 
 ## Blocs du texte dont le tirage tombe dans [from, to) : [centre local, couleur]. Vide sans instantané.
 static func removed(b: Control, from: float, to: float) -> Array:
-	var img: Image = b.get_meta("break_mask", null)
+	var img: Image = b.get_meta("break_mask") if b.has_meta("break_mask") else null
 	if not img:
 		return []
 	var pix := pix_of(b)

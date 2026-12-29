@@ -2,9 +2,9 @@ class_name TrialFrenzy
 extends RefCounted
 ## Frénésie de salle (Trials.frenzy) : une épreuve qui se déclenche a une chance (trials.frenzy : chance) d'en ouvrir
 ## count à la suite, toujours autant, chacune annoncée « ÉPREUVE 2/3 ! » (RoomTrial.rush), sans rendre la salle entre
-## deux ; seulement pour qui a déjà vécu celle d'un boss (BossFrenzy ; carnet, FOUND). Jamais deux fois la même, l'Écho
-## seulement en dernier (tiré en premier : pas de frénésie). Un échec ne coûte que sa part de la pénalité, le total
-## s'anime une fois à la fin (TrialRoom.finish).
+## deux ; seulement pour qui a déjà vécu celle d'un boss (BossFrenzy ; carnet, FOUND), jamais en démo ni en bêta fermée
+## (Edition.LOCKS). Jamais deux fois la même, l'Écho seulement en dernier (tiré en premier : pas de frénésie). Un échec ne
+## coûte que sa part de la pénalité, le total s'anime une fois à la fin (TrialRoom.finish).
 ## Seul, les suivantes sont tirées parmi celles de l'étage. En épreuve commune (TrialSync), la chance vient de la graine :
 ## tous ceux qui l'ont débloquée l'ont ensemble ; les suivantes sont prises dans l'ordre déjà reçu, communes à ceux du
 ## même niveau, au même instant (TrialRanking.brief : on s'attend entre deux) ; classement à la fin sur les trois
@@ -31,7 +31,7 @@ func _init(trials: Trials) -> void:
 
 
 static func unlocked() -> bool:
-	return GameState.phase >= 3 or GameState.prestige > 0 or GameState.journal.found.has(FOUND)
+	return not Edition.locked("frenzy") and (GameState.phase >= 3 or GameState.prestige > 0 or GameState.journal.found.has(FOUND))
 
 
 static func cfg(key: String) -> float:

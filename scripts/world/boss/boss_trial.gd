@@ -60,6 +60,8 @@ var _tick := -1  # dernier pas de chenillard appliqué
 var _second := -1
 var _bonus := 0.0  # « +N s » encore affiché (s)
 var _skipping := false  # console : battu dès la fin de l'épreuve en cours
+var _span := 0.0  # durée du combat, épreuves comprises (s), et épreuves ratées en tout : logs d'analyse
+var _flops := 0
 
 
 func _init(world: MineFloor) -> void:
@@ -112,6 +114,8 @@ func _process(delta: float) -> void:
 			w.elevator.set_powered(false)
 			lights.ignite(self, _start, RED)
 		return
+	if phase in [Phase.FIGHT, Phase.SCATTER, Phase.TRIAL, Phase.RETURN]:
+		_span += delta
 	if phase == Phase.DONE or phase == Phase.TRIAL or phase == Phase.LIGHT or phase == Phase.VORTEX:
 		return
 	t += delta
@@ -128,6 +132,7 @@ func _process(delta: float) -> void:
 				_next(Phase.FIGHT)
 				left = float(spec.time)
 				GameState.journal.find("boss")
+				_log({"do": "start"})
 				lights.paint(ORANGE)  # et le reste tant que le boss n'est pas battu
 				lights.grid(RED, SPOTS)  # le bloc, seul éclairé de rouge
 		Phase.FIGHT, Phase.SCATTER, Phase.RETURN:
@@ -209,13 +214,14 @@ func _trials() -> void:
 	var n := maxi(int(spec.frenzy), 1)
 	var slots := (int(spec.rounds) - stage) * n if quad() else stages_of(spec) - 1 - stage
 	if n > 1:
-		GameState.journal.found[TrialFrenzy.FOUND] = true  # celle d'une salle devient possible
+		GameState.journal.find(TrialFrenzy.FOUND)  # celle d'une salle devient possible ; sa fiche est aux Archives
 	frenzy.run(n, slots)
 
 
 ## Dernière pépite cassée (ou console) : le bloc explose, félicitations.
 func _win() -> void:
 	flee.arm(false)
+	_log({"do": "end", "res": "won"})
 	GameState.journal.record("boss", "", left / maxf(1.0, float(spec.time)))  # part du temps restant
 	if BossVortex.due(floor_num) and is_instance_valid(block):  # fin de la phase 2 : le tourbillon, puis won
 		_next(Phase.VORTEX)
@@ -265,6 +271,7 @@ func _on_golden() -> void:
 
 ## Fin des épreuves : chaque ratée coûte des secondes ; le décompte revient, et le bloc avec lui BACK s après.
 func _on_trials(failed: int) -> void:
+	_flops += failed
 	if _skipping:
 		_win()
 		return
@@ -295,6 +302,7 @@ func _resume() -> void:
 ## chasse le joueur.
 func lose() -> void:
 	flee.arm(false)
+	_log({"do": "end", "res": "fled" if flee.fled else "time"})
 	_next(Phase.FAIL)
 	lights.grid(null)
 	w.hud.cue.point(Callable())
@@ -306,6 +314,13 @@ func lose() -> void:
 		else:
 			block.queue_free()
 	w.sfx.ui("boss_lost", -8.0)
+
+
+## Début ou issue du combat, pour les logs d'analyse (Telemetry) ; « try » : combien de fois ce boss a été tenté.
+func _log(d: Dictionary) -> void:
+	d.merge({"f": floor_num, "try": int(GameState.boss_fails.get(str(floor_num), 0)) + 1, "s": snappedf(_span, 0.1),
+		"left": snappedf(left, 0.1), "flops": _flops})
+	Telemetry.note("boss", d)
 
 
 ## Le joueur est sorti de la cabine, à cet étage, ascenseur à l'arrêt.

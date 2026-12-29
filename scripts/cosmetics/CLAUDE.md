@@ -1,5 +1,7 @@
 # Cosmétiques
 
+- **Démo et bêta fermée** (`Edition.LOCKS`) : page fermée, seuls les skins d'origine se portent (`Cosmetics.usable`). Les choix du joueur restent sur le disque ; ceux d'une saison se gagnent en
+  silence, sans la noter vue : elle habille le jeu complet au premier lancement, si elle dure encore.
 - **Cosmétiques** (`Cosmetics`, page du terminal `TerminalCosmetics`, ouverte d'emblée) : skins du joueur, pour toutes ses
   parties. Six onglets : Salle, Ascenseur, les trois outils dans l'ordre de leurs emplacements (`GameState.tools`),
   Roombot (icône à gauche, nom à droite, en petit ;
