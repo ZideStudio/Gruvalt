@@ -22,6 +22,7 @@ const STATUS_DT := 1.0
 const FRAGS_DT := 0.08
 const WATCHERS := 9
 const CROWD := 3  ## spectateurs au-delà desquels les pépites partent moins
+const SOLO := 1.0  ## s entre deux relevés de notre état hors groupe (DiscordPresence)
 const RAMP := 6.0  ## s de montée vers le 0 avant le brouillage le plus fort
 
 var w: MineFloor
@@ -39,6 +40,7 @@ var _view := PackedByteArray()
 var _lift := PackedByteArray()  ## dernier état de l'ascenseur envoyé
 var _frags := FeedFrags.new()
 var _ramp := 0.0
+var _solo := 0.0  ## s depuis le dernier relevé hors groupe
 var _fell := false  ## chute vue : brouillé jusqu'à la sortie de cabine
 
 
@@ -56,10 +58,15 @@ func setup(world: MineFloor) -> void:
 
 func _process(delta: float) -> void:
 	if not Net.in_group():
+		_solo += delta
+		if _solo >= SOLO:
+			_tell(_view_state(_solo))
+			_solo = 0.0
 		return
 	for k in _timers:
 		_timers[k] -= delta
 	var vs := _view_state(delta)
+	_tell(vs)
 	var scramble: int = vs[1]
 	var view := WireView.view(vs[0], GameState.floor_num, vs[2], scramble)
 	Net.state = view[1]
@@ -269,6 +276,11 @@ static func look_state() -> PackedByteArray:
 	for k in WireView.look_lists():
 		worn[k] = Cosmetics.worn(k)
 	return WireView.look(worn, GameState.pickaxe)
+
+
+## La présence Discord dit la même chose que ce que voit le groupe.
+func _tell(vs: Array) -> void:
+	DiscordPresence.view = [vs[0], vs[2]]
 
 
 ## État de notre vue : [état (Wire.View), brouillage 0-255, cible]. Le 0, la chute puis la cabine en bas, tout un

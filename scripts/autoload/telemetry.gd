@@ -18,7 +18,7 @@ const SWEEPS := [3.0, 60.0]
 ## Réglages notés : jamais ceux qui nomment quelqu'un (favorite_friends).
 const SETTINGS := ["language", "sensitivity", "invert_x", "invert_y", "fov", "shake", "scroll_tools", "left_tools",
 	"fullscreen", "exclusive", "vsync", "max_fps", "brightness", "graphics", "volume", "music", "crosshair", "hints", "hud",
-	"aberration", "autosave", "discord", "holograms", "friends_open", "solo_trials", "auto_multiplayer", "keys"]
+	"aberration", "autosave", "rich_presence", "holograms", "friends_open", "solo_trials", "auto_multiplayer", "keys"]
 
 var on := false
 var place := ""  ## où en est le joueur (WorldWatch), joint aux erreurs et aux mesures : « 2:-23 trial:fill »

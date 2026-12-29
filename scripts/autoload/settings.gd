@@ -15,7 +15,7 @@ const DEFAULTS := {
 	"solo_trials": false,  # multijoueur : nos épreuves restent les nôtres, jamais les épreuves communes du groupe (TrialSync)
 	"holo_colors": [],  # couleurs d'hologramme favorites, dans l'ordre (NetColors) : tirée au hasard au premier lancement
 	"favorite_friends": [],  # amis favoris (NetGames), identifiants Steam en texte : leur partie rejointe d'abord
-	"crosshair": true, "hints": true, "hud": true, "aberration": true, "autosave": 5, "discord": false, "auto_multiplayer": true, "keys": {},
+	"crosshair": true, "hints": true, "hud": true, "aberration": true, "autosave": 5, "rich_presence": true, "auto_multiplayer": true, "keys": {},
 	"tips": [],  # astuces déjà montrées (InfoPanel.tip)
 }
 const LANG_DIR := "res://data/lang/"
@@ -52,6 +52,8 @@ func _init() -> void:  # avant tout _ready : la toute première partie (GameStat
 		var d = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 		if d is Dictionary:
 			data = d
+	if data.erase("discord"):  # ancien réglage, coupé par défaut : ignoré, la présence Discord repart activée chez tous
+		save()
 	if not data.has("language"):
 		data.language = _system_language()
 		save()

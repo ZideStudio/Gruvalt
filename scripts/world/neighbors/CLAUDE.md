@@ -22,3 +22,4 @@
   chez chacun, `Holograms` ; silhouette chez les voisins présents, sauf pose d'épreuve : `Pose.trial`, ignorée aussi par la vue regardée), à ceux qui regardent seulement pendant la montée vers le 0, à personne caché ;
   skins à tout le groupe (une fois par membre, puis à chaque changement) ; seules les 400 pépites les plus proches de notre caméra (`FeedFrags.KEEP`), celles devant elle d'abord, hors champ un envoi sur 4, rappel de 12
   immobiles par seconde ; grille comparée à 20 Hz par empreinte ; au-delà de 3 spectateurs, pépites moitié moins.
+  L'état de notre vue (`_view_state`) sert aussi à la présence Discord (`DiscordPresence.view`) : relevé en solo aussi, une fois par seconde.

@@ -13,6 +13,8 @@ const OFF := "off"  ## console : le jeu complet
 const BUILT := ""
 ## Page Steam du jeu ; vide tant qu'elle n'existe pas : le bouton « liste de souhaits » de l'écran de fin reste grisé.
 const STEAM_URL := ""
+## Page du jeu chez Zide : le bouton de la présence Discord y mène tant que STEAM_URL est vide.
+const SITE_URL := "https://zide.fr/fr/project/gruvalt"
 ## Fonctions fermées, et dans quelles éditions. Le reste du code demande locked(id), jamais l'édition elle-même.
 const LOCKS := {
 	"cosmetics": [DEMO, BETA],  # page du terminal ; tout se porte d'origine (Cosmetics.usable)

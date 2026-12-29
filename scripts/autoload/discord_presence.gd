@@ -3,12 +3,15 @@ extends Node
 ## Godot n'ouvre ni les sockets Unix ni les tubes nommés (FileAccess refuse ce qui n'est pas un fichier
 ## régulier) : un relais passe nos octets par ses stdin/stdout. Windows : PowerShell (NamedPipeClientStream).
 ## macOS/Linux : `nc -U`, puis `exec cat` avale nos écritures s'il meurt (pas de SIGPIPE).
-## Tout l'échange tourne dans un fil : les lectures bloquent. Seulement si le paramètre `discord` est activé
-## (désactivé par défaut) : il est relu à chaque relevé, le fil se lance ou s'arrête aussitôt.
+## Tout l'échange tourne dans un fil : les lectures bloquent. Le paramètre `rich_presence` (activé par défaut) est relu
+## à chaque relevé, le fil se lance ou s'arrête aussitôt.
+## Affiche ce que fait le joueur (view, que pousse NetFeed), son titre et son étage ; rien de ce qui se passe au 0.
 
 const APP_ID := "1567501452665167892"
-const POLL := 2.0  ## s entre deux relevés ; Discord limite à 5 mises à jour par 20 s
-const RETRY := 15.0  ## s avant de retenter (Discord fermé)
+const POLL := 4.0  ## s entre deux relevés : jamais plus que les 5 mises à jour par 20 s de Discord
+const REFRESH := 60.0  ## s entre deux mises à jour des seuls chiffres au survol, qui bougent sans cesse
+const RETRY := 15.0  ## s avant de retenter (Discord fermé), doublées à chaque échec
+const RETRY_MAX := 300.0  ## Windows : chaque essai lance un PowerShell, à épargner aux joueurs sans Discord
 const RELAY := 'nc -U "$1" 2>/dev/null; exec cat >/dev/null'
 ## Essaie discord-ipc-0 à 9 lui-même : un seul PowerShell lancé par tentative.
 const RELAY_WIN := "$ErrorActionPreference='Stop'
@@ -20,6 +23,7 @@ foreach ($n in 0..9) {
 	exit
 }"
 
+var view := [Wire.View.ROOM, 0]  ## ce que fait le joueur : [état (Wire.View), étage visé en ascenseur]
 var _thread: Thread
 var _sem := Semaphore.new()
 var _mutex := Mutex.new()
@@ -29,6 +33,7 @@ var _quit := false
 var _io: FileAccess
 var _pid := 0  # relais nc (macOS/Linux)
 var _last := ""
+var _age := 0.0  # s depuis le dernier envoi
 var _timer := 0.0
 var _start := 0
 
@@ -37,30 +42,62 @@ func _ready() -> void:
 	if DisplayServer.get_name() == "headless" or OS.has_feature("web"):
 		set_process(false)
 		return
+	process_mode = Node.PROCESS_MODE_ALWAYS  # dès le menu de lancement, partie en pause
 	_start = int(Time.get_unix_time_from_system())
 
 
 func _process(delta: float) -> void:
 	_timer -= delta
+	_age += delta
 	if _timer > 0.0:
 		return
 	_timer = POLL
-	var on: bool = Settings.get_value("discord")
+	var on: bool = Settings.get_value("rich_presence")
 	if on != (_thread != null):
 		_enable(on)
 	if not on:
 		return
-	var details := tr("PRESENCE_FLOOR") % [GameState.floor_num, 0, 0]
-	var state := tr("PRESENCE_VERSION") % str(ProjectSettings.get_setting("application/config/version"))
-	if details + state == _last:
+	var act := _compose()
+	var lines: String = act.details + "\n" + act.get("state", "")
+	if lines == _last and _age < REFRESH:
 		return
-	_last = details + state
+	_last = lines
+	_age = 0.0
 	_mutex.lock()
-	_activity = {"details": details, "state": state, "timestamps": {"start": _start},
-		"assets": {"large_image": "logo", "large_text": "Gruvalt"}}
+	_activity = act
 	_dirty = true
 	_mutex.unlock()
 	_sem.post()
+
+
+## Activité à afficher. Au 0 et pendant la chute (« SIGNAL PERDU »), ni titre, ni étage, ni chiffres : rien n'est dévoilé.
+func _compose() -> Dictionary:
+	var hidden: bool = view[0] == Wire.View.SCRAMBLED or Economy.is_surface(GameState.floor_num)
+	var about := tr("PRESENCE_ABOUT") % str(ProjectSettings.get_setting("application/config/version"))
+	if not hidden:
+		about += " · " + tr("PRESENCE_STATS") % [UiKit.money(GameState.journal.overall().b), GameState.max_floor]
+	var steam := not Edition.STEAM_URL.is_empty()
+	var out := {"details": _doing(hidden), "timestamps": {"start": _start},
+		"assets": {"large_image": "logo", "large_text": about},
+		"buttons": [{"label": tr("WISHLIST" if steam else "PRESENCE_SITE"), "url": Edition.STEAM_URL if steam else Edition.SITE_URL}]}
+	if not hidden:
+		out.state = NetPeople.status({"p": GameState.phase, "f": GameState.floor_num})
+	return out
+
+
+func _doing(hidden: bool) -> String:
+	if get_tree().paused:
+		return tr("PRESENCE_MENU")
+	if hidden:
+		return tr("NET_VIEW_LOST")
+	match view[0]:
+		Wire.View.ELEVATOR:
+			return tr("NET_VIEW_ELEVATOR") % view[1]
+		Wire.View.BOSS:
+			return tr("NET_VIEW_BOSS")
+		Wire.View.TRIAL:
+			return tr("NET_VIEW_TRIAL")
+	return tr("PRESENCE_ROOM")
 
 
 func _exit_tree() -> void:
@@ -84,21 +121,27 @@ func _enable(on: bool) -> void:
 
 
 func _run() -> void:
+	var wait := RETRY
 	while not _quit:
+		var met := false
 		for target in _targets():
 			if _quit:
 				break
 			if _open(target):
-				_session()
+				met = _session() or met
 				_close()
-		var until := Time.get_ticks_msec() + int(RETRY * 1000.0)
+		if met:
+			wait = RETRY
+		var until := Time.get_ticks_msec() + int(wait * 1000.0)
+		wait = minf(wait * 2.0, RETRY_MAX)
 		while not _quit and Time.get_ticks_msec() < until:
 			OS.delay_msec(100)
 
 
-func _session() -> void:
+## Échange jusqu'à la coupure ; faux si Discord n'a jamais répondu.
+func _session() -> bool:
 	if not _send(0, {"v": 1, "client_id": APP_ID}) or not _reply():  # attend READY
-		return
+		return false
 	_mutex.lock()
 	_dirty = not _activity.is_empty()
 	_mutex.unlock()
@@ -112,7 +155,8 @@ func _session() -> void:
 			continue
 		var cmd := {"cmd": "SET_ACTIVITY", "nonce": str(randi()), "args": {"pid": OS.get_process_id(), "activity": act}}
 		if not _send(1, cmd) or not _reply():
-			return
+			break
+	return true
 
 
 ## Lit jusqu'à la réponse (op 1) en répondant aux pings ; faux si la connexion tombe.
