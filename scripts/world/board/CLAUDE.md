@@ -11,4 +11,7 @@
   flèches vertes qui montent, 5 s en entier, prestige dessous (bonus en exposant), « (finale) » à la dernière Ascension, puis l'accueil.
   **Bonus** (`BoardBonus`, page `bonus`) : page de repos tant qu'un bonus court (`Board._home`) : icône, nom, effet et décompte en très grand ; argent,
   stockage et inventaire en petit ; fond de la frénésie au ralenti (`BoardRush`, `calm`) ; un gain d'épreuve garde d'abord l'accueil. Caméra d'un joueur regardée : simple bandeau (`band`).
+  Règles d'une épreuve : page `rules` (`BoardRules`) : la description seule, à la plus grande taille qui tient, nom de l'épreuve en
+  petit en bas à droite, dans une bande que le texte ne recouvre jamais ; fond de blocs gris en lévitation (`DreamBackdrop`, `plain`).
+  Perdu avant la fin d'une épreuve de groupe : « ÉCHEC » en petit, en rouge, collé au bord du bas (`BoardLost`), dans une bande que la page lui laisse (`BoardLost.room`) : jamais sur une consigne.
   Classement de fin d'une épreuve commune : page `ranking` (`BoardRanking`, `trials/shared/`), bouton PASSER cliquable de loin.

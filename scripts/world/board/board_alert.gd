@@ -5,8 +5,6 @@ extends RefCounted
 ## dessous. À la place du texte, des mots de couleurs différentes, ou des icônes (épreuve « répète les mouvements »).
 
 const SUB := 42  # taille du sous-titre
-const LONG := 1.35  # sous-titre long (règles d'une épreuve) : plus gros, sur plusieurs lignes
-const LONG_TITLE := 0.24  # avec lui, le titre ne prend que cette part de la hauteur : le texte tient en entier
 
 
 static func build(b: Board) -> void:
@@ -48,16 +46,11 @@ static func paint(b: Board) -> void:
 	var sub: String = b.alert.get("sub", "")
 	b.alert_sub.text = sub
 	b.alert_sub.visible = not sub.is_empty()
-	var room := Vector2(b.res) * Vector2(0.92, 0.88)
-	var long: bool = b.alert.get("long", false)
-	b.alert_sub.add_theme_font_size_override("font_size", UiKit.size(roundi(SUB * (LONG if long else 1.0))))
-	b.alert_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if long else TextServer.AUTOWRAP_OFF
-	b.alert_sub.custom_minimum_size.x = room.x * 0.9 if long else 0.0
-	if not long and not sub.is_empty():
-		b.alert_sub.add_theme_font_size_override("font_size", _sub_size(b.alert_sub, sub, room.x))
-	if long:
-		room.y = b.res.y * LONG_TITLE
-	elif not sub.is_empty():
+	var low := BoardLost.room(b)  # bande du bas prise par « ÉCHEC »
+	(b.alert_label.get_parent().get_parent() as Control).offset_bottom = -low
+	var room := (Vector2(b.res) - Vector2(0, low)) * Vector2(0.92, 0.88)
+	if not sub.is_empty():
+		b.alert_sub.add_theme_font_size_override("font_size", fit_line(b.alert_sub, sub, room.x, SUB))
 		room.y -= b.alert_sub.get_minimum_size().y
 	var words: Array = b.alert.get("words", [])
 	b.alert_label.visible = words.is_empty()
@@ -65,9 +58,9 @@ static func paint(b: Board) -> void:
 	if not words.is_empty():
 		_words(b, words, room)
 		return
-	if b.alert_label.text != b.alert.text or b.alert_label.get_meta("long", false) != long:
-		b.alert_label.set_meta("long", long)
+	if b.alert_label.text != b.alert.text or b.alert_label.get_meta("low", 0.0) != low:
 		b.alert_label.text = b.alert.text
+		b.alert_label.set_meta("low", low)
 		b.alert_label.add_theme_font_size_override("font_size", fit(b.alert.text, room))
 
 
@@ -79,7 +72,7 @@ static func _words(b: Board, words: Array, room: Vector2) -> void:
 	var notes: bool = icons and words[0].size() > 3
 	var rows := 1 if plain.size() <= 5 else 2
 	var per := ceili(plain.size() / float(rows))
-	var key := " ".join(plain)
+	var key := " ".join(plain) + str(b.lost)
 	if b.alert_words.get_meta("key", "") != key:
 		b.alert_words.set_meta("key", key)
 		for c in b.alert_words.get_children():
@@ -146,11 +139,11 @@ static func fit(text: String, room: Vector2) -> int:
 	return size
 
 
-## Sous-titre court, sur une ou deux lignes sans retour automatique : plus petit tant qu'une ligne déborde.
-static func _sub_size(l: Label, text: String, width: float) -> int:
+## Taille d'un texte court, sur une ou deux lignes sans retour automatique : most, plus petite tant qu'une ligne déborde.
+static func fit_line(l: Label, text: String, width: float, most: int) -> int:
 	var font := l.get_theme_font("font")
-	var px := UiKit.size(SUB)
-	while px > UiKit.size(SUB) / 2:
+	var px := UiKit.size(most)
+	while px > UiKit.size(most) / 2:
 		var widest := 0.0
 		for line in text.split("\n"):
 			widest = maxf(widest, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)

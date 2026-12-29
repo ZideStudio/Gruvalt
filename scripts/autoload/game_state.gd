@@ -281,6 +281,11 @@ func enabled(id: String) -> bool:
 	return level(id) > 0 and not id in switched_off
 
 
+## Lunettes RA sur le nez : allumées, et pas arrachées par le tourbillon du boss du -1 (stripped).
+func glasses() -> bool:
+	return enabled("ar_glasses") and not stripped()
+
+
 func value(id: String) -> float:
 	return Economy.upgrade_value(id, level(id))
 
@@ -374,7 +379,8 @@ func owns(t: String) -> bool:
 	return is_snack(t) or t == "pickaxe" or (t == "bucket" and bucket_unlocked()) or (t == "vacuum" and vacuum_unlocked())
 
 
-## Le tourbillon du boss du -1 a détruit les outils (BossVortex, phases 2 et 3) ; ils reviennent après la chute.
+## Le tourbillon du boss du -1 a détruit les outils et les lunettes RA (BossVortex, phases 2 et 3) ; ils reviennent
+## après la chute.
 func stripped() -> bool:
 	return phase >= 2 and not toolbox.is_empty()
 

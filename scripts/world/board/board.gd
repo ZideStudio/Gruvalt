@@ -39,6 +39,8 @@ var led_mm: MultiMesh
 var led_parity := PackedByteArray()  # 0 ou 1 en alternance le long de chaque rangée de LED
 var wall_lights: Array[OmniLight3D] = []
 var page := "status"
+var rules := {}  # règles d'une épreuve (BoardRules) : text, name
+var lost := false  # « ÉCHEC » au bas de l'écran (BoardLost)
 ## Page d'alerte : texte, couleurs, sous-titre ; words : mots colorés un à un ([texte, couleur]) à la place du texte.
 var alert := {"text": "", "bg": Color.BLACK, "fg": Color.WHITE, "sub": "", "words": []}
 var dino: DinoRun  # course du dino en cours (DinoTrial), dessinée par BoardDino
@@ -238,13 +240,28 @@ func _go(p: String) -> void:
 
 ## Alerte plein écran (boss, épreuve) : texte énorme, fond et texte aux couleurs données ; sub : sous-titre, plus
 ## petit ; words : mots de couleurs différentes ([texte, couleur]) à la place du texte.
-## long : sous-titre en gros et sur plusieurs lignes (règles d'une épreuve) ; rush : le fond file (BoardRush).
-func show_alert(text: String, bg: Color, fg: Color, sub := "", words := [], long := false, rush := false) -> void:
-	alert = {"text": text, "bg": bg, "fg": fg, "sub": sub, "words": words, "long": long, "rush": rush}
+## rush : le fond file (BoardRush).
+func show_alert(text: String, bg: Color, fg: Color, sub := "", words := [], rush := false) -> void:
+	alert = {"text": text, "bg": bg, "fg": fg, "sub": sub, "words": words, "rush": rush}
 	if page != "alert":
 		_show("alert")
 	else:
 		BoardAlert.paint(self)
+
+
+## Règles d'une épreuve, seules sur tout l'écran, son nom en petit (BoardRules).
+func show_rules(text: String, title: String) -> void:
+	rules = {"text": text, "name": title}
+	_show("rules")
+
+
+## Perdu avant la fin d'une épreuve commune : « ÉCHEC » au bas de l'écran, sur toutes ses pages, ou retiré.
+func set_lost(on: bool) -> void:
+	if lost != on:
+		lost = on
+		BoardLost.mark(self)
+		if page == "alert":
+			BoardAlert.paint(self)
 
 
 ## Course du dino (DinoTrial) sur tout l'écran, dessinée d'après run (BoardDino).
@@ -280,9 +297,10 @@ func _show(p: String) -> void:
 	for c in screen.root.get_children():
 		c.free()
 	var pages := {"alert": BoardAlert.build, "dino": BoardDino.build, "freeze": BoardFreeze.build, "ranking": BoardRanking.build,
-		"phase": BoardPhase.build, "bonus": BoardBonus.build}
+		"rules": BoardRules.build, "phase": BoardPhase.build, "bonus": BoardBonus.build}
 	if pages.has(p):
 		pages[p].call(self)
+		BoardLost.mark(self)
 		return
 	var bg := TextureRect.new()
 	bg.texture = _backdrop()

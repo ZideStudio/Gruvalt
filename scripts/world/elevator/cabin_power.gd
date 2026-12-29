@@ -5,25 +5,20 @@ extends RefCounted
 ## s'ouvriront pas (OK verrouillé, l'aide du HUD dit pourquoi), textes à la
 ## couleur de la phase, tout éteint pendant une chute (blackout).
 
-## Textes de la cabine par phase : vert, orange, jaune du jeu ; 0 : éteints.
-const TONES := {0: Color(0.1, 0.1, 0.1), 1: Color(0.4, 1, 0.5), 2: Color(1.0, 0.47, 0.1), 3: UiKit.ACCENT}
-const FLICKER := 0.35  # creux de lumière sur le fusible grillé (part retirée au plus)
+## Couleur de la cabine par phase, plafonnier (CabinLight.tone) et textes : vert, rouge dès la chute vers la phase 2,
+## jaune du jeu ; 0 : textes éteints.
+const TONES := {0: Color(0.1, 0.1, 0.1), 1: Color(0.4, 1, 0.5), 2: Color(1.0, 0.1, 0.06), 3: UiKit.ACCENT}
 const BRAVO_SIZE := 13  # « Bravo… » sur l'écran du prix, pendant la chute de fin de phase 3 (px)
 
 
-## Plafonnier : [couleur, part de LAMP_ENERGY] de la phase, réduite par le fusible de la lumière.
-static func tone(base: Array) -> Array:
+## Puissance du plafonnier : réduite par le fusible de la lumière ; sur le grillé, elle vacille (CabinFlicker).
+static func energy(e: Elevator, delta: float) -> float:
 	var k := Fuses.light()
-	return base if k < 0.0 else [base[0], k]
-
-
-## Fusible grillé à la lumière : elle vacille, par à-coups.
-static func flicker(energy: float) -> float:
+	if k < 0.0:
+		return CabinLight.LAMP_ENERGY
 	if Fuses.fixed() or Fuses.live("light") != "burnt":
-		return energy
-	var t := Time.get_ticks_msec() * 0.001
-	var dip := maxf(sin(t * 7.3) * sin(t * 2.9 + 1.0), 0.0)
-	return energy * (1.0 - FLICKER * dip * (0.6 + 0.4 * randf()))
+		return CabinLight.LAMP_ENERGY * k
+	return CabinLight.LAMP_ENERGY * k * e.flicker.step(delta)
 
 
 ## Départ permis vers target : aucun fusible sur soi ; le 0, seulement si les portes s'y ouvriront en grand.

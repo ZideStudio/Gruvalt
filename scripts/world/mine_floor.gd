@@ -153,8 +153,9 @@ func season_check(live: bool) -> void:
 ## Bouton d'appel de la porte palière : orange allumé, ou éteint (ascenseur hors tension pendant un boss).
 func light_call_button(on: bool) -> void:
 	if is_instance_valid(call_button):
-		var c := RoomBuilder.CALL_COLOR
-		(call_button.get_child(0) as MeshInstance3D).material_override = material(c, true) if on else material(c.darkened(0.75))
+		var fleeing := BossFlee.armed(call_button)  # boss : rouge et allumé, même hors tension
+		var c := BossFlee.COLOR if fleeing else RoomBuilder.CALL_COLOR
+		(call_button.get_child(0) as MeshInstance3D).material_override = material(c, true) if on or fleeing else material(c.darkened(0.75))
 
 
 ## Pépites tombées hors du monde : rendues au pool, par tranches (FragmentPool.check_falls).

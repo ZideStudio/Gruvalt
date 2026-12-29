@@ -10,6 +10,7 @@ extends Control
 const MARGIN := 8.0  # au bord de l'écran, comme l'InfoPanel
 const BG := Color(0, 0, 0, 0.6)
 const BOOT := 0.3  # apparition d'un élément allumé (s)
+const CUT := 0.7  # extinction des lunettes arrachées (s)
 
 var hud: Hud
 var w: MineFloor
@@ -23,6 +24,7 @@ var bonus := ArBonus.new()
 var _needs_box: PanelContainer
 var _parts := {}  # id de l'amélioration -> Control qu'elle montre
 var _on := {}  # id -> allumé à l'image d'avant (apparition)
+var _cutting := false  # lunettes arrachées : l'affichage grésille encore
 
 
 func _ready() -> void:
@@ -76,7 +78,7 @@ func gain(amount: float, caption: String, note := "") -> void:
 
 
 func _process(_delta: float) -> void:
-	var worn := GameState.enabled("ar_glasses")
+	var worn := GameState.glasses() or _cutting
 	var shown: bool = worn and Settings.get_value("hud") and not hud.screen_view
 	if worn and not _on.get("ar_glasses", false):
 		InfoTips.ar_glasses(w)  # premières lunettes : la carte qui les présente, une seule fois
@@ -90,6 +92,22 @@ func _process(_delta: float) -> void:
 	var above: Control = boss if boss.visible else bonus
 	alerts.offset_top = MARGIN + (above.size.y + 4.0 if above.visible else 0.0)
 	alerts.listening = worn and GameState.enabled("ar_alerts")
+
+
+## Lunettes arrachées dans delay s (BossVortex) : tout l'affichage saute, de plus en plus faible, puis s'éteint pour de
+## bon.
+func cut(delay: float) -> void:
+	_cutting = true
+	var t := create_tween()
+	t.tween_interval(delay)
+	var steps := [0.3, 0.9, 0.1, 0.6, 0.05, 0.3, 0.0]
+	for a in steps:
+		t.tween_property(self, "modulate:a", a, 0.0)
+		t.tween_interval(CUT / steps.size())
+	t.tween_callback(func():
+		_cutting = false
+		_process(0.0)  # caché avant que l'opacité ne revienne
+		modulate.a = 1.0)
 
 
 ## Un module allumé a-t-il quelque chose à montrer ?

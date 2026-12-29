@@ -27,12 +27,15 @@
   l'étage du dessus est débloqué gratuitement (`GameState.unlock_price`). Temps écoulé : le bloc
   remonte, « je ne veux plus vous voir ici » ; l'étage se reverrouille une fois quitté (`GameState.kick`, `kicked`),
   remontée moins chère à chaque échec (`boss_retry`). Battu, le grand écran affiche « BOSS VAINCU ».
+  **Fuite** (`BossFlee`) : de l'alerte à la fin du combat, le bouton d'appel de l'ascenseur luit en rouge, « Fuir le boss » ;
+  pressé, même défaite sur-le-champ (épreuve en cours ratée d'abord : `RoomTrial.abort`), et les portes s'ouvrent après le
+  message. E le presse même quand une épreuve capte le réticule (`Player.pointer`) ; sans effet pendant le tourbillon.
   Phase 2 (`single_red`) : une seule pépite rouge allumée à la fois (les deux côtés au choix : une sur chacun), une
   traînée de pixels rouges (`BossTrail`) va de la cassée à la suivante ; pépites
   dorées (`BossNubs`, fluide animé `ArtShaders.GOLD_NUB`, ternes, aux endroits malcommodes) : `gold_time` s de plus au décompte.
   Pas de frappe continue (`PickAuto`) sur le bloc ni ses pépites : métadonnée `manual`.
   Dernier boss des phases 2 et 3 (`BossVortex`, rotation et vent : `BossSpin`) : au lieu d'exploser, le bloc tourbillonne de plus en plus vite et
-  arrache au joueur tout ce qu'il porte, un objet à la fois (`ToolStrip`, `items/` : sorti de force en main, il
+  arrache au joueur tout ce qu'il porte, ses lunettes RA d'abord (leur HUD s'éteint : `ArOverlay.cut`), puis un objet à la fois (`ToolStrip`, `items/` : sorti de force en main, il
   tremble, est aspiré en spirale et détruit au contact), pépites de la salle et portées comprises ; arrêt net, silence, explosion sans butin, puis la
-  caisse à outils (`Toolbox`, `items/`) et la carte « Réparer l'ascenseur ». Les outils ne reviennent qu'en phase 3
+  caisse à outils (`Toolbox`, `items/`) et la carte « Réparer l'ascenseur ». Outils et lunettes ne reviennent qu'en phase 3
   (`GameState.stripped`).

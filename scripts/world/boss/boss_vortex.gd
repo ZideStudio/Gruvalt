@@ -8,6 +8,7 @@ extends Node
 ## caisse est vide : le tableau est déjà ouvert). Les outils ne reviennent qu'après la chute (GameState.stripped).
 
 const SPIN_UP := 2.5  # montée de la rotation (s)
+const GLASSES_AFTER := 0.8  # du début du tourbillon aux lunettes RA arrachées (s)
 const PULL := 7.0  # vitesse d'aspiration des pépites (m/s)
 const SWIRL := 3.5  # tourbillon autour du bloc (rad/s)
 const SILENCE := 1.0  # arrêt net, puis l'explosion (s)
@@ -32,11 +33,33 @@ static func run(t: BossTrial) -> void:
 
 
 func _ready() -> void:
+	var worn := GameState.glasses()
 	GameState.toolbox = "closed"  # les outils arrachés ne sont plus à soi : l'extracteur ne les rend pas
 	_spin = BossSpin.run(trial, SPIN_UP)
 	_spill()
 	var near := trial.block.size * 0.55 if is_instance_valid(trial.block) else 1.0
-	ToolStrip.run(w, self, _spin.center, near, SWIRL, SPIN_UP).done.connect(_stop)
+	var strip := ToolStrip.run(w, self, _spin.center, near, SWIRL, SPIN_UP)
+	strip.done.connect(_stop)
+	if worn:  # les lunettes RA d'abord, avant les outils
+		w.hud.ar.cut(GLASSES_AFTER)
+		get_tree().create_timer(GLASSES_AFTER, false).timeout.connect(_glasses.bind(strip))
+
+
+## Lunettes RA arrachées du nez, elles filent vers le bloc (ArOverlay.cut : leur affichage s'éteint). Mêmes pavés que celles
+## d'un hologramme (HologramRig), un peu plus gros.
+func _glasses(strip: ToolStrip) -> void:
+	var it := Node3D.new()
+	var dark := w.material(Color(0.1, 0.1, 0.12))
+	for v in [[Vector3(0.2, 0.05, 0.025), Vector3.ZERO], [Vector3(0.015, 0.02, 0.13), Vector3(-0.1, 0.0, 0.07)],
+			[Vector3(0.015, 0.02, 0.13), Vector3(0.1, 0.0, 0.07)]]:
+		var part := MeshInstance3D.new()
+		part.mesh = Shapes.box(v[0])
+		part.material_override = dark
+		part.position = v[1]
+		it.add_child(part)
+	var cam := w.player.cam
+	strip.throw(it, cam.global_position - cam.global_basis.z * 0.45)
+	it.global_basis = cam.global_basis
 
 
 ## Les pépites portées (gants, aspistolet, seau) tombent dans le courant.

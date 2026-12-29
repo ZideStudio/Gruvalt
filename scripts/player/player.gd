@@ -361,10 +361,10 @@ func _aim() -> Object:
 ## seau en main, il la ramasse, ou se vide s'il n'y en a pas.
 func _grab() -> void:
 	_grab_hold = 0.0
-	if pointer.is_valid():
+	var c := _aim()
+	if pointer.is_valid() and not BossFlee.armed(c):
 		pointer.call()
 		return
-	var c := _aim()
 	if PlayerUse.activate(self, c if c else PlayerUse.far_screen(self), "grab"):  # comme l'action principale
 		return
 	if tool == Tool.BUCKET:

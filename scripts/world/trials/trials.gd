@@ -144,6 +144,12 @@ func skip() -> bool:
 	return true
 
 
+## Boss fui (BossFlee) : l'épreuve en cours est ratée sur-le-champ.
+func abort() -> void:
+	if is_instance_valid(current):
+		current.abort()
+
+
 ## Lance l'épreuve kind (au hasard si vide, jamais le dernier joué) à la difficulté level (tirée au hasard : eased) ; renvoie ce qui l'en
 ## empêche (pour la console), ou "". song : numéro de morceau d'Écho (console ; 0 : au hasard) ; shared : graine commune
 ## du groupe (TrialSync : même configuration pour tous, le même morceau d'Écho ; -1 : aucune) ; synced : commencée avec

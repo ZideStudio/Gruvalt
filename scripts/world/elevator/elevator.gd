@@ -36,6 +36,7 @@ var cabin := Node3D.new()
 var lamp := OmniLight3D.new()
 var spill_in := OmniLight3D.new()  # lumière de la salle qui entre par la porte (CabinLight)
 var spill_out := OmniLight3D.new()  # celle du plafonnier qui en sort
+var flicker := CabinFlicker.new()  # plafonnier sur le fusible grillé
 var fuses: FuseBox  # tableau électrique (CabinPower : ce qu'il change à la cabine)
 var purge: CabinPurge  # avale les pépites de la cabine avant chaque trajet
 var sound: ElevatorSound  # musique d'attente, carillon, portes
@@ -411,9 +412,8 @@ func _process(delta: float) -> void:
 ## Plafonnier (couleur de la phase, clignotements d'alarme), lampes du seuil, décor lumineux. Aussi à la pose de la
 ## cabine (place) : le jeu démarre en pause, sous le menu, et la cabine doit déjà avoir sa lumière.
 func _lamp(delta: float) -> void:
-	var tone := CabinPower.tone(CabinLight.tone())
-	var energy: float = CabinPower.flicker(CabinLight.LAMP_ENERGY * tone[1])
-	lamp.light_color = tone[0]
+	var energy := CabinPower.energy(self, delta)
+	lamp.light_color = CabinLight.tone()
 	if _orange > 0.0:
 		_orange -= delta
 		lamp.light_color = Color(1, 0.5, 0.1)

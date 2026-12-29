@@ -16,4 +16,4 @@
   simple tournevis, seul (en phase 3, rien : le tableau est déjà ouvert) ; il va dans l'inventaire comme le panini (`GameState.carried`), jusqu'à la fin de la phase.
   Aspiré au 0 (portes grandes ouvertes), il retourne dans la caisse refermée au réveil après une mort dehors.
 - **Arrachage** (`ToolStrip`) : tout ce que le joueur porte, un objet à la fois (sorti de force en main, il tremble,
-  aspiré vers une cible, détruit au contact) ; tourbillon du boss du -1, bouches de la cabine au 0.
+  aspiré vers une cible, détruit au contact) ; tourbillon du boss du -1, bouches de la cabine au 0. `ToolStrip.throw` : un objet posé là, aspiré de même (lunettes RA).

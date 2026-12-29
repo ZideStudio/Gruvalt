@@ -20,6 +20,7 @@ const SCREEN_ORANGE := Color(0.72, 0.3, 0.02)
 const SCREEN_GREEN := Color(0.05, 0.55, 0.16)
 const SCREEN_RED := Color(0.66, 0.04, 0.03)
 const SCREEN_BLUE := Color(0.05, 0.13, 0.45)
+const RULES_LED := Color(0.07, 0.07, 0.08)  # LED de derrière l'écran, le temps des règles
 const BLINK := 0.25  # alternance des couleurs de l'écran (s)
 const INTRO := 3.5  # « ÉPREUVE » et le nom de l'épreuve (s)
 const RULES := 6.0  # ses règles, tant qu'elle n'a jamais été réussie (s)
@@ -158,11 +159,20 @@ func stop() -> void:
 
 ## Console : gagnée sur-le-champ, même pendant l'alerte (sans avoir commencé) ; puis le déroulé habituel.
 func skip() -> void:
+	_cut(true)
+
+
+## Boss fui (BossFlee) : ratée sur-le-champ, de même ; déjà finie, elle suit son cours.
+func abort() -> void:
+	_cut(false)
+
+
+func _cut(win: bool) -> void:
 	if phase == Phase.PREP:
 		_alert()
 	if phase == Phase.INTRO or phase == Phase.RULES:
 		_next(Phase.PLAY)
-	end(true)
+	end(win)
 
 
 ## Perdu avant la fin (vies, touché, noyé, mauvais bloc…) ; vrai si l'épreuve s'arrête. Seul : la fin. En épreuve
@@ -177,6 +187,7 @@ func fail() -> bool:
 	if not failed:
 		failed = true
 		_settle(false)
+		w.board.set_lost(true)
 		w.sfx.ui("trial_lost", -2.0)
 	return false
 
@@ -191,6 +202,7 @@ func end(win: bool) -> void:
 		ranking.mine(won, _score, stake)
 	GameState.journal.trial_done(kind, won, boss, share.common >= 0)
 	stop()
+	w.board.set_lost(false)
 	w.blocks.crumble()  # ce qui reste d'une dalle de l'épreuve
 	_next(Phase.OUTRO)
 	w.music.trial = ""
@@ -220,7 +232,7 @@ func _process(delta: float) -> void:
 				_alert()
 		Phase.INTRO:
 			if rush.y > 0:
-				screen(tr("TRIAL_RUSH") % [rush.x, rush.y] + "\n" + tr(TITLES[kind]), SCREEN_RED, WHITE, false, "", [], false, true)
+				screen(tr("TRIAL_RUSH") % [rush.x, rush.y] + "\n" + tr(TITLES[kind]), SCREEN_RED, WHITE, false, "", [], true)
 			else:
 				screen(tr("TRIAL_TITLE") + "\n" + tr(TITLES[kind]), SCREEN_ORANGE, WHITE, odd)
 			if t >= INTRO:  # synchrone : les règles pour tous dès qu'un participant en a besoin, sinon pour personne
@@ -228,8 +240,10 @@ func _process(delta: float) -> void:
 					_play()
 				else:
 					_next(Phase.RULES)
+					w.board.show_rules(tr("TRIAL_RULES_" + kind.to_upper()), tr(TITLES[kind]))
+					w.board.leds(true, RULES_LED)
+					_led = RULES_LED
 		Phase.RULES:
-			screen(tr(TITLES[kind]), SCREEN_BLUE, WHITE, false, tr("TRIAL_RULES_" + kind.to_upper()), [], true)
 			if t >= RULES:
 				_play()
 		Phase.PLAY:
@@ -273,15 +287,13 @@ func _next(p: Phase) -> void:
 
 ## Grand écran : fond bg et texte fg, inversés si swap ; sous-titre, mots colorés (BoardAlert). Les LED de derrière
 ## prennent la couleur du fond au même instant. Rien n'est repeint tant que rien ne change.
-func screen(text: String, bg: Color, fg: Color, swap := false, sub := "", words := [], long := false, fast := false) -> void:
-	if failed:
-		sub = (sub + "\n" if sub else "") + tr("TRIAL_OUT")  # dessous, sous la consigne
-	var key := "%s|%s|%s|%s|%s|%s|%s|%s" % [text, sub, swap, bg.to_html(), fg.to_html(), str(words), long, fast]
+func screen(text: String, bg: Color, fg: Color, swap := false, sub := "", words := [], fast := false) -> void:
+	var key := "%s|%s|%s|%s|%s|%s|%s" % [text, sub, swap, bg.to_html(), fg.to_html(), str(words), fast]
 	if key == _shown:
 		return
 	_shown = key
 	var back := fg if swap else bg
-	w.board.show_alert(text, back, bg if swap else fg, sub, words, long, fast)
+	w.board.show_alert(text, back, bg if swap else fg, sub, words, fast)
 	if fast:
 		BoardAlert.slam(w.board)
 	if back != _led:
@@ -317,6 +329,8 @@ func _exit_tree() -> void:
 	venue.set_on(false)
 	if phase == Phase.DONE:
 		return
+	if is_instance_valid(w.board):
+		w.board.set_lost(false)
 	venue.collectors(true)
 	if phase == Phase.PLAY:
 		stop()

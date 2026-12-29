@@ -30,6 +30,14 @@ static func run(world: MineFloor, parent: Node, to: Callable, near: float, spin 
 	return s
 
 
+## Un objet qui n'est pas dans l'inventaire (les lunettes RA) : arraché aussitôt, avant les outils.
+func throw(it: Node3D, from: Vector3) -> void:
+	w.add_child(it)
+	it.global_position = from
+	_flying.append(it)
+	w.sfx.at("whoosh", from, 0.0, 0.1)
+
+
 func _strip(delay: float) -> void:
 	var p := w.player
 	if delay > 0.0:

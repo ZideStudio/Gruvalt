@@ -8,8 +8,10 @@
   le trajet dure `express_floors` étages selon le niveau du sens (1, puis 0,5 au palier de phase 2) et accélère jusqu'au choc. Descente : le joueur flotte jusque sous le plafond ;
   montée : sa vue descend peu à peu jusqu'à l'écrasement, accroupi impossible (`PlayerMovement.squash`) ; pendant la
   chute de fin de phase (`ElevatorCrash`), flou et secousse légers qui montent jusqu'au choc. Arrivée : secousse, flou bref, porte ouverte à coup sûr.
-- **Lumière** (`CabinLight`) : plafonnier selon la phase (`LAMP` : jaune, rouge dès la chute vers la phase 2, jaune ; à 30 % en
-  phases 1 et 2, le fusible de la lumière étant grillé depuis le début du jeu), repris par le panneau EXIT des salles ; le miroir est éclairé comme les murs. La cabine est à elle : parois au calque
+- **Lumière** (`CabinLight`) : une seule couleur par phase pour le plafonnier, les écrans et le texte des touches (`CabinPower.TONES` :
+  vert, rouge dès la chute vers la phase 2, jaune du jeu), reprise par le panneau EXIT des salles ; à 30 % en phases 1 et 2,
+  le fusible de la lumière étant grillé depuis le début du jeu : il vacille au hasard, longs calmes et salves de creux
+  (`CabinFlicker`), jamais en rythme ; le miroir est éclairé comme les murs. La cabine est à elle : parois au calque
   visuel `MineFloor.CABIN`, hors de `ROOM_LIGHTS` (lampes sans ombres : elles traverseraient les parois), sa lampe sur
   ce seul calque ; par la porte, la lumière passe peu à peu, à la mesure de son ouverture (lampes du seuil ; vers
   l'intérieur, faible et courte : le plafonnier garde sa couleur). Calques et
@@ -32,7 +34,7 @@
   casse au tournevis : le fusible des portes cède de lui-même quand on les referme à la main au 0 (`FuseBox.blow`,
   `surface/`). Effets sur la cabine (`CabinPower`) : départ refusé fusible sur soi, ou vers le 0 tant que les portes
   ne s'ouvriront pas ; OK alors verrouillé (méta `locked`), l'aide dit
-  pourquoi (`CabinPower.refusal`) ; textes de la cabine à la couleur de la phase (`TONES` : vert, orange, jaune du jeu). Jamais d'icône ni de message d'erreur sur les écrans : l'état se lit à la lumière, à la fumée,
+  pourquoi (`CabinPower.refusal`) ; textes de la cabine à la couleur de la phase (`TONES`). Jamais d'icône ni de message d'erreur sur les écrans : l'état se lit à la lumière, à la fumée,
   aux vitres, et l'aide de visée. Dès la phase 3 tout est figé (`Fuses.fixed` : fusibles échangés, pleine lumière, vitres vraies, capot
   cabossé resté ouvert, ni aide ni geste) ;
   au 0, les portes s'y ouvrent en grand, à refermer à la main (`surface/`). Voisins : tableau fermé, inerte.
@@ -40,7 +42,11 @@
   longue, décollage, secousses, flou et étourdissement atténués (`SOFT`). Perdue (doomed : sorti au 0 avant de les
   refermer) : aucune phase ne change, la cabine descend la gaine telle qu'elle est, ralentit et reste suspendue
   (`HANG`) jusqu'à sa mort ; le réveil (`DeathFall`) l'arrête.
-- **Chute** : cabine éteinte jusqu'au choc (`CabinPower.blackout` : lumière, alarme, écrans, pavé).
+- **Chute** : cabine éteinte jusqu'au choc (`CabinPower.blackout` : lumière, alarme, écrans, pavé). Par la vitre
+  (`CrashShaft`), à toutes les chutes dès la fin de la phase 1 : les étages de maintenance tels qu'ils sont vraiment (salles
+  de monitoring, `control/`) ; aux trajets des phases 1 et 2, les vitres les montrent noirs (`Maintenance`). Entre eux, un
+  mur nu : ni porte, ni lampe, ni décor (voulu par le joueur). **Hauteurs et ouverture identiques** en chute et aux trajets, à
+  toutes les phases (`Shaft`, `ControlRoom.BAY`) : ne jamais les changer d'un seul côté.
 - **Fin de la dernière phase** : la chute recommence la phase 3 avec un prestige de plus (`GameState.climb_prestige` :
   jusqu'à `prestige.max`, 13, puis `prestige_extra`, affiché 13⁺ⁿ) ;
   « Bravo… » en petit sur l'écran du prix pendant la chute (`CabinPower.bravo`).

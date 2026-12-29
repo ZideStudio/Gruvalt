@@ -15,4 +15,4 @@
 - Caché avec le HUD (paramètre « HUD », `toggle_hud`) et devant un écran (`Hud.screen_view`). Fond commun, sans liseré :
   `ArOverlay.style()`. Une notification consomme les signaux du terminal (`TerminalNews.unheard`) et du collecteur
   (`GameState.market.news`) : pas de double bip.
-- Portées, elles se voient sur l'hologramme (visière, `Pose.glasses`).
+- Portées (`GameState.glasses` : allumées et pas arrachées par le dernier boss de la phase 2), elles se voient sur l'hologramme (visière, `Pose.glasses`).

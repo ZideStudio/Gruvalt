@@ -7,7 +7,7 @@ extends Node
 ## Le joueur perd pied et s'envole presque jusqu'au plafond (jamais au travers), la vue tremble et se brouille un
 ## peu, de plus en plus ; au choc, il est plaqué au sol, tout
 ## tremble, et il reste sonné un moment (flou, vision double, roulis) ; la porte s'ouvre à coup sûr. Par la vitre
-## défilent les étages traversés, en simple décor (shaft). Enfant de l'ascenseur, le temps de la chute ; elle bouge
+## défilent les étages traversés (CrashShaft). Enfant de l'ascenseur, le temps de la chute ; elle bouge
 ## la cabine après le joueur, qui se déplace donc contre la cabine telle que la physique la connaît.
 ## Douce (soft : portes refermées à la main au 0, DoorPull) : plus longue, il ne décolle qu'à peine, secousses, choc
 ## et étourdissement atténués. Perdue (doomed : sorti au 0 avant de les refermer) : rien ne change de phase, la cabine
@@ -39,8 +39,7 @@ var _to := 0.0
 var _t := 0.0
 var _hit := false
 var _arrived := false
-var _shaft: Node3D  # étages traversés, vus par la vitre
-var _rooms: Array[int] = []  # leurs salles de monitoring encore à bâtir (phase 3)
+var _shaft: CrashShaft  # étages traversés, vus par la vitre
 var _daze := CanvasLayer.new()
 var _blur := ShaderMaterial.new()
 
@@ -70,7 +69,7 @@ func _begin() -> void:
 	if doomed:  # ni phase ni étage : la gaine telle qu'elle est, jusqu'à sa mort
 		_from = e.cabin.position.y
 		_to = Shaft.floor_y(int(Economy.data.floor_min) + 1)
-		_shaft = _passing(w)
+		_shaft = CrashShaft.make(w)
 		add_child(_shaft)
 		e.sound.cut()
 		e._say(tr("GOING_DOWN"), 999.0)
@@ -90,7 +89,7 @@ func _begin() -> void:
 	w.prepare_floor(GameState.floor_num)
 	_from = e.cabin.position.y
 	_to = w.level.position.y
-	_shaft = _passing(w)
+	_shaft = CrashShaft.make(w)
 	add_child(_shaft)
 	e.sound.cut()
 	e._say(tr("GOING_DOWN"), 999.0)
@@ -98,58 +97,8 @@ func _begin() -> void:
 	_add_daze()
 
 
-## Étages traversés, sans leurs salles : à chaque étage, le mur de la gaine et sa porte palière fermée, puis un mur
-## noir devant l'étage de maintenance (plus haut au-dessus d'un boss), jusqu'au sol de l'étage du dessus. En phase 3,
-## pas de mur noir : les vraies salles (ControlRoom), bâties en route (_furnish).
-func _passing(w: MineFloor) -> Node3D:
-	var root := Node3D.new()
-	var concrete := w.surface("wall", Color(0.32, 0.31, 0.3))
-	var door := w.surface("door", Color(0.2, 0.19, 0.18))
-	var black := w.material(Color(0.012, 0.012, 0.014), false, true)
-	var hw := Elevator.LANDING_W / 2
-	var side := Elevator.SHAFT_X + 0.25
-	var deck := MineFloor.HEIGHT + 0.5
-	for f in range(int(Economy.data.floor_min) + 1, int(Economy.data.last_floor) + 1):
-		var y := Shaft.floor_y(f)
-		var top := Shaft.gap(f) - 0.5
-		for s in [-1, 1]:
-			_part(root, Vector3(side - hw, deck + 0.5, 0.5), Vector3(s * (hw + side) / 2, y + deck / 2 - 0.25, -0.25), concrete)
-			_part(root, Vector3(hw, Elevator.DOOR_H, 0.12), Vector3(s * hw / 2, y + Elevator.DOOR_H / 2, -0.25), door)
-		_part(root, Vector3(hw * 2, deck - Elevator.DOOR_H, 0.5), Vector3(0, y + (deck + Elevator.DOOR_H) / 2, -0.25), concrete)
-		_part(root, Vector3(hw * 2, 0.5, 0.5), Vector3(0, y - 0.25, -0.25), concrete)  # dalle sous le seuil
-		if ControlRoom.on():
-			_rooms.append(f)
-			continue
-		_part(root, Vector3(side * 2, top - deck, 0.5), Vector3(0, y + (top + deck) / 2, -0.25), black).layers = MineFloor.DARK
-	return root
-
-
-## Salles de monitoring traversées : une par image, de haut en bas (la chute commence lentement).
-func _furnish() -> void:
-	if _rooms.is_empty() or not is_instance_valid(_shaft):
-		return
-	var f: int = _rooms.pop_back()
-	var floor_node := Node3D.new()
-	floor_node.position = Vector3(0, Shaft.floor_y(f), MineFloor.ROOM_HALF)
-	_shaft.add_child(floor_node)
-	ControlRoom.build(e.world, floor_node, f, true)
-
-
-## Pan de décor à arêtes franches (les pans se prolongent), sans collision : la cabine ne fait que passer.
-static func _part(root: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
-	var bm := BoxMesh.new()
-	bm.size = size
-	var mi := MeshInstance3D.new()
-	mi.mesh = bm
-	mi.material_override = mat
-	mi.position = pos
-	root.add_child(mi)
-	return mi
-
-
 func _physics_process(delta: float) -> void:
 	_t += delta
-	_furnish()
 	var w := e.world
 	if doomed:  # ralentit, puis suspendue : il n'arrive jamais
 		var hang := lerpf(_from, _to, HANG * smoothstep(0.0, 1.0, minf(_t / _time, 1.0)))

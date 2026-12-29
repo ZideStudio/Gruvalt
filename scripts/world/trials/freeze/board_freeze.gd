@@ -42,9 +42,9 @@ func _process(_delta: float) -> void:
 	var ev := b.freeze
 	if ev == null:
 		return
-	var side := size.y * SIDE
-	view.size = Vector2.ONE * side
-	view.position = (size - view.size) / 2.0
+	var area := _area()
+	view.size = Vector2.ONE * area.y * SIDE
+	view.position = (area - view.size) / 2.0
 	var caught := ev.caught()
 	if caught != _angry:
 		_angry = caught
@@ -53,34 +53,40 @@ func _process(_delta: float) -> void:
 	_ink.queue_redraw()
 
 
+## La page, moins la bande du bas prise par « ÉCHEC » (BoardLost).
+func _area() -> Vector2:
+	return size - Vector2(0, BoardLost.room(b))
+
+
 ## Grand mot à gauche du boss ; à droite, consigne, vies, temps.
 func _texts() -> void:
 	var ev := b.freeze
 	if ev == null:
 		return
-	var side := size.y * SIDE
-	var left := (size.x - side) / 2.0
+	var area := _area()
+	var side := area.y * SIDE
+	var left := (area.x - side) / 2.0
 	var watching := ev.caught() or (ev.view > 0.5 and ev.step != FreezeTrial.Step.BACK)
-	var big := roundi(size.y * 0.36)
+	var big := roundi(area.y * 0.36)
 	var word := tr("TRIAL_FREEZE_CAUGHT") if ev.caught() else ev.word  # en commune, repéré pendant que le boss continue
 	var wide := UiKit.TITLE_FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
 	if wide > left * 0.94:  # « SOLEIL ! » : réduit pour tenir à gauche du boss
 		big = floori(big * left * 0.94 / wide)
 	var word_color := RED if watching or word == tr("TRIAL_FREEZE_SUN") else Color.WHITE
-	_ink.draw_string(UiKit.TITLE_FONT, Vector2(0, size.y / 2.0 + big * 0.35), word, HORIZONTAL_ALIGNMENT_CENTER,
+	_ink.draw_string(UiKit.TITLE_FONT, Vector2(0, area.y / 2.0 + big * 0.35), word, HORIZONTAL_ALIGNMENT_CENTER,
 		left, big, word_color)
-	var x := left + side + size.y * 0.06
-	var width := size.x - x - size.y * 0.04
-	var px := UiKit.size(roundi(size.y * 0.11))
+	var x := left + side + area.y * 0.06
+	var width := area.x - x - area.y * 0.04
+	var px := UiKit.size(roundi(area.y * 0.11))
 	var hint := tr("TRIAL_FREEZE_STOP") if watching else tr("TRIAL_FREEZE_GO")
-	_ink.draw_string(UiKit.TEXT_FONT, Vector2(x, size.y * 0.24), hint, HORIZONTAL_ALIGNMENT_LEFT, width, px,
+	_ink.draw_string(UiKit.TEXT_FONT, Vector2(x, area.y * 0.24), hint, HORIZONTAL_ALIGNMENT_LEFT, width, px,
 		RED if watching else Color.WHITE)
-	_ink.draw_string(UiKit.TEXT_FONT, Vector2(x, size.y * 0.24 + px * 1.1), tr("TRIAL_FREEZE_LINE"),
+	_ink.draw_string(UiKit.TEXT_FONT, Vector2(x, area.y * 0.24 + px * 1.1), tr("TRIAL_FREEZE_LINE"),
 		HORIZONTAL_ALIGNMENT_LEFT, width, roundi(px * 0.8), DIM)
 	if ev.lives_max > 1:
-		var s := size.y * 0.08
+		var s := area.y * 0.08
 		for i in ev.lives_max:
-			var r := Rect2(Vector2(x + i * s * 1.4, size.y * 0.52), Vector2.ONE * s)
+			var r := Rect2(Vector2(x + i * s * 1.4, area.y * 0.52), Vector2.ONE * s)
 			_ink.draw_rect(r, LIFE if i < ev.lives else LOST)
-	_ink.draw_string(UiKit.TITLE_FONT, Vector2(x, size.y * 0.88), RoomTrial.clock(ev.left), HORIZONTAL_ALIGNMENT_LEFT,
-		width, roundi(size.y * 0.16), Color.WHITE)
+	_ink.draw_string(UiKit.TITLE_FONT, Vector2(x, area.y * 0.88), RoomTrial.clock(ev.left), HORIZONTAL_ALIGNMENT_LEFT,
+		width, roundi(area.y * 0.16), Color.WHITE)

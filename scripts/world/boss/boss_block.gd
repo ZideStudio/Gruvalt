@@ -18,6 +18,7 @@ const LOOT_SPEED := Vector2(3.0, 7.0)  # pépites lâchées à l'explosion (m/s)
 var w: MineFloor
 var size := 0.0  # côté (m), propre à chaque boss (balance.json : bosses) ; il passe entre les trappes de l'extracteur géant
 var rig := Node3D.new()  # tout ce qui tombe, remonte ou disparaît
+var _fall: Tween
 var body := StaticBody3D.new()
 var rock := MeshInstance3D.new()
 var nubs := BossNubs.new()
@@ -114,10 +115,10 @@ func drop() -> void:
 	w.extractor.spit()
 	_chase(true)
 	_out = Vector3.ZERO
-	var t := rig.create_tween()
-	t.tween_property(rig, "position:y", 0.0, Extractor.FALL).set_delay(Extractor.OPEN) \
+	_fall = rig.create_tween()
+	_fall.tween_property(rig, "position:y", 0.0, Extractor.FALL).set_delay(Extractor.OPEN) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.tween_callback(_landed)
+	_fall.tween_callback(_landed)
 
 
 ## Posé : les blocs d'une épreuve (remplissez l'ascenseur) partent en poussière, les pépites prises dessous filent
@@ -149,6 +150,8 @@ func _crush() -> void:
 ## disparaît, sinon il y attend le prochain largage.
 func retreat(gone := false) -> void:
 	_chase(false)
+	if _fall:
+		_fall.kill()  # boss fui pendant la chute du bloc
 	body.collision_layer = 0
 	nubs.stop()
 	w.extractor.spit(RISE)

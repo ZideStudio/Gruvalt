@@ -14,7 +14,8 @@ extends Node
 ## Une épreuve ratée coûte des secondes (penalty). Le décompte revient, malus affiché, et le bloc retombe une seconde
 ## après. La dernière pépite cassée, le bloc explose : « FÉLICITATIONS »
 ## en vert et blanc, puis « BOSS VAINCU » ; l'étage du dessus est débloqué (pas d'argent). Décompte écoulé : le bloc remonte, « je ne veux plus vous voir ici », et l'étage se reverrouille
-## (GameState.kick) : on y remonte en payant, moins cher à chaque échec (balance.json : boss_retry).
+## (GameState.kick) : on y remonte en payant, moins cher à chaque échec (balance.json : boss_retry). Le joueur peut fuir
+## à tout moment (BossFlee) : même défaite.
 ## Pendant le combat, le stockage personnel est hors service. Phase 2 : une pépite rouge à la fois (single), des
 ## pépites dorées qui rendent du temps (gold, gold_time), et au -1 le bloc tourbillonne et arrache tout au joueur
 ## avant d'exploser (BossVortex) ; ailleurs, au -1, il lâche des pépites en explosant (loot).
@@ -51,6 +52,7 @@ var penalty := 0.0  # malus des dernières épreuves, affiché au retour du déc
 var fails := 0  # ... et leur nombre
 var block: BossBlock
 var frenzy: BossFrenzy
+var flee: BossFlee  # le bouton rouge de l'ascenseur
 var scatter: BossScatter
 var display: BossDisplay
 var lights: RoomLights  # bandeaux du plafond et balisage au sol
@@ -65,6 +67,7 @@ func _init(world: MineFloor) -> void:
 	floor_num = world.level_floor
 	spec = Economy.boss(floor_num)
 	display = BossDisplay.new(self)
+	flee = BossFlee.new(self)
 	frenzy = BossFrenzy.new(self)
 	frenzy.done.connect(_on_trials)
 	add_child(frenzy)
@@ -162,7 +165,7 @@ func _count(delta: float, odd: bool) -> void:
 		if shown <= FLASH and shown > 0 and drain == 0.0:
 			w.sfx.ui("beep", -10.0)
 	if left <= 0.0 and (phase != Phase.RETURN or t >= BACK):
-		_fail()
+		lose()
 	elif phase == Phase.FIGHT and block == null and t >= DROP:
 		_drop()
 	elif phase == Phase.RETURN and t >= BACK:
@@ -212,6 +215,7 @@ func _trials() -> void:
 
 ## Dernière pépite cassée (ou console) : le bloc explose, félicitations.
 func _win() -> void:
+	flee.arm(false)
 	GameState.journal.record("boss", "", left / maxf(1.0, float(spec.time)))  # part du temps restant
 	if BossVortex.due(floor_num) and is_instance_valid(block):  # fin de la phase 2 : le tourbillon, puis won
 		_next(Phase.VORTEX)
@@ -264,6 +268,10 @@ func _on_trials(failed: int) -> void:
 	if _skipping:
 		_win()
 		return
+	if flee.fled:
+		repaint()
+		lose()
+		return
 	fails = failed
 	penalty = float(spec.penalty) * failed
 	left = maxf(left - penalty, 0.0)
@@ -283,15 +291,20 @@ func _resume() -> void:
 	display.cue()
 
 
-## Décompte écoulé : le bloc remonte dans l'extracteur et le boss chasse le joueur.
-func _fail() -> void:
+## Décompte écoulé, ou joueur qui fuit (BossFlee) : le bloc remonte dans l'extracteur, s'il n'y est pas déjà, et le boss
+## chasse le joueur.
+func lose() -> void:
+	flee.arm(false)
 	_next(Phase.FAIL)
 	lights.grid(null)
 	w.hud.cue.point(Callable())
 	if is_instance_valid(scatter):
 		scatter.clear()
 	if is_instance_valid(block):
-		block.retreat(true)
+		if block.rig.visible:
+			block.retreat(true)
+		else:
+			block.queue_free()
 	w.sfx.ui("boss_lost", -8.0)
 
 
@@ -307,6 +320,7 @@ func _start() -> void:
 	w.board.screen.visible = true
 	w.collector.set_powered(true)
 	w.music.boss = true  # un morceau de boss, au hasard, pendant le combat
+	flee.arm(true)
 
 
 func _next(p: Phase) -> void:
@@ -347,10 +361,13 @@ func _kicked() -> void:
 	_end()
 	idle(w)
 	InfoTips.boss_lost(w)
+	if flee.fled:
+		w.elevator.press("call")  # il voulait partir : les portes s'ouvrent
 
 
 ## Étage reconstruit pendant le boss (console, sauvegarde changée) : l'ascenseur revient sous tension.
 func _exit_tree() -> void:
 	w.music.boss = false
+	flee.arm(false)
 	if phase != Phase.WAIT and phase != Phase.DONE:
 		w.elevator.set_powered(true, false)

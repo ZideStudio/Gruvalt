@@ -1,8 +1,8 @@
 # Salle de monitoring (phase 3)
 
 - **Quoi** : en phase 3 (`ControlRoom.on`), l'étage de maintenance de chaque étage (`Maintenance`, tapis noirs des phases 1
-  et 2) montre ce qu'il est : une salle de surveillance allumée et déserte. Vue par la baie à chaque trajet, et pendant la
-  chute (`ElevatorCrash._furnish` : une salle par image, de haut en bas, avec ses murs, `shell`). Pur décor, sans collision.
+  et 2) montre ce qu'il est : une salle de surveillance allumée et déserte. Vue par la baie à chaque trajet de la phase 3, et
+  pendant toutes les chutes, dès la fin de la phase 1 (`CrashShaft` : une salle par image, de haut en bas, avec ses murs, `shell`). Pur décor, sans collision.
 - **Plan**, vu de la cabine : au centre la trappe fermée et la pile (`ControlPile` : `Economy.heights` de l'étage du dessous,
   à la même taille) ; à gauche (+x) le convoyeur (`ControlBelt`) et sa machine ; à droite (-x) le grand écran de suivi ; des bureaux
   partout où il reste de la place (`ControlDesks._free`). Écrans tournés vers la gaine (-z).
@@ -10,7 +10,7 @@
   bande avance ; pile complète : arrêt, voyants verts. Boss, tant qu'il n'est pas battu : le
   bloc du combat lui-même (`BossBlock.statue`, même graine que `BossBlock.make` : roche, pépites, visages, premières rouges) ; convoyeur vide, lumière rougie.
 - **Géométrie** : exactement la hauteur de l'étage de maintenance des phases 1 et 2 (`Shaft.roof` : 7 m, 14,5 m au-dessus d'un boss) ;
-  baie de toute la gaine (`BAY`, `RoomBuilder`).
+  même baie aussi (`BAY` : la largeur de la porte palière, 2 m ; `RoomBuilder`).
 - **Grand écran** (`ControlScreen`, `ControlPeople`) : argent, titre, prestige, étage en direct, plus haut étage. En groupe : les vrais
   membres (données de membre `u`, `g`, `x` en plus de celles de la liste ; absentes : « — »). Seul : nous, les deux voisins et des
   prisonniers inventés, toujours les mêmes pour une partie.

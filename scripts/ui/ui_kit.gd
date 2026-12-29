@@ -216,12 +216,12 @@ static func _word(row: HFlowContainer, word: String, px: int, color: Color, stro
 	return strong
 
 
-## Texte gras : Jersey 15 épaissie.
+## Texte gras : Jersey 15 épaissie, à peine (elle n'a qu'une graisse, et ses creux se bouchent vite) : la couleur fait le reste.
 static func bold() -> Font:
 	if _bold == null:
 		_bold = FontVariation.new()
 		_bold.base_font = TEXT_FONT
-		_bold.variation_embolden = 0.9
+		_bold.variation_embolden = 0.3
 	return _bold
 
 

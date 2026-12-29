@@ -6,6 +6,7 @@ extends Control
 
 const HOT := 5.0  # dernières secondes : le décompte alterne de couleur
 const SMALL := 30  # argent, stockage, inventaire
+const EFFECT := 38  # ce que fait le bonus, réduit s'il dépasse la largeur du titre
 const BAR := 10.0
 
 var b: Board
@@ -69,8 +70,10 @@ func _large(kind: String) -> void:
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(words)
 	var title := b.tr(Bonuses.title(kind))
-	UiKit.title(words, title, BoardAlert.fit(title, Vector2(b.res.x * 0.46, 84)), Bonuses.COLOR.lightened(0.45))
-	UiKit.label(words, b.tr(Bonuses.title(kind) + "_TEXT"), 38, UiKit.TEXT)
+	var room := b.res.x * 0.46
+	UiKit.title(words, title, BoardAlert.fit(title, Vector2(room, 84)), Bonuses.COLOR.lightened(0.45))
+	var effect := UiKit.label(words, b.tr(Bonuses.title(kind) + "_TEXT"), EFFECT, UiKit.TEXT)
+	effect.add_theme_font_size_override("font_size", BoardAlert.fit_line(effect, effect.text, room, EFFECT))
 	_clock = UiKit.title(row, b.world.bonuses.clock(), 120, Color.WHITE)
 	_clock.custom_minimum_size.x = b.res.x * 0.2  # largeur fixe : la rangée ne tremble pas à chaque seconde
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -48,7 +48,7 @@ static func room(w: MineFloor, f: int, n: int, r: float, open := false, skip := 
 		dark(w, Vector3(0.5, roof - slot, wide), Vector3(wx, (roof + slot) / 2, 0), dark_wall)
 		for s in [] if ControlRoom.on() else [-1, 1]:
 			dark(w, Vector3(0.5, band.y, side), Vector3(wx, MineFloor.HEIGHT + 0.5 + band.y / 2, s * (gap + side / 2)), dark_wall)
-	var bay := ControlRoom.BAY if ControlRoom.on() else hw  # demi-largeur de la vitre de l'étage de maintenance
+	var bay := ControlRoom.BAY  # ouverture de l'étage de maintenance : la même à toutes les phases
 	for s in [-1, 1]:
 		# Mur de la gaine en pans à arêtes franches : pas de joint visible au-dessus de la porte.
 		w.box(w.level, Vector3(r - hw, deck, 0.5), Vector3(s * (r + hw) / 2, deck / 2, -(r + 0.25)), concrete)
@@ -84,7 +84,7 @@ static func room(w: MineFloor, f: int, n: int, r: float, open := false, skip := 
 		w.rig.strip_lights.append(fill)
 
 
-## Panneau « EXIT » au-dessus des portes palières, aux couleurs de la lampe de l'ascenseur (CabinLight.LAMP, selon la
+## Panneau « EXIT » au-dessus des portes palières, aux couleurs de la lampe de l'ascenseur (CabinLight.tone, selon la
 ## phase), texte blanc : il luit par son émission (le bloom) et une faible lampe.
 static func _exit_sign(w: MineFloor, r: float) -> void:
 	var sign := Node3D.new()
@@ -92,7 +92,7 @@ static func _exit_sign(w: MineFloor, r: float) -> void:
 	sign.position = Vector3(0, Elevator.DOOR_H + 0.6, -r + 0.07)  # centré sur la porte, seulement penché
 	sign.rotation = Vector3(0.04, -0.02, 0.03)
 	w.level.add_child(sign)
-	var tone: Color = CabinLight.tone()[0]
+	var tone := CabinLight.tone()
 	w.box(sign, Vector3(0.96, 0.36, 0.08), Vector3.ZERO, w.material(tone.darkened(0.4), true))
 	w.box(sign, Vector3(0.84, 0.25, 0.01), Vector3(0, 0, 0.042), w.material(tone.darkened(0.6), true))
 	var l := Label3D.new()

@@ -1,14 +1,14 @@
 class_name ControlRoom
 extends Node3D
-## Phase 3 : l'étage de maintenance est en fait une salle de monitoring, bien éclairée et déserte, vue par la baie
-## vitrée à chaque trajet et pendant la chute (ElevatorCrash). Au centre, la trappe fermée de l'extracteur et les blocs
+## L'étage de maintenance est en fait une salle de monitoring, bien éclairée et déserte, vue par la baie vitrée à chaque
+## trajet de la phase 3, et pendant toutes les chutes, dès la fin de la phase 1 (CrashShaft). Au centre, la trappe fermée de l'extracteur et les blocs
 ## de l'étage du dessous (ControlPile) ; à gauche, le convoyeur géant et sa machine (ControlBelt, ControlParts) ; à droite,
 ## le grand écran de suivi de tous les joueurs (ControlScreen) ; partout ailleurs, des bureaux (ControlDesks).
 ## Montrée et animée seulement quand la cabine passe devant. Pur décor, sans collision. Repère : celui de l'étage,
 ## posé sur le plafond de la salle.
 
 const FLOOR := MineFloor.HEIGHT + 0.5  # sol de la salle de monitoring, en coordonnées de l'étage
-const BAY := 1.45  # demi-largeur de la baie : toute la gaine
+const BAY := Elevator.LANDING_W / 2  # demi-largeur de la baie, à toutes les phases (RoomBuilder) et pendant la chute (CrashShaft)
 const PANEL := Vector2(10.67, 4.0)  # grand écran (m)
 const PANEL_AT := Vector3(-8.6, 3.7, -10.8)
 const PANEL_YAW := -0.5  # tourné vers la baie
@@ -26,7 +26,7 @@ var _tall := 0.0  # hauteur sous plafond
 var _spill: OmniLight3D  # lueur de la salle dans la cabine, à sa hauteur
 
 
-## Vrai en phase 3 : les étages de maintenance montrent ce qu'ils sont.
+## Vrai en phase 3 : aux trajets, les étages de maintenance montrent ce qu'ils sont.
 static func on() -> bool:
 	return Economy.phase >= 3
 

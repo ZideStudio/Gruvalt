@@ -1,24 +1,21 @@
 class_name CabinLight
 extends RefCounted
-## Lumière de la cabine (Elevator) : plafonnier selon la phase (LAMP), repris par le panneau EXIT des salles. La cabine est à elle : ses parois au calque MineFloor.CABIN, hors de ROOM_LIGHTS (les lampes sont sans
+## Lumière de la cabine (Elevator) : plafonnier à la couleur de la phase, celle de ses textes (CabinPower.TONES), repris par le panneau EXIT des salles. La cabine est à elle : ses parois au calque MineFloor.CABIN, hors de ROOM_LIGHTS (les lampes sont sans
 ## ombres, elles traverseraient les parois), sa lampe sur ce seul calque. Par la porte, la lumière passe à la mesure
 ## de son ouverture : une lampe du seuil, côté cabine, à la couleur de la salle, faible et courte (le plafonnier reste
 ## maître de la cabine, sa couleur ne se perd pas) ; une autre, côté salle, à celle du plafonnier. Calques et masques posés à la construction seulement : changés en cours de partie sur des objets déjà
 ## éclairés, ils laissent au rendu des liens qu'il ne défait plus (erreurs « unpair », crash à la fermeture du jeu).
 
-const LAMP_ENERGY := 0.8  # plafonnier à pleine puissance
-## Plafonnier par phase : [couleur, part de LAMP_ENERGY]. Jaune, rouge dès la chute vers la phase 2, jaune.
-## Pleine puissance : c'est le fusible grillé qui la baisse, même part en phases 1 et 2 (Fuses.light).
-const LAMP := {1: [Color(1.0, 0.84, 0.45), 1.0], 2: [Color(1.0, 0.1, 0.06), 1.0], 3: [Color(1.0, 0.84, 0.45), 1.0]}
+const LAMP_ENERGY := 0.8  # plafonnier à pleine puissance : le fusible grillé la baisse, phases 1 et 2 (Fuses.light)
 ## Lampes du seuil, porte grande ouverte : part de la lumière d'en face. Vers l'intérieur, à peine : la lampe de la
 ## salle est bien plus forte que le plafonnier, et l'éclairerait tout entière.
 const SPILL_IN := 0.15
 const SPILL_OUT := 0.8
 
 
-## [couleur, part de LAMP_ENERGY] du plafonnier dans la phase en cours.
-static func tone() -> Array:
-	return LAMP.get(GameState.phase, LAMP[1])
+## Couleur du plafonnier dans la phase en cours.
+static func tone() -> Color:
+	return CabinPower.TONES[clampi(GameState.phase, 1, 3)]
 
 
 ## Lampes du seuil, au milieu de la porte, de part et d'autre (à la construction de la cabine).
