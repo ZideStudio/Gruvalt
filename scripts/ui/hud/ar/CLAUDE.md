@@ -1,8 +1,8 @@
 # Lunettes RA (réalité augmentée)
 
 - `ArOverlay` (enfant de `Hud`) : besoins (`BoardNeeds` en petit) puis argent et gain d'épreuve (`ArWallet`) en haut à
-  gauche ; Bourse (`ArMarket`, deux colonnes : pépite, prix, flèche ; minerai en pénurie en doré, avec son temps restant) au coin de l'InfoPanel, **l'un ou l'autre** (la
-  carte passe devant) ; notifications (`ArAlerts` : nouveauté du terminal, nouveau cours, début d'une pénurie) en haut au centre, pastille
+  gauche ; Bourse (`ArMarket`, deux colonnes : pépite, prix, flèche) au coin de l'InfoPanel, **l'un ou l'autre** (la
+  carte passe devant) ; notifications (`ArAlerts` : nouveauté du terminal, nouveau cours) en haut au centre, pastille
   du non-lu sur le billet ; missions épinglées (`ArMissions`) en bas à droite ; pendant un boss seulement (`ArBoss`, en haut au centre, les
   notifications passent dessous) : temps restant, et selon la phase pépites rouges cassées X/N (de la
   face, ou des quatre), blocs rouges cassés, malus des épreuves ratées, faces finies ou épreuve de la frénésie en cours

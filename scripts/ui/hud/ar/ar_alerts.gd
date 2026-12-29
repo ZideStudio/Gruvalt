@@ -1,9 +1,8 @@
 class_name ArAlerts
 extends PanelContainer
 ## Notifications des lunettes RA (ArOverlay), en haut au centre : une ligne à la fois, quelques secondes. Nouveauté du
-## terminal (TerminalNews.unheard : la même clé ne bipe plus près du terminal) et nouveau cours de la Bourse, pénurie
-## (Shortage) annoncée à sa place (le signal du collecteur, GameState.market.news, est alors déjà donné). Tient aussi la
-## pastille du non-lu (ArWallet.news).
+## terminal (TerminalNews.unheard : la même clé ne bipe plus près du terminal) et nouveau cours de la Bourse (le signal
+## du collecteur, GameState.market.news, est alors déjà donné). Tient aussi la pastille du non-lu (ArWallet.news).
 
 const SHOW := 4.0  # durée d'une notification (s)
 const POLL := 1.0  # écart entre deux relevés du terminal (s)
@@ -16,7 +15,6 @@ var _queue: Array[Dictionary] = []  # {text, ore : minerai dont la flèche suit,
 var _left := 0.0
 var _poll := 0.0
 var _rev := -1
-var _short := ""  # minerai en pénurie déjà annoncé
 
 
 func _ready() -> void:
@@ -27,7 +25,6 @@ func _ready() -> void:
 	offset_top = ArOverlay.MARGIN
 	modulate.a = 0.0
 	_rev = Market.rev
-	_short = Shortage.ore()
 
 
 func _process(delta: float) -> void:
@@ -46,12 +43,7 @@ func _process(delta: float) -> void:
 		if GameState.market.get("news", false) and Market.is_open():
 			GameState.market.news = false
 			var m := _mover()
-			var short := Shortage.ore()
-			if not short.is_empty() and short != _short:
-				_push("%s : {ore:%s} %s" % [tr("SHORTAGE"), short, tr(Economy.mat(short).name)], "synth_market_news", short)
-			else:
-				_push(tr("AR_NEW_RATES") + ("" if m.is_empty() else " : {ore:%s}" % m), "synth_market_news", m)
-		_short = Shortage.ore()
+			_push(tr("AR_NEW_RATES") + ("" if m.is_empty() else " : {ore:%s}" % m), "synth_market_news", m)
 	_left -= delta
 	if _left <= 0.0 and not _queue.is_empty():
 		_show(_queue.pop_front())

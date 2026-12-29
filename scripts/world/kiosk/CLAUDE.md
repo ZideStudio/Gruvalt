@@ -13,8 +13,8 @@
 - **Cours du marché** (« Bourse » dans le code : `Market`, données ; horloge : `MarketSync`, la même pour tout le groupe, chacun gardant ses cours ; écrans `MarketScreens`, droits, centrés en largeur et en haut des deux flancs du collecteur, à
   son échelle : exception au mobilier de travers) : cours de chaque minerai croisé (prix rond d'une pépite, flèche
   verte ou rouge, double pour un changement brusque : `MarketChart` ; ni en-tête, ni courbe, ni pourcentage, jamais de centimes : `Market.price`, aussi pour la vente) ; jusqu'à 4 minerais, les deux écrans sont pareils ; au-delà, page 1 à gauche, page 2 à droite. Une pépite
-  qui vaut plus que sa valeur de base tourne lentement (`NuggetView.spin`). Minerai en pénurie (`Shortage`) : sa case en doré, avec le temps qui
-  reste ; la première de toutes a sa carte (`InfoTips` « shortage »). Ouvert au premier bloc de cuivre (au -12, carte `InfoTips` « copper », repère du HUD sur le premier écran le temps de la carte),
+  qui vaut plus que sa valeur de base tourne lentement (`NuggetView.spin`). Une pénurie (`Shortage`) n'est jamais mise en avant ici ni dans les lunettes RA : flèche et pépite qui tourne,
+  comme toute hausse, et les conseils du terminal (`SaleBadge`) ; la première a sa carte (`InfoTips` « shortage », « Cours du marché impactant »). Ouvert au premier bloc de cuivre (au -12, carte `InfoTips` « copper », repère du HUD sur le premier écran le temps de la carte),
   écrans noirs avant et dans les salles voisines ; la vente encaisse valeur × cours (`Collector`), avec un des 5 sons de vente selon le prix rapporté à la valeur
   (`synth_sell_1` à `5`, seuils `market.tiers`) ; cours changé : `synth_market_news` à l'approche (`market.notice` m) ou à la vente.
 - **Livraison** (`Dispenser`) : pépites des missions et objets achetés (seau, aspistolet au déblocage, pioche forgée,
