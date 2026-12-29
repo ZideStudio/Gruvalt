@@ -5,17 +5,18 @@ extends SubViewport
 ## résolution (LINES rangs sur la hauteur de l'écran) par une caméra calée à chaque image sur la nôtre. Un carré face à
 ## notre caméra (quad), au milieu du corps un peu avancé vers nous, recolle l'image dans notre salle
 ## (HologramShader.PROJECTION, par SCREEN_UV) ; il a une profondeur : murs, blocs et mobilier devant lui le cachent
-## comme un vrai corps. Rendu seulement quand il se voit.
+## comme un vrai corps. Le feu du gagnant ou d'un bonus en cours (burn, HologramFire) s'y ajoute. Rendu seulement quand
+## il se voit.
 
 const LINES := 240  ## rangs de l'image sur la hauteur de l'écran : moins, de plus gros pixels
 const SIZE := 3.2  ## m, côté du carré qui la recolle (le corps entier, outil compris)
 const AHEAD := 0.3  ## m, carré avancé vers nous depuis le milieu du corps : la profondeur de son avant
-const GLOW := 0.5  ## s, fondu de l'éclat du gagnant (glow)
+const BURN := 0.6  ## s, le feu prend ou s'éteint (burn)
 
 var eye := Camera3D.new()  ## la caméra de l'image, calée sur la nôtre
 var quad := MeshInstance3D.new()
+var fire := 0.0  ## feu, de 0 à 1 (burn)
 var _mat: ShaderMaterial
-var _glow := 0.0
 
 
 ## holder : l'hologramme, qui porte ce SubViewport et le carré (dans notre monde).
@@ -69,7 +70,7 @@ func frame(cam: Camera3D, mid: Vector3, reach := 0.0) -> void:
 	eye.v_offset = cam.v_offset
 	var b := cam.global_basis.orthonormalized()
 	var at := mid + (cam.global_position - mid).normalized() * AHEAD
-	var side := maxf(SIZE, (reach + 0.15) * 2.0)
+	var side := maxf(SIZE, (reach + 0.15) * 2.0) + HologramFire.ROOM * fire
 	quad.global_transform = Transform3D(Basis(b.x * side, b.y * side, b.z), at)
 
 
@@ -79,9 +80,16 @@ func glitch(band: Vector2, off: float) -> void:
 	_mat.set_shader_parameter("glitch", off)
 
 
-## Gagnant du classement (Holograms) : plus vif, halo plus large, pulsation lente, à sa teinte ; fondu de GLOW s.
-func glow(on: bool, delta: float) -> void:
-	var g := move_toward(_glow, 1.0 if on else 0.0, delta / GLOW)
-	if g != _glow:
-		_glow = g
-		_mat.set_shader_parameter("boost", g)
+## Gagnant du classement ou bonus en cours (Holograms) : en flammes, à sa teinte ; elles montent ou rentrent en BURN s.
+func burn(on: bool, delta: float) -> void:
+	fire = move_toward(fire, 1.0 if on else 0.0, delta / BURN)
+
+
+## Une image du feu, après frame : dissolve, la dissolution du corps (les flammes rentrent avec elle) ; le reste, comme
+## HologramFire.aim.
+func flames(cam: Camera3D, dissolve: float, mid: Vector3, feet: Vector3, top: Vector3, slab: bool) -> void:
+	HologramFire.aim(_mat, cam, fire * dissolve, mid, feet, top, slab)
+
+
+func tint(c: Color) -> void:
+	_mat.set_shader_parameter("tint", c)

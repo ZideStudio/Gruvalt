@@ -11,12 +11,16 @@
   sur `Pose.trial`, et `RoomTrial.peers.sees` : au tri, ceux de notre rond), ancrés là où l'épreuve le dit
   (`peers.anchor`, d'après la pose montrée, `Hologram.peers` : au tri, à leur poste du rond, puis au repère commun une fois `Pose.settled` ; `PoseBuffer` n'interpole pas d'un repère à l'autre), personne pendant le jeu à l'anomalie et à Écho (`TrialSync.UNSEEN`) ; ceux qui ont fini (`DONE`),
   seulement à ceux qui ont fini aussi, et alors tous ceux de la même épreuve, à tout niveau (classement) ; le gagnant du
-  classement (`TrialRanking.stars`) brille (`HologramView.glow`, uniform `boost` de la projection : plus vif, halo
-  plus large, pulsation lente, à sa teinte), ses faisceaux restent allumés et sa caméra le suit avant tout autre ; ni `_in_blocks` ni
+  classement (`TrialRanking.stars`) s'enflamme (`HologramView.burn`, Feu), ses faisceaux restent allumés et sa caméra le suit avant tout autre ; ni `_in_blocks` ni
   `HologramSlabs` (les blocs y divergent). Étiquette : le statut s'efface, le pseudo descend se poser à sa place
   (`HologramTag.SLIDE`, `LOW`), l'inverse au retour en salle.
 - **Épreuve commune perdue** (`Pose.out`, `Trials.out`) : il vole en éclats (`HologramBurst` : cubes à sa teinte, gravité, rebond au sol, son `holo_burst`), absent jusqu'à notre classement (phase `RANK`, `Hologram.ranked`), où il se reforme par le fondu habituel, ses éclats retombés ; rien à l'anomalie ni à Écho (`UNSEEN`).
-- **Bonus de salle en cours** (`Pose.bonus`) : le même éclat que le gagnant, sans faisceaux ni caméra ; rien pendant une épreuve (bonus en pause).
+- **Bonus de salle en cours** (`Pose.bonus`) : le même feu que le gagnant, sans faisceaux ni caméra ; rien pendant une épreuve (bonus en pause).
+- **Feu** (`HologramFire`, uniform `fire` de la projection) : des langues à sa teinte (pas un feu orangé), qui entourent la
+  silhouette (corps, outil, Roombot ; pas le bloc sous ses pieds) et montent jusqu'à `FLAME` m au-dessus de la tête,
+  presque blanches au ras du corps, sombres aux pointes, avec quelques braises ; en pixels de la grille du corps, tout dans le shader (ni
+  particules ni nœuds). Il prend et s'éteint par sa hauteur, jamais en opacité, et rentre avec la dissolution.
+  L'étiquette monte au-dessus (`HologramTag.LIFT`).
 - **Corps** (`HologramRig`) : personnage réaliste, jamais de pavés (exception voulue à la DA) : pièces lisses bâties
   en code (`HologramBody`, tête ovale imparfaite `HologramHead`) ; bassin, buste et arrière-bras d'un seul maillage à
   peau sur un squelette (`trunk`, `settle`) : pas de trait aux jonctions ; marche, accroupi (IK des genoux), saut, glissade,

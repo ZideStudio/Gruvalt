@@ -100,6 +100,7 @@ func setup(world: MineFloor, member: int, tint: Color, title: String, status: St
 func recolor(tint: Color, title: String, status: String) -> void:
 	for m in _mats:
 		m.set_shader_parameter("tint", tint)
+	view.tint(tint)
 	beams.tint(tint)
 	transfer.tint(tint)
 	burst.tint(tint)
@@ -204,8 +205,10 @@ func step(open: bool, shared: bool, cam: Camera3D, delta: float) -> void:
 	_hands.step(self, _target, _hand_cam, _mats[0], delta)
 	for m in _mats:
 		m.set_shader_parameter("presence", dissolve)
-	view.frame(cam, center(), slabs.reach(global_position))
-	_tag.place(rig.top(), presence * near, smoothstep(0.0, 1.0, _slide))
+	var reach := slabs.reach(global_position)
+	view.frame(cam, center(), reach)
+	view.flames(cam, dissolve, center(), global_position, rig.top(), reach > 0.0)
+	_tag.place(rig.top(), presence * near, smoothstep(0.0, 1.0, _slide), view.fire)
 	_flicker(cam, now, delta)
 
 

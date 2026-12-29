@@ -186,7 +186,7 @@ func snapshot() -> Array:
 	return out
 
 
-## Gagnants à faire briller (Holograms) : la 1re place du premier tableau, égalités comprises, sans nous.
+## Gagnants à enflammer (Holograms) : la 1re place du premier tableau, égalités comprises, sans nous.
 func stars() -> Array:
 	var t := pages()
 	if t.is_empty():

@@ -6,7 +6,7 @@ extends Node3D
 ## montre pas (open faux : tous se dissolvent) au 0, sur un boss, pendant une épreuve ni pendant notre trajet en cabine ;
 ## sauf en épreuve commune synchrone (Trials.tag) : seulement ceux de la même, au même niveau, et au classement tous
 ## ceux qui l'ont finie, à tout niveau (TrialSync.meets, d'après le repère de leurs poses), pseudo seul au-dessus de la
-## tête (HologramTag). Au classement, le gagnant (TrialRanking.stars) brille (HologramView.glow) et garde ses faisceaux,
+## tête (HologramTag). Au classement, le gagnant (TrialRanking.stars) s'enflamme (HologramView.burn) et garde ses faisceaux,
 ## sa caméra le suit avant tout autre. L'épreuve dit où les ancrer et qui montrer (RoomTrial.peers : tri en rond).
 ## Regard direct (le rayon de notre œil passe à moins de AIM m de l'axe d'un corps, à moins de REACH m, sans mur ni
 ## bloc entre les deux) : ses faisceaux apparaissent, en fondu, depuis la caméra de la salle la plus proche de lui,
@@ -193,7 +193,7 @@ func _process(delta: float) -> void:
 	for h: Hologram in all:
 		var star := stars.has(h.id)
 		h.looked = h == best or star
-		h.view.glow(star or h.pose().bonus, delta)  # bonus en cours chez lui : même éclat, sans les faisceaux
+		h.view.burn(star or h.pose().bonus, delta)  # bonus en cours chez lui : même feu, sans les faisceaux
 		h.cam = w.cams.nearest(h.center()) if h.visible else null
 		if h.cam:
 			var d := -1.0 if star else h.cam.global_position.distance_to(h.center())
