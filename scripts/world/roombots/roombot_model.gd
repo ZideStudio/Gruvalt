@@ -1,13 +1,10 @@
 class_name RoombotModel
 extends Node3D
 ## Maquette d'un Roombot : coque ronde à facettes, pare-chocs, visière, brosse latérale ; au-dessus, une section de verre où
-## l'on voit ses pépites, réduites à presque rien, en petit tas ; couvercle orange et antenne au voyant carré (verte : de la place,
+## l'on voit ses pépites, réduites à presque rien, en petit tas ; couvercle et antenne au voyant carré (verte : de la place,
 ## rouge qui clignote : plein ; éteinte : rangé, ou hors service pendant un boss). Le couvercle saute quand il se vide.
 ## Avant : -z.
 
-const SHELL := Color(0.72, 0.72, 0.75)
-const DARK := Color(0.12, 0.12, 0.13)
-const LID := Color(0.95, 0.45, 0.1)
 const GREEN := Color(0.25, 1.0, 0.35)
 const RED := Color(1.0, 0.15, 0.1)
 const OFF := Color(0.16, 0.17, 0.16)  # voyant éteint
@@ -33,9 +30,14 @@ var _blink := 0.0
 
 func setup(world: MineFloor, nug_mat: Material) -> void:
 	w = world
+	# Couleurs d'origine, toutes différentes des pièces fixes (dessous, visière, brosse) : tag les reconnaît à leur matériau.
+	var stock: Dictionary = SkinPalettes.TOOLS.roombot.stock
+	var shell := w.material(stock.shell)
+	var dark := w.material(stock.dark)
+	var cover := w.material(stock.lid)
 	_part(_cylinder(0.42, 0.04), Vector3(0, 0.03, 0), w.material(Color(0.05, 0.05, 0.06)))
-	_part(_cylinder(0.45, 0.19), Vector3(0, 0.145, 0), w.material(SHELL))
-	_part(_cylinder(0.465, 0.07), Vector3(0, 0.11, 0), w.material(DARK))
+	_part(_cylinder(0.45, 0.19), Vector3(0, 0.145, 0), shell)
+	_part(_cylinder(0.465, 0.07), Vector3(0, 0.11, 0), dark)
 	var visor := _part(Shapes.box(Vector3(0.36, 0.06, 0.08)), Vector3(0, 0.19, -0.41), w.material(Color(0.04, 0.04, 0.06)))
 	visor.rotation.y = 0.02
 	for s in [-1, 1]:
@@ -45,8 +47,8 @@ func setup(world: MineFloor, nug_mat: Material) -> void:
 	_heap(nug_mat)
 	lid.position.y = GLASS.y
 	add_child(lid)
-	_part(_cylinder(0.33, 0.045), Vector3(0, 0.0225, 0), w.material(LID), lid)
-	_part(_cylinder(0.012, 0.32), Vector3(0.04, 0.2, 0.2), w.material(DARK), lid).rotation.z = -0.08
+	_part(_cylinder(0.33, 0.045), Vector3(0, 0.0225, 0), cover, lid)
+	_part(_cylinder(0.012, 0.32), Vector3(0.04, 0.2, 0.2), dark, lid).rotation.z = -0.08
 	bulb.mesh = _box(0.075)
 	bulb.position = Vector3(0.025, 0.37, 0.2)
 	bulb.rotation = Vector3(0, 0.3, -0.08)  # suit la pente de l'antenne
@@ -58,7 +60,7 @@ func setup(world: MineFloor, nug_mat: Material) -> void:
 		arm.rotation.y = k * TAU / 3
 		arm.position = Basis(Vector3.UP, k * TAU / 3) * Vector3(0.1, 0, 0)
 	w.look.detail(brush, 2)
-	SkinPalettes.tag(w, self, "roombot", {w.material(SHELL): "shell", w.material(DARK): "dark", w.material(LID): "lid"})
+	SkinPalettes.tag(w, self, "roombot", {shell: "shell", dark: "dark", cover: "lid"})
 	light(false, true, 0.0)
 
 

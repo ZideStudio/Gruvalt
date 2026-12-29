@@ -2,10 +2,11 @@ class_name SkinCard
 extends RefCounted
 ## Carte d'un skin à la page Cosmétiques (TerminalCosmetics) : aperçu (SkinArt), nom, « ÉQUIPÉ ». Un clic équipe un skin
 ## à nous. Saisonnier jamais gagné : aperçu en silhouette noire, nom brouillé. Gagné à un boss (unlock) pas encore
-## battu : aperçu sombre, nom gris, « accréditation insuffisante » (ou, dans la bonne phase, l'étage du boss). DLC pas
-## encore à nous : cadre et nom dorés, cadenas ; possédé, carte comme les autres. Animation de déploiement : aperçu
-## jamais assombri ni masqué (cadenas en coin), joué au survol (DeployArt), même pas encore à nous. Étoile des favoris en
-## haut à gauche, au survol d'un skin à nous, et toujours là une fois cochée. Carte « Aléatoire » (Cosmetics.RANDOM) : un dé.
+## battu : aperçu sombre, nom gris, « accréditation insuffisante » (ou, dans la bonne phase, l'étage du boss) ; skin de
+## prestige pas encore à nous : de même. DLC pas encore à nous : cadre et nom dorés, cadenas ; possédé, carte comme les
+## autres. Animation de déploiement : aperçu jamais assombri ni masqué (cadenas en coin), joué au survol (DeployArt),
+## même pas encore à nous. Étoile des favoris en haut à gauche, au survol d'un skin à nous, et toujours là une fois
+## cochée. Carte « Aléatoire » (Cosmetics.RANDOM) : un dé.
 
 const GOLD := Color(1, 0.78, 0.25)
 const SIZE := Vector2(0, 74)
@@ -18,8 +19,8 @@ static func make(t: Terminal, parent: Control, slot: String, s: Dictionary, dot:
 	var dlc: bool = s.get("dlc", false) and not mine  # doré tant qu'il est à vendre
 	var hidden := s.has("season") and not mine
 	var earn: Array = s.get("unlock", [])  # [phase, étage du boss qui le donne]
-	var locked := not earn.is_empty() and not mine
-	var here := locked and GameState.phase == int(earn[0])  # bonne phase : l'étage du boss s'affiche
+	var locked: bool = (not earn.is_empty() or s.get("prestige", false)) and not mine
+	var here := locked and not earn.is_empty() and GameState.phase == int(earn[0])  # bonne phase : l'étage du boss s'affiche
 	var b := Button.new()
 	b.custom_minimum_size = SIZE
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL

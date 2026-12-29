@@ -7,7 +7,7 @@
   sections (Standard, Saisonnier) ; Pioche, Seau, Aspistolet : Skins puis Animations de déploiement (listes
   `<outil>_deploy`, `Cosmetics.deploy`) ; Roombot d'un seul tenant. Un clic équipe. Saisonnier jamais gagné : silhouette noire, nom brouillé ; gagné à un boss (`unlock` : [phase,
   étage], `Cosmetics.check_unlocks` au boss battu et à chaque étage) pas encore battu : aperçu sombre, « accréditation
-  insuffisante », ou l'étage du boss dans sa phase ; DLC pas encore
+  insuffisante », ou l'étage du boss dans sa phase ; de prestige (`prestige`) pas encore à nous : de même ; DLC pas encore
   à nous : cadre et nom dorés, cadenas ; possédé, carte comme les autres (`Cosmetics.dlc_owned` : la console ; Steam plus tard, `dlc_app`). Pastilles :
   `cos:<onglet>:<skin>`. **Saisons** (`Seasons`, `data/cosmetics.json`, heure locale) : Noël du 23 au 31 déc., Nouvel An
   du 1er au 8 janv., Pâques du lundi saint au lundi de Pâques, Halloween du 25 oct. au 1er nov. Jouer pendant une saison
@@ -20,9 +20,12 @@
   d'origine, bien moins de taches et de coulures, trous de banche et carrelage gardés ; tubes cyan et bleus à lueur douce (pas de rose : il vire au violet),
   borne graphite au liseré bleu, collecteur graphite, seul le cadre de sa gueule luit, terminal bleu nuit, lampes de la salle à 75 %
   (`SkinPalettes.LIGHTS`, `RoomSkin._lights`) ; rien qui éblouisse). Ascenseur (`CabinSkin`) : guirlande et couronne, serpentins et confettis, fanions et
-  œufs, toiles et citrouille, tubes pastel. Outils : d'origine,
+  œufs, toiles et citrouille, tubes pastel. Outils : d'origine (seau, aspistolet et Roombot en noir et gris, jamais un noir
+  pur, qui ne prendrait pas la lumière ; pioche au manche de bois),
   Néon, Pixel (couleurs 8 bits, texture en gros pixels tramés : `SkinPalettes.flat`), Forgé (métal brûlé assez clair pour
-  prendre la lumière, arêtes chauffées au rouge, aura de feu discrète) ; pièces notées par `SkinPalettes.tag`, rhabillées par `Player.reskin`, et les outils posés par
+  prendre la lumière, arêtes chauffées au rouge, aura de feu discrète), Prestige (seau et aspistolet blancs, Roombot
+  blanc à couvercle orange, pioche au manche blanc, œil et poignée gris ; possédé outil par outil, `<onglet>:prestige` dans
+  `Cosmetics.owned` ; TODO : son achat, avec le prestige) ; pièces notées par `SkinPalettes.tag`, rhabillées par `Player.reskin`, et les outils posés par
   `Items.reskin` ; la tête de la pioche garde la couleur de son palier. **Animations de déploiement** (`DeployAnims`,
   jouées par `ToolDeploy`, effets dans sa `fx` : `ToolBits`, `ToolGhosts`, `ToolAura`) : Levée (d'origine), Moulinet
   (gagné au boss du -20 de la phase 2), Double salto (un tour et demi sur l'axe x, parti tête en bas),

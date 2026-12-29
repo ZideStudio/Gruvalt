@@ -1,6 +1,6 @@
 class_name VacuumModel
 extends RefCounted
-## Maillages de l'aspistolet (VacuumGun), aux couleurs du seau : corps blanc à bande noire où luit la jauge, réservoir
+## Maillages de l'aspistolet (VacuumGun), aux couleurs du seau : corps à bande où luit la jauge, réservoir
 ## vitré sur le dos entre deux bagues d'acier, buse cerclée qui s'évase, voyant ; dessous, poignée inclinée vers le
 ## joueur (plaquettes, talon), pontet et gâchette, tirée en aspirant et à chaque tir (pull).
 

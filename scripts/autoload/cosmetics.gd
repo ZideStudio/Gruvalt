@@ -5,9 +5,10 @@ extends Node
 ## se retire seul à sa sortie (retour au skin d'avant, restore), puis reste à rééquiper à volonté. Skins DLC (cadre
 ## doré) : à qui possède le DLC (console : dlc). Animations de déploiement des outils (ToolDeploy) : listes à part,
 ## « <outil>_deploy », à la page de l'outil. Skin gagné en jouant (unlock : [phase, étage d'un boss]) : à nous pour
-## toujours dès ce boss battu (check_unlocks). Aléatoire (RANDOM, choisi comme un skin) : tiré parmi les favoris s'il y en
-## a plus d'un, sinon parmi tous ceux à nous, à chaque nouvelle salle (MineFloor.build_level), et pour l'ascenseur quand
-## il se referme sans le joueur après un trajet (Elevator) : le changement ne se voit pas.
+## toujours dès ce boss battu (check_unlocks). Skin de prestige (outils et Roombot en blanc) : possédé onglet par onglet
+## (« <onglet>:<skin> » dans owned) ; son achat reste à faire. Aléatoire (RANDOM, choisi comme un skin) : tiré parmi les
+## favoris s'il y en a plus d'un, sinon parmi tous ceux à nous, à chaque nouvelle salle (MineFloor.build_level), et pour
+## l'ascenseur quand il se referme sans le joueur après un trajet (Elevator) : le changement ne se voit pas.
 
 signal changed  # skin équipé, gagné ou perdu (DLC) : salle, outils et icônes se rhabillent
 
@@ -15,13 +16,14 @@ const PATH := "user://cosmetics.sav"
 const RANDOM := "random"
 
 var data := {}
-var owned: Array = []  # skins saisonniers gagnés (ids)
+var owned: Array = []  # skins gagnés : ids (saison, boss), ou « onglet:skin » (prestige)
 var equipped := {}  # onglet -> skin choisi
 var restore := {}  # onglet -> skin d'avant la saison en cours
 var season := ""  # saison vue au dernier passage (check_season)
 var favs := {}  # onglet -> skins favoris (étoile)
 var rolled := {}  # onglet -> skin tiré, porté tant que l'onglet est en aléatoire
 var dlc_forced := false  # console : DLC possédé
+var all_forced := false  # console : tout est à nous, sans rien gagner (skins unlock)
 
 
 func _init() -> void:  # avant tout _ready : une nouvelle partie (GameState, chargé avant) lit déjà les listes
@@ -84,13 +86,17 @@ func usable(slot: String, id: String) -> bool:
 	var s := skin(slot, id)
 	if s.is_empty():
 		return false
+	if all_forced:
+		return true
+	if s.get("prestige", false):
+		return "%s:%s" % [slot, id] in owned  # TODO prestige : option d'achat (prix, bouton de la carte), qui ajoute cette clé
 	if s.has("season") or s.has("unlock"):
 		return id in owned
 	return dlc_owned() if s.get("dlc", false) else true
 
 
 func dlc_owned() -> bool:
-	return dlc_forced  # TODO Steam : Steam.isDLCInstalled(data.dlc_app)
+	return dlc_forced or all_forced  # TODO Steam : Steam.isDLCInstalled(data.dlc_app)
 
 
 ## Choix de l'onglet : RANDOM, ou le skin porté.

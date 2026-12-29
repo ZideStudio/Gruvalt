@@ -1,6 +1,6 @@
 class_name BucketModel
 extends RefCounted
-## Maillages du seau (Bucket) : paroi blanche ouverte en haut, intérieur à l'ombre, bord roulé et nervure ; anse d'acier
+## Maillages du seau (Bucket) : paroi ouverte en haut, intérieur à l'ombre, bord roulé et nervure ; anse d'acier
 ## retombée vers l'arrière (elle ne cache pas le tas), poignée et ses trois LED ; oreilles ; tas de pépites (PILE),
 ## caché jusqu'au remplissage (Bucket._fill).
 
@@ -9,13 +9,14 @@ static func build(b: Bucket, w: MineFloor, skin: String) -> void:
 	b.position = Bucket.REST
 	b.rotation = Bucket.LOOK
 	b.scale = Vector3.ONE * Bucket.SIZE
-	var white := w.material(Color(0.93, 0.93, 0.9))
-	var steel := w.material(Color(0.6, 0.62, 0.65))
-	_cone(b, Bucket.TOP, Bucket.BOTTOM, Bucket.H, 0.0, white, false)  # paroi, ouverte en haut
-	var inner := w.material(Color(0.78, 0.78, 0.76))
+	var stock: Dictionary = SkinPalettes.TOOLS.bucket.stock
+	var body := w.material(stock.body)
+	var steel := w.material(stock.steel)
+	_cone(b, Bucket.TOP, Bucket.BOTTOM, Bucket.H, 0.0, body, false)  # paroi, ouverte en haut
+	var inner := w.material(stock.inner)
 	_cone(b, Bucket.TOP - 0.006, Bucket.BOTTOM - 0.006, Bucket.H - 0.006, 0.003, inner, true)  # dedans, à l'ombre
-	_ring(b, Bucket.TOP - 0.001, 0.012, Bucket.H / 2, white)  # bord roulé, par-dessus les deux parois
-	_ring(b, lerpf(Bucket.BOTTOM, Bucket.TOP, 0.25) + 0.004, 0.004, -Bucket.H / 4, white)  # nervure
+	_ring(b, Bucket.TOP - 0.001, 0.012, Bucket.H / 2, body)  # bord roulé, par-dessus les deux parois
+	_ring(b, lerpf(Bucket.BOTTOM, Bucket.TOP, 0.25) + 0.004, 0.004, -Bucket.H / 4, body)  # nervure
 	# Anse : un fil d'acier d'une oreille à l'autre, retombée vers l'arrière : elle ne cache pas le tas.
 	var bail := Node3D.new()
 	bail.position.y = Bucket.H / 2 - 0.014
@@ -35,7 +36,7 @@ static func build(b: Bucket, w: MineFloor, skin: String) -> void:
 		seg.rotation.z = a  # l'axe du tronçon suit l'arc
 		seg.material_override = steel
 		bail.add_child(seg)
-	var grip_mat := w.material(Color(0.16, 0.17, 0.19))
+	var grip_mat := w.material(stock.grip)
 	var grip := _part(_tube(0.008, 0.045), Vector3(0, r, 0), grip_mat, bail)
 	grip.rotation.z = PI / 2
 	for k in 3:  # côté tourné vers le joueur, le seau penché
@@ -51,7 +52,7 @@ static func build(b: Bucket, w: MineFloor, skin: String) -> void:
 			var nug := _part(w.cube(0.028), at + Vector3(randf_range(-0.004, 0.004), randf_range(-0.003, 0.003), 0), null, b)
 			nug.rotation = Vector3(randf(), randf(), randf()) * TAU
 			b.nugs.append(nug)
-	SkinPalettes.tag(w, b, "bucket", {white: "body", steel: "steel", inner: "inner", grip_mat: "grip"}, skin)
+	SkinPalettes.tag(w, b, "bucket", {body: "body", steel: "steel", inner: "inner", grip_mat: "grip"}, skin)
 	b.set_process(false)
 	for nug in b.nugs:
 		nug.visible = false

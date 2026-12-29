@@ -1,6 +1,6 @@
 class_name Bucket
 extends Node3D
-## Seau blanc en main (outil 2, entre la pioche et l'aspirateur), avec sa propre réserve (GameState.bucket), bornée
+## Seau en main (outil 2, entre la pioche et l'aspirateur), avec sa propre réserve (GameState.bucket), bornée
 ## par sa capacité (« capacité du seau », bucket_size). Action secondaire ou E, maintenus : un coup d'écope toutes les
 ## bucket_scoop s prend les bucket_grab pépites les plus proches du point visé (le sol, un bloc, une pépite, à portée
 ## des mains), dans bucket_reach autour ; elles filent dans le seau (BucketAnim). Action principale (ou E sans rien à

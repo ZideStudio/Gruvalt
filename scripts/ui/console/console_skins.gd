@@ -1,15 +1,17 @@
 class_name ConsoleSkins
 extends RefCounted
-## Commandes cosmétiques de la console (AdminConsole) : saison forcée, DLC simulé, skins oubliés. Saison et DLC restent
-## dans le fichier du mode dev (AdminConsole.DEV_FILE), effacés par logout.
+## Commandes cosmétiques de la console (AdminConsole) : saison forcée, DLC simulé, skins tous débloqués (simulé aussi :
+## rien n'est gagné) ou oubliés. Saison, DLC et déblocage restent dans le fichier du mode dev (AdminConsole.DEV_FILE),
+## effacés par logout.
 
-const HELP := "season [christmas|newyear|easter|halloween|off|auto] · dlc [on|off] · skins reset"
+const HELP := "season [christmas|newyear|easter|halloween|off|auto] · dlc [on|off] · skins [unlock|lock|reset]"
 
 
 ## Surcharges retenues, appliquées à l'ouverture de la console (avant le premier étage).
 static func load_dev(d: Dictionary) -> void:
 	Seasons.forced = str(d.get("season", ""))
 	Cosmetics.dlc_forced = bool(d.get("dlc", false))
+	Cosmetics.all_forced = bool(d.get("skins", false))
 
 
 ## Vrai si la commande est l'une des nôtres.
@@ -36,16 +38,26 @@ static func run(c: AdminConsole, args: PackedStringArray) -> bool:
 			_store()
 			Cosmetics.changed.emit()
 			c._print("DLC " + ("possédé" if Cosmetics.dlc_forced else "non possédé"))
-		"skins":  # skins reset
-			if args.size() < 2 or args[1] != "reset":
-				c._print("skins reset : skins gagnés et choix oubliés")
-				return true
-			Cosmetics.reset()
-			c.world.season_check(true)
-			c._print("Skins remis à zéro")
+		"skins":  # skins [unlock|lock|reset] : sans argument, l'état
+			match args[1] if args.size() > 1 else "":
+				"unlock", "lock":  # tout à nous (prestige, DLC, saisons, boss), ou seulement ce qui est vraiment gagné
+					Cosmetics.all_forced = args[1] == "unlock"
+					_store()
+					Cosmetics.changed.emit()
+					c._print(_state())
+				"reset":
+					Cosmetics.reset()
+					c.world.season_check(true)
+					c._print("Skins remis à zéro")
+				_:
+					c._print(_state() + " · skins [unlock|lock|reset]")
 		_:
 			return false
 	return true
+
+
+static func _state() -> String:
+	return "Skins : " + ("tous débloqués (simulé)" if Cosmetics.all_forced else "seulement ceux à nous")
 
 
 static func _store() -> void:
@@ -54,4 +66,5 @@ static func _store() -> void:
 		return
 	d.season = Seasons.forced
 	d.dlc = Cosmetics.dlc_forced
+	d.skins = Cosmetics.all_forced
 	GameState._write_save(AdminConsole.DEV_FILE, d)

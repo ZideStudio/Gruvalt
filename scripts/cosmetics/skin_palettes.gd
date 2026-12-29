@@ -33,7 +33,8 @@ const PIXEL_SCALE := 16.0
 
 static var _pixels := {}  # couleur -> matériau en gros pixels
 
-## Outils, pièce par pièce.
+## Outils, pièce par pièce. D'origine : noir et gris (le blanc est celui du skin Prestige), jamais un noir pur, qui ne
+## prendrait pas la lumière. Les couleurs d'origine d'un outil sont toutes différentes : tag y reconnaît ses pièces.
 const TOOLS := {
 	"pickaxe": {
 		"stock": {"handle": Color(0.35, 0.24, 0.13), "hilt": Color(0.23, 0.16, 0.08)},
@@ -43,20 +44,24 @@ const TOOLS := {
 		"forge": {"handle": Color(0.42, 0.27, 0.17), "hilt": Color(0.27, 0.23, 0.21), "eye": Color(1, 0.42, 0.08),
 			"ring": Color(1, 0.55, 0.12), "glow": ["eye", "ring"]},  # bois brûlé, fer chauffé au rouge ; assez clairs pour
 			# prendre la lumière (sombres, ils restaient noirs)
+		"prestige": {"handle": Color(0.93, 0.93, 0.9), "hilt": Color(0.34, 0.35, 0.38), "eye": Color(0.46, 0.48, 0.51)},
 	},
 	"bucket": {
-		"stock": {"body": Color(0.93, 0.93, 0.9), "steel": Color(0.6, 0.62, 0.65), "inner": Color(0.78, 0.78, 0.76),
-			"grip": Color(0.16, 0.17, 0.19)},
+		"stock": {"body": Color(0.29, 0.295, 0.31), "steel": Color(0.52, 0.54, 0.57), "inner": Color(0.2, 0.205, 0.215),
+			"grip": Color(0.42, 0.43, 0.46)},
 		"neon": {"body": Color(0.8, 0.82, 0.88), "steel": Color(0.42, 0.6, 1), "inner": Color(0.6, 0.62, 0.68),
 			"grip": Color(0.5, 0.92, 1), "glow": ["steel", "grip"]},
 		"pixel": {"body": Color(0.96, 0.84, 0.26), "steel": Color(0.22, 0.55, 0.95), "inner": Color(0.78, 0.64, 0.2),
 			"grip": Color(0.86, 0.22, 0.2), "pixel": true},
 		"forge": {"body": Color(0.46, 0.42, 0.39), "steel": Color(1, 0.45, 0.1), "inner": Color(0.33, 0.29, 0.26),
 			"grip": Color(0.45, 0.28, 0.17), "glow": ["steel"]},
+		"prestige": {"body": Color(0.93, 0.93, 0.9), "steel": Color(0.6, 0.62, 0.65), "inner": Color(0.78, 0.78, 0.76),
+			"grip": Color(0.16, 0.17, 0.19)},
 	},
 	"vacuum": {
-		"stock": {"slate": Color(0.93, 0.93, 0.9), "brass": Color(0.5, 0.52, 0.55), "metal": Color(0.6, 0.62, 0.65),
-			"band": Color(0.16, 0.17, 0.19), "grip": Color(0.12, 0.13, 0.15), "plate": Color(0.22, 0.23, 0.25)},  # du seau
+		"stock": {"slate": Color(0.28, 0.285, 0.3), "brass": Color(0.55, 0.57, 0.6), "metal": Color(0.48, 0.49, 0.52),
+			"band": Color(0.42, 0.43, 0.46), "grip": Color(0.19, 0.195, 0.21), "plate": Color(0.34, 0.35, 0.37)},  # du seau ;
+			# bande plus claire : les LED éteintes de la jauge s'y voient
 		"neon": {"slate": Color(0.24, 0.25, 0.3), "brass": Color(0.42, 0.6, 1), "metal": Color(0.75, 0.77, 0.82),
 			"band": Color(0.5, 0.92, 1), "grip": Color(0.14, 0.14, 0.18), "plate": Color(0.24, 0.25, 0.3),
 			"glow": ["brass", "band"]},
@@ -65,10 +70,13 @@ const TOOLS := {
 		"forge": {"slate": Color(0.38, 0.35, 0.33), "brass": Color(1, 0.5, 0.12), "metal": Color(0.58, 0.55, 0.52),
 			"band": Color(0.95, 0.35, 0.06), "grip": Color(0.27, 0.24, 0.22), "plate": Color(0.36, 0.32, 0.29),
 			"glow": ["brass", "band"]},
+		"prestige": {"slate": Color(0.93, 0.93, 0.9), "brass": Color(0.5, 0.52, 0.55), "metal": Color(0.6, 0.62, 0.65),
+			"band": Color(0.16, 0.17, 0.19), "grip": Color(0.12, 0.13, 0.15), "plate": Color(0.22, 0.23, 0.25)},
 	},
 	"roombot": {
-		"stock": {"shell": Color(0.72, 0.72, 0.75), "dark": Color(0.12, 0.12, 0.13), "lid": Color(0.95, 0.45, 0.1)},
+		"stock": {"shell": Color(0.31, 0.315, 0.33), "dark": Color(0.16, 0.16, 0.17), "lid": Color(0.5, 0.51, 0.54)},
 		"neon": {"shell": Color(0.82, 0.84, 0.9), "dark": Color(0.5, 0.92, 1), "lid": Color(0.42, 0.6, 1), "glow": ["lid", "dark"]},
+		"prestige": {"shell": Color(0.72, 0.72, 0.75), "dark": Color(0.12, 0.12, 0.13), "lid": Color(0.95, 0.45, 0.1)},
 	},
 }
 
@@ -90,6 +98,12 @@ static func tool(slot: String, id := "") -> Dictionary:
 ## Couleur d'une pièce, d'origine si le skin ne la change pas.
 static func part(p: Dictionary, slot: String, key: String) -> Color:
 	return p.get(key, TOOLS[slot].stock.get(key, Color.WHITE))
+
+
+## Relief dessiné sur une pièce de couleur c (icônes) : plus foncé de k ; sur une pièce sombre, il ne se verrait pas :
+## plus clair.
+static func relief(c: Color, k: float) -> Color:
+	return c.darkened(k) if c.get_luminance() > 0.4 else c.lightened(0.16)
 
 
 ## Matériau d'une pièce d'outil : aplat toon, lumineux si le skin le veut, en gros pixels pour le skin Pixel.

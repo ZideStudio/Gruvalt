@@ -112,16 +112,16 @@ func _draw() -> void:
 				* Transform2D(0.0, -MenuCursor.CENTER), Color.html(Economy.pickaxe(GameState.pickaxe).color),  # tête de la pioche forgée
 				SkinPalettes.tool("pickaxe", skin))
 		"bucket":
-			# Comme en main : seau blanc évasé, bord roulé, nervure, anse d'acier, pépites qui dépassent.
+			# Comme en main : seau évasé, bord roulé, nervure, anse d'acier, pépites qui dépassent.
 			var p := SkinPalettes.tool("bucket", skin)
-			var white := SkinPalettes.part(p, "bucket", "body")
+			var body := SkinPalettes.part(p, "bucket", "body")
 			_line([Vector2(-11, -6), Vector2(-9, -12), Vector2(-4, -15), Vector2(4, -15), Vector2(9, -12), Vector2(11, -6)],
 				SkinPalettes.part(p, "bucket", "steel"), 1.5)
 			for nug in [[-8, -10, Color(0.76, 0.42, 0.22)], [-3, -11, Color(0.6, 0.6, 0.6)], [2, -10, Color(0.66, 0.69, 0.72)]]:
 				_rect(nug[0], nug[1], 5, 5, nug[2])
-			_poly([Vector2(-12, -6), Vector2(12, -6), Vector2(9, 13), Vector2(-9, 13)], white)
-			_rect(-13, -8, 26, 3, white.darkened(0.08) if not p.has("glow") else SkinPalettes.part(p, "bucket", "steel"))
-			_rect(-10.5, 4, 21, 1.5, white.darkened(0.2) if not p.has("glow") else SkinPalettes.part(p, "bucket", "grip"))
+			_poly([Vector2(-12, -6), Vector2(12, -6), Vector2(9, 13), Vector2(-9, 13)], body)
+			_rect(-13, -8, 26, 3, SkinPalettes.relief(body, 0.08) if not p.has("glow") else SkinPalettes.part(p, "bucket", "steel"))
+			_rect(-10.5, 4, 21, 1.5, SkinPalettes.relief(body, 0.2) if not p.has("glow") else SkinPalettes.part(p, "bucket", "grip"))
 		"vacuum":
 			# Comme en main : corps à bande, réservoir vitré plein de pépites, buse évasée ; poignée inclinée, pontet,
 			# gâchette.
@@ -160,16 +160,16 @@ func _draw() -> void:
 			IconNeeds.draw(self, kind)
 		"medal_1", "medal_2", "medal_3":  # médailles du classement : tracé propre, à part
 			IconMedal.draw(self, kind)
-		"roombot":  # robot rond : coque, verre et ses pépites, couvercle orange, antenne au voyant vert
+		"roombot":  # robot rond : coque, verre et ses pépites, couvercle, antenne au voyant vert
 			var p := SkinPalettes.tool("roombot", skin)
 			var shell := SkinPalettes.part(p, "roombot", "shell")
 			_rect(-14, 2, 28, 9, shell)
-			_rect(-15, 6, 30, 3, SkinPalettes.part(p, "roombot", "dark") if p.has("glow") else Color(0.15, 0.15, 0.17))
+			_rect(-15, 6, 30, 3, SkinPalettes.part(p, "roombot", "dark"))
 			_rect(-9, -5, 18, 7, Color(0.6, 0.85, 1.0, 0.6))
 			for k in 4:
 				_rect(-6 + k * 3.2, -1 - (k % 2) * 1.5, 2, 2, [Color(0.9, 0.7, 0.2), Color(0.3, 0.5, 0.9), Color(0.8, 0.4, 0.2), Color(0.5, 0.85, 0.4)][k])
 			_rect(-10, -7.5, 20, 3, SkinPalettes.part(p, "roombot", "lid"))
-			_line([Vector2(5, -7.5), Vector2(8, -14)], shell.lightened(0.3) if p.has("glow") else shell, 1.5)
+			_line([Vector2(5, -7.5), Vector2(8, -14)], shell.lightened(0.3) if p.has("glow") else SkinPalettes.relief(shell, 0.0), 1.5)
 			draw_circle(_o + Vector2(8, -15) * _k, 2.4 * _k, Color(0.3, 1, 0.4))
 		"jump":  # mains en l'air, traits sous les pieds
 			_figure([[Vector2(0, -5), Vector2(0, 4)], [Vector2(-6, -13), Vector2(0, -3), Vector2(6, -13)],
