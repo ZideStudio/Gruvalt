@@ -1,8 +1,8 @@
 class_name DevStates
 ## Console : `floor auto` remplace la partie par celle du joueur moyen de tools/balance_sim.py à son arrivée sur un
 ## étage (argent, améliorations, pioche, stockage), écrite par `balance_sim.py --states` dans data/dev_states.json, avec
-## un carnet cohérent : trouvailles du Registre (minerais, épreuves, boss croisés en dessous), missions globales déjà
-## réclamées, totaux et chiffres des étages joués, leçons des besoins des étages d'en dessous (toutes en phase 3),
+## un carnet cohérent : trouvailles du Registre (minerais, épreuves, boss croisés en dessous), paliers des missions globales
+## déjà réclamés, totaux et chiffres des étages joués, leçons des besoins des étages d'en dessous (toutes en phase 3),
 ## Bourse ouverte si le cuivre est déjà croisé ; les notifications d'avant l'étage passent pour vues, seules celles
 ## qu'il apporte restent allumées.
 
@@ -43,11 +43,12 @@ static func apply(f: int) -> String:
 		if _lesson_done(l, f):
 			g.needs_tuto.append(l.id)
 	g.money = float(s.money)
-	var j := g.journal  # l'arrivée à l'étage (build_level) tire ses contrats et ouvre ses missions globales
+	var j := g.journal  # l'arrivée à l'étage (build_level) tire ses missions et ouvre les globales
 	j.clear()
-	for id in s.get("feats", []):
-		if Missions.cfg().feats.has(id):
-			j.feats[str(id)] = true
+	var feats: Dictionary = s.get("feats", {})
+	for id in feats:
+		if Feats.has(id):
+			j.feats[str(id)] = int(feats[id])
 	for k in s.get("totals", {}):
 		j.totals[str(k)] = float(s.totals[k])
 	for k in s.get("floors", {}):
@@ -69,12 +70,18 @@ static func _lesson_done(l: Dictionary, f: int) -> bool:
 
 
 ## Trouvailles avant l'étage f : minerais des étages d'en dessous (phases passées comprises), épreuves qu'ils tirent et
-## celles des boss battus, pépites rouges (et dorées, phase à pépite unique) dès un boss battu ; contrats déjà tirés.
+## celles des boss battus, pépites rouges (et dorées, phase à pépite unique) dès un boss battu, premier bonus de la salle.
 static func _discover(j: Journal, f: int) -> void:
 	for m in Economy.materials_until(f - 1):
 		j.found["ore:" + m] = true
 	if j.found.has("ore:copper"):
 		j.found["market"] = true  # Bourse ouverte au premier bloc de cuivre (InfoTips.copper)
+	for k in Feats.ores_before(f):
+		j.found[k] = true
+	var at := Economy.unlock_at("bonus")
+	if GameState.phase > at[0] or GameState.phase == at[0] and f > at[1]:
+		j.found[Bonuses.FIRST] = true
+		j.found["bonus:" + str(Economy.base.bonuses.first)] = true
 	for p in range(1, GameState.phase + 1):
 		Economy.within(p, func() -> void:
 			var top := int(Economy.data.last_floor) if p < GameState.phase else f - 1
@@ -88,5 +95,4 @@ static func _discover(j: Journal, f: int) -> void:
 						j.found["trial:" + kind] = true
 				elif Economy.trial_level(g) > 0:
 					for kind in Economy.trial_kinds(g):
-						j.found["trial:" + kind] = true
-				j.found["missions:%d:%d" % [p, g]] = true)
+						j.found["trial:" + kind] = true)

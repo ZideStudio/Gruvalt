@@ -222,7 +222,12 @@ func _trials() -> void:
 func _win() -> void:
 	flee.arm(false)
 	_log({"do": "end", "res": "won"})
-	GameState.journal.record("boss", "", left / maxf(1.0, float(spec.time)))  # part du temps restant
+	var j := GameState.journal
+	j.record("boss", "", left / maxf(1.0, float(spec.time)))  # part du temps restant
+	if left >= float(spec.time) * float(Missions.cfg().boss_fast):  # exploits « Expéditif », « Sans filet »
+		j.record("boss_fast")
+	if _flops == 0:
+		j.record("boss_clean")
 	if BossVortex.due(floor_num) and is_instance_valid(block):  # fin de la phase 2 : le tourbillon, puis won
 		_next(Phase.VORTEX)
 		w.hud.cue.point(Callable())

@@ -29,6 +29,7 @@ static func throw(p: Player) -> void:
 		var spread := Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 0.25
 		f.linear_velocity = (-p.cam.global_basis.z + Vector3.UP * 0.15) * Player.THROW + spread + p.velocity * 0.5
 		f.last_v = f.linear_velocity  # un lancer n'est pas un choc
+		f.tossed = Engine.get_physics_frames()
 	p.held.clear()
 	p.cooldown = 0.25
 

@@ -29,14 +29,14 @@ static func worth(w: MineFloor) -> bool:
 	return not Economy.is_boss(w.level_floor) and best(w.blocks.spec)[1] >= GAIN and _standing(w.blocks).size() >= LEAST
 
 
-## Convertit les blocs ; renvoie leur nombre.
-func begin(w: MineFloor) -> int:
+## Convertit les blocs, k fois plus que d'habitude ; renvoie leur nombre.
+func begin(w: MineFloor, k := 1.0) -> int:
 	var b := w.blocks
 	var top := best(b.spec)
 	var full := 0
 	for i in b.field.cells.size():
 		full += b.layers(i)
-	var most := ceili(float(Bonuses.cfg("vein").share) * full / maxf(top[1] - 1.0, 0.01))
+	var most := ceili(k * float(Bonuses.cfg("vein").share) * full / maxf(top[1] - 1.0, 0.01))
 	var eye := w.player.global_position
 	var all := _standing(b)
 	all.sort_custom(func(x: Array, y: Array) -> bool:

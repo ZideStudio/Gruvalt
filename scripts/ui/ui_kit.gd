@@ -151,7 +151,7 @@ static func rule(parent: Control) -> void:
 
 
 ## Texte et icônes en une rangée : « {bill} » devient le billet, « {ore:m} » une pépite du matériau m (cube à sa
-## couleur), « {medal:n} » la médaille de la place n, de px pixels. Rien n'y capte la souris : le bouton qui la porte reste cliquable.
+## couleur), « {medal:n} » la médaille de la place n, « {bonus:id} » un bonus de la salle, de px pixels. Rien n'y capte la souris : le bouton qui la porte reste cliquable.
 static func rich(parent: Control, text: String, px: int) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 3)
@@ -173,6 +173,8 @@ static func rich(parent: Control, text: String, px: int) -> HBoxContainer:
 			_rich_icon(row, "mouse_" + token.substr(6), px)
 		elif token.begins_with("medal:"):
 			_rich_icon(row, "medal_" + token.substr(6), px)
+		elif token.begins_with("bonus:"):
+			_rich_icon(row, "bonus_" + token.substr(6), px)
 		rest = rest.substr(j + 1)
 	_rich_text(row, rest)
 	return row

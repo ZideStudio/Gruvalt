@@ -6,6 +6,7 @@ const LAYER := 4
 const SIZE := 0.16
 const GHOST := 0.22  # écrasée : traverse les blocs qui l'écrasent le temps d'en sortir (s)
 const FLIGHT := 2.5  # puis rebondissante jusqu'à (s)
+const THROWN := 3.0  # lancée à la main, elle l'est encore tout ce temps, vol compris (s)
 const HOP := 4.0  # élan vers le haut quand elle heurte un mur (m/s)
 const MASK := 1 | LAYER | Roombot.LAYER | Carpet.LAYER  # ce qu'elle heurte, posée ou lancée
 
@@ -22,6 +23,7 @@ var active := false
 var claimed := 0  # dernière frame physique où l'aspirateur du joueur l'a tirée : le collecteur la lui laisse
 var pulled := 0  # dernière frame physique où le collecteur de stockage l'a tirée : le collecteur de vente la lui laisse
 var towed := 0  # dernière frame physique où le collecteur de vente l'a tirée (ses sauts de vitesse ne sont pas des chocs)
+var tossed := -1  # frame physique de son dernier lancer à la main (Gloves.throw) ; -1 : aucun
 var last_v := Vector3.ZERO  # vitesse au dernier passage de Sfx (chocs)
 var heard := 0  # frame physique de ce dernier passage (Sfx ne suit que les pépites proches du joueur)
 var mesh := MeshInstance3D.new()
@@ -61,6 +63,7 @@ func activate(m: String, v: float, material: Material, pos: Vector3, vel: Vector
 	mat = m
 	value = v
 	count = 1
+	tossed = -1
 	mesh.scale = Vector3.ONE
 	if not _counted:
 		_counted = true
@@ -78,6 +81,11 @@ func activate(m: String, v: float, material: Material, pos: Vector3, vel: Vector
 	last_v = vel
 	angular_velocity = Vector3(randf_range(-8, 8), randf_range(-8, 8), randf_range(-8, 8))
 	_calm()
+
+
+## Lancée à la main à l'instant (mission d'adresse : Collector).
+func thrown() -> bool:
+	return tossed >= 0 and Engine.get_physics_frames() - tossed < THROWN * Engine.physics_ticks_per_second
 
 
 ## Écrasée sous un bloc (BlockFall.crush) : filée vers les murs, s'y cogne et repart un peu en l'air. Elle traverse un

@@ -1,7 +1,8 @@
 class_name ArMissions
 extends PanelContainer
-## Missions épinglées (Missions.pinned) des lunettes RA (ArOverlay), en bas à droite : intitulé, compte et fine jauge
-## de chacune, dorée une fois finie, comme en haut à droite du grand écran (BoardMissions).
+## Missions des lunettes RA (ArOverlay), en bas à droite : combien de celles de l'étage sont finies, puis les épinglées
+## (Missions.pinned) : intitulé, compte et fine jauge de chacune, dorée une fois finie, comme en haut à droite du grand
+## écran (BoardMissions).
 
 const WIDTH := 120.0  # intitulé, rogné au-delà
 const FONT := 10
@@ -36,7 +37,7 @@ func _process(delta: float) -> void:
 		return
 	_wait = REFRESH
 	var pins := Missions.pinned()
-	var ids := pins.map(func(m): return m.id)
+	var ids := BoardMissions._shown(pins)
 	if ids != _ids:
 		_build(pins)
 		_ids = ids
@@ -55,6 +56,14 @@ func _build(pins: Array) -> void:
 	for c in _col.get_children():
 		c.free()
 	_bars = {}
+	var k := FloorMissions.tally()
+	if k.y > 0:
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 6)
+		head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_col.add_child(head)
+		UiKit.icon(head, "missions", 9).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		UiKit.label(head, "%d/%d" % [k.x, k.y], FONT, BoardMissions.DONE if k.x >= k.y else UiKit.TEXT)
 	for m in pins:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)

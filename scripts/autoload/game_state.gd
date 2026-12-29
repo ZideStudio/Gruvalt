@@ -519,14 +519,17 @@ func leave_kicked() -> void:
 	kicked = 0
 
 
-## Prix de l'ascenseur pour quitter l'étage top vers le suivant : rien au-dessus d'un boss battu ; vers un boss raté,
-## réduit à chaque échec jusqu'au dernier palier de boss_retry (balance.json).
+## Prix de l'ascenseur pour quitter l'étage top vers le suivant : rien au-dessus d'un boss battu ; vers un boss raté, ce que
+## paient les ventes seules (les missions de l'étage sont déjà faites), réduit à chaque échec jusqu'au dernier palier de
+## boss_retry (balance.json).
 func unlock_price(top: int) -> float:
 	if boss_beaten(top):
 		return 0.0
 	var steps: Array = Economy.data.boss_retry
 	var fails := int(boss_fails.get(str(top + 1), 0))
-	return Economy.elevator_price(top) * float(steps[mini(fails, steps.size() - 1)])
+	if fails == 0:
+		return Economy.elevator_price(top)
+	return FloorPay.round_pay(FloorPay.sales(top) * float(steps[mini(fails, steps.size() - 1)]))
 
 
 func count(m: String) -> int:

@@ -213,8 +213,7 @@ func _on_body_entered(body: Node3D) -> void:
 		GameState.journal.record("short", f.mat, f.count)
 	GameState.journal.record("earn", "", paid)
 	GameState.journal.count_sale(GameState.phase, GameState.floor_num, paid)
-	if f.gravity_scale < 1.0 and world.player.global_position.distance_to(global_position) >= float(Missions.cfg().trick_range):
-		GameState.journal.record("trick")  # expulsée à l'aspistolet (encore en vol plané), de loin
+	_count_shot(f)
 	_flash = 0.15
 	_show_power()
 	world.sfx.at("synth_sell_%d" % tier, f.global_position, -9.0, 0.04)  # son du cours de la pépite
@@ -222,6 +221,16 @@ func _on_body_entered(body: Node3D) -> void:
 		_notice()
 	world.dust(f.global_position, Economy.color(f.mat))
 	_engulf.call_deferred(f, Economy.color(f.mat))
+
+
+## Missions d'adresse : vendue de loin, expulsée à l'aspistolet (encore en vol plané) ou lancée à la main.
+func _count_shot(f: Fragment) -> void:
+	var d := world.player.global_position.distance_to(global_position)
+	if f.gravity_scale < 1.0:
+		if d >= float(Missions.cfg().trick_range):
+			GameState.journal.record("trick", "", f.count)
+	elif f.thrown() and d >= float(Missions.cfg().throw_range):
+		GameState.journal.record("throw", "", f.count)
 
 
 ## Après les contacts : la pépite file au fond de la gueule, puis remonte le conduit.

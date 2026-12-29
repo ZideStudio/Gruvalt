@@ -2,7 +2,7 @@ class_name SaveMigrations
 ## Version des sauvegardes et chaîne de migrations : une sauvegarde est remise à la version du jeu, étape par étape
 ## (une fonction par version, de N à N + 1), avant que GameState n'en lise les champs. Sans champ : version 0.
 
-const CURRENT := 10  ## version écrite par ce jeu ; l'augmenter ajoute une étape à STEPS
+const CURRENT := 11  ## version écrite par ce jeu ; l'augmenter ajoute une étape à STEPS
 const KEY := "save_version"
 const TUTORIAL_V6 := [0, 1, 2, 3, 4, 4, 6, 6, 7, 8, 8, 9]  ## étape du tutoriel : ancien index -> nouveau (v6)
 
@@ -19,7 +19,7 @@ static func too_new(d: Dictionary) -> bool:
 
 ## Sauvegarde remise à la version CURRENT (à n'appeler que si too_new() est faux).
 static func migrate(d: Dictionary) -> Dictionary:
-	var steps := [_v0_to_v1, _v1_to_v2, _v2_to_v3, _v3_to_v4, _v4_to_v5, _v5_to_v6, _v6_to_v7, _v7_to_v8, _v8_to_v9, _v9_to_v10]
+	var steps := [_v0_to_v1, _v1_to_v2, _v2_to_v3, _v3_to_v4, _v4_to_v5, _v5_to_v6, _v6_to_v7, _v7_to_v8, _v8_to_v9, _v9_to_v10, _v10_to_v11]
 	for v in range(maxi(version(d), 0), CURRENT):
 		d = steps[v].call(d)
 		d[KEY] = v + 1
@@ -142,4 +142,30 @@ static func _v9_to_v10(d: Dictionary) -> Dictionary:
 	for id in ["slot_bet", "slot_heat"]:
 		if ups.has(id):
 			ups[id] = mini(int(ups[id]), Economy.upgrade_max(id, int(d.get("phase", 1))))
+	return d
+
+
+## Missions refaites (FloorMissions, Feats) : celles de l'étage sont retirées à l'arrivée en salle ; une globale déjà réclamée
+## vaut son premier palier, et ceux que la partie a déjà dépassés passent pour réclamés, sans gain (ils tomberaient tous
+## d'un coup).
+static func _v10_to_v11(d: Dictionary) -> Dictionary:
+	var j = d.get("journal")
+	if not j is Dictionary:
+		return d
+	var old: Array = j.feats if j.get("feats") is Array else []
+	var totals: Dictionary = j.totals if j.get("totals") is Dictionary else {}
+	var feats := {}
+	for id in Missions.cfg().feats:
+		var k := 1 if id in old else 0
+		while k < Feats.steps(id).size() and float(totals.get(Feats.kind(id), 0.0)) >= maxf(Feats.goal(id, k), 1.0):
+			k += 1
+		if k > 0:
+			feats[id] = k
+	j["feats"] = feats
+	j["missions"] = []
+	j["claimed"] = []
+	var found: Array = j.get("found", []).filter(func(k): return not str(k).begins_with("missions:"))
+	Economy.within(int(d.get("phase", 1)), func() -> void:
+		found.append_array(Feats.ores_before(int(d.get("max_floor", Economy.data.floor_min)))))
+	j["found"] = found
 	return d

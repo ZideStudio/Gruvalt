@@ -26,7 +26,7 @@
   puis le bloc retombe ; le joueur pris dessous est filé contre les murs, plus fort que sous un bloc (`BossBlock.BLOW`, `BlockFall.blast`) : du temps perdu, son malus. Dernière pépite : le bloc explose ; pas d'argent, mais
   l'étage du dessus est débloqué gratuitement (`GameState.unlock_price`). Temps écoulé : le bloc
   remonte, « je ne veux plus vous voir ici » ; l'étage se reverrouille une fois quitté (`GameState.kick`, `kicked`),
-  remontée moins chère à chaque échec (`boss_retry`). Battu, le grand écran affiche « BOSS VAINCU ».
+  remontée moins chère à chaque échec (`boss_retry`, part de ce que paient les ventes : les missions de l'étage d'en dessous sont déjà faites). Battu, le grand écran affiche « BOSS VAINCU ».
   **Fuite** (`BossFlee`) : de l'alerte à la fin du combat, le bouton d'appel de l'ascenseur luit en rouge, « Fuir le boss » ;
   pressé, même défaite sur-le-champ (épreuve en cours ratée d'abord : `RoomTrial.abort`), et les portes s'ouvrent après le
   message. E le presse même quand une épreuve capte le réticule (`Player.pointer`) ; sans effet pendant le tourbillon.

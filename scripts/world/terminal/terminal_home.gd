@@ -44,7 +44,8 @@ static func _sub(t: Terminal, id: String) -> String:
 			return t.tr("REG_TALLY") % (TerminalOres.tally() + FloorFacts.tally())
 		"missions":
 			var claim := GameState.journal.missions.filter(func(m): return Missions.done(m)).size()
-			return t.tr("MISSIONS_TO_CLAIM") % claim if claim > 0 else t.tr("MISSIONS_OPEN") % GameState.journal.missions.size()
+			var k := FloorMissions.tally()
+			return t.tr("MISSIONS_TO_CLAIM") % claim if claim > 0 else t.tr("FLOOR_TALLY") % [Missions.home_floor(), k.x, k.y]
 		"archives":
 			return t.tr("GUIDE_COUNT") % ArchivesIndex.seen_count()
 		"cosmetics":

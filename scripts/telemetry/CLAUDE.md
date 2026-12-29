@@ -15,7 +15,7 @@
 | Fichier | Genres |
 |---|---|
 | tous | `session` (édition, version, installation ; `forced`, `dev` : partie faussée) |
-| `jeu` | `save`, `floor`, `state` (photo : `LogState`), `time` (actif `on`, `afk`, `menu`, `bg`, puis activités et outils), `page`, `story`, `group`, `settings`, `ride`, `refused`, `buy`, `slot`, `mission`, `trial`, `boss` (`res` : `won`, `time`, `fled`), `bonus`, `tally` (tout ce que compte `Journal.record`, par 10 s), `end`, `dev`, `quit` |
+| `jeu` | `save`, `floor`, `state` (photo : `LogState`), `time` (actif `on`, `afk`, `menu`, `bg`, puis activités et outils), `page`, `story`, `group`, `settings`, `ride`, `refused`, `buy`, `slot`, `mission`, `floor_missions` (missions d'étage finies, toutes ou en montant), `trial`, `boss` (`res` : `won`, `time`, `fled`), `bonus`, `tally` (tout ce que compte `Journal.record`, par 10 s), `end`, `dev`, `quit` |
 | `bugs` | `bug` (une fois par endroit, avec sa pile), `again` (nombre total), `crash` (constaté au lancement suivant : `LogCrash` ; `how` : `crash` ou `killed`) |
 | `perf` | `cols`, `machine`, une liste toutes les 2 s (30 s au menu ou joueur parti), `hitch` (image de plus de 100 ms), `gap` (plus de 10 s : veille ou gros gel) |
 

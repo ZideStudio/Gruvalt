@@ -71,14 +71,16 @@ static func standings(ids: Array, line: Callable, ahead: Callable) -> Array:
 
 
 ## Gain (positif) ou perte (négative) d'une épreuve de salle, versé à sa fin (RoomTrial._finish) : gagnée, reward_share
-## du prix du prochain étage à débloquer, en compte rond ; perdue, il reste lose_keep de l'argent ; group (au moins un
+## du prix du prochain étage à débloquer, en compte rond ; perdue, 1 - lose_keep de l'argent s'en va ; des deux, seulement la
+## part que paient les ventes (FloorPay.share) : les missions ne font grossir ni l'un ni l'autre. group (au moins un
 ## autre à la même épreuve) : gain + group_bonus, perte − group_relief.
 static func stake(won: bool, group := false) -> float:
 	var c: Dictionary = Economy.data.trials
+	var f := Missions.home_floor()
 	if won:
-		var gain := Economy.round_down(Economy.elevator_price(GameState.max_floor) * float(c.reward_share))
+		var gain := Economy.round_down(FloorPay.sales(f) * float(c.reward_share))
 		return floorf(gain * (1.0 + float(c.group_bonus))) if group else gain  # pas de round_down : il mangerait le bonus
-	var loss := GameState.money * float(c.lose_keep) - GameState.money
+	var loss := GameState.money * (float(c.lose_keep) - 1.0) * FloorPay.share(f)
 	return loss * (1.0 - float(c.group_relief)) if group else loss
 
 

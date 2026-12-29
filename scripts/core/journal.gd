@@ -7,10 +7,11 @@ extends RefCounted
 signal changed  ## trouvaille, mission ou étoile : le terminal et le grand écran se mettent à jour
 
 var seen := {}  # clé de notification -> valeur déjà vue (une valeur plus haute la rallume : plafond relevé…)
-var found := {}  # "ore:m" (dont "ore:red", "ore:golden"), "trial:kind", "boss", "missions:p:f" -> true
-var missions: Array = []  # missions en cours ou à réclamer (Missions), contrats et faits d'armes
-var feats := {}  # fait d'armes déjà réclamé -> true
-var claimed: Array = []  # contrats réclamés depuis le dernier tirage (nouvel étage) : revus, estompés, en bas de la liste
+var found := {}  # "ore:m" (dont "ore:red", "ore:golden"), "now:ore:m" (depuis le début de la phase), "trial:kind", "boss", "missions:p:f" -> true
+var missions: Array = []  # missions en cours ou à réclamer (Missions), de l'étage et globales
+var feats := {}  # mission globale (Feats) -> paliers réclamés ; la dernière réclamée à la fin
+var claimed: Array = []  # missions d'étage réclamées depuis le dernier tirage (nouvel étage) : revues, estompées, en bas de la liste
+var streak := 0  # épreuves de salle réussies d'affilée
 var floors := {}  # "phase:étage" -> {"b": blocs cassés, "s": pépites vendues, "m": argent gagné, "t": secondes passées}
 var totals := {}  # fait noté (record : « trial », « boss », « spin »…) -> quantité sur toute la partie
 var next_id := 1  # numéro de la prochaine mission
@@ -31,6 +32,7 @@ func clear() -> void:
 	missions = []
 	feats = {}
 	claimed = []
+	streak = 0
 	floors = {}
 	totals = {}
 	next_id = 1
@@ -44,7 +46,7 @@ func clear() -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"seen": seen, "found": found.keys(), "missions": missions, "feats": feats.keys(), "claimed": claimed, "floors": floors, "totals": totals, "next": next_id, "replay": replay, "songs": songs, "group": group.to_dict(), "trials": trials, "history": history.to_list()}
+	return {"seen": seen, "found": found.keys(), "missions": missions, "feats": feats, "claimed": claimed, "streak": streak, "floors": floors, "totals": totals, "next": next_id, "replay": replay, "songs": songs, "group": group.to_dict(), "trials": trials, "history": history.to_list()}
 
 
 ## Relit un carnet sauvegardé (JSON : les nombres reviennent en flottants).
@@ -54,27 +56,20 @@ func from_dict(d: Dictionary) -> void:
 		seen[str(k)] = int(d.seen[k])
 	for k in d.get("found", []):
 		found[str(k)] = true
-	for m in d.get("missions", []):
-		if not (m is Dictionary and m.has("id") and m.has("kind")):
-			continue
-		if m.get("feat", false):  # mission globale : son id (celui de son genre, avant qu'elles en aient un)
-			m["fid"] = str(m.get("fid", m.kind))
-			if not Missions.cfg().feats.has(m.fid):
-				continue  # retirée de balance.json
-		if m.kind == "trials_all":  # le but suit les épreuves tirées (une retirée des tirages n'est plus exigée)
-			m["goal"] = mini(int(m.get("goal", 1)), Economy.drawn_trials().size())
-		missions.append(m)
-	for k in d.get("feats", []):
-		feats[str(k)] = true
-	for m in d.get("claimed", []):
-		if m is Dictionary and m.has("id") and m.has("kind") and m.has("paid"):
-			claimed.append(m)
 	for k in d.get("floors", {}):
 		var s: Dictionary = d.floors[k]
 		floors[str(k)] = {"b": int(s.get("b", 0)), "s": int(s.get("s", 0)), "m": float(s.get("m", 0.0)), "t": float(s.get("t", 0.0))}
 	for k in d.get("totals", {}):
 		totals[str(k)] = float(d.totals[k])
 	next_id = int(d.get("next", 1))
+	streak = int(d.get("streak", 0))
+	var f = d.get("feats", {})
+	if f is Dictionary:
+		for k in f:
+			if Feats.has(str(k)):  # pas une mission retirée du jeu
+				feats[str(k)] = int(f[k])
+	missions = _read(d.get("missions", []))  # après les totaux : les globales y lisent leur compteur
+	claimed = _read(d.get("claimed", []))
 	replay = str(d.get("replay", ""))
 	var sg = d.get("songs", {})
 	if sg is Dictionary:
@@ -92,14 +87,35 @@ func from_dict(d: Dictionary) -> void:
 	changed.emit()
 
 
+## Missions relues d'une sauvegarde : de l'étage, ou globales (Feats.reread) ; celles qui n'existent plus s'en vont.
+func _read(list: Array) -> Array:
+	var out := []
+	for m in list:
+		if not (m is Dictionary and m.has("id") and m.has("kind")):
+			continue
+		if m.get("feat", false):
+			m = Feats.reread(self, m)
+			if m.is_empty():
+				continue
+		elif m.get("pay") is Dictionary and m.has("at"):
+			m.merge({"id": int(m.id), "goal": int(m.goal), "n": float(m.n), "pay": Missions.read_pay(m.pay)}, true)
+		else:
+			continue
+		out.append(m)
+	return out
+
+
 ## Fin d'une épreuve de salle : vue (trial:), réussie une fois (won: ; ses règles ne s'affichent plus) ; hors boss,
 ## comptée (record) et relevée, jouée seule ou en épreuve commune (common), gagnée ou non.
 func trial_done(kind: String, won: bool, boss: bool, common: bool) -> void:
 	find("trial:" + kind)
 	if won:
 		found["won:" + kind] = true
+		_moved(Missions.progress(self, "won", kind, 1.0))
 	if boss:
 		return
+	streak = streak + 1 if won else 0
+	_moved(Missions.progress(self, "streak", kind, streak))
 	if won:
 		record("trial", kind)
 	if not trials.has(kind):
@@ -144,7 +160,8 @@ func find(key: String) -> void:
 		found[key] = true
 		record("found")
 		changed.emit()
-	if key.begins_with("ore:"):  # aussi déjà connue : la mission des pépites repart de zéro avec la phase 3
+	if key.begins_with("ore:") and not found.has("now:" + key):  # aussi déjà connue : « Collectionneur » repart avec la phase 3
+		found["now:" + key] = true
 		_moved(Missions.progress(self, "ore", key, 1.0))
 
 
@@ -154,6 +171,8 @@ func record(what: String, detail := "", n := 1.0) -> void:
 	totals[what] = float(totals.get(what, 0.0)) + (1.0 if what == "boss" else n)  # boss : n est la part du temps restant
 	Telemetry.tally(what, detail, 1.0 if what == "boss" else n)
 	_moved(Missions.progress(self, what, detail, n))
+	if MissionPace.OF.has(what):
+		_moved(Missions.progress(self, MissionPace.OF[what], detail, MissionPace.add(what, n)))
 
 
 ## Une mission a avancé (yes) : prévenu une fois, en fin d'image.

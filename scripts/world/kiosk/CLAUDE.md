@@ -9,7 +9,8 @@
   mesure, puis droit au fond où seulement elle noircit (`Engulf`, un seul nœud pour toutes, sans tween) ; ensuite le
   conduit du collecteur se gonfle, tronçon par tronçon, par paliers d'un pixel de bloc (plus large et plus lent pour un outil).
   Petit écran de façade (`CollectorTally`), au-dessus de la gueule, à droite des ouïes : somme des ventes en cours, qui
-  roule (`Roll`), éteint et remis à zéro après `collector_tally` s sans vente.
+  roule (`Roll`), éteint et remis à zéro après `collector_tally` s sans vente. Missions d'adresse (`_count_shot`) : ventes de loin, à l'aspistolet (`missions.trick_range` m)
+  ou lancées à la main (`throw_range` m, `Fragment.thrown`).
 - **Cours du marché** (« Bourse » dans le code : `Market`, données ; horloge : `MarketSync`, la même pour tout le groupe, chacun gardant ses cours ; écrans `MarketScreens`, droits, centrés en largeur et en haut des deux flancs du collecteur, à
   son échelle : exception au mobilier de travers) : cours de chaque minerai croisé (prix rond d'une pépite, flèche
   verte ou rouge, double pour un changement brusque : `MarketChart` ; ni en-tête, ni courbe, ni pourcentage, jamais de centimes : `Market.price`, aussi pour la vente) ; jusqu'à 4 minerais, les deux écrans sont pareils ; au-delà, page 1 à gauche, page 2 à droite. Une pépite

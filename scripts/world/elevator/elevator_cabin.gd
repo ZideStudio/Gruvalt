@@ -234,7 +234,8 @@ static func _label(parent: Node3D, l: Label3D, size: int, pixel: float, c: Color
 	parent.add_child(l)
 
 
-## Écran de l'objectif, au fond : le prix de l'étage suivant puis le billet, centrés, en orange sur fond sombre.
+## Écran de l'objectif, au fond : le prix de l'étage suivant puis le billet, centrés, en orange sur fond sombre ; dessous, les
+## missions de l'étage finies (les autres sont perdues en montant).
 static func _price(e: Elevator, big: Node3D) -> void:
 	var s := e.screen_price
 	s.position.z = 0.012  # juste devant la face de l'écran
@@ -247,11 +248,19 @@ static func _price(e: Elevator, big: Node3D) -> void:
 	var center := CenterContainer.new()
 	s.root.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", -4)
+	center.add_child(col)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	center.add_child(row)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(row)
 	row.add_child(e.price_label)
 	UiKit.icon(row, "bill", 44).visible = false
+	e.missions_label.add_theme_font_size_override("font_size", 20)
+	e.missions_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	e.missions_label.visible = false
+	col.add_child(e.missions_label)
 
 
 ## Faux miroir sale sur la paroi gauche, face au clavier, dans un cadre en inox.
@@ -284,7 +293,14 @@ static func screens(e: Elevator) -> void:
 		price = "%d : %s" % [top + 1, UiKit.money(cost) if cost > 0.0 else e.tr("UNLOCKED")]
 	CabinPower.colors(e)
 	if CabinPower.price(e):
+		e.missions_label.visible = false
 		return
+	var k := FloorMissions.tally() if not price.is_empty() else Vector2i.ZERO
+	if k != e._missions:
+		e._missions = k
+		e.missions_label.visible = k.y > 0
+		e.missions_label.text = e.tr("CABIN_MISSIONS") % [k.x, k.y]
+		e.missions_label.modulate = Color.WHITE if k.x >= k.y else Color(1, 1, 1, 0.6)
 	if e.price_label.text != price:  # l'écran 2D ne se remet en page qu'au changement
 		e.price_label.text = price
 		e.price_label.get_parent().get_child(1).visible = not price.is_empty() and GameState.unlock_price(top) > 0.0  # le billet

@@ -9,7 +9,7 @@ const ORDER := ["start", "market", "tools", "trials", "boss", "story", "bonus", 
 const ICONS := {"start": "guide", "market": "bill", "tools": "pickaxe", "trials": "target", "boss": "boss",
 	"story": "elevator", "bonus": "bonus_star", "needs": "food"}
 const TIPS := {
-	"start": ["crouch", "group"], "market": ["copper", "shortage"], "tools": ["bucket_shake", "ar_glasses"],
+	"start": ["crouch", "missions", "group"], "market": ["copper", "shortage"], "tools": ["bucket_shake", "ar_glasses"],
 	"boss": ["boss_won", "boss_lost"], "story": ["phase_2", "phase_2_news", "repair", "understood", "phase_3"],
 	"bonus": ["bonus"], "needs": ["needs", "needs_food", "needs_toilet", "needs_sleep"],
 }

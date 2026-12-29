@@ -2,25 +2,27 @@
 
 - **Édition** (`Edition`) : jeu complet, démo ou bêta fermée (`beta` dans le code, « bêta fermée » dans les textes affichés). `BUILT`, écrite par `make build` le temps de l'export, toujours vide dans le
   dépôt ; la console peut en forcer une (`DevFile`). Une fonction fermée est une ligne de `LOCKS` : le reste du code demande `Edition.locked(id)`, jamais l'édition. Où la partie
-  s'arrête : `last_phase`, `over`. Missions infaisables dans une édition : dans `LOCKS` aussi (`Missions.feat_open`).
-- **Missions** (`Missions`, `balance.json` « missions ») : à chaque nouvel étage atteint, `per_floor` (5) contrats (au plus `open_max`)
-  et quelques missions globales (`feats` : id → genre `kind`, but `goal`, difficulté `tier` de 1 à 6, étage d'ouverture `from`,
-  outil `needs`, `group` : seulement pour qui a déjà joué à plusieurs, `Missions.grouped` ; une fois chacune ; leur onglet s'ouvre d'abord s'il n'y a pas de contrat ; triées : à réclamer, épinglées,
-  puis par `tier` (difficulté interne, jamais montrée au joueur) et ordre d'ouverture ; celles du prochain étage, brouillées ;
-  les réclamées restent tout en bas, estompées (`Journal.feats`, ordre de réclamation ; contrats : `Journal.claimed`,
-  avec ce qu'ils ont rapporté, vidé au tirage du nouvel étage), et une réclamation fait glisser les lignes ; buts calibrés sur `balance_sim.py --missions`, part de ce que fait le joueur moyen d'ici la fin de la
-  phase : tier 1 ~20 %, 2 ~30 %, 3 ~40 %, 4 ~50 %, 5 ~60 %, jamais au-delà de ~65 % ; « Petit confort » (`props`)
-  retirée, son compteur `record("prop")` gardé pour plus tard) ;
-  **reset** (arrivée au fond de la phase 3, à chaque prestige : `Missions.restart`) : contrats et missions globales ouverts, finis ou non, disparaissent sans récompense ; une
-  mission des phases 1 ou 2 jamais réclamée se rouvre, à zéro, au même étage de la phase 3 (ou à `again`), les réclamées le restent ;
-  progression par `GameState.journal.record(quoi, détail, n)` aux endroits du jeu (missions du groupe : `group_trial`,
-  `gold`, `podium`, à la fin d'un classement, `TrialRanking.record`, qui ouvre d'abord celles du groupe ; ni simulées ni calibrées) ; 3 épinglées (★) sur le grand
-  écran (`BoardMissions`, compactes en spectate), jamais au HUD. Récompenses : contrat, part `share` du prix du prochain étage
-  à la réclamation, en argent ou en pépites du minerai le plus rare croisé ; mission globale, fixe selon sa difficulté
-  (`feat_rewards` : un peu d'argent pour les faciles, thorium, or, adamantite, mithril pour les dures) ou la sienne (`reward`, celles de la phase 3 :
-  1 à 3 minutes du revenu de l'étage où le joueur moyen la finit). Pépites expulsées par
-  la zone de livraison de la borne (`Dispenser.expel`) ; un clic sur la ligne réclame. `balance_sim.py` les compte
-  (`contracts_done`, `feats_done` dans `PLAYER`).
+  s'arrête : `last_phase`, `over`. Missions globales infaisables dans une édition : dans `LOCKS` aussi (`Feats`).
+- **Missions** (`Missions` : progression, réclamation ; réglages `balance.json` « missions » ; dès le -8 de la phase 1), rangées dans `Journal.missions`. Elles avancent par
+  `GameState.journal.record(quoi, détail, n)` aux endroits du jeu (une pépite fusionnée compte pour toutes les siennes). 3 épinglées (★) sur le grand écran (`BoardMissions`), au HUD seulement avec
+  les lunettes RA (`ArMissions`). Pépites d'une récompense : expulsées par la zone de livraison de la borne (`Dispenser.expel`).
+  - **Missions d'étage** (`FloorMissions`) : celles du plus haut étage de mine atteint, hors boss (`Missions.home_floor`) : redescendre, remonter, recharger, affronter un boss ou le rater n'y change
+    rien. Un nouvel étage de mine en tire cinq, une par famille (`families`) et une libre, plus la prime de qui les finit toutes (`prime`) ; celles d'avant pas finies s'en vont, les finies restent à
+    réclamer. But : la part `goal` de ce qu'un joueur moyen fait à l'étage (table `work`), jamais plus de `goal_max` ; chronométrée (`MissionPace`) : la part `share` du mieux que ses outils
+    permettent, le meilleur essai est gardé. **Aucune ne doit pouvoir bloquer** : rien qui dépende de la chance ni d'une épreuve.
+  - **Presque obligatoires** (voulu par le joueur) : elles paient ensemble autant que les ventes de l'étage (`pay`, `FloorPay.missions`), et les prix d'ascenseur en tiennent compte : les ignorer rend
+    l'étage deux fois plus long. Ce qui ne doit pas grossir avec elles se mesure à la seule part des ventes (`FloorPay.share`, `sales`) : gain et perte d'une épreuve, remontée vers un boss raté.
+  - **Missions globales** (`Feats`, `feats` : id → `steps`, [phase, étage d'ouverture, but, récompense, bonus offert]) : séries à paliers (`kind` : ce qu'elles comptent, sur toute la partie,
+    `Journal.totals`) et exploits (un nom, un défi). Un palier à la fois ; le suivant s'ouvre une fois le précédent réclamé (`Journal.feats` : id → paliers réclamés) et son étage atteint, brouillé
+    d'ici là. `needs` : outil à posséder ; `group` : seulement pour qui a déjà joué à plusieurs (relevées à la fin d'un classement, `TrialRanking.record` ; ni simulées ni calibrées). Au moins une
+    ouverture par étage de mine jusqu'au 0 ; un palier demande au plus les deux tiers de ce qui reste à faire dans la phase, sauf le dernier d'une série, prévu pour les prestiges.
+  - **Récompense** figée (`pay`) au tirage, ou une fois finie pour une globale (part de ce que paient les missions de l'étage) : rien à gagner à attendre. En argent ou en pépites du minerai le plus rare
+    croisé (`Missions.purse`).
+  - **Bonus offert** (cinquième valeur d'un palier) : le bonus de la salle, `bonus_time` fois plus long, si le joueur a déjà cassé un bloc bonus et que celui-là est ouvert (`Feats.bonus`). Il choisit son
+    moment : « RÉCLAMER » est grisé, avec sa raison (`Missions.blocked`), pendant une épreuve, un boss ou un autre bonus. « Bonne affaire » sur deux paliers au plus : on peut stocker avant de réclamer.
+  - **Reset** (fond de la phase 3, chaque prestige : `Missions.restart`) : les missions d'étage s'en vont ; compteurs et paliers restent, une globale finie est rechiffrée au nouvel étage, une globale dont
+    l'outil est à racheter se referme jusque-là.
+  - « Petit confort » (`props`) retirée, son compteur `record("prop")` gardé pour plus tard. Calage : `balance_sim.py --missions` et `--lazy` (`tools/CLAUDE.md`).
 - **Cours du marché** (« Bourse » dans le code : `Market`, réglages `balance.json` « market », état dans
   `GameState.market`, sauvegardé ; en groupe, tous les cours changent au même moment, au signal de l'hôte, `MarketSync`, mais chacun a les siens, ses ventes et ses pénuries) : cote x de -1 à 2 par minerai croisé, prix = valeur × (1 + amplitude × x, amplitude de baisse ou de hausse de la
   phase) ; à chaque cycle, lent retour vers 0, bruit (seulement pour ce qui s'est vendu : un minerai jamais vendu ne passe

@@ -3,8 +3,8 @@ extends Node3D
 ## Déroulé commun d'une épreuve de salle (Trials) : d'abord la grille s'effondre bloc après bloc (PREP), puis alarme, lumières de la salle presque éteintes (plafond à dim de
 ## son intensité), gyrophares de l'extracteur allumés, ascenseur hors tension ; « ÉPREUVE » et le nom de l'épreuve
 ## clignotent en grand sur le grand écran, puis ses règles (RULES) tant qu'elle n'a jamais été réussie, puis l'épreuve (sous-classes : begin, play, stop, qui appellent end, ou fail : en groupe, le perdant joue jusqu'au bout) sur sa
-## musique (Music.trial), puis « RÉUSSI » ou « ÉCHEC » et leur jingle ; la musique habituelle reprend 5 s après. Gagné : reward_share du prix du prochain étage
-## à débloquer, arrondi à un compte rond ; perdu : il ne reste que lose_keep de l'argent. L'accueil du grand écran anime
+## musique (Music.trial), puis « RÉUSSI » ou « ÉCHEC » et leur jingle ; la musique habituelle reprend 5 s après. Gagné : une part du prix du prochain étage
+## à débloquer ; perdu : une part de l'argent (TrialScore.stake). L'accueil du grand écran anime
 ## le gain ou la perte, comme la récompense d'un boss. Les LED de derrière l'écran prennent toujours la couleur de son
 ## fond. Nœud de l'étage, en coordonnées de l'étage : il disparaît avec lui. Pendant un boss (boss), ni gain ni perte :
 ## il dit seulement s'il est réussi (ended), et le boss garde l'ascenseur hors tension. Les deux collecteurs (vente et

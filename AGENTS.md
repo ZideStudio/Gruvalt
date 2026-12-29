@@ -42,7 +42,7 @@ Pépite `Fragment` · bloc `Blocks` · collecteur (bouche d'aspiration qui vend)
 `Pickaxe` · gants `Gloves` · outil posé au sol `ToolItem`, `Items` · grand écran `Board` · terminal (GRUVALT-OS) `Terminal` · ascenseur, cabine `Elevator` ·
 extracteur `Extractor` · épreuve (jamais « événement » dans les textes) `Trials`, `RoomTrial` · boss `BossTrial` · le 0 `Surface` · Ascension (textes
 affichés) = `phase` (code) · groupe (multijoueur) `Net` · salles voisines `Neighbors` · hologrammes des autres joueurs `Holograms`, `Hologram` · Roombot `Roombots` · emotes, leur roue `Emotes`, `EmoteWheel` · missions
-`Missions` · bonus de la salle, bloc bonus `Bonuses`, `BonusBlock` · lunettes RA (HUD) `ArOverlay` · registre `TerminalRegistry` · cosmétiques `Cosmetics` · tutoriel `Tutorial` · Archives (tutoriels et fiches du terminal) `TerminalArchives` · édition (démo, bêta fermée = `beta`), fonctions fermées `Edition`, `Edition.LOCKS` · logs d'analyse `Telemetry` · étage de maintenance `Maintenance`, salle de monitoring (phase 3) `ControlRoom`.
+`Missions`, d'étage `FloorMissions`, globales `Feats` · bonus de la salle, bloc bonus `Bonuses`, `BonusBlock` · lunettes RA (HUD) `ArOverlay` · registre `TerminalRegistry` · cosmétiques `Cosmetics` · tutoriel `Tutorial` · Archives (tutoriels et fiches du terminal) `TerminalArchives` · édition (démo, bêta fermée = `beta`), fonctions fermées `Edition`, `Edition.LOCKS` · logs d'analyse `Telemetry` · étage de maintenance `Maintenance`, salle de monitoring (phase 3) `ControlRoom`.
 
 ## Règles de code
 - **Scènes construites en code** : `scenes/main.tscn` ne contient que la racine. Ni `.tscn` ni `.tres` de plus, ni asset

@@ -11,6 +11,8 @@
   ne compte pas pour le cours de la Bourse), aspistolet et sac (`VacuumStream`, `GameState.overfill`), colonne (`BlockColumn`), extracteur (`Blocks.pour`, `Extractor.keep`) ;
   ici, la Grande aspiration (`BonusSweep`) et le Filon (`BonusVein` : nombre de blocs borné par leur valeur, ambiance de `mood` s, puis
   le décompte des blocs seul).
+- **Offert** par une mission globale (`Missions.claim`, `start(id, 2.0)`) : sans bloc ni étoiles, deux fois plus long (Filon : deux fois plus de blocs) ; `refused` dit pourquoi il ne peut pas partir
+  ici et maintenant. Seulement pour qui a déjà cassé un bloc bonus.
 - **Fin** : temps écoulé, ascenseur, étage reconstruit. Une épreuve commune met en pause (`halted`), puis il reprend. Rien n'est sauvegardé.
 - **Carte « Bonus »** (`InfoTips.bonus`, une fois par joueur) : à la fin de son premier bonus. Pendant celui-ci, toutes les cartes attendent (`InfoPanel.hold`) : celle qui était affichée
   s'efface, puis revient, après la carte « Bonus ».

@@ -4,18 +4,18 @@
 - Export : `include_filter` (`export_presets.cfg`) emporte `data/*.json` ; tout autre fichier lu par `FileAccess` doit y être ajouté.
 - **Équilibrage dans `data/balance.json`** : jamais de chiffre de jeu en dur dans le code. Une pépite vaut la valeur de
   son matériau à tous les étages : les plus profonds paient par leurs minerais rares. Valeurs à peu près ×2 d'un minerai
-  au suivant (pierre 1 → mithril 250) : l'argent reste modeste (≈ 2,5 millions gagnés à la fin de la phase 2, ≈ 16 millions à la
-  fin de la 3, jamais plus de 1 000 milliards en fin de jeu). **Veines** : dès le -22 de la phase 2 et le -29 de la phase 3, un ou deux minerais font
+  au suivant (pierre 1 → mithril 250) : l'argent reste modeste (≈ 5 millions gagnés en phase 2, ≈ 35 millions en
+  phase 3, dont près de 60 % par les missions ; jamais plus de 1 000 milliards en fin de jeu). **Veines** : dès le -22 de la phase 2 et le -29 de la phase 3, un ou deux minerais font
   plus de la moitié de chaque étage et se font rares juste au-dessus : c'est ce qui rend une pénurie de la Bourse utile (redescendre vendre là où il abonde). Garder la valeur moyenne
   d'une pépite de l'étage et la première apparition de chaque minerai. **Pépites demandées par un achat** : un minerai qui abonde là où il s'ouvre (au moins 15 %
   de l'étage), sinon quelques pépites forcent un aller-retour de plusieurs minutes. Par étage (`floors`) : grille,
   carte des hauteurs `heights` (une chaîne par rangée, un chiffre par case : blocs empilés, de 0, case vide, à 5 ; sans carte, un bloc partout ; formes : `tools/floor_shapes.py`), boss, minerais, `trials` (ceux qu'il tire, sinon `trial_kinds` de la phase) ; boss (`bosses`) : temps, pépites rouges par face, malus d'un
   épreuve ratée, difficulté des épreuves, `rounds` (tours des quatre faces), `size` (côté du bloc), `trials` (ceux qu'il peut lancer),
   `gold` (pépites dorées par face), `loot` (pépites lâchées à l'explosion), `frenzy` (épreuves par salve : quatre faces à la suite, puis `blocks` blocs
-  rouges dans la salle, de `boss_block_hits` coups) ; `boss_retry` : prix de la remontée vers un boss raté, à chaque échec.
+  rouges dans la salle, de `boss_block_hits` coups) ; `boss_retry` : prix de la remontée vers un boss raté, à chaque échec, en part de ce que paient les ventes (`FloorPay.sales`).
   `trials` (racine) : réglages de chaque épreuve par niveau (`scripts/world/trials/CLAUDE.md`) ; `trials.frenzy` : la frénésie de salle (chance, nombre d'épreuves), à part du `frenzy` d'un boss et du bonus « Frénésie ».
   **Phases** : chacune dans `phases.<n>`, la 1 comprise (ses propres `floor_min`, `last_floor`,
-  `elevator_prices`, `block_loot`, `bosses`, `floors`, `single_red`, `gold_time`, `trial_kinds`), le commun à la racine ; `Economy.data` : la racine fusionnée avec la phase en cours. Amélioration : `tiers`
+  `elevator_prices`, `work`, `block_loot`, `bosses`, `floors`, `single_red`, `gold_time`, `trial_kinds`), le commun à la racine ; `Economy.data` : la racine fusionnée avec la phase en cours. Amélioration : `tiers`
   (un palier par phase suivante : `max`, son propre prix de départ, croissance, pépites), `per_pickaxe` (la cadence,
   `swing` : réglages complétés par ceux de la pioche en main, `pickaxes[].swing` ; la forge remet son niveau à 0), `steps` (valeur de chaque
   niveau) ; plafonds par étage dans la phase (`phases.<n>.caps` : id → {étage atteint : niveau maximal}, crans rouges du
@@ -27,7 +27,7 @@
   une de plus à chaque phase). Durées visées (`TARGETS` du simulateur, joueur moyen) : croissantes, jamais un étage plus court que celui d'en dessous (à 1 min près) ;
   phase 1 ~1 h 30, phase 2 ~3 h, phase 3 de 7 h à 8 h, boss compris. Résultat étage par étage : `docs/EQUILIBRAGE.md`. Ce qui fait des
   bosses, ce sont les rafales d'achats (pioche et déblocages au même étage) : les étaler (`unlocks`, coûts) avant de toucher aux prix d'ascenseur, que
-  `python3 tools/balance_sim.py --solve --write` recale ensuite (avec `slot_bets`).
+  `python3 tools/balance_sim.py --solve --write` recale ensuite (avec `slot_bets` et `work`).
 - **Fenêtres des minerais** (phases 2 et 3) : chaque minerai sort sur une bande d'étages, puis disparaît (part 0). Phase 2 : pierre et cuivre jusqu'au -16, fer -11,
   cobalt -7, thorium -3 (en haut : or et adamantite). Phase 3 : pierre -24, cuivre -23, fer -21, cobalt -14, thorium -8, or -2 (en haut : mithril, or
   et adamantite en alternance). Le boss du -1 débloque le 0. **Boss** : le premier de
@@ -37,6 +37,11 @@
   pour que la machine rapporte ~13 % de plus que miner, temps passé devant compris) ; améliorations `slot_heat` (lancers avant surchauffe), `slot_cool` (recharge : 300 s, 120 à fond),
   `slot_bet` (× la mise maximale), `slot_speed`. `shows` : gains (× la mise) à partir desquels la salle fête : trois pulsations dorées, toutes les
   couleurs, gros lot (celui que comptent les missions).
+- **Missions** (`missions` ; règles : `scripts/core/CLAUDE.md`) : `phases.<n>.work` : ce qu'un joueur moyen fait à chaque étage (colonnes : `missions.work`), d'où viennent buts et montants ; écrite
+  par le simulateur avec les prix, jamais corrigée à la main. `pay` (ce que paient les missions d'étage, × les ventes), `prime` (part de la prime), `goal`, `goal_max`, `ore_min` (part des blocs d'un
+  minerai pour en demander), `goals` par genre (`of` : colonne suivie, `share`, `least`, `most`, `needs`, `time`), `families`, `rain_chance` et `rain_max` (récompense en pépites, leur nombre au plus) ;
+  globales : `feats` (paliers), `feats_pay` (ce qu'elles paient en moyenne, × les missions de l'étage : sert aux prix), `bonus_time`. Changer un but ou un gain : `balance_sim.py --missions` ; `pay`,
+  `feats_pay` ou `prime` : `--solve --write`, puis `--lazy`.
 - **Bonus** (`bonuses`, `Bonuses`) : `chances` ([temps sans bonus en s, probabilité par dalle]), `first` (le premier, garanti) ; par bonus `at` ([phase, étage]
   d'ouverture), `weight`, `time` (s), `power` (multiplicateur ; Grande aspiration : vitesse des pépites, `batch` par frame) ; `pour` : `delay` avant qu'une case se remplisse, `away` (distance au
   joueur) ; `column` : `every` (s entre deux colonnes) ; `vein` : `share` (valeur ajoutée au plus, en part d'une dalle), `mood` (s d'ambiance), `light` (plafond).

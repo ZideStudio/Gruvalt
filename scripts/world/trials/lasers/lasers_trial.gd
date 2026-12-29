@@ -70,6 +70,8 @@ func play(delta: float) -> void:
 	if lives <= 0 and fail():
 		return
 	if left <= 0.0:
+		if lives >= int(value("lives")):  # exploit « Intouchable »
+			GameState.journal.record("lasers_clean")
 		end(true)
 		return
 	_board(p.z)

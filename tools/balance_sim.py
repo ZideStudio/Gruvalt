@@ -8,17 +8,19 @@ elles abondent, si l'aller-retour en ascenseur vaut le coup (redescentes). Rappo
 faits, redescentes, achats bloqués faute d'un minerai dans la mine de la phase.
 
 Bourse et machine à sous comprises : il redescend vendre quand ça rapporte nettement plus, pénuries comprises (market), et
-joue à chaque recharge, mise au maximum (slot_rate). Modèle volontairement simple : les chiffres du joueur (PLAYER) sont à
-recaler d'après les tests.
+joue à chaque recharge, mise au maximum (slot_rate). Il finit les missions de chaque étage, payées en cours de route, et les
+globales au fil de la partie (balance_missions). Modèle volontairement simple : les chiffres du joueur (PLAYER) sont à recaler
+d'après les tests.
 
     python3 tools/balance_sim.py                   # rapport avec les prix actuels
     python3 tools/balance_sim.py --solve           # prix d'ascenseur qui tiennent les durées visées (TARGETS)
-    python3 tools/balance_sim.py --solve --write   # et les écrit dans balance.json
+    python3 tools/balance_sim.py --solve --write   # et les écrit dans balance.json, avec les mises et la table « work »
+    python3 tools/balance_sim.py --lazy            # ce que coûte d'ignorer les missions d'étage, puis toutes
     python3 tools/balance_sim.py --buys            # détail des achats, étage par étage
     python3 tools/balance_sim.py --states          # écrit data/dev_states.json (console : floor auto)
     python3 tools/balance_sim.py --recap           # écrit docs/EQUILIBRAGE.md
     python3 tools/balance_sim.py --bonus           # fréquence et gain des bonus, étage par étage, abus de la vente ×1,5
-    python3 tools/balance_sim.py --missions        # but de chaque mission globale / ce que le joueur fait d'ici la fin de phase
+    python3 tools/balance_sim.py --missions        # paliers des missions globales : part de la phase, étage où ils sont finis
 """
 import argparse
 import copy
@@ -26,10 +28,12 @@ import functools
 import itertools
 import json
 import math
+import multiprocessing
 import re
 from pathlib import Path
 
 import balance_bonus
+import balance_missions
 
 BALANCE = Path(__file__).resolve().parent.parent / "data" / "balance.json"
 STATES = BALANCE.parent / "dev_states.json"
@@ -56,7 +60,6 @@ PLAYER = {
 	"doors": 8,  # ascenseur : portes, carillon, avalage des pépites, en plus du trajet (Elevator)
 	"intro": 60,  # nouvelle partie : montée du -14, bienvenue, tutoriel lu
 	"surface": 120,  # le 0, puis la chute au fond de la phase suivante
-	"trial_every": 400,  # une épreuve toutes les ~400 s sur les étages qui en ont (trials.chances)
 	"boss_gap": 25,  # entre deux faces d'un boss : remontée du bloc, épreuve
 	"boss_spin": 6,  # tourbillon des blocs rouges (décompte arrêté), remontée et retour du bloc
 	"horizon": 600,  # un achat doit se rembourser avant la fin de l'étage, plus ce délai
@@ -68,9 +71,7 @@ PLAYER = {
 	"local": 120,  # au-delà de ce temps de minage ici (s), des pépites demandées valent une redescente
 	"cheap": 0.5,  # et tout ce qui coûte moins que ces minutes de revenu s'achète (pas une part du prix de l'étage :
 	# la durée trouvée par --solve sauterait d'un coup, une rafale d'achats devenus « pas chers »)
-	"contracts_done": 0.6,  # part des contrats d'un étage menés à bien (Missions), payés à l'étage suivant
-	"feats_done": 0.7,  # missions globales : part qu'il finit et réclame, payée à l'étage qui suit
-	"feat_floors": 3,  # et, celles que le modèle ne compte pas (adresse, Roombots…), autant d'étages après leur ouverture
+	"scoop": 0.8,  # part des pépites portées au seau tant que l'aspistolet n'est pas acheté (missions globales)
 	"market_margin": 1.1,  # Bourse : il ne redescend vendre plus bas que si ça rapporte au moins ça de plus qu'ici (la
 	# marge du conseil du terminal, market.advice) ; il y reste le temps d'une pénurie (market.shortage.last)
 	"slot_walk": 8,  # machine à sous : aller jusqu'à elle et revenir (s)
@@ -88,6 +89,7 @@ TRIALS = {
 	"moves": (32, 0.85), "colors": (42, 0.8), "fill": (40, 0.8), "pressure": (36, 0.65), "targets": (37, 0.65),
 	"dino": (39, 0.75), "rain": (40, 0.6), "freeze": (55, 0.6), "anomaly": (35, 0.6), "echo": (87, 0.65), "lasers": (50, 0.6), "flight": (45, 0.6), "gas": (55, 0.6), "stealth": (100, 0.55), "flood": (60, 0.55), "sort": (67, 0.6), "cube": (115, 0.65),
 }
+SLABS = 1.5  # dalles cassées dans une mission chronométrée, au plus : aux premiers étages, elles sont petites
 NUGGETS = 7  # pépites par bloc, par défaut (Blocks : block_loot de la phase, voir nuggets())
 SPACING = 16.0  # Shaft.PACE : durée d'un étage à la vitesse 1 (s)
 ROOM_SCALE, MOUTH = 3.0, 1.3  # MineFloor.ROOM_SCALE, profondeur du collecteur (Collector.D)
@@ -124,6 +126,8 @@ class Eco:
 	def __init__(self, base):
 		self.base = base
 		self.known = {}  # valeurs d'amélioration et revenus déjà calculés : le solveur les redemande sans cesse
+		# balance_missions : missions ignorées, faits comptés, et paliers des globales suivis un par un (inutile aux prix)
+		self.skip, self.counted, self.follow = set(), NATURAL, False
 		self.set_phase(1)
 
 	def set_phase(self, p):
@@ -232,9 +236,8 @@ class Eco:
 		return b["time"] + b.get("rounds", 1) * (b["frenzy"] * trial + PLAYER["boss_spin"]) + 30
 
 
-# Ce que le modèle compte (genres de missions, Journal.record) ; « floors » : étages passés, pour les autres genres.
-NATURAL = ("earn", "sell", "break", "clear", "trial", "boss", "buy", "claim", "short", "spin", "roombot", "floors")
-LATE = ("all_ores", "trials_all", "boss_fast")  # pas avant la fin du jeu, ou d'une phase : jamais payées ici
+# Ce que le modèle compte (Journal.record) ; « floors » : étages dont toutes les missions sont finies.
+NATURAL = ("earn", "sell", "break", "clear", "trial", "boss", "buy", "short", "spin", "roombot", "scoop", "store", "floors")
 
 
 class State:
@@ -243,10 +246,13 @@ class State:
 		self.lv, self.store = {}, {}
 		# Bourse : cotes, facteur de revenu de l'étage, redescentes utiles pour vendre, temps écoulé dans la phase (s).
 		self.x, self.mk, self.mtrips, self.clock, self.short = {}, 1.0, 0.0, 0.0, []
-		# Depuis le début de la partie : pépites tirées, et ce que comptent les missions (NATURAL) ; missions globales en cours
-		# (compteur à leur ouverture) et réclamées (étage).
-		self.tally = dict.fromkeys(("mined",) + NATURAL, 0.0)
-		self.feats, self.claimed = {}, {}
+		# Depuis le début de la partie : pépites tirées, étages de mine joués, argent des missions, et ce que comptent les
+		# missions globales (NATURAL).
+		self.tally = dict.fromkeys(("mined", "passed", "gift") + NATURAL, 0.0)
+		# Missions (balance_missions.plan) : versements à venir sur l'étage et temps qu'on y a passé (s) ; paliers réclamés de
+		# chaque globale, et l'étage où chacun s'est ouvert, puis fini. Remplacés, jamais modifiés : les copies les partagent.
+		self.due, self.el = [], 0.0
+		self.feats, self.seen, self.claimed = {}, {}, {}
 
 	def l(self, i):
 		return self.lv.get(i, 0)
@@ -254,7 +260,7 @@ class State:
 	def clone(self):  # bien plus rapide que copy.deepcopy, appelé à chaque achat envisagé
 		s = copy.copy(self)
 		s.lv, s.store, s.tally, s.x = dict(self.lv), dict(self.store), dict(self.tally), dict(self.x)
-		s.feats, s.claimed, s.short = dict(self.feats), dict(self.claimed), [list(k) for k in self.short]
+		s.short = [list(k) for k in self.short]
 		return s
 
 
@@ -270,8 +276,8 @@ def can_upgrade(eco, st, i):
 
 
 def rates(eco, st, f):
-	"""Revenu ($/s) et pépites par seconde de chaque minerai, sur l'étage f ; et, par seconde aussi, ce que comptent les
-	missions en passant : tirages de la machine à sous, pépites vidées par les Roombots."""
+	"""Revenu ($/s) et pépites par seconde de chaque minerai, sur l'étage f ; par seconde aussi, ce que comptent les missions en
+	passant : tirages de la machine à sous, pépites vidées par les Roombots, portées au seau ; et la durée d'une dalle (s)."""
 	key = (eco.phase, f, st.tier, st.mk, eco.slot_bet(st.top) if st.l("slot") > 0 else 0, frozenset(st.lv.items()),
 		balance_bonus.kinds(eco, st, f))
 	if key not in eco.known:
@@ -282,24 +288,24 @@ def rates(eco, st, f):
 def _rates(eco, st, f):
 	mats, ores = eco.d["materials"], eco.plans[f][2]
 	worth = sum(q * mats[m]["value"] for m, q in ores.items()) * st.mk  # cours de la Bourse : market()
-	per_s, _, bots, _ = _flow(eco, st, f)
+	per_s, slab, bots, _ = _flow(eco, st, f)
 	more, cash = balance_bonus.gain(eco, st, f, lambda k: _flow(eco, st, f, k)[:2], target(eco, f))
 	per_s *= 1.0 + more
 	worth *= (1.0 + cash) / (1.0 + more)
 	won, busy = slot_rate(eco, st)
 	if won > per_s * worth * busy:  # sinon il ne perd pas son temps au levier
 		per_s *= 1.0 - busy
+		slab /= 1.0 - busy
 	else:
 		won = 0.0
 	n, _, every = slot_session(eco, st)
-	return per_s * worth + won, {m: per_s * q for m, q in ores.items()}, {"spin": n / every if won else 0.0, "roombot": per_s * bots}
+	scoop = per_s * PLAYER["scoop"] if st.l("bucket") > 0 and st.l("vacuum") == 0 else 0.0
+	return per_s * worth + won, {m: per_s * q for m, q in ores.items()}, {"spin": n / every if won else 0.0, "roombot": per_s * bots, "scoop": scoop}, slab
 
 
-def _flow(eco, st, f, bonus=""):
-	"""Pépites par seconde à l'étage f, durée d'une dalle (s), part des Roombots, voyage de l'aspistolet (pépites, durée) ;
-	bonus : pendant ce bonus (Bonuses)."""
-	P, d = PLAYER, eco.d
-	B = eco.base["bonuses"]
+def _dig(eco, st, f, bonus=""):
+	"""Minage d'un bloc de l'étage f (s), le temps de le viser compris."""
+	P, d, B = PLAYER, eco.d, eco.base["bonuses"]
 	v = lambda i: eco.value(i, st.l(i), st.tier)
 	n, blocks, ores = eco.plans[f]
 	mats = d["materials"]
@@ -314,6 +320,42 @@ def _flow(eco, st, f, bonus=""):
 	mine = swing / (spread / hits + col * (1.0 + rest) + lay * P["layer_rest"] * n * n) + aim
 	if bonus == "column":
 		mine = min(mine, (max(swing, B["column"]["every"]) + aim) * n * n / blocks)
+	return mine
+
+
+def _bag(eco, st):
+	"""Aspistolet : places du sac (sac à dos compris), et pépites fondues dans chacune, sorties en une (fusion)."""
+	v = lambda i: eco.value(i, st.l(i), st.tier)
+	places = eco.d["vacuum_bag"] + (int(v("backpack_size")) if st.l("backpack") > 0 else 0)
+	return places, max(1, int(v("fuse"))) if "fuse" in eco.d["upgrades"] else 1
+
+
+def bests(eco, st, f):
+	"""Au mieux, avec les outils du moment (missions chronométrées, goals.rush et burst) : blocs cassés sans rien faire d'autre, la
+	dalle suivante attendue ; pépites vendues d'un sac plein à l'aspistolet, ou d'un seau."""
+	goals, v = eco.base["missions"]["goals"], lambda i: eco.value(i, st.l(i), st.tier)
+	mine, blocks = _dig(eco, st, f), eco.plans[f][1]
+	rush = min(goals["rush"]["time"] / (mine + (eco.d["slab_delay"] + PLAYER["drop"]) / blocks), SLABS * blocks)
+	burst, span = 0.0, goals["burst"]["time"]
+	if st.l("bucket") > 0:
+		burst = min(int(v("bucket_size")), v("bucket_pour") * span)
+	if st.l("vacuum") > 0:
+		places, k = _bag(eco, st)
+		shots = 0
+		while shots < places and send_time(eco.d["send_start"], tuple(eco.d["send_ramp"]), v("send"), shots + 1) <= span:
+			shots += 1
+		burst = max(burst, shots * k)
+	return rush, burst
+
+
+def _flow(eco, st, f, bonus=""):
+	"""Pépites par seconde à l'étage f, durée d'une dalle (s), part des Roombots, voyage de l'aspistolet (pépites, durée) ;
+	bonus : pendant ce bonus (Bonuses)."""
+	P, d = PLAYER, eco.d
+	B = eco.base["bonuses"]
+	v = lambda i: eco.value(i, st.l(i), st.tier)
+	blocks = eco.plans[f][1]
+	mine = _dig(eco, st, f, bonus)
 	NUG = nuggets(eco)
 	# Distances : la grille au centre, le collecteur contre le mur ; salle de la phase 1 partout (MineFloor.ROOM_HALF), et
 	# collecteur sans amélioration : il n'aspire que devant sa bouche, tout s'y porte.
@@ -335,8 +377,7 @@ def _flow(eco, st, f, bonus=""):
 		best = min(best, (walk(far - 1.5) + fill + c / pour + 1.0) / c)
 	haul = (1.0, math.inf)
 	if st.l("vacuum") > 0:
-		places = d["vacuum_bag"] + (int(v("backpack_size")) if st.l("backpack") > 0 else 0)
-		k = max(1, int(v("fuse"))) if "fuse" in d["upgrades"] else 1  # fusion : k pépites par place, sorties en une
+		places, k = _bag(eco, st)
 		power = 1.0
 		if bonus == "vacuum":  # sac sans fond : la dalle entière en un voyage
 			power, places = B["vacuum"]["power"] ** 2, max(places, math.ceil(blocks * NUG / k))
@@ -569,7 +610,7 @@ def source(eco, st, f, m, n, mr, inc):
 	for g in range(eco.d["floor_min"], f):
 		if eco.spec(g).get("boss") or m not in eco.spec(g)["ores"]:
 			continue
-		inc_g, mr_g, _ = rates(eco, st, g)
+		inc_g, mr_g = rates(eco, st, g)[:2]
 		tg = n / mr_g[m]
 		cost = 2 * ride(eco, st, f, g) + tg + max(0.0, inc - inc_g) * tg / inc
 		if cost < best[1]:
@@ -595,7 +636,7 @@ def fetch(eco, st, f, frags, inc, mr, stock):
 	total = 0.0
 	while far:
 		g = min(far.values())
-		inc_g, mr_g, _ = rates(eco, st, g)
+		inc_g, mr_g = rates(eco, st, g)[:2]
 		here = {m: need[m] for m in far if mr_g.get(m, 0.0) > 0.0}
 		tg = max(n / mr_g[m] for m, n in here.items())
 		kept = sum(n * worth(m) for m, n in here.items())
@@ -603,6 +644,7 @@ def fetch(eco, st, f, frags, inc, mr, stock):
 		_count(st, inc_g * tg - kept, mr_g, tg, 0.0)
 		for m, n in here.items():
 			st.store[m] = st.store.get(m, 0) + n
+			st.tally["store"] += n
 			far.pop(m)
 		far = {m: h for m, h in far.items() if h != g}
 		st.trips += 1
@@ -648,49 +690,81 @@ def choose(eco, st, f, price, inc, mr, blocked):
 	return min(cheap, key=lambda x: x[1])[0] if cheap else None
 
 
-def wait(eco, st, f, money, frags, inc, mr, stock=1):
-	"""Attend d'avoir money et les pépites : temps passé (épreuves compris). Les pépites voulues vont au stockage."""
+def trial_mean(eco, f):
+	"""Épreuves de l'étage f : durée et part gagnée, moyennes pondérées de celles qu'il tire ; et leur nombre à chaque fois :
+	frénésie de salle (TrialFrenzy), débloquée au dernier boss de la phase 2, plus d'épreuves, chacune payée."""
+	key = (eco.phase, "trials", f)
+	if key not in eco.known:
+		ev = eco.d["trials"]
+		weight = {k: ev[k].get("weight", 1) for k in eco.trial_kinds(f)}
+		total = sum(weight.values()) or 1.0
+		more = 1.0 + ev["frenzy"]["chance"] * (ev["frenzy"]["count"] - 1) if eco.phase >= 3 else 1.0
+		eco.known[key] = (sum(TRIALS[k][0] * w for k, w in weight.items()) / total, sum(TRIALS[k][1] * w for k, w in weight.items()) / total, more)
+	return eco.known[key]
+
+
+def trial_gap(eco, slab):
+	"""Temps moyen d'une épreuve à la suivante (s) : tirée à chaque largage, donc toutes les slab secondes, selon le temps
+	passé sans (Trials.chance)."""
+	key = ("gap", round(slab))
+	if key not in eco.known:
+		t, left, mean = 0.0, 1.0, 0.0
+		while left > 0.001:
+			t += max(slab, 1.0)
+			p = max([0.0] + [q for at, q in eco.d["trials"]["chances"] if t >= at])
+			mean += left * p * t
+			left *= 1.0 - p
+		eco.known[key] = mean
+	return eco.known[key]
+
+
+def wait(eco, st, f, money, frags, inc, mr, slab, stock=1):
+	"""Attend d'avoir money et les pépites : temps passé (épreuves comprises). Les pépites voulues vont au stockage ; les missions
+	finies entre-temps sont versées (st.due)."""
 	worth = lambda m: eco.d["materials"][m]["value"]
-	trials, ev, every = eco.spec(f).get("trial", 0) > 0, eco.d["trials"], PLAYER["trial_every"]
-	kinds = eco.trial_kinds(f) if trials else []  # tirées au hasard selon leur poids : la moyenne pondérée de l'étage
-	weight = {k: ev[k].get("weight", 1) for k in kinds}
-	total_w = sum(weight.values()) or 1.0
-	ev_time = sum(TRIALS[k][0] * weight[k] for k in kinds) / total_w
-	ev_win = sum(TRIALS[k][1] * weight[k] for k in kinds) / total_w
-	# frénésie de salle (TrialFrenzy), débloquée au dernier boss de la phase 2 : plus d'épreuves, chacune payée ; ses échecs
-	# se partagent une seule pénalité
-	more = 1.0 + ev["frenzy"]["chance"] * (ev["frenzy"]["count"] - 1) if eco.phase >= 3 else 1.0
+	ev, trials = eco.d["trials"], eco.spec(f).get("trial", 0) > 0
+	every = trial_gap(eco, slab) if trials else math.inf
 	total = fetch(eco, st, f, frags, inc, mr, stock)
+	st.el += total
 	while total < 1e6:  # au-delà, l'étage est de toute façon hors cible
+		while st.due and st.due[0][0] <= st.el + 1e-6:
+			st.money += st.due[0][1]
+			st.tally["gift"] += st.due[0][1]
+			st.due = st.due[1:]
 		need = missing(eco, st, f, frags) or {}
 		kept = sum(n * worth(m) for m, n in need.items())
 		t = max([max(0.0, money + kept - st.money) / inc] + [n / mr[m] for m, n in need.items()])
-		if trials and st.idle + t >= every:  # une épreuve tombe avant : on avance jusqu'à lui, puis on reprend
-			dt = every - st.idle
-			share = {m: min(n, mr[m] * dt) for m, n in need.items()}
-			st.money += inc * dt - sum(q * worth(m) for m, q in share.items())
-			for m, q in share.items():
-				st.store[m] = st.store.get(m, 0) + q
-			win = ev_win
-			_count(st, inc * dt - sum(q * worth(m) for m, q in share.items()), mr, dt, win * more)
-			st.money = st.money * (1 - (1 - win) * (1 - ev["lose_keep"])) + win * more * ev["reward_share"] * eco.price(f)
+		trial = max(0.0, every - st.idle)  # une épreuve, ou une mission finie, tombe avant : on avance jusque-là, puis on reprend
+		dt = min(t, trial, st.due[0][0] - st.el if st.due else math.inf)
+		share = need if dt >= t else {m: min(n, mr[m] * dt) for m, n in need.items()}
+		sold = inc * dt - sum(q * worth(m) for m, q in share.items())
+		st.money += sold
+		for m, q in share.items():
+			st.store[m] = st.store.get(m, 0) + q
+			st.tally["store"] += q
+		st.idle += dt if trials else 0.0
+		st.el += dt
+		total += dt
+		if dt >= t:
+			_count(st, sold, mr, dt, 0.0)
+			return total
+		won = 0.0
+		if dt >= trial:  # son gain et sa perte se mesurent à la part du prix que paient les ventes (TrialScore.stake)
+			spent, win, more = trial_mean(eco, f)
+			own = balance_missions.share(eco, f)
+			won = win * more
+			st.money = st.money * (1.0 - (1.0 - win) * (1.0 - ev["lose_keep"]) * own) + won * ev["reward_share"] * own * eco.price(f)
 			st.idle = 0.0
-			total += dt + ev_time * more
-			continue
-		st.money += inc * t - kept
-		_count(st, inc * t - kept, mr, t, 0.0)
-		for m, n in need.items():
-			st.store[m] = st.store.get(m, 0) + n
-		st.idle += t if trials else 0.0
-		return total + t
+			st.el += spent * more
+			total += spent * more
+		_count(st, sold, mr, dt, won)
 	return total
 
 
 def arrive(eco, st, f):
-	"""Arrivée sur l'étage f : ses récompenses de missions (rendues), l'étage le plus haut, le cours de la Bourse."""
+	"""Arrivée sur l'étage f : l'étage le plus haut, le cours de la Bourse, les missions à finir ici."""
 	st.top = max(st.top, f)
-	gift = missions(eco, st, f)
-	st.money += gift
+	st.el = 0.0
 	if eco.spec(f).get("boss"):
 		cyc = eco.base["market"]["cycle"]
 		for _ in range(int((st.clock + eco.boss_time(f)) // cyc - st.clock // cyc)):
@@ -699,13 +773,15 @@ def arrive(eco, st, f):
 	else:
 		st.tally["_value"] = sum(q * eco.d["materials"][m]["value"] for m, q in eco.plans[f][2].items())  # d'une pépite (_count)
 		market(eco, st, f)
-	return gift
+		inc = rates(eco, st, f)[0]
+		twice = eco.base["missions"]["bonus_time"]
+		balance_missions.plan(eco, st, f, target(eco, f),
+			lambda k: twice * balance_bonus.seconds(eco, k, lambda b: _flow(eco, st, f, b)[:2])[1] * inc)
 
 
 def play_floor(eco, st, f, price, log=None, blocked=None, limit=math.inf):
 	"""Joue l'étage f (arrive déjà fait) jusqu'à prendre l'ascenseur au prix donné ; renvoie le temps passé (s), ou dès
 	qu'il passe limit."""
-	st.tally["floors"] += 1
 	if eco.spec(f).get("boss"):
 		st.tally["boss"] += 1
 		return eco.boss_time(f) + ride(eco, st, f, f + 1)
@@ -713,10 +789,10 @@ def play_floor(eco, st, f, price, log=None, blocked=None, limit=math.inf):
 	eco.d["elevator_prices"][str(f)] = price  # le gain d'une épreuve en dépend (prix essayé par --solve)
 	t, blocked = PLAYER["intro"] if (st.phase, f) == (1, eco.d["floor_min"]) else 0.0, blocked if blocked is not None else set()
 	for _ in range(2000):
-		inc, mr, side = rates(eco, st, f)
+		inc, mr, side, slab = rates(eco, st, f)
 		c = choose(eco, st, f, price, inc, mr, blocked)
 		if c is None:
-			last = wait(eco, st, f, price, {}, inc, mr)
+			last = wait(eco, st, f, price, {}, inc, mr, slab)
 			t += last
 			st.money -= price
 			for k, n in side.items():
@@ -724,9 +800,12 @@ def play_floor(eco, st, f, price, log=None, blocked=None, limit=math.inf):
 			blocks = (st.tally["mined"] - mined) / nuggets(eco)
 			st.tally["break"] += blocks
 			st.tally["clear"] += blocks / eco.blocks(f)
+			st.tally["passed"] += 1
+			if balance_missions.opened(eco, f) and "floor" not in eco.skip:
+				st.tally["floors"] += 1
 			return t + ride(eco, st, f, f + 1)
 		again = c[0] == "up" and eco.up(c[1])["max"] > 1  # amélioration à niveaux : on redescend pour plusieurs
-		spent = wait(eco, st, f, c[2], c[3], inc, mr, PLAYER["stock"] if again else 1)
+		spent = wait(eco, st, f, c[2], c[3], inc, mr, slab, PLAYER["stock"] if again else 1)
 		t += spent
 		for k, n in side.items():
 			st.tally[k] += n * spent
@@ -757,20 +836,24 @@ DROP = 0.9  # recul toléré d'un étage à l'autre (min)
 QUICK = 0.6  # un étage bouclé en moins que cette part de sa durée visée est expédié
 BACK = 40.0  # ce que coûte un recul ou un étage expédié, face au même écart avec la durée visée
 GROW = 1.08  # l'étage suivant coûte toujours au moins tant de plus
+CHEAPEST = 10  # le premier
+WORKERS = 2  # essais menés en même temps, dans chacune des trois phases
+PASSES, STILL = 3, 0.08  # settle : essais au plus, et variation des ventes d'un étage en dessous de laquelle on s'arrête
 
 
 def solve_prices(eco, st):
 	"""Prix d'ascenseur de la phase en cours qui tiennent les durées visées, et mises de la machine à sous, toujours
-	croissants : le meilleur des essais de BEAMS. Un premier passage donne le revenu de chaque étage, donc les mises."""
-	best, bets = None, None
-	for width in (BEAMS[0],) + BEAMS:
-		prices = search_prices(eco, st, width, bets)
-		cost, prices, run = smooth(eco, st, prices)
-		if bets is None:
-			bets = fair_bets(eco, run)
-		elif best is None or cost < best[0]:
-			best = (cost, prices)
-	return best[1], bets
+	croissants : le meilleur des essais de BEAMS. Un premier passage donne le revenu de chaque étage, donc les mises. Rend
+	(coût, prix, mises)."""
+	bets = fair_bets(eco, smooth(eco, st, search_prices(eco, st, BEAMS[0]))[2])
+	with multiprocessing.get_context("fork").Pool(WORKERS) as pool:  # les essais ne dépendent pas l'un de l'autre
+		found = pool.starmap(attempt, [(eco, st, width, bets) for width in BEAMS])
+	return min(found, key=lambda x: x[0]) + (bets,)
+
+
+def attempt(eco, st, width, bets):
+	"""Un essai de solve_prices : (coût, prix)."""
+	return smooth(eco, st, search_prices(eco, st, width, bets))[:2]
 
 
 def fair_bets(eco, run):
@@ -802,7 +885,7 @@ def rising(eco, prices, f):
 	for a, b in zip(eco.mines[at:], eco.mines[at + 1:]):
 		out[b] = max(out[b], above(out[a]))
 	for a, b in reversed(list(zip(eco.mines[:at], eco.mines[1:at + 1]))):
-		while above(out[a]) > out[b]:
+		while out[a] > 0 and above(out[a]) > out[b]:
 			out[a] = nice(min(out[b] / GROW, out[a] - 10 ** max(0, math.floor(math.log10(max(out[a], 1))) - 1)))
 	return out
 
@@ -871,7 +954,7 @@ def smooth(eco, begin, prices):
 			found = None
 			for f, k in [(low, k) for k in (1.05, 1.12, 1.25, 1.5)] + [(high, k) for k in (0.95, 0.88, 0.75)]:
 				new = rising(eco, prices | {f: nice(prices[f] * k)}, f)
-				if new == prices or tuple(new.values()) in tried:
+				if new == prices or tuple(new.values()) in tried or min(new.values()) < CHEAPEST:
 					continue
 				tried.add(tuple(new.values()))
 				run = play(new, best, min(g for g in eco.mines if new[g] != prices[g]))
@@ -891,7 +974,7 @@ def tries(eco, st, f, low, goal):
 	out = {}
 
 	def play(price):
-		price = nice(max(low, price, 10))
+		price = nice(max(low, price, CHEAPEST))
 		if price not in out:
 			s = st.clone()
 			out[price] = (play_floor(eco, s, f, price, limit=240.0 * goal) / 60.0, s)
@@ -911,54 +994,16 @@ def nice(x):  # deux chiffres significatifs
 	return int(round(x / step) * step)
 
 
-def missions(eco, st, f):
-	"""Missions à l'arrivée sur l'étage f (Missions.arrive) : argent des contrats de l'étage d'avant et des missions globales
-	finies depuis, pépites comptées à leur valeur de vente ; les nouvelles s'ouvrent."""
-	m, out = eco.base["missions"], 0.0
-	if f > eco.d["floor_min"] and (st.phase, f - 1) >= feat_from(eco, {"from": eco.base["unlocks"]["missions"]}):
-		g = f - 1
-		while g > eco.d["floor_min"] and eco.price(g) <= 0:  # boss : le dernier prix en dessous (Missions.next_price)
-			g -= 1
-		out += PLAYER["contracts_done"] * m["per_floor"] * m["share"] * eco.price(g)
-		st.tally["claim"] += PLAYER["contracts_done"] * m["per_floor"]
-	for k, c in m["feats"].items():
-		if k in st.claimed or c.get("group") or c.get("kind", k) in LATE:  # groupe : le joueur moyen joue seul
-			continue
-		what = c.get("kind", k)
-		what, goal = (what, c["goal"]) if what in NATURAL else ("floors", PLAYER["feat_floors"])
-		if k not in st.feats:
-			if feat_from(eco, c, st.phase) <= (st.phase, f) and ("needs" not in c or st.l(c["needs"]) > 0):
-				st.feats[k] = st.tally[what]
-		elif st.tally[what] - st.feats[k] >= goal:
-			out += PLAYER["feats_done"] * feat_value(eco, c)
-			st.claimed[k] = (st.phase, f)
-			st.tally["claim"] += 1
-	return out
-
-
-def feat_value(eco, c):
-	"""Récompense d'une mission globale (Missions.feat_reward), en argent."""
-	r = c.get("reward", eco.base["missions"]["feat_rewards"][str(c["tier"])])
-	return r.get("money", 0) + (r["count"] * eco.base["materials"][r["ore"]]["value"] if "ore" in r else 0)
-
-
-def snapshot(eco, st, phase, f, floors):
+def snapshot(eco, st, phase, f, floors, feats):
 	"""Partie du joueur moyen à son arrivée sur l'étage f, pour la console (floor auto) : argent, pioche, améliorations,
-	stockage, et son carnet (Journal) : missions globales réclamées, totaux de la partie, chiffres des étages joués."""
+	stockage, et son carnet (Journal) : paliers des missions globales réclamés avant lui (feats), totaux de la partie, chiffres
+	des étages joués."""
 	played = {k: d for k, d in floors.items() if k < (phase, f)}
 	return {"money": max(0, int(st.money)), "pickaxe": st.tier, "upgrades": {k: v for k, v in sorted(st.lv.items()) if v > 0},
-		"storage": {m: int(n) for m, n in sorted(st.store.items()) if int(n) > 0}, "feats": list(st.claimed),
-		"totals": {k: roundi(st.tally[k]) for k in NATURAL if k not in ("floors", "short") and st.tally[k] >= 0.5},
+		"storage": {m: int(n) for m, n in sorted(st.store.items()) if int(n) > 0}, "feats": feats,
+		"totals": {k: roundi(st.tally[k]) for k in NATURAL if st.tally[k] >= 0.5},
 		"floors": {"%d:%d" % k: {"b": roundi(d["mined"] / nuggets(eco)), "s": roundi(d["sell"]), "m": roundi(d["earn"]), "t": roundi(d["time"])}
 			for k, d in sorted(played.items()) if not d["boss"]}}
-
-
-def feat_from(eco, c, phase=0):
-	"""Étage d'ouverture d'une mission globale (Missions.feat_from) : (phase, étage) ; dans la phase donnée, si elle repart de
-	zéro, celles d'avant se rouvrent au même étage."""
-	fr = c.get("from", eco.d["floor_min0"])
-	at = (fr[0], fr[1]) if isinstance(fr, list) else (1, fr)
-	return (phase, c.get("again", at[1])) if at[0] < phase and eco.d.get("reset") else at
 
 
 def _count(st, sold, mr, t, won):
@@ -970,46 +1015,54 @@ def _count(st, sold, mr, t, won):
 	st.tally["trial"] += won
 
 
-def missions_report(base, floors, st):
-	"""Chaque mission globale : son but, ce que le joueur moyen fait de son étage d'ouverture à la fin de sa phase (sans
-	farmer), le rapport des deux, l'étage où il la réclame, et sa récompense rapportée au prix de cet étage-là. Bandes visées
-	par difficulté (tier) dans scripts/core/CLAUDE.md."""
-	eco = Eco(base)
-	num = lambda v: "{:,}".format(int(v)).replace(",", " ")
-	print("\nmission      tier  ouverte    but        naturel     but/naturel  réclamée  récompense/prix")
-	for fid, c in base["missions"]["feats"].items():
-		kind, at = c.get("kind", fid), feat_from(eco, c)
-		eco.set_phase(at[0])
-		nat = floors[(at[0], 0)]["tally"][kind] - floors[at]["tally"][kind] if kind in NATURAL else None
-		done, goal = st.claimed.get(fid), c.get("goal", 1)
-		if done:
-			eco.set_phase(done[0])
-			price = eco.price(max(g for g in eco.mines if g <= done[1]))
-		print("%-12s %4d  P%d %4d  %10s  %10s  %9s  %12s  %s" % (fid, c["tier"], at[0], at[1], num(goal), "-" if nat is None else num(nat),
-			"-" if not nat else "%3.0f %%" % (100.0 * goal / nat), "P%d %d" % done if done else "-", "%.0f %%" % (100.0 * feat_value(eco, c) / price) if done else ""))
+def settle(eco, st):
+	"""Prix d'ascenseur, mises et table « work » de la phase. Les missions paient autant que les ventes, qui dépendent de ce
+	qu'elles paient : on recommence avec une table à mi-chemin de celle de la partie obtenue, jusqu'à ce qu'elle ne bouge presque
+	plus. Gardés : la passe qui tient le mieux les durées, avec la table qui l'a réglée."""
+	tried = []
+	for k in range(PASSES):
+		cost, eco.d["elevator_prices"], eco.d["slot_bets"] = solve_prices(eco, st)
+		work = eco.d["work"]
+		new = balance_missions.table(eco, play_floors(eco, st.clone(), eco.phase))
+		moved = balance_missions.drift(eco, work, new)
+		tried.append((cost, k, eco.d["elevator_prices"], eco.d["slot_bets"], balance_missions.blend(eco, work, new, 0.0)))
+		print("phase %d, passe %d : écart aux durées visées %.0f, ventes d'un étage à %.0f %% de la table au plus" % (eco.phase, k + 1, cost, 100.0 * moved), flush=True)
+		if moved < STILL:
+			break
+		eco.d["work"] = balance_missions.blend(eco, work, new, 0.5)
+	_, _, eco.d["elevator_prices"], eco.d["slot_bets"], eco.d["work"] = min(tried, key=lambda x: x[:2])
 
 
-def play_phase(eco, st, phase, solve=False, states=None, floors=None):
-	"""Joue la phase depuis l'état st (celui de la fin de la phase d'avant), modifié au passage ; une ligne par étage."""
+def enter(eco, st, phase):
+	"""Passage à la phase, depuis l'état st de la fin de celle d'avant."""
 	if phase > 1:
 		st.phase, st.top, st.idle, st.trips_phase, st.x, st.clock, st.mtrips = phase, -999, 0.0, st.trips, {}, 0.0, 0.0
-		st.short, st.feats = [], {}
+		st.short = []
 	eco.set_phase(phase)
 	if eco.d.get("reset"):  # la progression repart de zéro (GameState._reset_progress)
 		st.lv, st.tier, st.store, st.money = {}, 0, {}, 0.0
-	if solve:
-		eco.d["elevator_prices"], eco.d["slot_bets"] = solve_prices(eco, st)
+
+
+def play_phase(eco, st, phase, states=None, floors=None):
+	"""Joue la phase depuis l'état st, modifié au passage ; une ligne par étage."""
+	enter(eco, st, phase)
+	return play_floors(eco, st, phase, states, floors)
+
+
+def play_floors(eco, st, phase, states=None, floors=None):
 	rows, floors = [], {} if floors is None else floors
 	for f in range(eco.d["floor_min"], eco.d["last_floor"] + 1):
 		boss, spec = bool(eco.spec(f).get("boss")), eco.spec(f)
-		before, trips, sells, log, blocked = dict(st.tally), st.trips, st.mtrips, [], set()
-		gift = arrive(eco, st, f)
+		before, trips, sells, log, blocked, feats = dict(st.tally), st.trips, st.mtrips, [], set(), st.feats
+		arrive(eco, st, f)
 		if states is not None:
-			states.setdefault(str(phase), {})[str(f)] = snapshot(eco, st, phase, f, floors)
+			states.setdefault(str(phase), {})[str(f)] = snapshot(eco, st, phase, f, floors, feats)
 		inc0, slot0 = 0.0 if boss else rates(eco, st, f)[0] * 60.0, 0.0 if boss else slot_gain(eco, st, f)
+		rush, burst = (0.0, 0.0) if boss else bests(eco, st, f)
 		t = play_floor(eco, st, f, eco.price(f), log, blocked)
-		row = {k: st.tally[k] - before[k] for k in ("earn", "sell", "mined", "trial", "clear")}
-		row.update(phase=phase, floor=f, boss=int(boss), time=t, goal=0.0 if boss else target(eco, f), price=eco.price(f), gift=gift,
+		row = {k: st.tally[k] - before[k] for k in st.tally if k[0] != "_"}
+		row.update(phase=phase, floor=f, boss=int(boss), time=t, goal=0.0 if boss else target(eco, f), price=eco.price(f),
+			pay=0.0 if boss else balance_missions.pay(eco, f), rush=rush, burst=burst,
 			buys=log, buy=len(log), blocked=blocked, trips=st.trips - trips, sells=st.mtrips - sells, mk=st.mk, inc0=inc0,
 			inc=0.0 if boss else rates(eco, st, f)[0] * 60.0, money=st.money, slot=0.0 if boss else 0.5 * ((slot0 or slot_gain(eco, st, f)) + slot_gain(eco, st, f)),
 			grid=spec["grid"], tally=before)
@@ -1021,7 +1074,7 @@ def play_phase(eco, st, phase, solve=False, states=None, floors=None):
 		rows.append(row)
 	floors[(phase, 0)] = {"boss": 1, "tally": dict(st.tally)}
 	if states is not None:
-		states[str(phase)]["0"] = snapshot(eco, st, phase, 0, floors)
+		states[str(phase)]["0"] = snapshot(eco, st, phase, 0, floors, st.feats)
 	return rows
 
 
@@ -1066,26 +1119,84 @@ def show(rows, buys=False, bonus=False):
 		sum(r["sells"] for r in rows), money(sum(r["earn"] + r["gift"] for r in rows)), money(sum(r["gift"] for r in rows))))
 
 
-def run(base, solve=False, buys=False, states=None, floors=None, bonus=False):
-	"""Les trois phases d'affilée ; renvoie les prix d'ascenseur et les mises de chaque phase, puis l'état final."""
-	eco, st, prices = Eco(base), State(), {}
+def run(base, buys=False, states=None, floors=None, bonus=False):
+	"""Les trois phases d'affilée ; renvoie l'état final."""
+	eco, st = Eco(base), State()
+	eco.follow = True
 	for phase in range(1, 4):
-		rows = play_phase(eco, st, phase, solve, states, floors)
-		prices[phase] = {"elevator_prices": {str(f): int(eco.price(f)) for f in eco.mines}, "slot_bets": eco.d.get("slot_bets", {})}
-		show(rows, buys, bonus)
+		show(play_phase(eco, st, phase, states, floors), buys, bonus)
 	print("Niveaux finaux : " + ", ".join("%s %d" % (k, v) for k, v in sorted(st.lv.items())) + ", pioche %d" % st.tier)
-	return prices, st
+	return st
 
 
-def write(prices):
-	"""Remplace les lignes elevator_prices et slot_bets de balance.json (phases.<n>), sans toucher au reste."""
+def solve(base):
+	"""--solve : règle chaque phase (settle) ; la 1 d'abord, la 2 commence avec l'argent qu'elle laisse ; puis les deux autres en
+	même temps, la 3 repart de zéro. Renvoie base avec ce que --write écrit (WRITTEN)."""
+	base = copy.deepcopy(base)
+	base["phases"]["1"].update(solve_phase(base, 1))
+	ctx = multiprocessing.get_context("fork")
+	out = ctx.Queue()
+	jobs = [ctx.Process(target=lambda p=p: out.put((p, solve_phase(base, p)))) for p in (2, 3)]
+	for j in jobs:
+		j.start()
+	for _ in jobs:
+		p, found = out.get()
+		base["phases"][str(p)].update(found)
+	return base
+
+
+def solve_phase(base, phase):
+	eco, st = Eco(base), State()
+	for p in range(1, phase):
+		play_phase(eco, st, p)
+	enter(eco, st, phase)
+	settle(eco, st)
+	return {what: eco.d[what] for what in WRITTEN if eco.d.get(what)}
+
+
+def lazy(base, *skip):
+	"""La même partie en ignorant des missions (« floor », « feats ») : minutes de chaque étage, {(phase, étage): minutes}."""
+	eco, st, out = Eco(base), State(), {}
+	eco.skip = set(skip)
+	for phase in range(1, 4):
+		for r in play_phase(eco, st, phase):
+			out[(phase, r["floor"])] = r["time"] / 60.0
+	return out
+
+
+def lazy_runs(base):
+	"""Toutes les missions, puis sans celles d'étage, puis sans aucune."""
+	return [lazy(base), lazy(base, "floor"), lazy(base, "floor", "feats")]
+
+
+def lazy_report(base):
+	"""--lazy : durée de chaque phase selon les missions faites, et ce que devient un étage de mine (médiane, extrêmes)."""
+	runs = lazy_runs(base)
+	eco = Eco(base)
+	print("            missions faites   sans celles d'étage             sans aucune")
+	for p in range(1, 4):
+		eco.set_phase(p)
+		line = "Phase %d" % p
+		for k, times in enumerate(runs):
+			line += "%12.0f min" % sum(t for (q, _), t in times.items() if q == p)
+			if k:
+				more = sorted(times[(p, f)] / runs[0][(p, f)] for f in eco.mines if balance_missions.opened(eco, f))
+				line += "  (×%.2f, de %.2f à %.2f)" % (more[len(more) // 2], more[0], more[-1])
+		print(line)
+
+
+WRITTEN = ("elevator_prices", "work", "slot_bets")
+
+
+def write(base):
+	"""Remplace les lignes WRITTEN de balance.json (phases.<n>) par celles de base, sans toucher au reste."""
 	rows = BALANCE.read_text().split("\n")
-	for what in ("elevator_prices", "slot_bets"):
-		lines = [k for k, line in enumerate(rows) if '"%s"' % what in line]
-		found = [prices[phase][what] for phase in sorted(prices) if prices[phase][what]]
+	for what in WRITTEN:
+		lines = [k for k, line in enumerate(rows) if re.match(r'\s*"%s": \{' % what, line)]
+		found = [ph[what] for _, ph in sorted(base["phases"].items()) if ph.get(what)]
 		assert len(lines) == len(found), what
 		for k, values in zip(lines, found):
-			rows[k] = re.sub(r"\{.*\}", "{ " + ", ".join('"%s": %d' % (f, p) for f, p in values.items()) + " }", rows[k])
+			rows[k] = re.sub(r"\{.*\}", lambda _: "{ " + ", ".join('"%s": %s' % (f, json.dumps(v)) for f, v in values.items()) + " }", rows[k])
 	BALANCE.write_text("\n".join(rows))
 
 
@@ -1095,18 +1206,24 @@ if __name__ == "__main__":
 	ap.add_argument("--write", action="store_true", help="avec --solve : écrit les prix dans balance.json")
 	ap.add_argument("--buys", action="store_true", help="détail des achats par étage")
 	ap.add_argument("--states", action="store_true", help="écrit la partie du joueur moyen à chaque étage (floor auto)")
-	ap.add_argument("--missions", action="store_true", help="but des missions globales / ce que fait le joueur moyen")
+	ap.add_argument("--missions", action="store_true", help="paliers des missions globales, face à ce que fait le joueur moyen")
+	ap.add_argument("--lazy", action="store_true", help="durées sans les missions d'étage, puis sans aucune")
 	ap.add_argument("--bonus", action="store_true", help="fréquence et gain des bonus par étage")
 	ap.add_argument("--recap", action="store_true", help="écrit docs/EQUILIBRAGE.md")
 	a = ap.parse_args()
 	states = {} if a.states else None
 	floors = {} if a.missions or a.recap else None
-	found, end = run(json.loads(BALANCE.read_text()), a.solve, a.buys, states, floors, a.bonus)
+	base = json.loads(BALANCE.read_text())
+	if a.solve:
+		base = solve(base)
+	end = run(base, a.buys, states, floors, a.bonus)
 	if a.missions:
-		missions_report(json.loads(BALANCE.read_text()), floors, end)
+		balance_missions.report(base, Eco, floors, end)
+	if a.lazy:
+		lazy_report(base)
 	if a.solve and a.write:
-		write(found)
-		print("Prix et mises écrits dans " + str(BALANCE))
+		write(base)
+		print("Prix, mises et table « work » écrits dans " + str(BALANCE))
 	if a.recap:
 		import balance_recap
 		eco = Eco(json.loads(BALANCE.read_text()))
@@ -1116,7 +1233,7 @@ if __name__ == "__main__":
 			eco.set_phase(p)
 			return eco.plans[f][2]
 
-		print("Récap écrit dans " + str(balance_recap.write(eco.base, played, ores, lambda c: feat_from(eco, c))))
+		print("Récap écrit dans " + str(balance_recap.write(eco.base, played, ores, lazy_runs(eco.base))))
 	if states is not None:
 		body = ",\n".join('\t"%s": {\n%s\n\t}' % (p, ",\n".join('\t\t"%s": %s' % (f, json.dumps(s)) for f, s in fl.items()))
 			for p, fl in states.items())

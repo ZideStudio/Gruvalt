@@ -1,6 +1,6 @@
 # Ascenseur
 
-- **Objectif** : prix de l'étage suivant, sur l'écran de la cabine ; sur un nouvel étage, caché tant que la porte ne s'est
+- **Objectif** : prix de l'étage suivant, sur l'écran de la cabine, et dessous les missions de l'étage finies (monter fait perdre les autres) ; sur un nouvel étage, caché tant que la porte ne s'est
   pas refermée derrière le joueur (`GameState.objective_seen`), et sur un boss tant qu'il n'est pas battu.
 - **Vitesse** : `SPEED` × l'amélioration `elevator_speed` (onglet Ascenseur, phase 2) ; durée d'un trajet : `Shaft.trip` (16 s par
   étage, 3,5 de plus au-dessus d'un boss, à la vitesse 1), jamais la distance : changer une hauteur sous plafond ne change pas le temps.

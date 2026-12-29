@@ -4,7 +4,7 @@ extends RefCounted
 ## Archives du terminal (rangées par ArchivesIndex.TIPS) : le premier groupe,
 ## le premier boss vaincu, le premier boss perdu, l'arrivée dans la phase 2 (puis ses nouveautés), s'accroupir (2 min de jeu après le tutoriel),
 ## le premier bloc de cuivre (il ouvre le cours du marché du collecteur, MarketScreens : repère sur son premier écran),
-## la première pénurie de la Bourse (Shortage), le premier versement du seau après un achat de « vitesse de vidage » (le secouer le vide plus vite : Bucket.rate),
+## la première pénurie de la Bourse (Shortage), les missions débloquées (repère sur le terminal), le premier versement du seau après un achat de « vitesse de vidage » (le secouer le vide plus vite : Bucket.rate),
 ## les premières lunettes RA (ArOverlay), la fin du premier bonus (Bonuses) ; fin de la phase 2 : la caisse du boss, la deuxième mort dehors, la phase 3.
 
 const CROUCH_AFTER := 120.0  # temps de jeu après le tutoriel avant l'astuce de l'accroupi (s)
@@ -15,6 +15,7 @@ const LOST := 15.0
 const PHASE := 15.0
 const COPPER := 15.0
 const SHORTAGE := 18.0
+const MISSIONS := 20.0
 const SHAKE := 12.0
 const GLASSES := 15.0
 const BONUS := 15.0
@@ -35,6 +36,8 @@ static func card(w: MineFloor, id: String) -> Dictionary:
 			return InfoPanel.card(w.tr("TIP_COPPER"), w.tr("TIP_COPPER_TEXT"), collector(w), COPPER, true)
 		"shortage":
 			return InfoPanel.card(w.tr("TIP_SHORTAGE"), w.tr("TIP_SHORTAGE_TEXT"), collector(w), SHORTAGE, true)
+		"missions":
+			return InfoPanel.card(w.tr("TIP_MISSIONS"), w.tr("TIP_MISSIONS_TEXT"), InfoArt.icon("missions"), MISSIONS, true)
 		"phase_2":
 			return InfoPanel.card(w.tr("TIP_PHASE_2"), w.tr("TIP_PHASE_2_TEXT"), InfoShot.green(w), PHASE, true)
 		"phase_2_news":
@@ -76,6 +79,22 @@ static func shortage(w: MineFloor) -> void:
 	w.hud.info.tip("shortage", func(): return card(w, "shortage"))
 
 
+## Missions débloquées : elles paient la moitié des étages ; qui les ignorerait croirait les prix trop hauts.
+static func missions(w: MineFloor) -> void:
+	if not GameState.available("missions") or not fresh("missions"):
+		return
+	w.hud.info.tip("missions", func(): return card(w, "missions"))
+	_point(w, func(): return w.terminal.screen.global_position if is_instance_valid(w.terminal) else null, MISSIONS)
+
+
+## Repère du HUD sur at, le temps d'une carte.
+static func _point(w: MineFloor, at: Callable, time: float) -> void:
+	w.hud.marker.point(at)
+	w.get_tree().create_timer(time).timeout.connect(func():
+		if is_instance_valid(w) and w.hud.marker.target == at:
+			w.hud.marker.point(Callable()))
+
+
 static func bucket_shake(w: MineFloor) -> void:
 	w.hud.info.tip("bucket_shake", func(): return card(w, "bucket_shake"))
 
@@ -114,10 +133,7 @@ static func copper(w: MineFloor) -> void:
 		if not is_instance_valid(c) or not is_instance_valid(c.screens) or c.screens.screens.is_empty():
 			return null
 		return c.screens.screens[0].global_position
-	w.hud.marker.point(at)
-	w.get_tree().create_timer(COPPER).timeout.connect(func():
-		if is_instance_valid(w) and w.hud.marker.target == at:
-			w.hud.marker.point(Callable()))
+	_point(w, at, COPPER)
 
 
 static func phase(w: MineFloor) -> void:
@@ -138,10 +154,7 @@ static func story(w: MineFloor, id: String) -> void:
 			return w.elevator.cabin.global_position + Vector3(0, 1.3, Elevator.HALF.z)
 		var f := w.elevator.fuses
 		return f.global_position if is_instance_valid(f) else null
-	w.hud.marker.point(at)
-	w.get_tree().create_timer(STORY).timeout.connect(func():
-		if is_instance_valid(w) and w.hud.marker.target == at:
-			w.hud.marker.point(Callable()))
+	_point(w, at, STORY)
 
 
 ## Mot de la fin du tutoriel : les hologrammes attendent qu'il s'en aille (Holograms.hush), puis reviennent avec l'info

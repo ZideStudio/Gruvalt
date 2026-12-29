@@ -264,6 +264,8 @@ func _remember(win: bool) -> void:
 	if win:
 		j.found["won:echo:" + score.id] = true
 		j.songs[score.id] = maxi(int(j.songs.get(score.id, 0)), level)
+		if errors == 0:  # exploit « Virtuose »
+			j.record("echo_clean")
 	j.replay = "" if j.found.has("won:echo:" + score.id) else score.id
 	if _shared >= 0 and not pending.is_empty() and pending != score.id:
 		j.replay = pending

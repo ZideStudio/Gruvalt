@@ -199,7 +199,7 @@ func _on_body_entered(body: Node3D) -> void:
 	f.active = false
 	GameState.deposit(f.mat, f.value, f.count)
 	GameState.happened.emit("store")
-	GameState.journal.record("store", f.mat)
+	GameState.journal.record("store", f.mat, f.count)
 	world.sfx.at("whoosh", f.global_position, -14.0, 0.1)
 	world.dust(f.global_position, Economy.color(f.mat))
 	_engulf.call_deferred(f, Economy.color(f.mat))

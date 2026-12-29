@@ -26,7 +26,7 @@ MOST = 1 << 26  # octets d'un fichier au plus (LogSession.FILE_MAX) : ces fichie
 TEXT = 1 << 28  # et, une fois décompressé
 ## Ce que le résumé lit de chaque genre de ligne : une ligne à qui il en manque est écartée, et comptée (Session.lost).
 NEEDS = {"save": "run", "floor": "p f max", "state": "played", "time": "p f do tool", "buy": "id lvl price", "tally": "n",
-	"mission": "money", "slot": "bet gain", "refused": "why to", "page": "id s", "bonus": "do", "trial": "do kind lvl boss common rush",
+	"mission": "money feat", "floor_missions": "at n of", "slot": "bet gain", "refused": "why to", "page": "id s", "bonus": "do", "trial": "do kind lvl boss common rush",
 	"boss": "do f", "bug": "id type text at stack place", "again": "n", "crash": "t how at tail", "hitch": "ms at", "gap": "s at", "cols": "cols"}
 
 

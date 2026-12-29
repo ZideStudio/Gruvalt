@@ -31,25 +31,31 @@ def interval(eco, slab, stay):
 	return mean + slab / 2.0  # le bloc est cassé, en moyenne, au milieu de la dalle
 
 
+def seconds(eco, k, flow):
+	"""Secondes de revenu que fait gagner un bonus k : en pépites, puis en argent."""
+	b = eco.base["bonuses"][k]
+	if k == "sale":
+		return 0.0, b["time"] * (b["power"] - 1.0)
+	base, slab = flow("")
+	if k == "vein":
+		return 0.0, b["share"] * slab
+	more = b["time"] * (flow(k)[0] / base - 1.0)
+	return more, more
+
+
 def gain(eco, st, f, flow, stay):
 	"""Part ajoutée aux pépites, puis à l'argent ; flow(bonus) : pépites par seconde et durée d'une dalle avec lui."""
 	pool, b = kinds(eco, st, f), eco.base["bonuses"]
 	if not pool:
 		return 0.0, 0.0
-	base, slab = flow("")
+	slab = flow("")[1]
 	total = float(sum(b[k]["weight"] for k in pool))
 	nug = cash = last = 0.0  # secondes de revenu gagnées, durée, par bonus tiré
 	for k in pool:
 		w = b[k]["weight"] / total
-		more = 0.0
-		if k == "sale":
-			cash += w * b[k]["time"] * (b[k]["power"] - 1.0)
-		elif k == "vein":
-			cash += w * b[k]["share"] * slab
-		else:
-			more = b[k]["time"] * (flow(k)[0] / base - 1.0)
+		more, sold = seconds(eco, k, flow)
 		nug += w * more
-		cash += w * more
+		cash += w * sold
 		last += w * b[k].get("time", slab)
 	every = interval(eco, slab, stay) + last
 	return nug / every, cash / every

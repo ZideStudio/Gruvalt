@@ -120,6 +120,7 @@ func _unhandled_input(e: InputEvent) -> void:
 ## Reconstruit le monde d'après la partie chargée (sauvegarde changée, effacée ou remise à zéro).
 func restart() -> void:
 	trials.sync.drop()  # une épreuve commune reçue appartenait à l'autre partie
+	MissionPace.reset()
 	if is_instance_valid(_old_level) and _old_level != level:  # rechargée pendant un trajet
 		_old_level.free()
 	CabinPower.restore(elevator)
@@ -171,6 +172,7 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	if not is_instance_valid(outdoors):  # temps passé à l'étage (Registre)
 		GameState.journal.spend(GameState.phase, GameState.floor_num, delta)
+	MissionPace.clock += delta
 	_flicker -= delta
 	if _flicker > 0.0:
 		return
@@ -308,7 +310,7 @@ func build_level(f: int, keep := false) -> void:
 	EditionEnd.watch(self)  # démo et bêta fermée : la partie s'arrête à la sortie de la cabine
 	if not keep:
 		_after(4.0, func(): SaveShot.take(self))  # vignette de la sauvegarde, une fois les blocs tombés
-		Missions.arrive()
+		_missions()
 
 
 ## Départ de l'ascenseur : l'étage courant se fige, l'étage d'arrivée est construit.
@@ -355,8 +357,13 @@ func finish_ride() -> void:
 		GameState.objective_seen = false
 	if GameState.tutorial < Tutorial.STEPS.size():  # monté en plein tutoriel : il suit le joueur
 		level.add_child(Tutorial.new(self))
-	Missions.arrive()
+	_missions()
 	GameState.save_game()
+
+
+func _missions() -> void:
+	Missions.arrive()
+	InfoTips.missions(self)
 
 
 ## Place du joueur à son arrivée par l'ascenseur, dans la cabine (aussi : console, respawn).

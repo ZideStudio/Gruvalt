@@ -152,18 +152,19 @@ func _drop_stars(back := false) -> void:
 	due = back and not _first()
 
 
-func start(kind: String) -> void:
+## k : durée multipliée (offert par une mission globale : Missions.claim).
+func start(kind: String, k := 1.0) -> void:
 	stop()
 	id = kind
 	last = kind
 	GameState.journal.find("bonus:" + kind)
-	left = float(cfg(kind).get("time", 0.0))
+	left = float(cfg(kind).get("time", 0.0)) * k
 	if kind == "vein":
-		left = vein.begin(w)
+		left = vein.begin(w, k)
 	span = maxf(left, 1.0)
 	_since = Time.get_ticks_msec()
 	_earned = GameState.journal.totals.get("earn", 0.0)
-	Telemetry.note("bonus", {"do": "start", "id": id})
+	Telemetry.note("bonus", {"do": "start", "id": id, "x": k})
 	_held = false
 	_teach = InfoTips.fresh("bonus")
 	_switch(true)
@@ -268,9 +269,23 @@ func _pick() -> String:
 	return Economy.base.bonuses.first
 
 
-func _ready_for(kind: String) -> bool:
+## Son étage est atteint.
+static func unlocked(kind: String) -> bool:
 	var at: Array = cfg(kind).at
-	if GameState.phase < int(at[0]) or GameState.phase == int(at[0]) and GameState.max_floor < int(at[1]):
+	return GameState.phase > int(at[0]) or GameState.phase == int(at[0]) and GameState.max_floor >= int(at[1])
+
+
+## Pourquoi le bonus offert par une mission ne peut pas partir ici et maintenant ; vide s'il peut.
+func refused(kind: String) -> String:
+	if busy():
+		return "CLAIM_NOT_BONUS"
+	if Economy.is_boss(w.level_floor):  # battu : plus rien à miner
+		return "CLAIM_NOT_HERE"
+	return "" if _ready_for(kind) else "CLAIM_NO_BLOCKS" if kind == "vein" else "CLAIM_NOT_HERE"
+
+
+func _ready_for(kind: String) -> bool:
+	if not unlocked(kind):
 		return false
 	match kind:
 		"vacuum":

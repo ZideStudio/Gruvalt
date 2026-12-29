@@ -184,15 +184,19 @@ func _command(args: PackedStringArray) -> void:
 			Settings.data.erase("tips")
 			Settings.save()
 			_print("Astuces remises à zéro")
-		"missions":  # missions [new] : toutes finies, ou de nouveaux contrats pour l'étage atteint
+		"missions":  # missions [new] : toutes finies, ou un nouveau tirage pour l'étage
 			var j := GameState.journal
 			if args.size() > 1 and args[1] == "new":
-				j.found.erase("missions:%d:%d" % [GameState.phase, GameState.max_floor])
+				j.found.erase(FloorMissions.key())
 				Missions.arrive()
-				_print("Nouveaux contrats")
+				_print("Nouvelles missions d'étage")
 			else:
-				for m in j.missions:
+				for m in j.missions.filter(func(m): return m.kind != FloorMissions.PRIME and not Missions.done(m)):
 					m.n = m.goal
+					if m.feat:
+						Feats.freeze(m)
+					else:
+						FloorMissions.finished(j, m)  # la prime et la série des étages bouclés suivent
 				j.changed.emit()
 				_print("Missions finies")
 		"news":

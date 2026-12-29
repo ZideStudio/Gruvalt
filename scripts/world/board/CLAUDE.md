@@ -1,6 +1,6 @@
 # Grand écran
 
-- **Grand écran** (`Board`) : nom, argent, stockage et inventaire (seulement une fois le seau ou l'aspistolet débloqué) ; alerte plein écran pendant un boss. En groupe
+- **Grand écran** (`Board`) : nom, argent, stockage et inventaire (seulement une fois le seau ou l'aspistolet débloqué) ; en haut à droite, missions de l'étage finies (3/5) puis les épinglées (`BoardMissions`, compactes en spectate) ; alerte plein écran pendant un boss. En groupe
   (`BoardGroup`) : en haut au milieu le pseudo montré et son argent, étage, phase ; en bas à gauche nos stats ; en bas à
   droite les joueurs, cliquables au réticule de plus loin que la main (`Board.REACH`, groupe `far_screens`) : un nom
   montre sa caméra (`SpectateView`) : disposition minimale et partagée seulement alors (sinon l'accueil habituel et la

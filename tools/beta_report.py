@@ -21,6 +21,7 @@ class Run:
 		self.top, self.first, self.over, self.on = None, None, False, 0.0
 		self.spent = defaultdict(Counter)
 		self.buys = []
+		self.done = {}  # missions finies à chaque étage quitté, et combien il en avait
 
 	def climb(self, at):
 		if self.top is None:
@@ -81,12 +82,14 @@ def follow(sessions):
 					run.spent[run.top][x] += r.get(x, 0)
 			elif k == "buy":
 				run.buys.append((run.top, r["id"], r["lvl"]))
+			elif k == "floor_missions":
+				run.done[tuple(int(x) for x in str(r["at"]).split(":"))] = (r["n"], r["of"])
 			elif k == "end":
 				run.over = True
 			if k == "tally":
 				money["ventes"] += r["n"].get("earn", 0)
-			elif k == "mission":
-				money["missions"] += r["money"]
+			elif k == "mission":  # pépites reçues : comptées à leur vente
+				money["missions globales" if r["feat"] else "missions d'étage"] += r["money"]
 			elif k == "slot":
 				money["machine à sous (net)"] += r["gain"] - r["bet"]
 			elif k == "trial" and r["do"] == "end":
@@ -96,7 +99,7 @@ def follow(sessions):
 
 def floors(runs, times):
 	out = ["ÉTAGES (médianes en minutes ; actif : sans AFK, menu ni arrière-plan)",
-		"            actif  (de - à)       total   AFK  simulé   écart  passé/atteint  finies  en sont là"]
+		"            actif  (de - à)       total   AFK  simulé   écart  passé/atteint  finies  en sont là  missions d'étage"]
 	for at in sorted({a for r in runs.values() for a in r.spent}):
 		here = [r for r in runs.values() if at in r.spent]
 		passed = [r for r in here if r.top > at]
@@ -112,7 +115,9 @@ def floors(runs, times):
 		goal = times.get(at)
 		row += "  %6s  %6s" % ("%.1f" % goal if goal else "-", "%+d %%" % round(100 * (on / goal - 1)) if goal and on else "-")
 		stay = len(here) - len(passed) - len(ended)
-		out.append((row + "  %13s  %6s  %10s" % ("%d/%d" % (len(passed), len(here)), len(ended) or "", stay or "")).rstrip())
+		done = [r.done[at] for r in here if at in r.done]
+		out.append((row + "  %13s  %6s  %10s  %16s" % ("%d/%d" % (len(passed), len(here)), len(ended) or "", stay or "",
+			"%.1f/%d" % (sum(n for n, _ in done) / len(done), max(of for _, of in done)) if done else "")).rstrip())
 	return out
 
 

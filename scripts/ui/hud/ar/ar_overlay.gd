@@ -118,7 +118,7 @@ func _wanted(id: String) -> bool:
 		"ar_market":
 			return Market.is_open() and hud.info.current.is_empty()  # l'un ou l'autre : la carte d'information passe devant
 		"ar_missions":
-			return not Missions.pinned().is_empty()
+			return not Missions.pinned().is_empty() or FloorMissions.tally().y > 0
 		"ar_boss":
 			return boss.fight() != null
 		"ar_bonus":

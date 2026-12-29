@@ -1,7 +1,7 @@
 # Terminal
 
 - **Terminal** (GRUVALT-OS) : accueil à 6 cases (3 × 2), Améliorations (les onglets d'achat), Prestige (à venir : fermée, nom brouillé), Cosmétiques (voir ce mot), Registre (débloqué au -9 : Pépites, Prison, Statistiques, Carrière), Missions
-  (débloquées au -4), Archives (voir ce mot) ; écran 16:9. S'en servir (clic ou E) l'allume et cadre la vue
+  (débloquées au -8), Archives (voir ce mot) ; écran 16:9. S'en servir (clic ou E) l'allume et cadre la vue
   devant lui (`TerminalView`) : petite pioche pour curseur, action secondaire = retour, molette (ou glissé à deux doigts du trackpad : `ScreenUI._pan`) = liste qui défile,
   jamais de pagination (`TerminalKit.scroller`, position retenue par `TerminalKit.keep` tant qu'on reste sur la page) ; Échap bref : page précédente ; Échap tenu 100 ms (le bouton rouge se remplit),
   Échap à l'accueil, ou le joueur emporté (Roombot) : vue rendue au joueur, écran allumé sur sa page ; le bouton rouge : pareil, terminal
@@ -16,6 +16,10 @@
 - **Archives** (`archives/` : `ArchivesIndex`, les catégories et leurs fiches ; `TerminalArchives`, la page) : tutoriels, astuces, épreuves, boss, bonus et besoins déjà vus, en
   sous-onglets (`TerminalKit.tab`). Une catégorie s'ouvre à sa première fiche vue ; avant, silhouette noire et nom brouillé. Découverte : pastille (`arch:<catégorie>`) jusqu'à
   l'ouverture de son onglet. La page s'ouvre sur la première fiche nouvelle, sinon sur la dernière lue (`GameState.guide`). Nouvelle carte d'information (`InfoTips`) : la ranger dans `ArchivesIndex.TIPS`.
+- **Missions** (`missions/` ; règles : `scripts/core/CLAUDE.md`) : deux sous-onglets, Missions d'étage et Missions globales. Ordre : à réclamer, épinglées, les plus avancées ; la prime de l'étage ferme sa
+  liste, cerclée d'or ; globales à venir brouillées, avec leur étage (une série commencée garde son nom) ; réclamées tout en bas, estompées. Une réclamation fait glisser les lignes (`flip`). En haut à
+  droite, l'étage et ses missions finies, comme au grand écran, dans la cabine et aux lunettes RA. L'intitulé prend la place que laissent la récompense et la jauge, rogné au-delà : court
+  (`MISSION_*`, `FEAT_*`), le détail dans la barre du bas.
 - **Fermé dans cette édition** (`Edition.LOCKS` : Cosmétiques, Prestige, Statistiques, Carrière en démo et en bêta fermée) : case brouillée, sans effet, étiquette « VERSION FINALE »
   (`TerminalKit.tile`) ; jamais de pastille. Les chiffres se comptent quand même.
 - **Améliorations** : les onglets de la phase en cours seulement (rien des suivantes : onglets, lignes, crans) ; des

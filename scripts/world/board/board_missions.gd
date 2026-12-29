@@ -1,8 +1,9 @@
 class_name BoardMissions
 extends RefCounted
-## Missions épinglées au terminal (★, Missions.pinned), en haut à droite du grand écran (Board) : intitulé, jauge et
-## compte de chacune ; plus petites quand l'écran montre la caméra d'un autre joueur (BoardGroup). Les nôtres
-## seulement : rien ne passe par le réseau. Les jauges suivent la progression sans tout reconstruire.
+## Missions en haut à droite du grand écran (Board) : combien de celles de l'étage sont finies (« 3/5 », toujours là), puis
+## celles épinglées au terminal (★, Missions.pinned) : intitulé, jauge et compte de chacune ; plus petites quand l'écran
+## montre la caméra d'un autre joueur (BoardGroup). Les nôtres seulement : rien ne passe par le réseau. Les jauges suivent
+## la progression sans tout reconstruire.
 
 const FILL := Color(0.45, 0.95, 0.5)
 const DONE := Color(1.0, 0.85, 0.3)
@@ -11,7 +12,8 @@ const DONE := Color(1.0, 0.85, 0.3)
 static func build(b: Board, compact: bool) -> void:
 	b.missions_box = null
 	var pins := Missions.pinned()
-	if not b.rival.is_empty() or pins.is_empty():
+	var k := FloorMissions.tally()
+	if not b.rival.is_empty() or (pins.is_empty() and k.y == 0):
 		return
 	var area := Control.new()
 	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -39,8 +41,10 @@ static func build(b: Board, compact: bool) -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
 	col.add_child(head)
-	UiKit.icon(head, "star_full", 10 if compact else 14)
+	UiKit.icon(head, "missions", 10 if compact else 14)
 	UiKit.label(head, b.tr("TERM_MISSIONS").to_upper(), 8 if compact else 11, UiKit.DIM)
+	if k.y > 0:
+		UiKit.label(head, "%d/%d" % [k.x, k.y], 8 if compact else 11, DONE if k.x >= k.y else UiKit.TEXT)
 	var bars := {}
 	var width := 130.0 if compact else 190.0
 	for m in pins:
@@ -55,7 +59,7 @@ static func build(b: Board, compact: bool) -> void:
 		col.add_child(bar)
 		bars[m.id] = [bar.get_child(0), count, width + 40]
 		_paint(m, bars[m.id])
-	area.set_meta("ids", pins.map(func(m): return m.id))
+	area.set_meta("ids", _shown(pins))
 	area.set_meta("bars", bars)
 	area.set_meta("compact", compact)
 	b.missions_box = area
@@ -66,10 +70,10 @@ static func refresh(b: Board) -> void:
 	var box := b.missions_box
 	var pins := Missions.pinned()
 	if not is_instance_valid(box):
-		if b.page == "status" and not pins.is_empty():
+		if b.page == "status":
 			build(b, b._watching())
 		return
-	if box.get_meta("ids") != pins.map(func(m): return m.id):
+	if box.get_meta("ids") != _shown(pins):
 		var compact: bool = box.get_meta("compact")
 		box.free()
 		build(b, compact)
@@ -77,6 +81,11 @@ static func refresh(b: Board) -> void:
 	var bars: Dictionary = box.get_meta("bars")
 	for m in pins:
 		_paint(m, bars[m.id])
+
+
+## Ce qui demande de tout refaire : les missions épinglées, celles de l'étage finies.
+static func _shown(pins: Array) -> Array:
+	return pins.map(func(m): return m.id) + [FloorMissions.tally()]
 
 
 static func _paint(m: Dictionary, parts: Array) -> void:

@@ -225,7 +225,7 @@ func record() -> void:
 	var j := GameState.journal
 	j.group.trial(kind, mine, rows[SELF].won, ahead, behind, with)
 	if GameState.available("missions"):
-		Missions.open_feats(j)  # la première épreuve commune ouvre celles du groupe : elle y compte déjà
+		Feats.open(j)  # la première épreuve commune ouvre celles du groupe : elle y compte déjà
 	j.record("group_trial", kind)
 	if mine == 1:
 		j.record("gold", kind)
