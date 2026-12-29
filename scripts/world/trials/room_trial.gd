@@ -10,7 +10,8 @@ extends Node3D
 ## il dit seulement s'il est réussi (ended), et le boss garde l'ascenseur hors tension. Les deux collecteurs (vente et
 ## stockage) sont coupés le temps de l'épreuve : ils n'avalent pas les pépites de l'épreuve. Chaque épreuve part
 ## d'une salle nette (sweep) : grille effondrée bloc après bloc, pépites du sol en poussière ; à la fin, ce qui reste
-## de la grille (dalle d'une épreuve) s'effondre de même.
+## de la grille (dalle d'une épreuve) s'effondre de même. En frénésie (rush), la suivante part aussitôt la fin de celle-ci,
+## la salle rendue seulement après la dernière.
 
 const ORANGE := Color(1.0, 0.48, 0.06)
 const GREEN := Color(0.25, 1.0, 0.4)
@@ -41,7 +42,8 @@ var t := 0.0  # temps écoulé dans la phase (s)
 var won := false
 var stake := 0.0  ## gain ou perte, fixé à la fin du jeu (end) : montré au classement, versé à _finish
 var boss := false  # entre deux faces d'un boss (Trials.for_boss)
-var rush := Vector2i.ZERO  # rang et nombre d'épreuves de la frénésie d'un boss (BossFrenzy), nul : épreuve seule
+var rush := Vector2i.ZERO  # rang et nombre d'épreuves de la frénésie (BossFrenzy, TrialFrenzy), nul : épreuve seule
+var cost := 1.0  ## part de la pénalité d'un échec (TrialFrenzy)
 var dim := 0.1  # intensité du plafond pendant l'épreuve : on y voit un peu
 var sight := false  # exige d'y voir clair : en boss, le plafond reprend les couleurs d'origine de la salle, à pleine intensité
 var origin: RoomLights  # lumières du boss (BossTrial), créées avant qu'il ne teinte la salle ; null : hors boss
@@ -76,7 +78,7 @@ func _ready() -> void:
 		w.terminal.view.leave()  # devant le terminal : la vue revient au joueur, qui voit l'épreuve venir
 	var crumbling := w.blocks.crumble()  # avant l'alerte : la grille s'effondre d'abord (PREP)
 	venue.dust(false)  # et les pépites du sol avec elle, même celles qui volent encore
-	if crumbling == 0 and not share.synced:  # synchrone : PREP dure toujours autant, chez tous
+	if crumbling == 0 and (not share.synced or rush.x > 1):  # synchrone : PREP dure toujours autant, chez tous (suite d'une frénésie : grille déjà vide)
 		_alert()
 
 
@@ -87,6 +89,7 @@ func _alert() -> void:
 	lights.power(false)
 	light()
 	w.extractor.alarm(true)
+	venue.clear_cabin()
 	w.elevator.set_powered(false)
 	venue.collectors(false)
 	w.sfx.ui("alarm", -4.0)
@@ -125,6 +128,11 @@ func tag() -> int:
 	if share.key == 0 or phase == Phase.DONE:
 		return 0
 	return share.key | (TrialSync.DONE if phase > Phase.PLAY else 0)
+
+
+## Épreuve commune perdue : avant sa fin (fail : on joue encore), ou à sa fin.
+func out() -> bool:
+	return tag() != 0 and (failed or (phase > Phase.PLAY and not won))
 
 
 ## Résultat pour le classement d'une épreuve commune (TrialScore : x, le principal ; y, le départage) : par défaut, le
@@ -197,7 +205,7 @@ func _settle(win: bool) -> void:
 	won = win
 	play_time = t
 	group = ranking != null and ranking.others() > 0
-	stake = TrialScore.stake(win, group)
+	stake = TrialScore.stake(win, group) * (1.0 if win else cost)
 	_score = result()
 
 
@@ -286,15 +294,19 @@ static func clock(left: float) -> String:
 	return "%d s" % ceili(maxf(left, 0.0))
 
 
-## Salle rendue à la normale ; hors boss, gain ou perte, puis le largage retenu (TrialRoom.finish).
+## Salle rendue à la normale ; hors boss, gain ou perte, puis le largage retenu (TrialRoom.finish), ou l'épreuve
+## suivante de la frénésie.
 func _finish() -> void:
 	phase = Phase.DONE
 	if not boss:  # Registre › Carrière, sauvegardée au versement (TrialRoom.finish)
 		var rows := ranking.snapshot() if ranking and ranking.others() > 0 else []
 		GameState.journal.history.add(TrialHistory.entry(kind, level, won, _score, stake, group, rows))
-	venue.finish()
+	var more := w.trials.frenzy.more(self)
+	venue.finish(more)
 	if boss:
 		ended.emit(won)
+	elif more:
+		w.trials.frenzy.follow(self)
 	queue_free()
 
 

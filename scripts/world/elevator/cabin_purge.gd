@@ -92,12 +92,12 @@ func run() -> void:
 	busy = false
 
 
-## Pépites posées dans la cabine (pas celles qu'on y tient en main).
+## Pépites posées dans la cabine (pas celles qu'on y tient en main) ; une pépite fusionnée en vaut plusieurs.
 func count() -> int:
 	var n := 0
 	for f in e.world.pool:
 		if f.active and _inside(f) and not f in e.world.player.held:
-			n += 1
+			n += f.count
 	return n
 
 

@@ -3,7 +3,8 @@ extends Control
 ## Page du grand écran (Board) pendant la course du dino (DinoTrial) : en noir et blanc, à gros pixels, d'après la course
 ## b.dino (DinoRun), qui survit aux reconstructions de la page. Stalactites qui défilent lentement en haut, sol caillouteux,
 ## blocs de minerai cernés de blanc et piqués de pépites, oiseaux, dino casqué ; en haut, ce qu'il faut faire (sauter,
-## s'accroupir) et le temps qui reste. Au choc, l'image s'inverse un instant.
+## s'accroupir), le temps qui reste et un cœur par choc encore possible. Au choc, l'image s'inverse un instant et
+## l'obstacle heurté pâlit (GHOST).
 
 const INK := {"#": Color(0.93, 0.93, 0.93), "+": Color(0.55, 0.55, 0.55), "o": Color(0, 0, 0)}
 ## Dino debout, de profil vers la droite (18 × 20 avec les jambes) : casque à lampe, gros œil, petits bras.
@@ -55,6 +56,9 @@ const BIRDS := {
 		"..#o##########..", "++############..", "....###########.", "......#####.....", "......####......",
 		"......###.......", "......##........"],
 }
+const HEART := [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."]
+const HEART_Y := 15.0  # haut des cœurs, sous le décompte (u)
+const GHOST := 0.28  # opacité d'un obstacle heurté
 const TIMER := 44  # taille du décompte (px de l'écran, police des titres)
 const HINT := 22  # taille des consignes (Jersey, avant UiKit.size)
 const HINT_X := 62.0  # début des consignes, après le dino qui saute (u)
@@ -106,7 +110,7 @@ func _draw() -> void:
 	for o in run.obstacles:
 		if o.bird:
 			var frame := "bird_up" if fmod(run.time + o.seed * 0.01, 0.32) < 0.16 else "bird_down"
-			_sprite(frame, o.x, o.y, s, flip)
+			_sprite(frame, o.x, o.y, s, flip, GHOST if o.ghost else 1.0)
 		else:
 			_block(o, s, flip)
 	var pose := "stand"
@@ -121,9 +125,9 @@ func _draw() -> void:
 
 
 ## Gris v, ou son inverse pendant le flash du choc.
-func _ink(v: float, flip: bool) -> Color:
+func _ink(v: float, flip: bool, alpha := 1.0) -> Color:
 	var k := 1.0 - v if flip else v
-	return Color(k, k, k)
+	return Color(k, k, k, alpha)
 
 
 ## Stalactites (lentes) au plafond, sol et cailloux (au pas de la course).
@@ -146,26 +150,27 @@ func _scenery(run: DinoRun, s: float, flip: bool) -> void:
 ## Bloc de minerai (cols × rows cases) : roche sombre cernée de blanc, trois pépites par case.
 func _block(o: Dictionary, s: float, flip: bool) -> void:
 	var c := DinoRun.BLOCK
+	var a := GHOST if o.ghost else 1.0
 	for i in o.cols:
 		for j in o.rows:
 			var at := Vector2(o.x + i * c, DinoRun.GROUND - (j + 1) * c)
-			draw_rect(Rect2(at * s, Vector2(c, c) * s), _ink(0.22, flip))
-			draw_rect(Rect2(at * s, Vector2(c, c) * s).grow(-s * 0.5), _ink(0.9, flip), false, s)
+			draw_rect(Rect2(at * s, Vector2(c, c) * s), _ink(0.22, flip, a))
+			draw_rect(Rect2(at * s, Vector2(c, c) * s).grow(-s * 0.5), _ink(0.9, flip, a), false, s)
 			for n in 3:
 				var h: int = (o.seed + i * 37 + j * 61 + n * 113) * 2654435761 % 4096
 				var p := Vector2(2 + h % 7, 2 + (h >> 4) % 7)
-				draw_rect(Rect2((at + p) * s, Vector2(2, 2) * s), _ink(1.0 if n == 0 else 0.68, flip))
+				draw_rect(Rect2((at + p) * s, Vector2(2, 2) * s), _ink(1.0 if n == 0 else 0.68, flip, a))
 
 
 ## Dessin name, bas à gauche en (x, h) : x depuis la gauche, h au-dessus du sol (u).
-func _sprite(name: String, x: float, h: float, s: float, flip: bool) -> void:
+func _sprite(name: String, x: float, h: float, s: float, flip: bool, alpha := 1.0) -> void:
 	var tex := _texture(name)
 	var sz := tex.get_size()
 	var at := Vector2(x, DinoRun.GROUND - h - sz.y) * s
-	draw_texture_rect(tex, Rect2(at, sz * s), false, Color.BLACK if flip else Color.WHITE)
+	draw_texture_rect(tex, Rect2(at, sz * s), false, Color(Color.BLACK if flip else Color.WHITE, alpha))
 
 
-## Consignes en haut (après leur icône), décompte en haut à droite.
+## Consignes en haut (après leur icône), décompte en haut à droite, cœurs dessous.
 func _texts(run: DinoRun, s: float, flip: bool) -> void:
 	var px := UiKit.size(HINT)
 	var lines := [tr("TRIAL_DINO_JUMP"), tr("TRIAL_DINO_DUCK")]
@@ -174,10 +179,14 @@ func _texts(run: DinoRun, s: float, flip: bool) -> void:
 		draw_string(UiKit.TEXT_FONT, at, lines[k], HORIZONTAL_ALIGNMENT_LEFT, -1, px, _ink(0.75, flip))
 	var left := RoomTrial.clock(run.length - run.time)
 	draw_string(UiKit.TITLE_FONT, Vector2(0, 12.0 * s), left, HORIZONTAL_ALIGNMENT_RIGHT, size.x - 4.0 * s, TIMER, _ink(0.95, flip))
+	var heart := _texture("heart")
+	for k in 0 if run.dead else run.lives + 1:
+		var at := Vector2(run.width - 4.0 - (k + 1) * (heart.get_width() + 2.0) + 2.0, HEART_Y)
+		draw_texture_rect(heart, Rect2(at * s, heart.get_size() * s), false, Color.BLACK if flip else Color.WHITE)
 
 
 ## Texture d'un dessin, faite une fois : "stand", "run_a", "run_b", "dead" (œil éteint), "duck_a", "duck_b",
-## "bird_up", "bird_down".
+## "bird_up", "bird_down", "heart".
 static func _texture(name: String) -> ImageTexture:
 	if not _tex.has(name):
 		var rows: Array
@@ -188,6 +197,8 @@ static func _texture(name: String) -> ImageTexture:
 			rows[5] = rows[5].replace("o", "+")
 		elif DUCK_LEGS.has(name):
 			rows = DUCK_TOP + DUCK_LEGS[name]
+		elif name == "heart":
+			rows = HEART
 		else:
 			rows = BIRDS[name]
 		var img := Image.create(rows[0].length(), rows.size(), false, Image.FORMAT_RGBA8)

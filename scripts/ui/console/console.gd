@@ -7,7 +7,7 @@ extends CanvasLayer
 ## versions exportées n'y ont pas accès ; ² et F1 restent alors sans effet. Le code tapé est retenu (DEV_FILE) : la
 ## console reste ouverte d'une session à l'autre, jusqu'à logout.
 
-const COMMANDS := "money [n] · give <minerai> [n] [s|e] · floor [auto] <étage> [phase : 1, 2, 3] [prestige] [supplémentaire] · pick <palier> · boss · skipboss · trial [moves|colors|fill|pressure|targets|dino|rain|freeze|anomaly|echo|lasers|flight|gas|stealth|flood] [niveau] · trial group [type] [niveau] [participants] · skiptrial · ascension [phase] [prestige] [bonus] · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>|spectate] · " + ConsoleSkins.HELP + " · " + ConsoleCine.HELP + " · " + ConsoleStory.HELP + " · " + ConsoleMaintenance.HELP + " · " + ConsoleSlot.HELP + " · " + ConsoleMarket.HELP + " · " + ConsoleBonus.HELP + " · holo [on|off] · logout"
+const COMMANDS := "money [n] · give <minerai> [n] [s|e] · floor [auto] <étage> [phase : 1, 2, 3] [prestige] [supplémentaire] · pick <palier> · boss · skipboss · " + ConsoleTrial.HELP + " · skiptrial · ascension [phase] [prestige] [bonus] · reset · resetall · tips · missions [new] · news · net [host|open|close|invite [nom]|join|leave|ping|say <texte>|spectate] · " + ConsoleSkins.HELP + " · " + ConsoleCine.HELP + " · " + ConsoleStory.HELP + " · " + ConsoleMaintenance.HELP + " · " + ConsoleSlot.HELP + " · " + ConsoleMarket.HELP + " · " + ConsoleBonus.HELP + " · holo [on|off] · logout"
 ## SHA-256 du code de l'ascenseur : seule son empreinte est dans le jeu exporté.
 const CODE := "41c8fa7d060badc5618a28326dc00cf07e1ce22a79a94a1fed94f271d3127447"
 ## Code retenu, chiffré comme les sauvegardes : on garde le code lui-même (vérifié par CODE), pas un simple drapeau, pour
@@ -144,38 +144,8 @@ func _command(args: PackedStringArray) -> void:
 			GameState.kicked = 0
 			world.build_level(GameState.floor_num)
 			_print("Boss du %d relancé" % GameState.floor_num)
-		"trial":  # trial [type] [niveau] [morceau d'Écho] : au hasard et au niveau de l'étage par défaut ; trial group : épreuve commune
-			if args.size() > 1 and args[1] == "group":  # seul aussi : synchrone, l'hologramme de test (holo) y entre
-				var first := ""  # trial group [type] [niveau] [participants] : ce type à ce niveau pour tout le groupe (sinon : les nôtres)
-				var lv := 0
-				var bots := 0  # seul : nombre de faux participants (sinon 2 à TrialBots.MAX)
-				for a in args.slice(2):
-					if a.is_valid_int() and lv > 0:
-						bots = clampi(a.to_int(), 2, Seating.MAX - 1)
-					elif a.is_valid_int():
-						lv = clampi(a.to_int(), 1, 3)
-					else:
-						first = a
-				var why := world.trials.sync.trigger(first, lv, true, bots)
-				var to := "imposée à tout le groupe" if world.trials.sync.active() else "seul, faux participants (holo : hologramme)"
-				_print(why if not why.is_empty() else "Épreuve commune : %s, niveau %d, %s" \
-						% [world.trials.last, world.trials.current.level, to])
-				return
-			var kind := ""
-			var level := maxi(Economy.trial_level(GameState.floor_num), 1)
-			var song := 0
-			var ints := 0
-			for a in args.slice(1):
-				if not a.is_valid_int():
-					kind = a
-				elif ints == 0:
-					level = a.to_int()
-					ints = 1
-				else:
-					song = a.to_int()
-			var err := world.trials.start(kind, level, song)
-			_print(err if not err.is_empty() else "Épreuve %s, niveau %d" % [world.trials.last, clampi(level, 1, 3)] \
-					+ (", morceau %d" % song if song > 0 else ""))
+		"trial":
+			_print(ConsoleTrial.run(world, args))
 		"reset":
 			GameState.reset()
 			world.restart()

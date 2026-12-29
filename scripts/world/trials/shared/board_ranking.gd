@@ -10,7 +10,8 @@ extends Control
 ## seuls), son niveau en carrés à droite du titre. Pas encore fini : trois carrés-pépites qui s'allument tour à tour ;
 ## parti : ligne pâle, « déconnecté ». En bas à gauche, l'attente ou le décompte ; en bas à droite, PASSER (cliquable au
 ## réticule de loin) : fin du classement, puis lumières et récompense (RoomTrial._finish). Lignes refaites à chaque
-## changement du classement.
+## changement du classement. En frénésie (TrialFrenzy) : dès la deuxième épreuve, un seul tableau, le sien
+## (FrenzyRanking : épreuves réussies, gain total) ; sans PASSER tant qu'une autre suit.
 
 const FIT := 12  ## lignes (sous-titres compris) au-delà desquelles on ne garde que notre tableau
 const HEAD := 3  ## premières lignes qui ne défilent jamais
@@ -50,7 +51,7 @@ func _build() -> void:
 	var box := VBoxContainer.new()
 	margin.add_child(box)
 	var r := b.ranking
-	var trial := tr(RoomTrial.TITLES.get(r.kind, "TRIAL_TITLE")) if r else ""
+	var trial := "" if not r else r.table.title(self) if r.table else tr(RoomTrial.TITLES.get(r.kind, "TRIAL_TITLE"))
 	var top := HBoxContainer.new()
 	top.alignment = BoxContainer.ALIGNMENT_CENTER
 	top.add_theme_constant_override("separation", 12)
@@ -75,6 +76,7 @@ func _build() -> void:
 	var skip := UiKit.button(foot, "  %s  " % tr("TRIAL_SKIP"), func() -> void:
 		if is_instance_valid(b.ranking):
 			b.ranking.skipped = true)
+	skip.visible = not (r and r.brief)
 	skip.focus_mode = Control.FOCUS_NONE
 	skip.add_theme_font_size_override("font_size", UiKit.size(16))
 	if r:
@@ -94,7 +96,7 @@ func _process(delta: float) -> void:
 	for i in _dots.size():
 		_dots[i].color = UiKit.ACCENT if i % 3 == lit else Color(UiKit.DIM, 0.35)
 	var n := r.waiting()
-	var foot := tr("RANK_WAITING") % n if n > 0 else tr("RANK_ENDS") % ceili(maxf(r.left(), 0.0))
+	var foot := tr("RANK_WAITING") % n if n > 0 else tr("RANK_NEXT" if r.brief else "RANK_ENDS") % ceili(maxf(r.left(), 0.0))
 	if _foot.text != foot:
 		_foot.text = foot
 
@@ -108,7 +110,7 @@ func _fill(r: TrialRanking) -> void:
 		c.free()
 	_roll.clear()
 	_dots.clear()
-	var tables := r.tables()
+	var tables := r.pages()
 	var n := tables.size() - 1  # les sous-titres comptent pour une ligne
 	for t in tables:
 		n += t[1].size()
@@ -126,8 +128,8 @@ func _fill(r: TrialRanking) -> void:
 		for i in list.size():
 			var id: int = list[i][0]
 			var into: Control = _head if k == 0 and i < HEAD else _roll.list
-			RankingLine.build(into, r.kind, r.rows[id], list[i][1], px, id == TrialRanking.SELF, _dots)
+			RankingLine.build(into, r.kind, r.line(id), list[i][1], px, id == TrialRanking.SELF, _dots)
 			if id == TrialRanking.SELF and into == _roll.list:
 				_roll.mine = into.get_child(-1)
-				RankingLine.build(_roll.pin, r.kind, r.rows[id], list[i][1], px, true, _dots)
+				RankingLine.build(_roll.pin, r.kind, r.line(id), list[i][1], px, true, _dots)
 	_roll.refilled()

@@ -34,6 +34,7 @@ const KEY := 0x7F
 var ev: Trials
 var _order := PackedByteArray()  ## ordre reçu, en attente de pouvoir commencer
 var _level := 0  ## niveau imposé par la console du déclencheur (sa première épreuve pour tous), 0 : ordre ordinaire
+var _frenzy := false  ## frénésie imposée par la console du déclencheur (TrialFrenzy)
 var _phase := 0  ## phase où il est arrivé
 var _mark := 0  ## instant publié, 0 : aucun
 var _at := 0  ## réception de l'ordre (ms, Time.get_ticks_msec)
@@ -65,7 +66,8 @@ func _process(_delta: float) -> void:
 		var synced := Time.get_ticks_msec() - _at <= LATE * 1000.0
 		var kind: String = Trials.KINDS[_order[0]] if _level > 0 else ev.pick(_order)
 		var lv := _level if _level > 0 else Economy.trial_level(ev.w.level_floor)
-		ev.start(kind, lv, 0, shared(_order), synced)
+		if ev.start(kind, lv, 0, shared(_order), synced).is_empty():
+			ev.frenzy.roll_common(_order, _frenzy)
 		_order = PackedByteArray()
 
 
@@ -73,6 +75,7 @@ func _process(_delta: float) -> void:
 func drop() -> void:
 	_order = PackedByteArray()
 	_level = 0
+	_frenzy = false
 
 
 ## Une épreuve reçue attend : aucune autre ne la double, en groupe ou seul.
@@ -103,8 +106,8 @@ func roll() -> bool:
 ## l'en empêche, ou "" (rien n'est envoyé si la nôtre ne peut pas commencer). first (console) : la nôtre, même si notre
 ## étage ne la tire pas, et en tête de l'ordre (les autres la prennent si leur étage la tire). forced (console, tests) :
 ## la même épreuve au même niveau pour tous (level, ou celui de notre étage), quels que soient leur étage et leur attente ;
-## seul, count faux participants (TrialBots ; 0 : de 2 à TrialBots.MAX).
-func trigger(first := "", level := 0, forced := false, count := 0) -> String:
+## seul, count faux participants (TrialBots ; 0 : de 2 à TrialBots.MAX) ; frenzy : la première d'une frénésie, pour tous.
+func trigger(first := "", level := 0, forced := false, count := 0, frenzy := false) -> String:
 	var ks := range(Trials.KINDS.size())
 	var keys := {}  # mélange pondéré : la première que chacun peut tirer l'est selon son poids (Economy.trial_weight)
 	for k in ks:
@@ -115,6 +118,8 @@ func trigger(first := "", level := 0, forced := false, count := 0) -> String:
 		ks.append(ks.pop_at(i))  # jamais deux fois la même d'affilée, si l'on a le choix
 	if not first.is_empty() and not first in Trials.KINDS:
 		return "Épreuve inconnue : %s (%s)" % [first, ", ".join(PackedStringArray(Trials.KINDS))]
+	if frenzy:  # une que tous peuvent jouer, hors Écho (il clôt une frénésie)
+		first = TrialFrenzy.line(PackedByteArray(ks)).filter(func(k: String) -> bool: return k != "echo")[0]
 	var kind := first if not first.is_empty() else ev.pick(PackedByteArray(ks))
 	if forced and kind.is_empty():
 		kind = Trials.KINDS[ks[0]]  # étage sans épreuve : la première du mélange
@@ -128,7 +133,8 @@ func trigger(first := "", level := 0, forced := false, count := 0) -> String:
 	bots = 0
 	if not err.is_empty():
 		return err
-	var bytes := Wire.trial(order, lv if forced else 0)
+	ev.frenzy.roll_common(order, frenzy)
+	var bytes := Wire.trial(order, lv if forced else 0, frenzy)
 	for id in Net.members():
 		Net.send(id, bytes, true)
 	_publish(true)
@@ -144,6 +150,7 @@ func _on_message(from: int, kind: int, bytes: PackedByteArray) -> void:
 	if Wire.trial_level(bytes) > 0:  # console du déclencheur : imposée, remplace toute autre en attente
 		_order = order
 		_level = Wire.trial_level(bytes)
+		_frenzy = Wire.trial_frenzy(bytes)
 		_phase = GameState.phase
 		_at = Time.get_ticks_msec()
 		return
@@ -156,6 +163,7 @@ func _on_message(from: int, kind: int, bytes: PackedByteArray) -> void:
 		_publish(true)
 	_order = order
 	_level = 0
+	_frenzy = false
 	_phase = GameState.phase
 	_at = Time.get_ticks_msec()
 
@@ -181,7 +189,8 @@ func _cross(order: PackedByteArray) -> bool:
 	cur.get_parent().remove_child(cur)  # _exit_tree : rien d'entamé à défaire, sans animation
 	cur.queue_free()
 	ev.current = null
-	ev.start(ev.pick(order), Economy.trial_level(ev.w.level_floor), 0, theirs, true)
+	if ev.start(ev.pick(order), Economy.trial_level(ev.w.level_floor), 0, theirs, true).is_empty():
+		ev.frenzy.roll_common(order)
 	return true
 
 

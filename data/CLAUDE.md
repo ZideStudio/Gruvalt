@@ -13,6 +13,7 @@
   épreuve ratée, difficulté des épreuves, `rounds` (tours des quatre faces), `size` (côté du bloc), `trials` (ceux qu'il peut lancer),
   `gold` (pépites dorées par face), `loot` (pépites lâchées à l'explosion), `frenzy` (épreuves par salve : quatre faces à la suite, puis `blocks` blocs
   rouges dans la salle, de `boss_block_hits` coups) ; `boss_retry` : prix de la remontée vers un boss raté, à chaque échec.
+  `trials` (racine) : réglages de chaque épreuve par niveau (`scripts/world/trials/CLAUDE.md`) ; `trials.frenzy` : la frénésie de salle (chance, nombre d'épreuves), à part du `frenzy` d'un boss et du bonus « Frénésie ».
   **Phases** : chacune dans `phases.<n>`, la 1 comprise (ses propres `floor_min`, `last_floor`,
   `elevator_prices`, `block_loot`, `bosses`, `floors`, `single_red`, `gold_time`, `trial_kinds`), le commun à la racine ; `Economy.data` : la racine fusionnée avec la phase en cours. Amélioration : `tiers`
   (un palier par phase suivante : `max`, son propre prix de départ, croissance, pépites), `per_pickaxe` (la cadence,

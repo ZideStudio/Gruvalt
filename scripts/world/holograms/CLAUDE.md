@@ -15,6 +15,7 @@
   plus large, pulsation lente, à sa teinte), ses faisceaux restent allumés et sa caméra le suit avant tout autre ; ni `_in_blocks` ni
   `HologramSlabs` (les blocs y divergent). Étiquette : le statut s'efface, le pseudo descend se poser à sa place
   (`HologramTag.SLIDE`, `LOW`), l'inverse au retour en salle.
+- **Épreuve commune perdue** (`Pose.out`, `Trials.out`) : il vole en éclats (`HologramBurst` : cubes à sa teinte, gravité, rebond au sol, son `holo_burst`), absent jusqu'à notre classement (phase `RANK`, `Hologram.ranked`), où il se reforme par le fondu habituel, ses éclats retombés ; rien à l'anomalie ni à Écho (`UNSEEN`).
 - **Bonus de salle en cours** (`Pose.bonus`) : le même éclat que le gagnant, sans faisceaux ni caméra ; rien pendant une épreuve (bonus en pause).
 - **Corps** (`HologramRig`) : personnage réaliste, jamais de pavés (exception voulue à la DA) : pièces lisses bâties
   en code (`HologramBody`, tête ovale imparfaite `HologramHead`) ; bassin, buste et arrière-bras d'un seul maillage à

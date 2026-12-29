@@ -2,14 +2,14 @@ class_name Anomalies
 extends RefCounted
 ## Catalogue de « Trouvez l'anomalie » (AnomalyTrial) : chaque anomalie change le décor de la salle (mobilier nommé
 ## par RoomBuilder) et dit où cliquer pour la trouver (zones : AABB en coordonnées de l'étage, élargies) ; restore()
-## remet tout comme avant. Faciles : un meuble en moins, un tas de blocs en trop, une couverture ou un tapis d'une
-## autre couleur. Difficiles : meubles échangés en miroir, bouton d'appel déplacé ou d'une autre couleur, EXIT à
+## remet tout comme avant. Un meuble en moins, un tas de blocs en trop, une couverture ou un tapis d'une
+## autre couleur, meubles échangés en miroir, bouton d'appel déplacé ou d'une autre couleur, EXIT à
 ## l'envers, oreiller au pied du lit, caméra bloquée contre le mur, micro-ondes trop grand. D'autres encore (meubles
 ## renversés, fenêtres, plafond, murs, portes) : AnomalyDecor.
 
-const EASY := ["gone_bed", "gone_toilet", "gone_slot", "gone_kitchen", "pile", "blanket", "carpet",
-	"float_block", "bed_up", "toilet_side", "slot_back", "window_wall", "strip_red", "roombot_bed"]
-const HARD := ["swap_sides", "swap_corners", "call_side", "call_color", "exit_mirror", "pillow", "cam", "big_oven",
+const IDS := ["gone_bed", "gone_toilet", "gone_slot", "gone_kitchen", "pile", "blanket", "carpet",
+	"float_block", "bed_up", "toilet_side", "slot_back", "window_wall", "strip_red", "roombot_bed",
+	"swap_sides", "swap_corners", "call_side", "call_color", "exit_mirror", "pillow", "cam", "big_oven",
 	"floor_number", "exit_off", "door_ajar", "oven_open", "small_collector", "double_cam", "grey_wall", "window_clear"]
 ## Ce que touche chaque anomalie : deux anomalies d'une même épreuve ne touchent jamais la même chose.
 const TOUCH := {"gone_bed": ["Bed"], "blanket": ["Bed"], "pillow": ["Bed"], "swap_corners": ["Bed", "Toilet"],
@@ -54,24 +54,21 @@ func _init(world: MineFloor, trial: Node3D) -> void:
 	share = trial.share if trial is RoomTrial else TrialShare.new()
 
 
-## count anomalies, dont hard difficiles ; renvoie, pour chacune, {id, zones}.
-func pick(count: int, hard: int) -> Array:
+## count anomalies au hasard du catalogue, qui ne touchent pas la même chose ; renvoie, pour chacune, {id, zones}.
+func pick(count: int) -> Array:
 	var out := []
-	for pool in [HARD, EASY]:
-		var ids: Array = pool.duplicate()
-		share.mix(ids)
-		var want := hard if pool == HARD else count - out.size()
-		for id in ids:
-			if want <= 0:
-				break
-			if TOUCH[id].any(func(t): return _used.has(t)):
-				continue
-			var zones := apply(id)
-			if not zones.is_empty():
-				out.append({"id": id, "zones": zones})
-				want -= 1
-				for t in TOUCH[id]:
-					_used[t] = true
+	var ids := IDS.duplicate()
+	share.mix(ids)
+	for id in ids:
+		if out.size() >= count:
+			break
+		if TOUCH[id].any(func(t): return _used.has(t)):
+			continue
+		var zones := apply(id)
+		if not zones.is_empty():
+			out.append({"id": id, "zones": zones})
+			for t in TOUCH[id]:
+				_used[t] = true
 	return out
 
 

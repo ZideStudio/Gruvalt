@@ -12,7 +12,9 @@ extends Node3D
 ##   blocs (pas en épreuve commune : les blocs y divergent, les nôtres le cachent) ; figé le temps du fondu ;
 ## - near, au rapprochement : entier au-delà de NEAR.y m de notre œil, dissous en deçà de NEAR.x (dedans) ;
 ## - arrivée (sa première apparition) et départ du groupe (leave) : ses pixels viennent de la caméra de la salle la plus
-##   proche, ou y repartent (HologramTransfer), au rythme de sa formation ou de sa dissolution.
+##   proche, ou y repartent (HologramTransfer), au rythme de sa formation ou de sa dissolution ;
+## - épreuve commune perdue (Pose.out) : il éclate (HologramBurst) et reste absent jusqu'au classement (ranked, le nôtre
+##   affiché et la sienne finie), où il se reforme.
 ## id 0 : l'hologramme de test (console holo), sans état de membre.
 
 const STALE := 0.35
@@ -22,6 +24,7 @@ const HEIGHT := 1.83  ## axe du corps, pour la proximité et le regard
 const STATE_DT := 0.25  ## s entre deux lectures de son état de membre
 const BEAM_IN := 1.0  ## s, faisceaux qui apparaissent
 const BEAM_OUT := 0.6
+const BURST_DB := -3.0
 const GLITCH := Vector2(1.5, 6.0)  ## s entre deux tranches décalées
 
 var id := 0
@@ -31,6 +34,7 @@ var rig := HologramRig.new()
 var hand := SpectateHand.new()
 var beams := HologramBeams.new()
 var transfer := HologramTransfer.new()
+var burst := HologramBurst.new()
 var bot := HologramBot.new()
 var slabs := HologramSlabs.new()
 var emote := HologramEmote.new()
@@ -39,6 +43,7 @@ var near := 1.0
 var beam := 0.0  ## opacité des faisceaux
 var looked := false  ## regardé (Holograms) : ses faisceaux apparaissent
 var peers: TrialPeers  ## l'épreuve commune en cours (RoomTrial.peers) : repère de sa salle dans la nôtre (tri en rond)
+var ranked := false  ## notre épreuve commune en est au classement (Holograms) : les perdants reviennent
 var leaving := false  ## parti du groupe (leave) : il se dissout vers la caméra, puis ended
 var cam: SecurityCam  ## caméra la plus proche : celle qui le projette
 var _poses := PoseBuffer.new()
@@ -47,6 +52,7 @@ var _seen := -INF
 var _local := Vector3.ZERO  ## position montrée, dans le repère de notre étage
 var _shown := false
 var _arrive := true  ## pas encore apparu : il arrivera par la caméra
+var _out := false  ## il a perdu l'épreuve commune (sa dernière pose) : déjà éclaté
 var _forming := false  ## arrivée ou départ en cours : au rythme du transfert
 var _wait := 0.0  ## s avant qu'il se forme (les premiers pixels en route)
 var _state_ok := true
@@ -83,6 +89,8 @@ func setup(world: MineFloor, member: int, tint: Color, title: String, status: St
 	add_child(beams)
 	transfer.setup(w, rig, tint)
 	add_child(transfer)
+	burst.setup(w, rig, tint)
+	add_child(burst)
 	recolor(tint, title, status)
 	_glitch = randf_range(GLITCH.x, GLITCH.y)
 	visible = false
@@ -94,6 +102,7 @@ func recolor(tint: Color, title: String, status: String) -> void:
 		m.set_shader_parameter("tint", tint)
 	beams.tint(tint)
 	transfer.tint(tint)
+	burst.tint(tint)
 	bot.tint(tint)
 	slabs.tint(tint)
 	_tag.write(title, status, tint)
@@ -141,6 +150,7 @@ func trial() -> int:
 ## Une image : open, notre salle le montre ; shared, nous sommes en épreuve commune (étiquette, blocs) ; cam, notre caméra.
 func step(open: bool, shared: bool, cam: Camera3D, delta: float) -> void:
 	transfer.step(delta)
+	burst.step(delta)
 	if _poses.empty():
 		visible = false
 		view.active(false)
@@ -162,7 +172,11 @@ func step(open: bool, shared: bool, cam: Camera3D, delta: float) -> void:
 			GameState.journal.group.add("seen")
 		rig.emote(emote.weight(Emotes.WAVE), emote.weight(Emotes.STAR), now)
 	_place()
-	var here := open and fresh and _state_ok and not leaving
+	if _target.out and not _out and _shown and not leaving:
+		_shatter()
+	_out = _target.out
+	var gone := _out and (burst.running() or not (ranked and _target.trial & TrialSync.DONE != 0))  # pas parmi ses éclats
+	var here := open and fresh and _state_ok and not leaving and not gone
 	var want := here and not _target.in_cabin and (shared or not _in_blocks(_local))
 	if want and _arrive:  # première apparition : ses pixels viennent de la caméra, il se forme à leur arrivée
 		_arrive = false
@@ -176,7 +190,7 @@ func step(open: bool, shared: bool, cam: Camera3D, delta: float) -> void:
 	near = smoothstep(NEAR.x, NEAR.y, _gap(cam.global_position))
 	var dissolve := presence * near
 	_shown = dissolve > 0.001
-	visible = _shown or transfer.running()
+	visible = _shown or transfer.running() or burst.running()
 	_tag.visible = _shown
 	view.active(_shown)
 	_slide = move_toward(_slide, float(shared), delta / HologramTag.SLIDE) if _shown else float(shared)
@@ -193,6 +207,14 @@ func step(open: bool, shared: bool, cam: Camera3D, delta: float) -> void:
 	view.frame(cam, center(), slabs.reach(global_position))
 	_tag.place(rig.top(), presence * near, smoothstep(0.0, 1.0, _slide))
 	_flicker(cam, now, delta)
+
+
+## Perdu : le corps disparaît net, à la place de ses éclats.
+func _shatter() -> void:
+	burst.start(center())
+	presence = 0.0
+	_forming = false
+	w.sfx.at("synth_holo_burst", center(), BURST_DB, 0.05)
 
 
 ## Faisceaux : de l'objectif de sa caméra (Holograms l'a choisie) vers son corps.

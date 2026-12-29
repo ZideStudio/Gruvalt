@@ -8,6 +8,9 @@ extends Node
 ## joueur passe. Avec l'hologramme de test (console holo) : une ligne de plus, qui finit comme nous, Holograms.ECHO s
 ## après. Faux participants de la console (TrialBots, trial group seul) : finissent peu après nous, à un niveau tiré
 ## (de 1 au nôtre), résultats tirés.
+## En frénésie (chain : TrialFrenzy) : tant qu'une autre épreuve suit (brief), tout le monde est attendu, le classement
+## ne se passe pas, et dure trials.frenzy.show s après la fin du dernier, au même instant chez tous (_last) ; dès la
+## deuxième, le grand écran montre celui de la frénésie (table).
 ## Pur affichage : rien n'y touche la partie.
 
 signal changed  ## une ligne a changé : BoardRanking la repeint
@@ -23,6 +26,10 @@ var rows := {}  ## id -> {name, tint, won, score, stake, done, gone, heard (ms)}
 var skipped := false
 var waited := 0.0  ## s passées au classement
 var calm := 0.0  ## s depuis que tous ont fini ou sont partis
+var table: FrenzyRanking  ## frénésie : le classement affiché, null : celui de l'épreuve
+var brief := false  ## une autre épreuve de la frénésie suit
+var _last := 0  ## instant (ms) où le dernier attendu a fini ou est parti
+var _cost := 1.0  ## part de la pénalité (RoomTrial.cost), pour les faux participants
 var _pose := Pose.new()
 var _bots := {}  ## id -> gagnant (TrialBots)
 
@@ -46,6 +53,28 @@ func _ready() -> void:
 	Net.group_changed.connect(_on_group)
 
 
+## Épreuve d'une frénésie : table, son classement (null à la première) ; more : une autre suit ; cost : RoomTrial.cost.
+## Les faux participants l'ont avec nous : tous à notre niveau.
+func chain(frenzy: FrenzyRanking, more: bool, cost: float) -> void:
+	table = frenzy
+	brief = more
+	_cost = cost
+	for id in _bots:
+		rows[id].level = level
+
+
+## Faux participants, à retrouver à l'épreuve suivante de la frénésie (invite).
+func guests() -> Array:
+	return _bots.keys().map(func(id: int) -> Array: return [id, rows[id].name, rows[id].tint])
+
+
+func invite(list: Array) -> void:
+	for g in list:
+		rows[g[0]] = _row(g[0])
+		rows[g[0]].merge({"name": g[1], "tint": g[2]}, true)
+		_bots[g[0]] = randf() < 0.5
+
+
 ## Notre résultat et notre gain (ou perte), envoyés à tout le groupe ; ceux de l'hologramme de test suivent,
 ## Holograms.ECHO s plus tard.
 func mine(won: bool, score: Vector2, stake: float) -> void:
@@ -58,6 +87,7 @@ func mine(won: bool, score: Vector2, stake: float) -> void:
 				Net.send(id, bytes, true)
 	if rows.has(TEST):
 		get_tree().create_timer(Holograms.ECHO).timeout.connect(_echo.bind(won, score, stake))
+	_last = Time.get_ticks_msec()
 	for id in _bots:
 		get_tree().create_timer(randf_range(0.3, 5.0)).timeout.connect(_bot.bind(id))
 	changed.emit()
@@ -81,11 +111,14 @@ func needs_rules() -> bool:
 ## Participants attendus, pas encore finis ni partis : seulement ceux qu'on voit en hologramme (même niveau, hors
 ## TrialSync.UNSEEN) ; les autres (autres niveaux : tableaux du dessous) arrivent s'ils finissent à temps.
 func waiting() -> int:
-	return rows.values().filter(func(r: Dictionary) -> bool: return not r.done and not r.gone and awaited(r)).size()
+	return rows.keys().filter(func(id: int) -> bool: return not rows[id].done and not rows[id].gone and _awaited(id)).size()
 
 
-func awaited(r: Dictionary) -> bool:
-	return int(r.level) == level and not kind in TrialSync.UNSEEN
+## En frénésie, tous ceux du niveau, même ceux qu'on ne voit pas (Écho : son niveau est propre à chacun).
+func _awaited(id: int) -> bool:
+	if table:
+		return table.has(id, level) or int(rows[id].level) == level
+	return int(rows[id].level) == level and (brief or not kind in TrialSync.UNSEEN)
 
 
 ## Une image du classement : les muets passent pour partis ; décompte une fois tous finis.
@@ -97,17 +130,31 @@ func step(delta: float) -> void:
 		var r: Dictionary = rows[id]
 		if id != SELF and id != TEST and not _bots.has(id) and not r.done and not r.gone and now - int(r.heard) > lost:
 			r.gone = true
-			changed.emit()
+			_ended(id)
 	calm = calm + delta if waiting() == 0 else 0.0
 
 
 ## Secondes avant la fin, une fois tous finis.
 func left() -> float:
+	if brief:  # compté depuis la fin du dernier, écran de résultat compris : tous repartent ensemble
+		return RoomTrial.OUTRO + TrialFrenzy.cfg("show") - (Time.get_ticks_msec() - _last) / 1000.0
 	return float(Economy.data.trials.rank_show) - calm
 
 
 func over() -> bool:
+	if brief:
+		return (waiting() == 0 and left() <= 0.0) or waited >= TrialFrenzy.cfg("wait")
 	return skipped or left() <= 0.0 or waited >= float(Economy.data.trials.rank_wait)
+
+
+## Ce que montre le grand écran : les tableaux de l'épreuve, ou celui de la frénésie.
+func pages() -> Array:
+	return [[level, table.standings(level)]] if table else tables()
+
+
+## Ligne affichée d'un participant (RankingLine).
+func line(id: int) -> Dictionary:
+	return table.line(id) if table else rows[id]
 
 
 ## Un tableau par niveau, du plus haut au plus bas (« Classement des débutants » ensuite) : [[niveau, lignes]…].
@@ -141,28 +188,15 @@ func snapshot() -> Array:
 
 ## Gagnants à faire briller (Holograms) : la 1re place du premier tableau, égalités comprises, sans nous.
 func stars() -> Array:
-	var t := tables()
+	var t := pages()
 	if t.is_empty():
 		return []
 	return t[0][1].filter(func(s: Array) -> bool: return s[1] == 1 and s[0] != SELF).map(func(s: Array) -> int: return s[0])
 
 
-## Lignes d'un tableau dans l'ordre : [id, place] ; les finis classés (égalité : même place ; seul dans son tableau :
-## place 0, ni médaille ni statistiques), puis ceux qui jouent encore, puis les partis (place 0).
 func _standings(ids: Array) -> Array:
-	var done := ids.filter(func(id: int) -> bool: return rows[id].done)
-	done.sort_custom(func(a: int, b: int) -> bool: return TrialScore.compare(kind, rows[a], rows[b]) > 0)
-	var out := []
-	var place := 0
-	for i in done.size():
-		if i == 0 or TrialScore.compare(kind, rows[done[i - 1]], rows[done[i]]) != 0:
-			place = i + 1
-		out.append([done[i], place if ids.size() > 1 else 0])
-	for gone in [false, true]:
-		for id in ids:
-			if not rows[id].done and rows[id].gone == gone:
-				out.append([id, 0])
-	return out
+	return TrialScore.standings(ids, func(id: int) -> Dictionary: return rows[id],
+		func(a: int, b: int) -> int: return TrialScore.compare(kind, rows[a], rows[b]))
 
 
 ## Fin du classement : notre place dans notre tableau, ceux qui y ont fini devant et derrière nous, et tous ceux qui
@@ -209,7 +243,7 @@ func _on_message(id: int, k: int, bytes: PackedByteArray) -> void:
 		var r := WireRank.read_rank(bytes)
 		if not r.is_empty() and r.key != 0 and TrialSync.rank_key(r.key) == key:
 			_heard(id).merge({"won": r.won, "score": r.score, "stake": r.stake, "done": true, "level": TrialSync.level_of(r.key)}, true)
-			changed.emit()
+			_ended(id)
 
 
 ## Un participant vient de se manifester : sa ligne, créée au besoin, plus « déconnecté ».
@@ -235,21 +269,28 @@ func _on_group() -> void:
 ## L'hologramme de test finit comme nous, Holograms.ECHO s plus tard.
 func _echo(won: bool, score: Vector2, stake: float) -> void:
 	rows[TEST].merge({"won": won, "score": score, "stake": stake, "done": true}, true)
-	changed.emit()
+	_ended(TEST)
 
 
 ## Un faux participant finit : résultat tiré (TrialBots.score), gain ou perte à l'échelle des nôtres.
 func _bot(id: int) -> void:
 	var won: bool = _bots[id]
-	var stake := TrialScore.stake(won) * (1.0 if won else randf_range(0.2, 1.5))
+	var stake := TrialScore.stake(won) * (1.0 if won else randf_range(0.2, 1.5) * _cost)
 	rows[id].merge({"won": won, "score": TrialBots.score(kind, level_of(id), won), "stake": stake, "done": true}, true)
-	changed.emit()
+	_ended(id)
 
 
 func _leave(id: int) -> void:
 	if rows.has(id) and id != SELF and id != TEST and not _bots.has(id) and not rows[id].done and not rows[id].gone:
 		rows[id].gone = true
-		changed.emit()
+		_ended(id)
+
+
+## Une ligne a fini, ou est partie.
+func _ended(id: int) -> void:
+	if _awaited(id):
+		_last = Time.get_ticks_msec()
+	changed.emit()
 
 
 ## Ligne neuve : pseudo (passé par SafeText ; sinon son n° de prisonnier) et teinte de son hologramme, gardés s'il part.

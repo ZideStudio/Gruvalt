@@ -288,6 +288,22 @@ def holo_hit() -> list:
 	return _crush(x, 4, 5)
 
 
+def holo_burst() -> list:
+	"""Un hologramme vole en éclats (son joueur a perdu l'épreuve) : décharge qui plonge, bris de verre numérisé, puis les
+	éclats qui tintent en retombant, de plus en plus rares."""
+	n = samples(1.3)
+	r = random.Random(17)
+	x = [v * 0.8 * math.exp(-i / RATE / 0.07) for i, v in enumerate(svf(noise(n), lambda t: 6500.0 * math.exp(-t / 0.12) + 900.0, 1.1, "bp"))]
+	add(x, _sweep(samples(0.35), lambda t: 1900.0 * math.exp(-t / 0.08) + 90.0, lambda t: math.exp(-t / 0.12)), 0, 0.7)
+	add(x, sine(70.0, samples(0.3), 0.0, 0.08), 0, 0.6)
+	for _ in range(34):
+		at = 0.04 + 0.95 * r.random() ** 1.7
+		f = r.uniform(1500.0, 5200.0)
+		add(x, sine(f, samples(0.09), 0.0, 0.018), samples(at), r.uniform(0.08, 0.3) * (1.1 - at))
+		add(x, sine(f * 2.76, samples(0.05), 0.0, 0.01), samples(at), 0.08)
+	return envelope(_crush(x, 3, 6), 0.001, 0.3)
+
+
 def _bonus(notes: tuple, step: float, sec: float, rise: bool) -> list:
 	"""Arpège de cloches sur un souffle filtré qui monte (début d'un bonus) ou qui retombe (sa fin)."""
 	n = samples(sec)
@@ -350,7 +366,7 @@ def bonus_end() -> list:
 SOUNDS = {"bonus_start": bonus_start, "bonus_tick": bonus_tick, "bonus_end": bonus_end, "bonus_spin": bonus_spin, "bonus_rise": bonus_rise,
 	**{"bonus_star_%d" % (k + 1): (lambda k=k: _bonus_star(k)) for k in range(5)}, "hiss": hiss, "valve": valve, "water": water, "splash": splash,
 	"laser_charge": laser_charge, "laser_hum": laser_hum, "laser_zap": laser_zap, "hoop": hoop, "rotor": rotor, "tile": tile,
-	"rumble": rumble, "holo_step": holo_step, "holo_hit": holo_hit, "fart": fart, "gulp": gulp, "flush": flush,
+	"rumble": rumble, "holo_step": holo_step, "holo_hit": holo_hit, "holo_burst": holo_burst, "fart": fart, "gulp": gulp, "flush": flush,
 	"sell_1": lambda: _sell(1), "sell_2": lambda: _sell(2), "sell_3": lambda: _sell(3), "sell_4": lambda: _sell(4),
 	"sell_5": lambda: _sell(5), "market_news": market_news,
 	"terminal_news": terminal_news}

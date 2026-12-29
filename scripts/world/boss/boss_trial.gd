@@ -205,6 +205,8 @@ func _trials() -> void:
 	_next(Phase.TRIAL)
 	var n := maxi(int(spec.frenzy), 1)
 	var slots := (int(spec.rounds) - stage) * n if quad() else stages_of(spec) - 1 - stage
+	if n > 1:
+		GameState.journal.found[TrialFrenzy.FOUND] = true  # celle d'une salle devient possible
 	frenzy.run(n, slots)
 
 

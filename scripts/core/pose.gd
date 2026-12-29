@@ -31,6 +31,7 @@ var rules := false  ## il a besoin des règles de l'épreuve commune qui commenc
 var poke := 0  ## appuis d'une épreuve (TrialPeers.poke : tri) : compteur sur 4 bits, bit 4 le dernier bouton
 var bonus := false  ## bonus de salle en cours (Bonuses) : son hologramme brille (Holograms)
 var settled := false  ## replacé au repère commun à la fin de l'épreuve (TrialPeers.settled : tri en rond)
+var out := false  ## a perdu l'épreuve commune en cours (Trials.out) : son hologramme éclate, et revient au classement
 
 
 func copy_from(o: Pose) -> void:
@@ -56,3 +57,4 @@ func copy_from(o: Pose) -> void:
 	poke = o.poke
 	bonus = o.bonus
 	settled = o.settled
+	out = o.out

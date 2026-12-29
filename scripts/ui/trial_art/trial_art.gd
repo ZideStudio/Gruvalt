@@ -41,7 +41,7 @@ func _draw() -> void:
 			for i in 3:
 				_round(Rect2(c + Vector2((i - 1) * 62.0 - 9.0, 24.0), Vector2(18, 6)), LIT if i == 1 else CAP, 2)
 		"colors":
-			var cols: Array = ColorsTrial.COLORS
+			var cols: Array = ColorsTrial.COLORS.slice(0, 4)
 			_round(Rect2(c.x - 34.0, 6.0, 68.0, 20.0), CAP_EDGE, 3)
 			_round(Rect2(c.x - 31.0, 9.0, 62.0, 14.0), cols[0], 2)
 			for i in 10:

@@ -1,7 +1,7 @@
 class_name AnomalyTrial
 extends RoomTrial
-## « Trouvez l'anomalie » : la salle reste éclairée ; le joueur l'observe (trials.anomaly : look), puis dans un noir
-## le décor change (Anomalies : count anomalies, dont hard difficiles) et la lumière revient. Il faut viser chacune et
+## « Trouvez l'anomalie » : la salle, que le joueur connaît par cœur, change dans un noir dès le départ (Anomalies :
+## count anomalies, la seule difficulté) et la lumière revient, en plein. Il faut viser chacune et
 ## cliquer (action principale ou E, de toute distance : Player.pointer) avant la fin du temps (time) ; un clic à côté
 ## coûte miss secondes. Trouvée : une lueur verte l'entoure. Perdu : celles qui manquaient s'allument en rouge. Tout
 ## est remis en place dans le noir de la fin.
@@ -10,9 +10,9 @@ const DARK := 0.8  # noir du changement de décor (s)
 const RAY := 80.0  # portée du clic (m) : toute la salle
 const FLASH := 0.4  # écran rouge d'un clic à côté, vert d'une trouvaille (s)
 
-enum Step { LOOK, SWAP, FIND }
+enum Step { SWAP, FIND }
 
-var step := Step.LOOK
+var step := Step.SWAP
 var left := 0.0
 var anomalies: Anomalies
 var zones := []  # anomalies pas encore trouvées : {id, zones (Array[AABB])}
@@ -26,25 +26,20 @@ var _glows: Array[MeshInstance3D] = []
 func _init(world: MineFloor, lvl: int) -> void:
 	super(world, lvl)
 	kind = "anomaly"
-	dim = 1.0  # on voit tout : il faut observer
+	dim = 1.0  # on voit tout
 	sight = true
 
 
 func begin() -> void:
 	anomalies = Anomalies.new(w, self)
-	left = value("look")
+	left = DARK
+	blackout(_swap, DARK)
 
 
 func play(delta: float) -> void:
 	left -= delta
 	_flash -= delta
 	match step:
-		Step.LOOK:
-			screen(clock(left), SCREEN_BLUE, WHITE, false, tr("TRIAL_ANOMALY_LOOK"))
-			if left <= 0.0:
-				step = Step.SWAP
-				left = DARK
-				blackout(_swap, DARK)
 		Step.SWAP:
 			if left <= 0.0:
 				step = Step.FIND
@@ -68,7 +63,7 @@ func result() -> Vector2:
 
 
 func _swap() -> void:
-	zones = anomalies.pick(int(value("count")), int(value("hard")))
+	zones = anomalies.pick(int(value("count")))
 	total = zones.size()
 
 

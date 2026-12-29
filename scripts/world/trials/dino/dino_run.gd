@@ -4,7 +4,9 @@ extends RefCounted
 ## blocs de minerai à sauter, des oiseaux à éviter (sauter par-dessus les bas, se baisser sous ceux à hauteur de tête,
 ## rester au sol sous les hauts). En pixels de l'image (u) ; hauteurs comptées depuis le sol, vers le haut. La vitesse
 ## croît de speed à top au fil de la course ; les obstacles arrivent à gap.x à gap.y secondes d'intervalle, jamais
-## plus larges ou plus hauts qu'un saut ne le permet (marge SLACK), ni plus serrés qu'un vrai saut du joueur.
+## plus larges ou plus hauts qu'un saut ne le permet (marge SLACK), ni plus serrés qu'un vrai saut du joueur. Un choc
+## pardonné (lives) n'arrête pas la course ; l'obstacle heurté, pardonné ou non, devient un fantôme (ghost) : pâle, on
+## comprend que c'est lui, et il ne touche plus.
 
 const HEIGHT := 72.0  # hauteur de l'image (u)
 const GROUND := 58.0  # ligne du sol, depuis le haut (u)
@@ -37,8 +39,9 @@ var y := 0.0  # hauteur du dino (u)
 var vy := 0.0
 var ducking := false
 var dead := false
+var lives := 0  # chocs encore pardonnés
 var flash := 0.0  # reste de l'image inversée (s)
-var obstacles := []  # dictionnaires : x, y, w, h (u), bird, cols, rows, seed
+var obstacles := []  # dictionnaires : x, y, w, h (u), bird, cols, rows, seed, ghost (déjà heurté)
 var _next := 0.0  # distance avant le prochain obstacle (u)
 var rng := RandomNumberGenerator.new()  # hasard des obstacles : celui de l'épreuve (en groupe, les mêmes pour tous)
 
@@ -50,6 +53,7 @@ func start() -> void:
 ## En groupe, perdu : le dino se relève, les obstacles proches balayés (REVIVE s de course devant lui).
 func revive() -> void:
 	dead = false
+	lives = -1  # déjà perdu : plus de cœur (BoardDino)
 	var clear := DINO_X + pace() * REVIVE
 	obstacles = obstacles.filter(func(o): return o.x > clear)
 
@@ -58,7 +62,7 @@ func pace() -> float:
 	return lerpf(speed, top, minf(time / length, 1.0))
 
 
-## Une image ; true si le dino vient de heurter un obstacle.
+## Une image ; true si le dino vient de heurter un obstacle (pardonné, ou il est à terre : dead).
 func step(delta: float, jump: bool, duck: bool) -> bool:
 	flash = maxf(flash - delta, 0.0)
 	if dead:
@@ -83,11 +87,16 @@ func step(delta: float, jump: bool, duck: bool) -> bool:
 	if _next <= 0.0:
 		_spawn(v)
 		_next = rng.randf_range(gap.x, gap.y) * v
-	if _hit():
+	var hit := _hit()
+	if hit.is_empty():
+		return false
+	hit.ghost = true
+	flash = FLASH
+	if lives > 0:
+		lives -= 1
+	else:
 		dead = true
-		flash = FLASH
-		return true
-	return false
+	return true
 
 
 ## Boîte de collision du dino : x, bas, largeur, haut.
@@ -96,20 +105,23 @@ func body() -> Rect2:
 	return Rect2(DINO_X + INSET, y, s.x - 2.0 * INSET, s.y - INSET)
 
 
-func _hit() -> bool:
+## Obstacle que touche le dino, vide si aucun.
+func _hit() -> Dictionary:
 	var d := body()
 	for o in obstacles:
+		if o.ghost:
+			continue
 		var bottom: float = o.y + (INSET if o.bird else 0.0)
 		var box := Rect2(o.x + INSET, bottom, o.w - 2.0 * INSET, o.y + o.h - INSET - bottom)
 		if d.intersects(box):
-			return true
-	return false
+			return o
+	return {}
 
 
 ## Obstacle au bord droit : un oiseau (après FIRST_BIRD), ou des blocs de minerai (un, deux côte à côte, deux
 ## empilés), seulement s'ils se sautent à cette vitesse.
 func _spawn(v: float) -> void:
-	var o := {"x": width + 4.0, "seed": rng.randi() % 1000}
+	var o := {"x": width + 4.0, "seed": rng.randi() % 1000, "ghost": false}
 	if time > FIRST_BIRD and rng.randf() < birds:
 		var roll := rng.randf()
 		var k := 0

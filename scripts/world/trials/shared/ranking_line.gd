@@ -4,7 +4,8 @@ extends RefCounted
 ## Carrière, figé : TrialHistory) : place (médaille des trois premiers à la place du numéro, même colonne), carré à la
 ## teinte de son hologramme, pseudo (le nôtre en couleur), résultat écrit par TrialScore et gain (+, en vert) ou perte ;
 ## pas fini : trois carrés-pépites (dots fourni : ils s'allument tour à tour) ou « pas fini » ; parti : « déconnecté ».
-## Perdu : toute la ligne en rouge. Une ligne d : {name, tint, done, gone, won, score (Vector2), stake}.
+## Perdu : toute la ligne en rouge. Une ligne d : {name, tint, done, gone, won, score (Vector2), stake} ; text : résultat
+## déjà écrit (frénésie : FrenzyRanking).
 
 const PALE := Color(0.4, 0.41, 0.43)
 const WON := Color(0.45, 0.95, 0.5)
@@ -44,10 +45,10 @@ static func build(col: Control, kind: String, d: Dictionary, place: int, px: int
 	who.custom_minimum_size.x = UiKit.size(px) * 8.0
 	who.clip_text = true
 	if d.done:
-		var score := UiKit.label(row, TrialScore.text(kind, d.won, d.score), px, LOST if lost else UiKit.TEXT)
+		var score := UiKit.label(row, d.text if d.has("text") else TrialScore.text(kind, d.won, d.score), px, LOST if lost else UiKit.TEXT)
 		score.custom_minimum_size.x = UiKit.size(px) * 6.5  # les gains en colonne
 		var stake: float = d.stake
-		UiKit.label(row, ("+" if stake > 0.0 else "") + UiKit.money(stake), px, LOST if lost else WON)
+		UiKit.label(row, ("+" if stake > 0.0 else "") + UiKit.money(stake), px, LOST if lost or stake < 0.0 else WON)
 		var bill := UiKit.icon(row, "bill", roundi(UiKit.size(px) * 0.85))
 		bill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	elif d.gone:

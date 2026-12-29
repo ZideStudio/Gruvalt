@@ -164,6 +164,7 @@ func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var mine := w.trials.tag()
 	var peers := w.trials.current.peers if is_instance_valid(w.trials.current) else null
+	var ranked := is_instance_valid(w.trials.current) and w.trials.current.phase == RoomTrial.Phase.RANK
 	for h in _gone.duplicate():
 		if cam:
 			h.step(open, mine != 0, cam, delta)
@@ -178,6 +179,7 @@ func _process(delta: float) -> void:
 	var gap := AIM
 	for h: Hologram in all:
 		h.peers = peers
+		h.ranked = ranked
 		h.step(open and TrialSync.meets(mine, h.trial()) and (peers == null or peers.sees(h.id)), mine != 0, cam, delta)
 		if h.visible and h.presence * h.near > 0.3:
 			var g := h.aim_gap(eye, fwd, REACH)

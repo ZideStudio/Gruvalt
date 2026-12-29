@@ -2,8 +2,9 @@ class_name DinoTrial
 extends RoomTrial
 ## « Le jeu du dino » : une course sur tout le grand écran (DinoRun, dessinée en noir et blanc par BoardDino), pilotée
 ## depuis la salle : sauter fait sauter le dino, s'accroupir le fait se baisser (et retomber vite en l'air). Tenir time
-## secondes sans heurter de bloc ni d'oiseau (trials.dino : plus long et plus rapide aux niveaux élevés) ; heurté, le
-## dino reste à terre un instant et c'est perdu (en groupe, il se relève et court jusqu'au bout). Les touches comptent même en l'air : le joueur n'attend pas d'avoir
+## secondes (trials.dino : plus long et plus rapide aux niveaux élevés). Les lives premiers chocs sont pardonnés : le
+## dino court toujours, le bloc ou l'oiseau heurté pâlit ; au suivant, il reste à terre un instant et c'est perdu (en
+## groupe, il se relève et court jusqu'au bout). Les touches comptent même en l'air : le joueur n'attend pas d'avoir
 ## atterri pour faire sauter le dino.
 
 const CRASH := 1.0  # le dino reste à terre avant l'écran d'échec (s)
@@ -28,6 +29,7 @@ func begin() -> void:
 	run.top = value("top")
 	run.gap = Vector2(value("gap_min"), value("gap_max"))
 	run.birds = value("birds")
+	run.lives = int(value("lives"))
 	run.start()
 	b.show_dino(run)
 	b.leds(true, LED)

@@ -3,15 +3,11 @@ extends RefCounted
 ## La salle pendant une épreuve (RoomTrial.venue) : noirs de bascule (blackout, undo_at_end : plafond au plus bas,
 ## RoomTrial.GLOOM, on devine les murs ; grand écran et ses LED, terminal et gyrophares éteints, seul le panneau EXIT
 ## luit ; le décor change au milieu, sans qu'on le voie), pépites en poussière (dust ; salle nette : sweep, wipe),
-## collecteurs coupés ; replacement du joueur dans le noir (place, départ tiré : spawn).
+## collecteurs coupés ; replacement du joueur dans le noir (place).
 
 const PUFFS := 40  ## nuages de poussière au plus, quand les pépites du sol disparaissent
 const PLACE := 1.0  ## noir d'un replacement (s), même en solo
-const WALL := 2.5  ## départ tiré : marge aux murs et au mobilier qui les longe (m)
-const LANDING := 4.0  ## ni devant la porte palière (m)
 const NEAR := 3.0  ## plus près que ça du centre de la salle : face au grand écran (m)
-const VIEW := 0.6  ## face au centre, le grand écran à moins de cet angle du regard (rad) : toujours en vue
-const BODY := Vector3(0.9, 1.8, 0.9)  ## place libre pour s'y tenir
 
 var trial: RoomTrial
 var on := false  ## noir en cours
@@ -23,28 +19,45 @@ func _init(t: RoomTrial) -> void:
 
 
 ## Fin de l'épreuve : salle rendue (lumières, gyrophares, ascenseur, collecteurs) ; hors boss (qui garde l'ascenseur
-## hors tension), gain ou perte versé et animé sur l'accueil du grand écran, puis le largage retenu.
-func finish() -> void:
+## hors tension), gain ou perte versé et animé sur l'accueil du grand écran, puis le largage retenu. more : une autre
+## épreuve de la frénésie suit (TrialFrenzy) : versé sans animation, ascenseur et collecteurs restent coupés.
+func finish(more := false) -> void:
 	var w := trial.w
 	set_on(false)
-	collectors(true)
 	trial.lights.power(true)
 	w.extractor.alarm(false)
 	w.elevator.hold(false)
+	if not more:
+		collectors(true)
 	if trial.boss:
 		return
 	var before := GameState.money
 	GameState.money = maxf(before + trial.stake, 0.0)
 	GameState.save_game()
+	var frenzy := w.trials.frenzy
+	var all := frenzy.ours(trial)
+	if all:
+		frenzy.paid(GameState.money - before, trial.won)
+	if more:
+		return
 	w.board.leds(false)
+	w.elevator.set_powered(true)
+	w.blocks.resume()
+	if all:  # le total des épreuves, une seule fois
+		_pay(frenzy.gain, "TRIAL_FRENZY_REWARD" if frenzy.gain > 0.0 else "TRIAL_FRENZY_PENALTY",
+			w.board.tr("RANK_FRENZY") % [frenzy.wins, frenzy.count])
+		return
 	var note := ""  # bonus de groupe, sous la récompense ou la pénalité
 	if trial.group:
 		var cut := float(Economy.data.trials.group_bonus if trial.won else Economy.data.trials.group_relief)
 		note = w.board.tr("TRIAL_GROUP_BONUS" if trial.won else "TRIAL_GROUP_RELIEF") % roundi(cut * 100.0)
-	w.board.show_status(GameState.money - before, before, "TRIAL_REWARD" if trial.won else "TRIAL_PENALTY", note)
-	w.hud.ar.gain(GameState.money - before, "TRIAL_REWARD" if trial.won else "TRIAL_PENALTY", note)
-	w.elevator.set_powered(true)
-	w.blocks.resume()
+	_pay(GameState.money - before, "TRIAL_REWARD" if trial.won else "TRIAL_PENALTY", note)
+
+
+## Gain (ou perte) déjà versé, animé au grand écran et aux lunettes RA.
+func _pay(sum: float, caption: String, note: String) -> void:
+	trial.w.board.show_status(sum, GameState.money - sum, caption, note)
+	trial.w.hud.ar.gain(sum, caption, note)
 
 
 ## Noir pendant dark s ; swap au milieu ; back : lumière rendue ensuite (RoomTrial.relight), sinon c'est la fin de
@@ -105,6 +118,14 @@ func dust(held: bool) -> void:
 			f.deactivate()
 
 
+## Joueur dans la cabine quand l'alerte la ferme, hors tension (« remplir » finie en frénésie, grille qui s'effondrait) :
+## sorti d'un coup, il y serait enfermé pour l'épreuve.
+func clear_cabin() -> void:
+	var w := trial.w
+	if not w.elevator.riding and w.elevator._player_near():
+		w.player.global_position.z = FillTrial.SILL
+
+
 ## Collecteurs de vente et de stockage coupés ou rendus ; pendant un boss, le stockage reste hors service.
 func collectors(on: bool) -> void:
 	var w := trial.w
@@ -132,7 +153,7 @@ func sweep() -> void:
 	dust(false)
 
 
-## Replacement (couleurs à chaque manche, plaque au départ) : noir de PLACE s, même en solo ; au milieu, le joueur posé
+## Replacement (plaque et vol, au départ) : noir de PLACE s, même en solo ; au milieu, le joueur posé
 ## en at (coordonnées de l'étage), immobile, face au centre de la salle, ou au grand écran s'il en est tout près ; la
 ## lumière revient (plafond de l'épreuve), puis done. Même durée partout : en épreuve commune, tous repartent ensemble,
 ## du même point, tournés du même côté.
@@ -148,28 +169,6 @@ func place(at: Vector3, done: Callable) -> void:
 		trial.light()
 		set_on(false)
 		done.call())
-
-
-## Départ tiré (couleurs) : le centre d'une case de 1 m, libre, loin des murs et de la porte palière, d'où le grand
-## écran reste en vue une fois tourné vers le centre (jamais dans le dos). Places mélangées par la graine de l'épreuve,
-## puis filtrées : le même départ pour tous en épreuve commune (salle et mobilier identiques).
-func spawn() -> Vector3:
-	var room := MineFloor.ROOM_HALF
-	var m := floori(room - WALL)
-	var spots := []
-	for i in range(-m, m):
-		for j in range(-m, m):
-			spots.append(Vector3(i + 0.5, 0.0, j + 0.5))
-	trial.share.mix(spots)
-	var screen := _screen()
-	for s: Vector3 in spots:
-		if absf(s.x) < LANDING and s.z < -room + LANDING:
-			continue
-		var look := _aim(s) - s
-		var to := screen - s
-		if absf(Vector2(look.x, look.z).angle_to(Vector2(to.x, to.z))) <= VIEW and _free(s):
-			return s
-	return Vector3.ZERO
 
 
 func _put(at: Vector3) -> void:
@@ -192,13 +191,3 @@ func _aim(at: Vector3) -> Vector3:
 func _screen() -> Vector3:
 	var b := trial.w.board
 	return trial.to_local(b.global_position) if is_instance_valid(b) else Vector3(0.0, 0.0, MineFloor.ROOM_HALF)
-
-
-func _free(at: Vector3) -> bool:
-	var q := PhysicsShapeQueryParameters3D.new()
-	var box := BoxShape3D.new()
-	box.size = BODY
-	q.shape = box
-	q.collision_mask = 1
-	q.transform = Transform3D(Basis(), trial.to_global(at + Vector3.UP * (BODY.y / 2.0 + 0.1)))
-	return trial.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()

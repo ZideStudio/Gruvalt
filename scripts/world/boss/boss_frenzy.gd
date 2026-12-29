@@ -21,7 +21,7 @@ var _fails := 0
 func _init(boss: BossTrial) -> void:
 	trial = boss
 	w = boss.w
-	debuts = Economy.boss_debuts(boss.floor_num)
+	debuts = Trials.playable(Economy.boss_debuts(boss.floor_num))
 
 
 ## Salve de n épreuves ; slots : places restantes dans le combat, cette salve comprise.
@@ -40,7 +40,7 @@ func halt() -> void:
 
 func _start() -> void:
 	var last := index == count - 1
-	var kinds: Array = Economy.boss_trials(trial.floor_num)
+	var kinds := Trials.playable(Economy.boss_trials(trial.floor_num))
 	if not last:  # l'Écho clôt la salve : sa version électro, réussi, couvre la suite du combat
 		kinds = kinds.filter(func(k): return k != "echo")
 	var due: Array = debuts.filter(func(k): return last or k != "echo")

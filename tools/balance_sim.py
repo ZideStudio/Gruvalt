@@ -85,8 +85,8 @@ PLAYER = {
 }
 ## Par épreuve (Trials.KINDS) : durée moyenne, alerte, préparation et résultat compris (s), part gagnée.
 TRIALS = {
-	"moves": (32, 0.85), "colors": (22, 0.8), "fill": (47, 0.75), "pressure": (36, 0.65), "targets": (37, 0.65),
-	"dino": (37, 0.6), "rain": (40, 0.55), "freeze": (55, 0.6), "anomaly": (40, 0.6), "echo": (85, 0.6), "lasers": (50, 0.6), "flight": (45, 0.6), "gas": (55, 0.6), "stealth": (100, 0.55), "flood": (60, 0.55), "sort": (65, 0.55), "cube": (130, 0.5),
+	"moves": (32, 0.85), "colors": (42, 0.8), "fill": (40, 0.8), "pressure": (36, 0.65), "targets": (37, 0.65),
+	"dino": (39, 0.75), "rain": (40, 0.6), "freeze": (55, 0.6), "anomaly": (35, 0.6), "echo": (87, 0.65), "lasers": (50, 0.6), "flight": (45, 0.6), "gas": (55, 0.6), "stealth": (100, 0.55), "flood": (60, 0.55), "sort": (67, 0.6), "cube": (115, 0.65),
 }
 NUGGETS = 7  # pépites par bloc, par défaut (Blocks : block_loot de la phase, voir nuggets())
 SPACING = 16.0  # Shaft.PACE : durée d'un étage à la vitesse 1 (s)
@@ -657,6 +657,9 @@ def wait(eco, st, f, money, frags, inc, mr, stock=1):
 	total_w = sum(weight.values()) or 1.0
 	ev_time = sum(TRIALS[k][0] * weight[k] for k in kinds) / total_w
 	ev_win = sum(TRIALS[k][1] * weight[k] for k in kinds) / total_w
+	# frénésie de salle (TrialFrenzy), débloquée au dernier boss de la phase 2 : plus d'épreuves, chacune payée ; ses échecs
+	# se partagent une seule pénalité
+	more = 1.0 + ev["frenzy"]["chance"] * (ev["frenzy"]["count"] - 1) if eco.phase >= 3 else 1.0
 	total = fetch(eco, st, f, frags, inc, mr, stock)
 	while total < 1e6:  # au-delà, l'étage est de toute façon hors cible
 		need = missing(eco, st, f, frags) or {}
@@ -669,10 +672,10 @@ def wait(eco, st, f, money, frags, inc, mr, stock=1):
 			for m, q in share.items():
 				st.store[m] = st.store.get(m, 0) + q
 			win = ev_win
-			_count(st, inc * dt - sum(q * worth(m) for m, q in share.items()), mr, dt, win)
-			st.money = st.money * (1 - (1 - win) * (1 - ev["lose_keep"])) + win * ev["reward_share"] * eco.price(f)
+			_count(st, inc * dt - sum(q * worth(m) for m, q in share.items()), mr, dt, win * more)
+			st.money = st.money * (1 - (1 - win) * (1 - ev["lose_keep"])) + win * more * ev["reward_share"] * eco.price(f)
 			st.idle = 0.0
-			total += dt + ev_time
+			total += dt + ev_time * more
 			continue
 		st.money += inc * t - kept
 		_count(st, inc * t - kept, mr, t, 0.0)

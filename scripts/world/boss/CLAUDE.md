@@ -12,7 +12,7 @@
   suivante (`BossTrail.around`) ; puis le bloc tourbillonne et projette des blocs à pépites noires dans la salle (`BossScatter`,
   `blocks`, `boss_block_hits` coups chacun) : le premier, près du joueur, est désigné par le repère et par une traînée partie du bloc du boss ; chacun cassé envoie
   une traînée au plus proche de ceux qui restent ; décompte arrêté tant qu'aucun n'est rouge ; puis le bloc remonte et `frenzy` épreuves
-  s'enchaînent (5 aux -1, 3 ailleurs ; `BossFrenzy` ; l'Écho, s'il est tiré, clôt toujours la salve : sa musique électro couvre la suite) ; l'intro de chacune est « ÉPREUVE 2/5 ! » et son nom sur un fond qui file (`RoomTrial.rush`, `BoardRush` : blocs, pépites et boss lancés du centre, traînées). `rounds` tours (3), puis les quatre faces une
+  s'enchaînent (5 aux -1, 3 ailleurs ; `BossFrenzy` ; la première vécue ouvre celles de salle, `TrialFrenzy` ; l'Écho, s'il est tiré, clôt toujours la salve : sa musique électro couvre la suite) ; l'intro de chacune est « ÉPREUVE 2/5 ! » et son nom sur un fond qui file (`RoomTrial.rush`, `BoardRush` : blocs, pépites et boss lancés du centre, traînées). `rounds` tours (3), puis les quatre faces une
   dernière fois, sans blocs ni frénésie : la fin du combat.
   Repère (`Hud.cue`, `BossDisplay`) au-dessus de la face à frapper la plus proche ; parti dès sa première pépite rouge
   cassée, revenu une fois la face finie. Visage de pépites noires (`BossFace` : yeux, pupilles, sourcils, bouche, en relief) sur la face à attaquer (les deux côtés au

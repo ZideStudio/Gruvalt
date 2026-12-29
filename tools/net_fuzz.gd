@@ -108,13 +108,14 @@ func _roundtrips() -> void:
 	p.rules = true
 	p.poke = 27
 	p.settled = true
+	p.out = true
 	p.crouch = 0.6
 	p.bonus = true
 	var q := Pose.new()
 	if (not Wire.read_pose(Wire.pose(p), q) or q.seq != 7 or not q.pos.is_equal_approx(p.pos)
 			or absf(q.yaw - 1.0) > 0.001 or absf(q.pitch - 0.3) > 0.02 or q.tool != 3 or not q.in_cabin or q.on_floor
 			or not q.acting or q.inspecting or not q.riding or q.emote != 4 or q.strikes != 3 or q.trial != 0x85 or not q.glasses
-			or not q.rules or q.poke != 27 or not q.settled
+			or not q.rules or q.poke != 27 or not q.settled or not q.out
 			or not q.bonus or absf(q.crouch - 0.6) > 0.01):
 		_fail("aller-retour POSE", Wire.pose(p))
 	var st := Wire.read_status(Wire.status(1234.5, {"iron": 3}, {"stone": 70}, 0.5))
@@ -145,7 +146,10 @@ func _roundtrips() -> void:
 	var forced := Wire.trial(PackedByteArray([2, 0, 1]), 3)
 	if Wire.read_trial(forced) != PackedByteArray([2, 0, 1]) or Wire.trial_level(forced) != 3:
 		_fail("aller-retour TRIAL imposé", forced)
-	for bad in [[Wire.TRIAL, 2, 0, 0], [Wire.TRIAL, 2, 0, 2], [Wire.TRIAL, 0], [Wire.TRIAL, 3, 0, 1], [Wire.TRIAL, 2, 0, 1, 4], [Wire.TRIAL, 2, 0, 1, 1, 1]]:
+	var salvo := Wire.trial(PackedByteArray([2, 0, 1]), 2, true)
+	if Wire.read_trial(salvo) != PackedByteArray([2, 0, 1]) or Wire.trial_level(salvo) != 2 or not Wire.trial_frenzy(salvo) or Wire.trial_frenzy(forced):
+		_fail("aller-retour TRIAL frénésie", salvo)
+	for bad in [[Wire.TRIAL, 2, 0, 0], [Wire.TRIAL, 2, 0, 2], [Wire.TRIAL, 0], [Wire.TRIAL, 3, 0, 1], [Wire.TRIAL, 2, 0, 1, 4], [Wire.TRIAL, 2, 0, 1, 8], [Wire.TRIAL, 2, 0, 1, 1, 1]]:
 		if Wire.valid(PackedByteArray(bad)):
 			_fail("ordre d'épreuves invalide accepté", PackedByteArray(bad))
 	for turn in [true, false]:

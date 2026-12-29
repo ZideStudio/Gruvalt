@@ -50,6 +50,25 @@ static func text(kind: String, won: bool, score: Vector2) -> String:
 	return TranslationServer.translate(key) % int(score.x)
 
 
+## Lignes d'un tableau dans l'ordre : [id, place] ; les finis classés par ahead(a, b) (1 : a devant ; 0 : égalité, même
+## place ; seul dans son tableau : place 0, ni médaille ni statistiques), puis ceux qui jouent encore, puis les partis
+## (place 0). line(id) : {done, gone}.
+static func standings(ids: Array, line: Callable, ahead: Callable) -> Array:
+	var done := ids.filter(func(id: int) -> bool: return line.call(id).done)
+	done.sort_custom(func(a: int, b: int) -> bool: return ahead.call(a, b) > 0)
+	var out := []
+	var place := 0
+	for i in done.size():
+		if i == 0 or ahead.call(done[i - 1], done[i]) != 0:
+			place = i + 1
+		out.append([done[i], place if ids.size() > 1 else 0])
+	for gone in [false, true]:
+		for id in ids:
+			var l: Dictionary = line.call(id)
+			if not l.done and l.gone == gone:
+				out.append([id, 0])
+	return out
+
 
 ## Gain (positif) ou perte (négative) d'une épreuve de salle, versé à sa fin (RoomTrial._finish) : gagnée, reward_share
 ## du prix du prochain étage à débloquer, en compte rond ; perdue, il reste lose_keep de l'argent ; group (au moins un

@@ -1,8 +1,8 @@
 class_name FillTrial
 extends RoomTrial
 ## « Remplissez l'ascenseur » : les pépites au sol et celles du joueur (mains, seau, inventaire) partent en poussière,
-## et une dalle retombe de l'extracteur, de trials.fill : blocks blocs de nubs pépites, en SLAB × SLAB cases au milieu de
-## la grille (la même pour tous en épreuve commune : seuls les minerais suivent l'étage) ; portes de l'ascenseur ouvertes (hors tension), plafond rallumé à
+## et une dalle retombe de l'extracteur, de blocs de nubs pépites (trials.fill), en SLAB × SLAB cases au milieu de la
+## grille ; leur nombre est à la mesure du joueur (FillLoad : chacun la sienne en épreuve commune) ; portes de l'ascenseur ouvertes (hors tension), plafond rallumé à
 ## moitié en orange, il faut en déposer une part (trials.fill : share) dans la cabine avant la fin du décompte (time).
 ## Part atteinte : le joueur est chassé de la cabine, la porte vitrée ne se ferme qu'une fois qu'il en est sorti (elle
 ## le bloquerait dedans), la cabine avale les pépites (CabinPurge), la porte se rouvre et c'est gagné.
@@ -32,7 +32,8 @@ func _init(world: MineFloor, lvl: int) -> void:
 
 func begin() -> void:
 	venue.wipe()  # rien d'avance : toutes les pépites viennent de la dalle
-	total = w.blocks.reload(_slab(int(value("blocks"))), int(value("nubs")))
+	var count := FillLoad.new(w).blocks(value("time") * value("load"))
+	total = w.blocks.reload(_slab(count), int(value("nubs")))
 	need = ceili(total * value("share"))
 	left = value("time")
 	w.elevator.hold(true)
@@ -41,7 +42,7 @@ func begin() -> void:
 
 
 ## Piles de la dalle (cellule -> hauteur) : count blocs au milieu de la grille, couche par couche, cases tirées au hasard
-## de l'épreuve ; la même partout, quelle que soit la taille de la grille.
+## de l'épreuve, quelle que soit la taille de la grille.
 func _slab(count: int) -> Dictionary:
 	var n := w.blocks.field.size
 	var k := mini(SLAB, n)
@@ -124,9 +125,10 @@ func _glass(open: bool) -> void:
 
 
 ## Avant que la porte vitrée ne se ferme, et tant qu'elle se ferme, le joueur est chassé de la cabine vers la salle,
-## d'un petit saut (comme sous un largage de blocs : BlockFall).
+## d'un petit saut (comme sous un largage de blocs : BlockFall). Finie en frénésie, de même : la suivante ferme l'ascenseur.
 func _physics_process(delta: float) -> void:
-	if not (stage == Stage.OUT or stage == Stage.SHUT) or not w.elevator._player_near():
+	var chase := stage == Stage.OUT or stage == Stage.SHUT or (phase > Phase.PLAY and rush.y > 0)
+	if not chase or not w.elevator._player_near():
 		return
 	var p := w.player
 	p.global_position.z += minf(SILL - p.global_position.z, BlockFall.PUSH * 1.5 * delta)

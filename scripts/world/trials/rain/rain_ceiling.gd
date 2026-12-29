@@ -3,10 +3,11 @@ extends Node3D
 ## Plafond de la pluie de blocs (RainTrial) : de petits extracteurs jointifs le couvrent d'un mur à l'autre, une case
 ## d'environ TILE mètres chacun, sa zone de chute pile en dessous. Caissons, trappes, zones et cônes en MultiMesh
 ## (quelques passes de dessin pour toute la salle) ; seules les cases actives bougent ou s'allument, les autres ont
-## une transformation nulle. Annoncée (warn), une zone s'allume au sol (bandes de danger, ArtShaders.HAZARD) sous
-## un cône rouge qui descend du caisson (ArtShaders.CONE) ; les trappes s'ouvrent et un vrai bloc (roche et pépites
-## d'un minerai de l'étage, Blocks.model, à la taille de la case) tombe pendant l'annonce, pour toucher le sol (ou le
-## meuble dessous) à sa fin exacte : la zone s'éteint à l'impact, le bloc éclate en poussière. Plus l'annonce est
+## une transformation nulle. Annoncée (warn), une zone s'allume au sol (bandes de danger, ArtShaders.HAZARD) : ce sont
+## les dalles qui luisent ; les trappes s'ouvrent et un vrai bloc (roche et pépites d'un minerai de l'étage,
+## Blocks.model, à la taille de la case) tombe pendant l'annonce, pour toucher le sol (ou le meuble dessous) à sa fin
+## exacte : la zone s'éteint à l'impact, le bloc éclate en poussière. Lui bouche la lumière rouge du caisson : le
+## faisceau (ArtShaders.CONE) s'arrête sur son dessus et s'allonge avec sa chute, jamais au travers ni en dessous. Plus l'annonce est
 ## courte, plus la chute est rapide.
 
 const TILE := 3.0  # côté visé d'une case (m), ajusté pour couvrir la salle exactement
@@ -103,9 +104,9 @@ func _build() -> void:
 	beam.shader = _cone
 	beam.set_shader_parameter("tint", RED)
 	beam.set_shader_parameter("height", MOUTH)
-	var cyl := CylinderMesh.new()  # à quatre pans : un cône carré, de la bouche à la zone
+	var cyl := CylinderMesh.new()  # à quatre pans : un cône carré, de la bouche au dessus du bloc (_beam)
 	cyl.top_radius = inner * 0.36
-	cyl.bottom_radius = inner * 0.66
+	cyl.bottom_radius = size / sqrt(2.0)  # pas plus large que le bloc
 	cyl.height = MOUTH
 	cyl.radial_segments = 4
 	cyl.rings = 1
@@ -166,9 +167,7 @@ func warn(k: int, time: float, spot := Vector3.INF, fall := FALL) -> void:
 	var drop := minf(OPEN + fall, time * DROP_SHARE)
 	c.open = drop * OPEN / (OPEN + fall)
 	c.fall = drop - c.open
-	var p: Vector3 = c.pos
 	_marks.set_instance_transform(k, _mark_at(k))
-	_cones.set_instance_transform(k, Transform3D(Basis(Vector3.UP, PI / 4), p + Vector3.UP * (MOUTH / 2.0)))
 
 
 ## Zone de la case k : au sol ; en mode keep, de la taille de la dalle, posée sur ce qui l'attend (le haut d'une pile,
@@ -179,6 +178,18 @@ func _mark_at(k: int) -> Transform3D:
 		return Transform3D(Basis(), c.pos + Vector3.UP * (c.base + 0.015))
 	var s := 2.0 * MineFloor.CELL / _mark_size
 	return Transform3D(Basis.from_scale(Vector3(s, 1.0, s)), c.spot + Vector3.UP * (maxf(c.land, surface) + 0.03))
+
+
+## Faisceau de la case k, de la bouche du caisson au dessus du bloc qui tombe.
+func _beam(k: int) -> void:
+	var c: Dictionary = cells[k]
+	var top: float = c.block.position.y + c.size / 2.0
+	var h := MOUTH - top
+	if h <= 0.01:
+		return  # le bloc sort à peine : il remplit la bouche
+	var wide := 2.0 * MineFloor.CELL / size if keep else 1.0  # inondation : une dalle, pas un bloc à la taille de la case
+	var b := Basis(Vector3.UP, PI / 4) * Basis.from_scale(Vector3(wide, h / MOUTH, wide))
+	_cones.set_instance_transform(k, Transform3D(b, Vector3(c.spot.x, top + h / 2.0, c.spot.z)))
 
 
 ## Plus rien ne s'annonce ; les blocs déjà lâchés finissent leur chute.
@@ -223,6 +234,7 @@ func _process(delta: float) -> void:
 					b.visible = true
 					var u := minf((c.t - c.open) / c.fall, 1.0)
 					b.position.y = lerpf(MOUTH + c.size / 2.0, c.land + c.size / 2.0, u * u)  # accélère
+					_beam(k)
 					if u >= 1.0:
 						_land(k)
 						if noisy < 0 or me.distance_to(c.pos) < me.distance_to(cells[noisy].pos):
@@ -238,7 +250,7 @@ func _process(delta: float) -> void:
 		w.player.shake(0.3, 0.3)
 
 
-## Zone et cône de la case k ; rush (0 à 1) : avancée de l'annonce, les bandes s'emballent.
+## Zone et faisceau de la case k ; rush (0 à 1) : avancée de l'annonce, les bandes s'emballent.
 func _glow(k: int, rush: float, beat: float) -> void:
 	rush = clampf(rush, 0.0, 1.0)
 	var glow := 0.5 + 0.7 * (0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * PULSE * (1.0 + rush)))
