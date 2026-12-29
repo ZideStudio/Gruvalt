@@ -122,6 +122,14 @@ func _process(_delta: float) -> void:
 	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
+## Carte jamais montrée (encore en attente à la fermeture) : sa vue n'est dans aucun arbre, elle part avec elle.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for n in [_vp, _cam]:
+			if is_instance_valid(n) and n.get_parent() == null:
+				n.free()
+
+
 func _exit_tree() -> void:
 	if not _own:
 		_hide_tools(false)

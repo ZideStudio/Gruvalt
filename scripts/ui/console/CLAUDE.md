@@ -22,6 +22,8 @@
   `slot cherries`, `slot lose` : ligne du prochain coup (et fin de la surchauffe) ; `slot hot` : surchauffe ; `slot reset` : surchauffe remise à zéro, tous les coups rendus, où qu'on soit.
 - **Bourse** (`ConsoleMarket`) : `shortage [minerai]` : pénurie de ce minerai tout de suite (sans argument : un de ceux qui vaudraient une redescente, comme en jeu),
   `shortage off` : finie ; `market` : cours suivant, sans attendre la fin du cycle.
+- **Bonus** (`ConsoleBonus`) : `bonus <type>` (`frenzy haste sale sweep pour vacuum column vein`) : lancé tout de suite ; `bonus block` : bloc bonus à la prochaine dalle ;
+  `bonus stars` : l'envol des étoiles, puis un bonus tiré ; `bonus first` : le premier est à revoir, carte « Bonus » comprise ; `bonus off` : fin ; `bonus` : l'état.
 - **Étage de maintenance** (`ConsoleMaintenance`) : `maintenance <étage> [phase]` (phase en cours par défaut) : le joueur à pied
   au-dessus de cet étage, devant la baie (fermée d'un mur invisible) ; en phase 3, la salle de monitoring, gardée allumée et
   animée tant qu'il y est (redonnée au même étage : la pile et la machine repartent de zéro) ; change d'étage comme `floor` s'il le faut (la partie en cours avec) ; retour : `respawn`.

@@ -203,7 +203,8 @@ func _on_body_entered(body: Node3D) -> void:
 	f.active = false
 	var paid := Market.price(f.mat, f.value / f.count) * f.count  # au cours du marché, prix rond par pépite
 	var tier := Market.tier(f.mat)
-	Market.sold(f.mat, paid, f.count)
+	Market.sold(f.mat, paid, f.count)  # sans le bonus « Bonne affaire » : il ne fait pas baisser le cours plus vite
+	paid = roundf(paid / f.count * world.bonuses.mult("sale")) * f.count
 	GameState.money += paid
 	tally.add(paid)
 	GameState.happened.emit("sell")

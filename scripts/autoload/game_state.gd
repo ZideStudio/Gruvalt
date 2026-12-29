@@ -63,6 +63,7 @@ var _frozen := false  # aucun emplacement lisible par cette version (tous plus r
 var roombots_off := false  # Roombots arrêtés au terminal : rangés, éteints
 var upgrade_tab := "glove"  # dernier onglet des Améliorations choisi au terminal : il s'y rouvre
 var switched_off: Array = []  # améliorations interrupteurs (« toggle ») coupées au terminal : achetées, sans effet
+var overfill := false  # sac sans limite (bonus « Aspistolet survolté », Bonuses) : jamais sauvegardé
 var tools: Array = SLOT_IDS.duplicate()  # ordre des emplacements (outils et paninis mêlés, touches tool_1 à tool_6 dans cet ordre), réglé dans l'inventaire
 var carried: Array = ["pickaxe"]  # outils sur soi (dans leur emplacement) ; un outil possédé absent est au sol ou perdu (Items)
 ## Forge : 1 achetée, l'ancienne pioche reste à rendre au stockage ; 2 rendue (pépites remboursées), la nouvelle reste à
@@ -497,10 +498,15 @@ func bag_capacity() -> int:
 	return int(Economy.data.vacuum_bag) + (int(value("backpack_size")) if backpack_unlocked() else 0)
 
 
+## Plus de place à l'aspistolet.
+func bag_full() -> bool:
+	return not overfill and bag_count() >= bag_capacity()
+
+
 ## Met n pépites de valeur totale v dans l'inventaire (une pépite fusionnée en compte plusieurs) ; false s'il est plein.
 func store(m: String, v: float, n := 1) -> bool:
 	var k := fuse()
-	if bag_count() - ceili(float(count(m)) / k) + ceili(float(count(m) + n) / k) > bag_capacity():
+	if not overfill and bag_count() - ceili(float(count(m)) / k) + ceili(float(count(m) + n) / k) > bag_capacity():
 		return false
 	for i in n:
 		Stash.add(inventory, m, v / n)

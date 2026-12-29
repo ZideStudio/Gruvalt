@@ -29,6 +29,7 @@ var trial := 0  ## repère de son épreuve commune (TrialSync.tag), 0 : aucune ;
 var glasses := false  ## lunettes RA portées (ArOverlay) : visière sur l'hologramme
 var rules := false  ## il a besoin des règles de l'épreuve commune qui commence (Trials.needs_rules) : tous les voient
 var poke := 0  ## appuis d'une épreuve (TrialPeers.poke : tri) : compteur sur 4 bits, bit 4 le dernier bouton
+var bonus := false  ## bonus de salle en cours (Bonuses) : son hologramme brille (Holograms)
 var settled := false  ## replacé au repère commun à la fin de l'épreuve (TrialPeers.settled : tri en rond)
 
 
@@ -53,4 +54,5 @@ func copy_from(o: Pose) -> void:
 	glasses = o.glasses
 	rules = o.rules
 	poke = o.poke
+	bonus = o.bonus
 	settled = o.settled

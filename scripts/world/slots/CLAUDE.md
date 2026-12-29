@@ -24,7 +24,7 @@
   voile les contours.
 - **Lumières** (`SlotShow`) : une seule horloge pour les ampoules, les néons et la salle (`RoomLights`) ; son temps `BEAT` est aussi celui des
   sonneries (`tools/synth/sfx_slots.py`) : les changer ensemble. Salle tamisée pendant le tirage, puis selon le gain (`slot.shows` de
-  `balance.json`) trois pulsations dorées, ou toutes les couleurs, plus longtemps pour un gros lot ; rien dans la salle pendant une épreuve, un
+  `balance.json`) trois pulsations dorées, ou toutes les couleurs, plus longtemps pour un gros lot ; rien dans la salle pendant une épreuve, un bonus, un
   boss ou un étage encore éteint. Dans la salle, jamais plus de trois changements par seconde ni de passage au noir (risque épileptique).
 - **Sons** : `synth_slot_*`, un cran par symbole qui passe (il ralentit avec les rouleaux) ; une défaite reste silencieuse. Aucun ne s'arrête net :
   chacun s'éteint dans la résonance de la salle (`_hall`, `_fade` de `sfx_slots.py`) et le moteur ralentit en se taisant (`stop_loop` avec un fondu).

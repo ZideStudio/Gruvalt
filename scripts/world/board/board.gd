@@ -3,7 +3,7 @@ extends StaticBody3D
 ## Écran géant qui couvre presque tout le mur face à l'ascenseur, légèrement incurvé (coque : BoardFrame). Accueil
 ## (BoardStatus) : nom du joueur, argent (billet), stockage et inventaire, lisibles de loin. Pendant un boss,
 ## tout l'écran sert à l'alerte (BoardAlert) et les LED de derrière s'allument ; à la bienvenue d'une nouvelle partie
-## (Tutorial), aussi ; pendant la course du dino (DinoTrial), au jeu (BoardDino) ; nouvelle Ascension : BoardPhase. En groupe
+## (Tutorial), aussi ; pendant un bonus de la salle, à BoardBonus ; pendant la course du dino (DinoTrial), au jeu (BoardDino) ; nouvelle Ascension : BoardPhase. En groupe
 ## (multijoueur), l'accueil devient BoardGroup : liste des joueurs, et caméra de celui qu'on choisit (SpectateView).
 ## Le nôtre se vise et se clique au réticule de plus loin que la main (REACH, groupe far_screens).
 
@@ -15,6 +15,7 @@ const DEPTH := 0.3  # épaisseur de la coque
 const GAP := 0.25  # écart au mur au centre, où passent les LED de derrière
 const CURVE_HALF := 0.12  # demi-angle de la courbure (rad, ~7°) : très légère, quelle que soit la largeur
 const GAIN := 1.25  # luminosité de l'écran (ScreenUI), reprise par les dalles de ColorsTrial
+const HOME := ["status", "bonus"]  # accueil, ou bonus en cours
 const REACH := 9.0  # portée du réticule sur le grand écran : de loin, pas de partout
 const LED_OFF := Color(0.1, 0.1, 0.11, 0.0)  # alpha : éclat de la LED (0 éteinte, 1 allumée)
 ## LED : couleur par instance du MultiMesh ; allumées (alpha 1), elles dépassent 1 et accrochent le bloom.
@@ -130,7 +131,7 @@ func _process(_delta: float) -> void:
 
 
 func _on_money() -> void:
-	if page == "status" and not counting and is_instance_valid(money_label):
+	if page in HOME and not counting and is_instance_valid(money_label):
 		Roll.to(money_label, GameState.money, UiKit.money)
 
 
@@ -143,6 +144,8 @@ func _on_items() -> void:
 		_restatus()
 	elif page == "status":
 		BoardStatus.refresh(self)
+	elif page == "bonus":
+		BoardBonus.stocks(self)
 
 
 ## Accueil en groupe (BoardGroup) : notre écran, à plusieurs (seul dans sa partie hébergée, rien ne change).
@@ -167,7 +170,22 @@ func view_dot() -> float:
 
 
 func _net_refresh() -> void:
-	if page == "status":
+	if page in HOME:
+		_restatus()
+
+
+## Page de repos : le bonus en cours en grand, sinon l'accueil (qui garde la caméra regardée : le bonus n'y est qu'un bandeau).
+func _home() -> String:
+	return "bonus" if _bonus() and not _watching() else "status"
+
+
+func _bonus() -> bool:
+	return rival.is_empty() and world.bonuses.running() and not world.bonuses.halted()
+
+
+## Un bonus commence ou finit : la page de repos change ; une alerte, elle, garde l'écran.
+func go_home() -> void:
+	if page in HOME:
 		_restatus()
 
 
@@ -177,14 +195,14 @@ func _restatus() -> void:
 	if is_instance_valid(reward_box):
 		_stale = true
 	else:
-		_go("status")
+		_go(_home())
 
 
 ## Le gain affiché a disparu : l'accueil retardé se refait.
 func reward_done() -> void:
 	reward_box = null
-	if _stale and page == "status":
-		_go("status")
+	if (_stale or _bonus()) and page == "status":
+		_go(_home())
 	_stale = false
 
 
@@ -250,7 +268,7 @@ func show_ranking(r: TrialRanking) -> void:
 ## Retour à l'accueil ; reward non nul : le gain (ou la perte) s'anime à côté de l'argent (before = argent avant),
 ## avec sa mention (clé de traduction).
 func show_status(reward := 0.0, before := 0.0, caption := "BOSS_REWARD", note := "") -> void:
-	_show("status")
+	_show("status" if reward != 0.0 else _home())
 	if reward != 0.0:
 		BoardStatus.reward(self, reward, before, caption, note)
 
@@ -262,7 +280,7 @@ func _show(p: String) -> void:
 	for c in screen.root.get_children():
 		c.free()
 	var pages := {"alert": BoardAlert.build, "dino": BoardDino.build, "freeze": BoardFreeze.build, "ranking": BoardRanking.build,
-		"phase": BoardPhase.build}
+		"phase": BoardPhase.build, "bonus": BoardBonus.build}
 	if pages.has(p):
 		pages[p].call(self)
 		return
@@ -279,6 +297,8 @@ func _show(p: String) -> void:
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if _watching():
 		BoardGroup.build(self, margin)
+		if _bonus():
+			BoardBonus.band(self)
 	else:
 		BoardStatus.build(self, margin)
 		if _group():

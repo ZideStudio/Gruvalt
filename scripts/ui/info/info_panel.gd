@@ -6,6 +6,7 @@ extends Control
 ## qui se vide ; vide, la carte s'efface. Les autres se ferment à leur complétion (complete : objectif du tutoriel) ;
 ## linger : le temps qu'elles restent ensuite, passables, la ligne verte se vidant de même. Complétée ou passée (Échap,
 ## si elle le permet), la ligne est pleine d'un coup et la carte s'efface aussitôt.
+## hold : toutes attendent (premier bonus) ; celle en cours s'efface et reviendra ensuite, entière.
 ## Une carte minutée qui arrive pendant un objectif passe devant lui : il revient ensuite. tip : une carte d'astuce,
 ## montrée une seule fois par joueur (paramètre « tips »). Le temps ne s'écoule pas menu ouvert.
 ## Jamais plus haute que la moitié de l'écran : ses textes rapetissent jusqu'à tenir (_fit).
@@ -56,6 +57,7 @@ var _full := false  # ligne pleine pendant l'effacement (complétée ou passée)
 var _shift := 0.0
 var _warn_left := 0.0
 var _tween: Tween
+var _held := false  # aucune carte ne s'affiche (hold)
 var _settle := 0  # images restantes avant l'apparition : la carte se met en page (et à l'échelle) cachée
 
 
@@ -89,8 +91,20 @@ func _ready() -> void:
 	Net.members_changed.connect(_on_members)
 
 
-func push(c: Dictionary) -> Dictionary:
-	if not current.is_empty() and c.time > 0.0 and current.time == 0.0 and _state == "show":  # passe devant un objectif
+## Images des cartes en attente : hors de l'arbre, personne d'autre ne les libère.
+func _exit_tree() -> void:
+	for c in _queue:
+		if c.image and is_instance_valid(c.image) and not c.image.is_inside_tree():
+			c.image.free()
+	_queue.clear()
+
+
+## first : devant toutes celles qui attendent.
+func push(c: Dictionary, first := false) -> Dictionary:
+	if first:
+		_queue.push_front(c)
+		_next()
+	elif not current.is_empty() and c.time > 0.0 and current.time == 0.0 and _state == "show":  # passe devant un objectif
 		_detach(current)
 		_queue.push_front(current)
 		_open(c)
@@ -136,13 +150,27 @@ func drop(c: Dictionary) -> void:
 
 
 ## Astuce montrée une seule fois par joueur ; build : Callable qui fabrique la carte (seulement si elle sert).
-func tip(id: String, build: Callable) -> void:
+func tip(id: String, build: Callable, first := false) -> void:
 	var seen: Array = Settings.get_value("tips")
 	if id in seen:
 		return
 	Settings.data.tips = seen + [id]
 	Settings.save()
-	push(build.call())
+	push(build.call(), first)
+
+
+## Retient toutes les cartes, ou les relâche : la carte en cours s'efface et repassera la première.
+func hold(on: bool) -> void:
+	if on == _held:
+		return
+	_held = on
+	if not on:
+		_next()
+	elif _state == "show" and not current.is_empty():
+		current.back = true
+		_close(false)
+	elif _state == "linger":
+		_close(true)
 
 
 ## Avertissement en rouge sous la description de la carte en cours (« Non, pas ici ! »).
@@ -270,7 +298,11 @@ func _closed() -> void:
 	var c := current
 	current = {}
 	_column.visible = false
-	_end(c)
+	if c.erase("back") and not c.done:
+		_detach(c)
+		_queue.push_front(c)
+	else:
+		_end(c)
 	_next()
 
 
@@ -282,7 +314,7 @@ func _end(c: Dictionary) -> void:
 
 
 func _next() -> void:
-	if current.is_empty() and not _queue.is_empty():
+	if not _held and current.is_empty() and not _queue.is_empty():
 		_open(_queue.pop_front())
 
 

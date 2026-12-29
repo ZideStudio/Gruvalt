@@ -12,7 +12,7 @@ const PICTOS := {"grab": "glove", "grab_assist": "target", "forge": "pickaxe", "
 	"backpack_size": "bag", "slot": "slot",
 	"slot_speed": "speed", "slot_bet": "bill", "slot_heat": "flame", "slot_cool": "power", "roombot": "roombot",
 	"roombot_count": "roombot", "roombot_size": "crate", "roombot_speed": "speed", "roombot_brain": "gear",
-	"ar_glasses": "glasses", "ar_alerts": "missions", "ar_missions": "star_full", "ar_market": "cube", "ar_needs": "food", "ar_boss": "target",
+	"ar_glasses": "glasses", "ar_alerts": "missions", "ar_missions": "star_full", "ar_market": "cube", "ar_needs": "food", "ar_boss": "target", "ar_bonus": "bonus_vein",
 	"elevator_speed": "speed", "elevator_down": "down", "elevator_up": "up", "pick_auto": "pickaxe", "splash": "range", "pick_column": "down", "pick_layer": "right",
 	"fuse": "bag"}
 ## Effet chiffré d'une amélioration : format de la valeur (ou cas à part, voir _fx) et unité (clé de langue, ou icône).

@@ -92,6 +92,8 @@ static func art(p: int) -> Control:
 	shot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	var vp := SubViewport.new()
 	vp.disable_3d = true
+	# Pas « quand elle est visible » : la carte se met en page transparente (InfoPanel.SETTLE), l'image se figerait vide.
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	vp.size = Vector2i(roundi(Board.PX * InfoPanel.IMAGE.x / InfoPanel.IMAGE.y), Board.PX)
 	shot.add_child(vp)
 	var page := BoardPhase.new()
@@ -119,7 +121,7 @@ func _process(delta: float) -> void:
 		_still -= 1
 		if _still <= 0:
 			set_process(false)
-			get_viewport().render_target_update_mode = SubViewport.UPDATE_DISABLED
+			(get_viewport() as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
 		return
 	_clock += delta
 	_t += delta

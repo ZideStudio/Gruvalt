@@ -157,6 +157,19 @@ def build(base, played, ores, claimed_from):
 			if str(r["floor"]) in bets:
 				rows.append(["phase %d, %d" % (p, r["floor"]), short(bets[str(r["floor"])]), "%+.0f %%" % (100 * r["slot"])])
 	yield from table(["Étage", "Mise maximale", "Gain net"], rows)
+	yield ""
+	yield "## Bonus"
+	yield ""
+	yield "Tirage à chaque dalle ; le premier, garanti, n'est pas compté. Dernière colonne : le plus que rapporte une Bonne affaire à qui a gardé"
+	yield "au stockage les pépites de l'étage entier, vendues à l'aspistolet pendant sa durée."
+	yield ""
+	rows = []
+	for p, floors in played.items():
+		seen = [r["bonus"] for r in floors if r.get("bonus")]
+		if seen:
+			rows.append(["Phase %d" % p, "%d min" % round(len(seen) / sum(1.0 / b["every"] for b in seen)),
+				"%+.1f %%" % (100 * sum(b["gain"] for b in seen) / len(seen)), "%d %% du prix de l'étage" % round(100 * max(b["abuse"] for b in seen))])
+	yield from table(["", "Un bonus toutes les", "Revenu en plus", "Vente gardée, au plus"], rows)
 
 
 def write(base, played, ores, claimed_from):

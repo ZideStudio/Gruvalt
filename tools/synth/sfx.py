@@ -288,7 +288,67 @@ def holo_hit() -> list:
 	return _crush(x, 4, 5)
 
 
-SOUNDS = {"hiss": hiss, "valve": valve, "water": water, "splash": splash,
+def _bonus(notes: tuple, step: float, sec: float, rise: bool) -> list:
+	"""Arpège de cloches sur un souffle filtré qui monte (début d'un bonus) ou qui retombe (sa fin)."""
+	n = samples(sec)
+	swell = 0.35 if rise else 0.25
+	x = svf(noise(n), lambda t: 400.0 + 5200.0 * (min(1.0, t / swell) if rise else max(0.0, 1.0 - t / swell)), 1.2, "bp")
+	x = [v * 0.35 * min(1.0, i / samples(0.03)) * math.exp(-i / RATE / swell) for i, v in enumerate(x)]
+	for k, f in enumerate(notes):
+		for h, g, d in [(1.0, 0.5, 0.22), (2.0, 0.22, 0.12), (3.01, 0.1, 0.06)]:
+			add(x, sine(f * h, n, 0.0, d), samples(step * k), g)
+	return envelope(x, 0.003, 0.15)
+
+
+def bonus_start() -> list:
+	"""Bloc bonus cassé : accord majeur égrené vers l'aigu, très vif."""
+	return _bonus((659.0, 831.0, 988.0, 1319.0, 1976.0), 0.055, 1.0, True)
+
+
+def bonus_tick() -> list:
+	"""Une des trois dernières secondes d'un bonus : deux cloches sèches."""
+	n = samples(0.22)
+	x = sine(1319.0, n, 0.0, 0.05)
+	add(x, sine(1976.0, n, 0.0, 0.03), 0, 0.4)
+	return envelope(x, 0.002, 0.05)
+
+
+def _bonus_star(k: int) -> list:
+	"""Une étoile du bloc bonus arrive près du joueur : clochette brève, d'une note plus haute à chacune (k, 0 à 4)."""
+	f = (1319.0, 1480.0, 1661.0, 1976.0, 2217.0)[k]
+	n = samples(0.28)
+	x = sine(f, n, 0.0, 0.07)
+	add(x, sine(f * 2.0, n, 0.0, 0.035), 0, 0.35)
+	add(x, sine(f * 3.01, n, 0.0, 0.015), 0, 0.2)
+	return envelope(x, 0.002, 0.08)
+
+
+def bonus_spin() -> list:
+	"""Les étoiles tournent autour du joueur : scintillement doux qui enfle et bat au rythme du tour."""
+	n = samples(1.75)
+	r = random.Random(11)
+	x = [v * 0.12 for v in svf(noise(n), lambda t: 2600.0 + 1400.0 * math.sin(t * 7.5), 3.0, "bp")]
+	for _ in range(26):
+		add(x, sine(r.choice((2637.0, 2960.0, 3322.0, 3951.0)), samples(0.2), 0.0, 0.05), samples(r.uniform(0.1, 1.5)), r.uniform(0.08, 0.2))
+	return envelope([v * min(1.0, i / RATE / 0.7) for i, v in enumerate(x)], 0.01, 0.2)
+
+
+def bonus_rise() -> list:
+	"""Les étoiles s'envolent : souffle et sifflet qui montent d'un trait."""
+	n = samples(0.6)
+	x = svf(noise(n), lambda t: 500.0 + 9000.0 * (t / 0.6) ** 2, 1.6, "bp")
+	x = [v * 0.5 * math.sin(math.pi * min(1.0, i / n)) for i, v in enumerate(x)]
+	add(x, _sweep(n, lambda t: 660.0 * 4.0 ** (t / 0.5), lambda t: 0.6 * math.sin(math.pi * min(1.0, t / 0.6)) ** 2), 0, 0.5)
+	return envelope(x, 0.005, 0.15)
+
+
+def bonus_end() -> list:
+	"""Fin d'un bonus : le même accord qui redescend, plus court."""
+	return _bonus((1319.0, 988.0, 659.0), 0.09, 0.8, False)
+
+
+SOUNDS = {"bonus_start": bonus_start, "bonus_tick": bonus_tick, "bonus_end": bonus_end, "bonus_spin": bonus_spin, "bonus_rise": bonus_rise,
+	**{"bonus_star_%d" % (k + 1): (lambda k=k: _bonus_star(k)) for k in range(5)}, "hiss": hiss, "valve": valve, "water": water, "splash": splash,
 	"laser_charge": laser_charge, "laser_hum": laser_hum, "laser_zap": laser_zap, "hoop": hoop, "rotor": rotor, "tile": tile,
 	"rumble": rumble, "holo_step": holo_step, "holo_hit": holo_hit, "fart": fart, "gulp": gulp, "flush": flush,
 	"sell_1": lambda: _sell(1), "sell_2": lambda: _sell(2), "sell_3": lambda: _sell(3), "sell_4": lambda: _sell(4),

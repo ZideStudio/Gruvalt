@@ -32,5 +32,7 @@
   parfois toute la colonne du bloc frappé (1, 2, 3 %), de haut en bas. **Brise-couche** (`BlockLayer`, `pick_layer`, plus
   rare et plus cher : 0,2, 0,4, 0,6 %) : toute la couche à sa hauteur, en onde depuis lui, `PER_FRAME` blocs par frame
   physique au plus (chaque bloc cassé coûte : une couche 13 × 13 en ~0,5 s). Le brise-couche est tiré avant le brise-colonne.
+- **Bonus** (`scripts/world/bonus/CLAUDE.md`) : `drop` y prend le bloc bonus d'une dalle entière (pas `reload` : épreuves), `_break` lance l'effet, une fois la grille à
+  jour ; extracteur ouvert : `pour`, chaque case vidée se remplit, sauf si le joueur est dessus ou juste à côté.
 - **Outils perdus** (`Items.follow`) : à chaque largage, ils tombent après les blocs, trappes restées ouvertes.
   Un bloc qui tombe sur un outil le projette comme les pépites.

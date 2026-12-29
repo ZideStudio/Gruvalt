@@ -31,7 +31,7 @@ func tick() -> void:
 	if _scan <= 0:
 		_scan = SCAN
 		_rescan(tip, fwd)
-	var pull := GameState.value("suction")
+	var pull := GameState.value("suction") * p.world.bonuses.mult("vacuum")
 	var frame := Engine.get_physics_frames()
 	for k in range(towed.size() - 1, -1, -1):
 		var f := towed[k]
@@ -62,9 +62,11 @@ func release() -> void:
 ## frémissent à peine. Sac plein : le flot retombe.
 func _rescan(tip: Vector3, fwd: Vector3) -> void:
 	var p := v.p
-	var reach := GameState.value("range")
+	var reach := GameState.value("range") * p.world.bonuses.mult("vacuum")
 	var room := (GameState.bag_capacity() - GameState.bag_count()) * GameState.fuse() - towed.size()
-	if GameState.bag_count() >= GameState.bag_capacity():
+	if GameState.overfill:
+		room = STREAM
+	if GameState.bag_full():
 		release()
 		_scan = SCAN
 		room = 0

@@ -216,7 +216,7 @@ func show_tools(on: bool) -> void:
 
 
 func swing_cooldown() -> float:
-	return Economy.data.swing_cooldown / GameState.value("swing")
+	return Economy.data.swing_cooldown / GameState.value("swing") / world.bonuses.mult("frenzy")
 
 
 ## Attente après un tir de l'aspirateur parti t s après le premier de l'appui (lui part tout de suite) : la cadence

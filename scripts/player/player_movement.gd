@@ -78,7 +78,7 @@ func step(p: Player, delta: float, dir: Vector3, want_crouch: bool, jump: bool, 
 		var k := 1.0 - minf(_slide_t / SLIDE_TIME, 1.0)
 		flat = (flat.normalized() + dir * 0.6 * delta).normalized() * _slide_speed * k * k
 	elif on_floor and not jump and not flung:
-		flat = flat.move_toward(dir * (CROUCH_SPEED if crouching else lerpf(Player.SPEED, CROUCH_SPEED, squash)) * p.pace * p.drag * p.cine.pace(),
+		flat = flat.move_toward(dir * (CROUCH_SPEED if crouching else lerpf(Player.SPEED, CROUCH_SPEED, squash)) * p.pace * p.drag * p.world.bonuses.mult("haste") * p.cine.pace(),
 				(CineMode.ACCEL if p.cine.on else Player.SPEED * 10) * delta)
 	elif not hurled:
 		var keep := minf(maxf(flat.length() - AIR_DRAG * delta, Player.SPEED), MAX_SPEED)

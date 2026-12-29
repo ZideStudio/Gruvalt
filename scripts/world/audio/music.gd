@@ -1,7 +1,8 @@
 class_name Music
 extends Node
 ## Musique (sounds/music) : morceaux au hasard, à la suite, dès que le joueur sort de la cabine sur un étage ; elle
-## s'efface au départ de l'ascenseur. Pendant un boss (boss, mis par BossTrial), un morceau de sounds/boss ; pendant
+## s'efface au départ de l'ascenseur. Pendant un boss (boss, mis par BossTrial), un morceau de sounds/boss ; pendant un
+## bonus (bonus, mis par BonusShow), un de sounds/bonus, en fondu court (dossier vide : ceux des boss) ; pendant
 ## une épreuve (trial, mise par RoomTrial), le sien (sounds/trial/<épreuve>), en boucle sans coupure (WAV), puis un
 ## silence (hush) le temps du jingle de fin. sounds/trial/spare : morceaux en réserve. Fondus d'entrée et de sortie,
 ## courts autour d'une épreuve ; volume du paramètre « musique ». Les morceaux se chargent en tâche de fond (plusieurs Mo).
@@ -16,7 +17,7 @@ const FADE_OUT := 1.5
 const FADE_TRIAL := 0.4  # fondus autour d'une épreuve
 const TRIAL_DIR := "res://sounds/trial/"
 const SILENT := -50.0  # dB : début et fin des fondus
-const DIRS := {"room": "res://sounds/music/", "boss": "res://sounds/boss/"}
+const DIRS := {"room": "res://sounds/music/", "boss": "res://sounds/boss/", "bonus": "res://sounds/bonus/"}
 const BUS := "Music"
 const MUFFLED_HZ := 500.0  # coupure du passe-bas, joueur dans la cabine
 const MUFFLED_DB := -9.0
@@ -30,6 +31,7 @@ const ALIASES := {"lasers": "dino", "flight": "dino", "gas": "pressure", "stealt
 
 var w: MineFloor
 var boss := false
+var bonus := false  # bonus en cours (BonusShow)
 var trial := ""  # épreuve en cours ("" : aucun)
 var silent := false  # une épreuve sans musique de fond (Écho)
 var _epic := ""  # morceau final en attente ou en cours ("" : aucun)
@@ -55,10 +57,12 @@ func _init(world: MineFloor) -> void:
 func _ready() -> void:
 	for k in DIRS:
 		var paths := PackedStringArray()
-		for file in ResourceLoader.list_directory(DIRS[k]):
+		for file in ResourceLoader.list_directory(DIRS[k]) if DirAccess.dir_exists_absolute(DIRS[k]) else PackedStringArray():
 			if file.get_extension() in ["mp3", "ogg", "wav"]:
 				paths.append(DIRS[k] + file)
 		_tracks[k] = paths
+	if _tracks.bonus.is_empty():
+		_tracks.bonus = _tracks.boss
 	for file in ResourceLoader.list_directory(TRIAL_DIR):
 		if file.get_extension() in ["mp3", "ogg", "wav"]:
 			_tracks[file.get_basename()] = PackedStringArray([TRIAL_DIR + file])
@@ -114,9 +118,9 @@ func _process(delta: float) -> void:
 		_in_room = true
 	var tutorial := GameState.tutorial < Tutorial.STEPS.size()  # musique coupée jusqu'à la fin du tutoriel
 	var want := "" if tutorial else "epic" if not _epic.is_empty() else "" if _quiet > 0.0 or silent else trial if _tracks.has(trial) \
-			else "boss" if boss else "room" if _in_room else ""
+			else "boss" if boss else "bonus" if bonus else "room" if _in_room else ""
 	if want != _set:
-		var quick := _is_trial(_set) or _is_trial(want) or want == "epic"
+		var quick := _is_trial(_set) or _is_trial(want) or want in ["epic", "bonus"] or _set == "bonus"
 		_set = want
 		_fade_out(FADE_TRIAL if quick else FADE_OUT)
 		if not want.is_empty() and _pending.is_empty():  # un chargement en cours sera relancé par _poll
@@ -239,7 +243,7 @@ func _start(stream: AudioStream) -> void:
 	p.play()
 	p.set_meta("fading", true)
 	var t := p.create_tween()
-	t.tween_property(p, "volume_db", _target_db(p), FADE_TRIAL if looped or _set == "epic" else FADE_IN).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	t.tween_property(p, "volume_db", _target_db(p), FADE_TRIAL if looped or _set in ["epic", "bonus"] else FADE_IN).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	t.tween_callback(p.remove_meta.bind("fading"))
 	p.finished.connect(_on_finished.bind(p))
 	_player = p

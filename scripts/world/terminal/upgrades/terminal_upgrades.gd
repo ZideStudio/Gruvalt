@@ -20,7 +20,7 @@ const ROWS := {"glove": ["grab", "grab_assist"],
 	"vacuum": ["vacuum", "suction", "range", "send", "throw_range", "fuse"], "backpack": ["backpack", "backpack_size"],
 	"slot": ["slot", "slot_bet", "slot_heat", "slot_cool", "slot_speed"],
 	"roombot": ["roombot", "roombot_count", "roombot_size", "roombot_speed", "roombot_brain"],
-	"ar_glasses": ["ar_glasses", "ar_needs", "ar_market", "ar_alerts", "ar_missions", "ar_boss"],
+	"ar_glasses": ["ar_glasses", "ar_needs", "ar_market", "ar_alerts", "ar_missions", "ar_bonus", "ar_boss"],
 	"elevator": ["elevator_speed", "elevator_down", "elevator_up"]}
 ## Onglets qui affichent des pépites (inventaire, stockage, coûts en pépites) : reconstruits quand elles changent.
 const SHOWS_ITEMS := ["glove", "pickaxe", "bucket", "vacuum", "backpack", "slot", "roombot", "ar_glasses"]

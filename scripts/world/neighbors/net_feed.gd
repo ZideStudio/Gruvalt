@@ -233,6 +233,7 @@ static func fill_pose(w: MineFloor, into: Pose) -> void:
 	into.emote = p.emotes.current
 	into.trial = w.trials.tag()
 	into.glasses = GameState.enabled("ar_glasses")
+	into.bonus = w.bonuses.running() and not w.bonuses.halted()
 	into.rules = w.trials.needs_rules()
 	var peers := w.trials.current.peers if is_instance_valid(w.trials.current) else null
 	into.poke = peers.poke() if peers else 0

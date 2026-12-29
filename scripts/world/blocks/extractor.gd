@@ -33,6 +33,7 @@ var giant := false  # au-dessus d'un boss
 var _alarm := 0.0
 var _trial := false
 var _spin := 0.0
+var _kept := false  # trappes tenues ouvertes (bonus « Extracteur ouvert »)
 var _tween: Tween
 
 
@@ -159,6 +160,9 @@ func alarm(on: bool) -> void:
 ## Largage : alerte, secousse, trappes ouvertes à OPEN, poussière, puis fermeture ; hold : trappes ouvertes plus
 ## longtemps (s), le temps que le bloc du boss y remonte.
 func spit(hold := 0.0) -> void:
+	if _kept:
+		_puff()
+		return
 	_alarm = OPEN + FALL + 0.6 + hold
 	w.sfx.at("beep", body.global_position, -16.0)  # bip discret du caisson, avec ses gyrophares
 	# Trappes : le métal claque à l'ouverture ; à la fermeture, le même son à l'envers, son coup au claquement.
@@ -184,6 +188,26 @@ func spit(hold := 0.0) -> void:
 	for k in flaps.size():
 		var t := _tween.chain() if k == 0 else _tween
 		t.tween_property(flaps[k], "rotation:z", 0.0, 0.5).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+
+
+## Trappes tenues grandes ouvertes, gyrophares allumés sans clignoter (bonus « Extracteur ouvert »), puis refermées.
+func keep(on: bool) -> void:
+	if _kept == on:
+		return
+	_kept = on
+	_alarm = 0.0
+	if _tween:
+		_tween.kill()
+	body.position.y = 0.0
+	_tween = create_tween().set_parallel()
+	for k in flaps.size():
+		_tween.tween_property(flaps[k], "rotation:z", [-1, 1][k] * SWING if on else 0.0, OPEN if on else 0.5) \
+			.set_trans(Tween.TRANS_BACK if on else Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	w.sfx.at("flap_open" if on else "flap_close", body.global_position, FLAP_DB.x)
+	for l in beacons:
+		l.visible = on
+		l.light_energy = 1.5 if on else 0.0
+	beacon_mat.emission_energy_multiplier = 4.0 if on else 0.2
 
 
 ## Second largage, trappes encore ouvertes (outils rendus après les blocs, Items) : une bouffée et un bip.

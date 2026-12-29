@@ -3,6 +3,8 @@ extends RefCounted
 ## Maillages partagés. box : pavé aux arêtes franches, normales plates, pour tout le mobilier (DA pixel-art carrée ;
 ## blocs et pépites passent par MineFloor.cube()). UV de 0 à 1 sur chaque face.
 
+const STAR_DENT := 0.45  # creux d'une étoile, en part de son rayon
+
 static var _cache := {}
 
 
@@ -39,6 +41,43 @@ static func box(size: Vector3) -> ArrayMesh:
 					st.add_vertex(vert[0])
 	var mesh := st.commit()
 	_cache[size] = mesh
+	return mesh
+
+
+## Pointe et creux d'une étoile à cinq branches de rayon r, la première pointe en haut (dir -1 : y vers le bas, écrans 2D).
+static func star_points(r: float, dir := 1.0) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in 10:
+		out.append(Vector2.from_angle(PI / 2.0 + i * PI / 5.0) * Vector2(1.0, dir) * (r if i % 2 == 0 else r * STAR_DENT))
+	return out
+
+
+## Étoile plate à cinq branches, face vers +z, centrée sur l'origine : rayon r, épaisseur depth. Surface 0 : les deux
+## faces ; 1 : la tranche (un autre matériau la détache de la face).
+static func star(r: float, depth: float) -> ArrayMesh:
+	var key := "star%s/%s" % [r, depth]
+	if _cache.has(key):
+		return _cache[key]
+	var rim := star_points(r)
+	var h := Vector3(0, 0, depth / 2.0)
+	var faces := SurfaceTool.new()
+	var edge := SurfaceTool.new()
+	faces.begin(Mesh.PRIMITIVE_TRIANGLES)
+	edge.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in rim.size():
+		var a := Vector3(rim[i].x, rim[i].y, 0.0)
+		var b := Vector3(rim[(i + 1) % rim.size()].x, rim[(i + 1) % rim.size()].y, 0.0)
+		faces.set_normal(Vector3.BACK)
+		for v: Vector3 in [h, b + h, a + h]:
+			faces.add_vertex(v)
+		faces.set_normal(Vector3.FORWARD)
+		for v: Vector3 in [-h, a - h, b - h]:
+			faces.add_vertex(v)
+		edge.set_normal((b - a).cross(Vector3.BACK).normalized())
+		for v: Vector3 in [a + h, b + h, b - h, a + h, b - h, a - h]:
+			edge.add_vertex(v)
+	var mesh := edge.commit(faces.commit())
+	_cache[key] = mesh
 	return mesh
 
 

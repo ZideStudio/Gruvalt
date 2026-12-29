@@ -132,7 +132,7 @@ static func pose(p: Pose) -> PackedByteArray:
 		b.encode_s16(3 + k * 2, clampi(roundi(p.pos[k] * 100.0), -32767, 32767))
 	b.encode_u16(9, int(fposmod(p.yaw, TAU) / TAU * 65536.0) & 0xFFFF)
 	b.encode_s8(11, clampi(roundi(p.pitch / (PI / 2) * 127.0), -127, 127))
-	b.encode_u8(12, clampi(roundi(p.crouch * 255.0), 0, 255))
+	b.encode_u8(12, clampi(roundi(p.crouch * 127.0), 0, 127) | int(p.bonus) << 7)
 	b.encode_u8(13, int(p.on_floor) | int(p.sliding) << 1 | int(p.in_cabin) << 2 | int(p.inspecting) << 3 | int(p.acting) << 4 \
 		| (clampi(p.posture, 0, 3) << 5) | int(p.riding) << 7)
 	b.encode_u8(14, (clampi(p.tool, 0, 4) if p.tool <= 4 else 0) | clampi(p.emote, 0, 4) << 3 | (p.strikes & 3) << 6)  # outil 4 : le panini ; au-delà (tournevis), rien en main
@@ -150,7 +150,8 @@ static func read_pose(data: PackedByteArray, into: Pose) -> bool:
 	into.pos = Vector3(data.decode_s16(3), data.decode_s16(5), data.decode_s16(7)) / 100.0
 	into.yaw = data.decode_u16(9) / 65536.0 * TAU
 	into.pitch = clampf(data.decode_s8(11), -127.0, 127.0) / 127.0 * (PI / 2)
-	into.crouch = data[12] / 255.0
+	into.crouch = (data[12] & 127) / 127.0
+	into.bonus = data[12] & 128 != 0
 	into.on_floor = data[13] & 1 != 0
 	into.sliding = data[13] & 2 != 0
 	into.in_cabin = data[13] & 4 != 0

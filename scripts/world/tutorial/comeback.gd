@@ -4,7 +4,7 @@ extends Node
 ## (Arrival). Portes ouvertes, le grand écran se rallume seul le temps de la nouvelle Ascension (BoardPhase), puis
 ## s'éteint ; à la sortie de la cabine, les lumières reviennent et l'écran passe en même temps, en fondu, à « Déjà de
 ## retour ? », jusqu'à ce que le joueur soit sorti depuis un moment ; puis l'accueil et l'info de la phase
-## (InfoTips.phase). Revu à chaque chargement tant qu'il n'est pas sorti (GameState.comeback).
+## (InfoTips.phase) ; un bonus lancé entre-temps écourte l'attente. Revu à chaque chargement tant qu'il n'est pas sorti (GameState.comeback).
 ## TODO phase 3 : le kit de réparation de l'ascenseur, donné par le boss du -1 (Elevator.press).
 
 const BG := Color(0.035, 0.045, 0.065)
@@ -58,7 +58,7 @@ func _process(delta: float) -> void:
 	if e.riding or e._player_near():
 		return
 	_out += delta
-	if _out >= STAY:
+	if _out >= STAY or w.bonuses.running():  # un bonus : le grand écran est pour lui
 		GameState.comeback = false
 		GameState.save_game()
 		w.board.show_status()

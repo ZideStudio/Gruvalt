@@ -56,6 +56,7 @@ var look := Look.new(self)  # rendu : matériaux, détails, environnement
 var sfx := Sfx.new(self)  # bruitages
 var music := Music.new(self)
 var trials := Trials.new(self)  # épreuves de salle (à partir du -9)
+var bonuses := Bonuses.new(self)  # bonus de la salle (dès le -22 de la phase 2)
 var needs := NeedsRunner.new(self)  # besoins vitaux (phase 2)
 var feed := NetFeed.new()  # ce que notre salle envoie aux autres joueurs (multijoueur)
 var holos := Holograms.new()  # les autres joueurs en hologramme dans notre salle (multijoueur)
@@ -92,6 +93,7 @@ func _ready() -> void:
 	build_level(GameState.floor_num)
 	add_child(music)  # après l'étage : elle lit la salle et le joueur
 	add_child(trials)
+	add_child(bonuses)
 	add_child(MarketSync.new(self))  # cours du marché, commun au groupe
 	add_child(needs)
 	add_child(feed)
@@ -221,6 +223,7 @@ func box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> StaticBo
 ## Construit l'étage f à sa hauteur. keep = montée en ascenseur : l'ancien étage reste jusqu'à l'arrivée,
 ## le joueur et la cabine ne sont pas replacés.
 func build_level(f: int, keep := false) -> void:
+	bonuses.stop(true)
 	if level and not keep:
 		level.free()
 		for fr in pool:

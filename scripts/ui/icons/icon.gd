@@ -7,7 +7,7 @@ extends Control
 ## "jump" / "crouch" (bonshommes de l'épreuve des mouvements, de la couleur color, cernés de sombre), "wave" /
 ## "starfish" (emotes, de même) ; "mouse_n"
 ## (souris au bouton n allumé, IconMouse) ; "eye" / "eye_off", "speaker" / "speaker_off", "kick", "ban" (liste des
-## joueurs, IconNet), "solo" / "multi" (carrière, IconNet) ; "medal_1" / "medal_2" / "medal_3" (or, argent, bronze : IconMedal) ;
+## joueurs, IconNet), "solo" / "multi" (carrière, IconNet) ; "medal_1" / "medal_2" / "medal_3" (or, argent, bronze : IconMedal) ; "bonus_<id>" (IconBonus) ;
 ## pictos des achats du terminal : "target", "speed", "suction", "range", "throw", "flame". Dessinée pour une boîte de
 ## 34 px, mise à l'échelle de la taille du contrôle.
 
@@ -86,6 +86,9 @@ func _draw() -> void:
 	_o = size / 2
 	if kind.begins_with("mouse_"):  # souris : tracé propre, à part
 		IconMouse.paint(self, _o, _k, kind.substr(6).get_slice(":", 0).to_int(), kind.ends_with(":hold"))
+		return
+	if kind.begins_with("bonus_"):
+		IconBonus.draw(self, kind)
 		return
 	if kind.begins_with("fuse_"):
 		IconFuse.draw(self, kind)

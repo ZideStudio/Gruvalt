@@ -1,13 +1,14 @@
 class_name BlockColumn
 extends RefCounted
 ## Brise-colonne de la pioche (amélioration « pick_column », phases 2 et 3) : un coup porté (pas ceux de la frappe élargie) a une
-## chance (1, 2, puis 3 %) de briser d'un coup toute la colonne du bloc frappé, de haut en bas, butin compris.
+## chance (1, 2, puis 3 %) de briser d'un coup toute la colonne du bloc frappé, de haut en bas, butin compris. Bonus
+## « Brise-colonne » (Bonuses.column) : à tous les coups.
 
 
 ## Vrai si la colonne de la cellule i vient de céder (le coup s'arrête là).
 static func roll(b: Blocks, i: int) -> bool:
 	var v := GameState.value("pick_column")
-	if v <= 0.0 or not b.w.rival.is_empty() or randf() >= v:
+	if not b.w.rival.is_empty() or randf() >= v and not b.w.bonuses.column():
 		return false
 	var col: Array = b.views[i]
 	for s in range(col.size() - 1, -1, -1):  # du haut : rien ne retombe entre deux

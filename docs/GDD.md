@@ -21,6 +21,7 @@
 - **Blocs** : 3 états (≤ 2/3 PV, ≤ 1/3 PV, détruit) ; table d'apparition par étage ; dalle entière qui retombe (sirène, ombre, secousse), on creuse depuis les bords.
 - **Méga-bloc** : même emprise, 27 sous-blocs de ~33 cm, cœur plus riche en minerai rare.
 - **Spéciaux (plus tard)** : doré ×10, géode (Âmes), soufre (explose), maudit (fuit).
+- **Bonus** (dès le -23 de la phase 2) : un bloc presque noir aux pépites en étoile tombe parfois avec la dalle ; cassé, ses étoiles tournent autour du joueur, puis un des huit bonus se lance (Frénésie, Turbo, Bonne affaire, Grande aspiration, Extracteur ouvert, Aspistolet survolté, Brise-colonne, Filon), de 15 s à 2 min, en musique, affiché en grand sur l'écran de la salle. Ni inventaire, ni malus. En réserve : Roombots turbo, coups offerts à la machine à sous, cours figés.
 - **Pioches** (forgées : fragments + argent) : Bois · Cuivre (+dégâts) · Fer (critiques) · Cobalt (onde de choc) · Thorium (irradiation propagée) · Or (+50 % valeur) · Adamantite (zone 3×3×3) · Mithril (éclair en chaîne).
 - **Améliorations (argent)** : aiguisage, vitesse, aimant, chance de minerai, vitesse des dalles, diablotins, tapis roulants.
 - **Économie v0** (`data/balance.json`, i = étage + 13) : PV = 3 × dureté × 1,35^i · fragment = valeur × 1,25^i (3–5 par bloc) · ascenseur = 40 × 3^i · dégâts 1 → ~250. Rythme : ~2 min au -13, 3–4 h jusqu'à l'évasion, 1 h–1 h 30 par Cercle.

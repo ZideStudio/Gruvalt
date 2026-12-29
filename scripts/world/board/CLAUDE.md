@@ -9,4 +9,6 @@
   Nouvelle Ascension : page `phase` (`BoardPhase.play`), au fond d'une nouvelle phase, portes ouvertes dans la salle éteinte, avant « Déjà de retour ? »
   (`Comeback`, en fondu à l'allumage) : nouveau titre entre des
   flèches vertes qui montent, 5 s en entier, prestige dessous (bonus en exposant), « (finale) » à la dernière Ascension, puis l'accueil.
+  **Bonus** (`BoardBonus`, page `bonus`) : page de repos tant qu'un bonus court (`Board._home`) : icône, nom, effet et décompte en très grand ; argent,
+  stockage et inventaire en petit ; fond de la frénésie au ralenti (`BoardRush`, `calm`) ; un gain d'épreuve garde d'abord l'accueil. Caméra d'un joueur regardée : simple bandeau (`band`).
   Classement de fin d'une épreuve commune : page `ranking` (`BoardRanking`, `trials/shared/`), bouton PASSER cliquable de loin.

@@ -36,8 +36,11 @@ func from_extractor(bodies: Array, cells: Array) -> void:
 	var w := b.w
 	w.extractor.spit(w.items.follow() if is_instance_valid(w.items) else 0.0)  # les outils perdus suivent les blocs
 	guard_until = _now() + Extractor.OPEN + Extractor.FALL + 0.1
-	_falling = bodies
-	_out = Vector3.ZERO
+	if b.w.bonuses.on("pour"):  # case par case, d'autres blocs tombent encore
+		_falling = _falling.filter(func(x) -> bool: return is_instance_valid(x)) + bodies
+	else:
+		_falling = bodies
+		_out = Vector3.ZERO
 	set_physics_process(true)
 	for body in bodies:
 		airborne(body, 1)
@@ -53,7 +56,7 @@ func _landed(cells: Array, bodies: Array) -> void:
 	var sm: StandardMaterial3D = b.shadow.material_override
 	sm.albedo_color.a = 0.0
 	if not w.elevator.riding:
-		w.player.shake(0.6)
+		w.player.shake(0.6 if cells.size() > 4 else 0.15)
 	w.sfx.at("land", w.level.to_global(Vector3.UP * 0.5), -6.0, 0.08)
 	var fresh := []  # tous les blocs du largage : les outils écrasés les traversent, pas les autres
 	for i in cells:

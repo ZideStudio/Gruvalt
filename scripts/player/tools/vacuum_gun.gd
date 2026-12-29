@@ -104,7 +104,7 @@ func _process(delta: float) -> void:
 	_pull = move_toward(_pull, 1.0 if on else 0.0, delta * PULL_SPEED)
 	VacuumModel.pull(trigger, _pull)
 	lamp.emission_energy_multiplier = 3.0 if on else 0.4
-	var full := GameState.bag_count() >= GameState.bag_capacity()
+	var full := GameState.bag_full()
 	if on and full and not _zapped:  # plein en aspirant, ou aspiration lancée sac plein : un petit « zap »
 		p.world.sfx.at("full", global_position, -6.0)
 		GameState.journal.record("full")

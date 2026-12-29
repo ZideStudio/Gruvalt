@@ -187,7 +187,7 @@ func _party() -> void:
 func _hold() -> bool:
 	if _lights != null:
 		return true
-	if is_instance_valid(w.trials.current) or not w.rig.has("strip") \
+	if is_instance_valid(w.trials.current) or w.bonuses.running() or not w.rig.has("strip") \
 			or w.level.get_children().any(func(c: Node) -> bool: return c is BossTrial or c is Arrival):
 		return false
 	_lights = RoomLights.new(w)

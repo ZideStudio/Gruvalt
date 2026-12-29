@@ -191,7 +191,7 @@ func _process(delta: float) -> void:
 	for h: Hologram in all:
 		var star := stars.has(h.id)
 		h.looked = h == best or star
-		h.view.glow(star, delta)
+		h.view.glow(star or h.pose().bonus, delta)  # bonus en cours chez lui : même éclat, sans les faisceaux
 		h.cam = w.cams.nearest(h.center()) if h.visible else null
 		if h.cam:
 			var d := -1.0 if star else h.cam.global_position.distance_to(h.center())

@@ -36,6 +36,9 @@
   pour que la machine rapporte ~13 % de plus que miner, temps passé devant compris) ; améliorations `slot_heat` (lancers avant surchauffe), `slot_cool` (recharge : 300 s, 120 à fond),
   `slot_bet` (× la mise maximale), `slot_speed`. `shows` : gains (× la mise) à partir desquels la salle fête : trois pulsations dorées, toutes les
   couleurs, gros lot (celui que comptent les missions).
+- **Bonus** (`bonuses`, `Bonuses`) : `chances` ([temps sans bonus en s, probabilité par dalle]), `first` (le premier, garanti) ; par bonus `at` ([phase, étage]
+  d'ouverture), `weight`, `time` (s), `power` (multiplicateur ; Grande aspiration : vitesse des pépites, `batch` par frame) ; `pour` : `delay` avant qu'une case se remplisse, `away` (distance au
+  joueur) ; `column` : `every` (s entre deux colonnes) ; `vein` : `share` (valeur ajoutée au plus, en part d'une dalle), `mood` (s d'ambiance), `light` (plafond).
 - **Bourse** (`market`, `Market`) : `cycle` (s de jeu entre deux cours), `amplitude` par phase ([baisse, hausse] : écart
   de prix pour une cote de -1, de +1 ; hausse plus forte, sans quoi un minerai du bas ne vaudrait jamais celui du
   haut), `recovery` (retour vers le cours de base à chaque cycle : lent, une baisse dure), `demand` (hausse d'un

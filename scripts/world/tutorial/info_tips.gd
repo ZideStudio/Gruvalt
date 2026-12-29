@@ -4,7 +4,7 @@ extends RefCounted
 ## le premier boss vaincu, le premier boss perdu, l'arrivée dans la phase 2 (puis ses nouveautés), s'accroupir (2 min de jeu après le tutoriel),
 ## le premier bloc de cuivre (il ouvre le cours du marché du collecteur, MarketScreens : repère sur son premier écran),
 ## la première pénurie de la Bourse (Shortage), le premier versement du seau après un achat de « vitesse de vidage » (le secouer le vide plus vite : Bucket.rate),
-## les premières lunettes RA (ArOverlay) ; fin de la phase 2 : la caisse du boss, la deuxième mort dehors, la phase 3.
+## les premières lunettes RA (ArOverlay), la fin du premier bonus (Bonuses) ; fin de la phase 2 : la caisse du boss, la deuxième mort dehors, la phase 3.
 
 const CROUCH_AFTER := 120.0  # temps de jeu après le tutoriel avant l'astuce de l'accroupi (s)
 const CROUCH := 15.0
@@ -16,12 +16,13 @@ const COPPER := 15.0
 const SHORTAGE := 18.0
 const SHAKE := 12.0
 const GLASSES := 15.0
+const BONUS := 15.0
 const STORY := 18.0  # fin de la phase 2 : réparer, comprendre, la vérité
 
 
 const NEEDS := 21.0  # durée des cartes des besoins vitaux (s)
 
-const IDS := ["copper", "bucket_shake", "group", "boss_won", "boss_lost", "phase_2", "phase_2_news", "shortage", "needs", "needs_food", "needs_toilet", "needs_sleep", "ar_glasses", "repair", "understood", "phase_3", "crouch"]  # dans l'ordre de l'onglet Tutoriels du terminal
+const IDS := ["copper", "bucket_shake", "group", "boss_won", "boss_lost", "phase_2", "phase_2_news", "bonus", "shortage", "needs", "needs_food", "needs_toilet", "needs_sleep", "ar_glasses", "repair", "understood", "phase_3", "crouch"]  # dans l'ordre de l'onglet Tutoriels du terminal
 
 
 ## Carte de l'astuce id (aussi relue au terminal, TerminalGuide).
@@ -41,6 +42,8 @@ static func card(w: MineFloor, id: String) -> Dictionary:
 			return InfoPanel.card(w.tr("TIP_PHASE_2"), w.tr("TIP_PHASE_2_TEXT"), InfoShot.green(w), PHASE, true)
 		"phase_2_news":
 			return InfoPanel.card(w.tr("TIP_PHASE_2_NEWS"), w.tr("TIP_PHASE_2_NEWS_TEXT"), BoardPhase.art(2), PHASE, true)
+		"bonus":
+			return InfoPanel.card(w.tr("TIP_BONUS"), w.tr("TIP_BONUS_TEXT"), InfoArt.icon("bonus_star"), BONUS, true)
 		"bucket_shake":
 			var art := InfoArt.icon("bucket")
 			art.kind = "shake"  # flèches gauche et droite autour du seau
@@ -62,7 +65,7 @@ static func card(w: MineFloor, id: String) -> Dictionary:
 static func _needs_card(w: MineFloor, id: String) -> Dictionary:
 	var key := id.to_upper()
 	var text := w.tr("TIP_" + key + "_TEXT")
-	if id != "needs":
+	if id in ["needs_food", "needs_toilet"]:  # les seuls textes qui nomment une touche
 		text = text % Settings.key_label("hit" if id == "needs_food" else "grab")
 	var icon: String = {"needs": "food", "needs_food": "drink", "needs_sleep": "sleep", "needs_toilet": "bladder"}[id]
 	return InfoPanel.card(w.tr("TIP_" + key), text, InfoArt.icon(icon, IconNeeds.COLORS[icon]), NEEDS, true)
@@ -78,6 +81,16 @@ static func shortage(w: MineFloor) -> void:
 
 static func bucket_shake(w: MineFloor) -> void:
 	w.hud.info.tip("bucket_shake", func(): return card(w, "bucket_shake"))
+
+
+## Pas encore montrée à ce joueur.
+static func fresh(id: String) -> bool:
+	return not id in Settings.get_value("tips")
+
+
+## Fin du premier bonus : devant les cartes qu'il a fait attendre.
+static func bonus(w: MineFloor) -> void:
+	w.hud.info.tip("bonus", func(): return card(w, "bonus"), true)
 
 
 static func ar_glasses(w: MineFloor) -> void:

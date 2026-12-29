@@ -4,10 +4,12 @@ extends RefCounted
 ## de sa cadence tant qu'un bloc est visé, au travers des pépites devant lui (block : leur calque n'est pas lu). Sans
 ## bloc visé, elle attend sans frapper dans le vide ; revisé avant `pick_auto_grace` s, elle reprend, sinon elle
 ## s'arrête. L'outil changé, un menu, un écran, un levier tenu ou les mains pleines l'arrêtent aussi. Le clic maintenu
-## frappe comme avant (Player).
+## frappe comme avant (Player). Bloc bonus cassé : suspendue tant que ses étoiles volent (suspend, BonusStars), pour ne pas
+## casser d'autres blocs sans le vouloir ; un nouveau clic sur un bloc, voulu, la relance aussitôt.
 
 var on := false
 var _lost := 0.0  # s passées sans bloc visé
+var _paused := false  # suspendue (suspend)
 
 
 ## Clic de l'action principale : lancée s'il vise un bloc (ou ce qui se frappe), pioche en main.
@@ -15,6 +17,12 @@ func press(p: Player) -> void:
 	if GameState.enabled("pick_auto") and p.tool == Player.Tool.PICKAXE and p.held.is_empty() and block(p):
 		on = true
 		_lost = 0.0
+		_paused = false
+
+
+## En suspens jusqu'à la fin de l'envol des étoiles d'un bloc bonus, ou au prochain clic sur un bloc.
+func suspend() -> void:
+	_paused = true
 
 
 ## À chaque image physique : frappe quand la cadence le permet, tant qu'un bloc est visé.
@@ -24,6 +32,9 @@ func tick(p: Player, delta: float) -> void:
 	if p.locked or p.menu_open or is_instance_valid(p.grabbed) or p.pointer.is_valid() or p.tool != Player.Tool.PICKAXE \
 			or not p.held.is_empty() or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		on = false
+		return
+	_paused = _paused and p.world.bonuses.flying()
+	if _paused:
 		return
 	if not block(p):
 		_lost += delta

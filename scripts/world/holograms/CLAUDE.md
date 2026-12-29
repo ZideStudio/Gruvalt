@@ -15,6 +15,7 @@
   plus large, pulsation lente, à sa teinte), ses faisceaux restent allumés et sa caméra le suit avant tout autre ; ni `_in_blocks` ni
   `HologramSlabs` (les blocs y divergent). Étiquette : le statut s'efface, le pseudo descend se poser à sa place
   (`HologramTag.SLIDE`, `LOW`), l'inverse au retour en salle.
+- **Bonus de salle en cours** (`Pose.bonus`) : le même éclat que le gagnant, sans faisceaux ni caméra ; rien pendant une épreuve (bonus en pause).
 - **Corps** (`HologramRig`) : personnage réaliste, jamais de pavés (exception voulue à la DA) : pièces lisses bâties
   en code (`HologramBody`, tête ovale imparfaite `HologramHead`) ; bassin, buste et arrière-bras d'un seul maillage à
   peau sur un squelette (`trunk`, `settle`) : pas de trait aux jonctions ; marche, accroupi (IK des genoux), saut, glissade,

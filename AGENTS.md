@@ -29,7 +29,7 @@ Aucune sortie = OK. Pas de tests unitaires pour l'instant. Rendu touché (shader
 - `scripts/core/` : données pures, sans nœuds. `scripts/net/` : multijoueur. `scripts/cosmetics/` : saisons, palettes des skins.
 - `scripts/world/` : `mine_floor.gd` (`MineFloor`, racine du jeu, chemin dans `scenes/main.tscn`) ; un sous-dossier par
   domaine : `render/`, `room/`, `blocks/`, `elevator/`, `control/` (salles de monitoring de la phase 3), `surface/`, `boss/`, `trials/` (+ un par épreuve), `board/`,
-  `terminal/`, `kiosk/`, `roombots/`, `slots/`, `props/`, `audio/`, `neighbors/`, `holograms/`, `tutorial/`, `items/`, `skins/`.
+  `terminal/`, `kiosk/`, `roombots/`, `slots/`, `bonus/`, `props/`, `audio/`, `neighbors/`, `holograms/`, `tutorial/`, `items/`, `skins/`.
 - `scripts/player/` (+ `tools/` : pioche, seau, aspistolet, gants ; `emotes/`). `scripts/ui/` : `hud/` (+ `ar/` : lunettes RA), `info/`, `menu/`, `console/`,
   `icons/`, `trial_art/`.
 - `data/` (JSON : équilibrage, langues, partitions, cosmétiques), `sounds/`, `fonts/` (les trois seules polices, licences
@@ -42,7 +42,7 @@ Pépite `Fragment` · bloc `Blocks` · collecteur (bouche d'aspiration qui vend)
 `Pickaxe` · gants `Gloves` · outil posé au sol `ToolItem`, `Items` · grand écran `Board` · terminal (GRUVALT-OS) `Terminal` · ascenseur, cabine `Elevator` ·
 extracteur `Extractor` · épreuve (jamais « événement » dans les textes) `Trials`, `RoomTrial` · boss `BossTrial` · le 0 `Surface` · Ascension (textes
 affichés) = `phase` (code) · groupe (multijoueur) `Net` · salles voisines `Neighbors` · hologrammes des autres joueurs `Holograms`, `Hologram` · Roombot `Roombots` · emotes, leur roue `Emotes`, `EmoteWheel` · missions
-`Missions` · lunettes RA (HUD) `ArOverlay` · registre `TerminalRegistry` · cosmétiques `Cosmetics` · tutoriel `Tutorial` · étage de maintenance `Maintenance`, salle de monitoring (phase 3) `ControlRoom`.
+`Missions` · bonus de la salle, bloc bonus `Bonuses`, `BonusBlock` · lunettes RA (HUD) `ArOverlay` · registre `TerminalRegistry` · cosmétiques `Cosmetics` · tutoriel `Tutorial` · étage de maintenance `Maintenance`, salle de monitoring (phase 3) `ControlRoom`.
 
 ## Règles de code
 - **Scènes construites en code** : `scenes/main.tscn` ne contient que la racine. Ni `.tscn` ni `.tres` de plus, ni asset

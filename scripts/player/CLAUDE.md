@@ -17,7 +17,7 @@
   qu'un bloc est visé, au travers des pépites devant lui (clic simple aussi : pioche en main, une pépite devant un bloc à
   portée ne le cache pas ; E la ramasse toujours) ; sans bloc visé, elle attend sans frapper, et s'arrête au-delà de
   `pick_auto_grace` s ; outil changé, menu, écran ou mains
-  pleines l'arrêtent ; coupée au terminal (interrupteur, `GameState.enabled`), elle ne part plus. **Fusion** (`fuse`, paliers `steps` : 2 en phase 2, puis 4, 8, 16, 36 en phase 3) : k pépites d'un même minerai par
+  pleines l'arrêtent ; suspendue pendant l'envol des étoiles d'un bloc bonus, sauf nouveau clic sur un bloc ; coupée au terminal (interrupteur, `GameState.enabled`), elle ne part plus. **Fusion** (`fuse`, paliers `steps` : 2 en phase 2, puis 4, 8, 16, 36 en phase 3) : k pépites d'un même minerai par
   place du sac (`GameState.bag_count` compte des places), expulsées en une seule pépite plus grosse qui les vaut toutes
   (`Fragment.count`, taille en log : `Fragment.grown`).
 - **Écrasé** (`PlayerMovement.squash`, 0 à 1, imposé du dehors : montée express de l'ascenseur) : accroupi de force, plus

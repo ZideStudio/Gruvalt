@@ -71,13 +71,15 @@ func layers(i: int) -> int:
 
 
 ## L'extracteur du plafond crache la pile de blocs de chacune des cellules données (heights : hauteur imposée de
-## certaines piles, sinon layers ; nubs : pépites de chaque bloc, 0 : au hasard).
-func drop(cells: Array, heights := {}, nubs := 0) -> void:
+## certaines piles, sinon layers ; nubs : pépites de chaque bloc, 0 : au hasard ; bonus : une dalle entière peut porter
+## un bloc bonus, Bonuses).
+func drop(cells: Array, heights := {}, nubs := 0, bonus := true) -> void:
 	if cells.is_empty():
 		return
 	if cells.size() == field.cells.size():
 		# Des franges neuves à chaque dalle ; en 64es de mètre, des repères exacts : deux voisins lisent les mêmes colonnes.
 		veins = Vector3(w.rng.randi_range(0, 3200), w.rng.randi_range(0, 3200), w.rng.randi_range(0, 3200)) / 64.0
+	var star := w.bonuses.choose(self) if bonus and cells.size() == field.cells.size() else Bonuses.NONE
 	var bodies := []
 	for i in cells:
 		field.cells[i] = []
@@ -85,8 +87,9 @@ func drop(cells: Array, heights := {}, nubs := 0) -> void:
 		var n: int = heights.get(i, layers(i))
 		for s in n:
 			var body := _block_body(i, s, n, nubs)
-			var loot: Array = body.get_meta("loot")
-			field.cells[i].append({"mat": loot[0][0], "loot": loot, "hits": 0})
+			if star == Vector2i(i, s):
+				w.bonuses.place(body)
+			field.cells[i].append({"mat": body.get_meta("mat"), "loot": body.get_meta("loot"), "hits": 0})
 			views[i].append(body)
 			bodies.append(body)
 	fall.from_extractor(bodies, cells)  # en chute : leurs franges attendent qu'ils soient posés
@@ -107,6 +110,7 @@ func _block_body(i: int, s: int, n: int, nubs := 0) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.set_meta("cell", i)
 	body.set_meta("sub", s)
+	body.set_meta("mat", m)
 	for key in ["loot", "rock", "shade", "tex"]:
 		body.set_meta(key, vis.get_meta(key))
 	body.add_child(vis)
@@ -200,6 +204,10 @@ func hit(body: Node3D, point: Vector3, spread := true) -> void:
 ## un, retombe à sa place.
 func _break(i: int, s: int, body: Node3D, loot: Array) -> void:
 	views[i][s] = null
+	var bonus := body.has_meta("bonus")
+	var stars: Array[Transform3D] = []
+	if bonus:
+		stars = BonusBlock.stars(body)
 	for n in loot:
 		var m: String = n[0]
 		GameState.journal.find("ore:" + m)
@@ -225,6 +233,8 @@ func _break(i: int, s: int, body: Node3D, loot: Array) -> void:
 	blend(i)
 	if field.is_cell_empty(i):
 		_on_cell_emptied(i)
+	if bonus:
+		w.bonuses.broken(stars)
 
 
 ## Franges de la roche entre voisins (RockFringes) : à refaire dès que la grille change et quand un bloc se pose ;
@@ -235,6 +245,9 @@ func blend(around := -1) -> void:
 
 func _on_cell_emptied(i: int) -> void:
 	if Economy.is_boss(w.level_floor):
+		return
+	if w.bonuses.on("pour") and not refill_pending:
+		w._after(float(Bonuses.cfg("pour").delay), _pour_cell.bind(i))
 		return
 	if Economy.data.refill_mode == "cell":
 		w._after(Economy.data.cell_delay, _refill_cell.bind(i))
@@ -249,6 +262,26 @@ func _on_cell_emptied(i: int) -> void:
 
 func _refill_cell(i: int) -> void:
 	if field.is_cell_empty(i) and not refill_pending and not w.trials.intercept():
+		drop([i])
+
+
+## Extracteur ouvert (Bonuses) : les cases vides se remplissent, puis chacune dès qu'elle se vide (_on_cell_emptied).
+func pour() -> void:
+	if refill_pending:  # la dalle arrive déjà
+		return
+	var empty := field.empty_cells().filter(func(i: int) -> bool: return layers(i) > 0)
+	drop(empty.filter(func(i: int) -> bool: return not w.bonuses.crowded(i)))
+	for i in empty.filter(func(i: int) -> bool: return field.is_cell_empty(i)):
+		_pour_cell(i)
+
+
+## Case vidée pendant l'extracteur ouvert : remplie dès que le joueur s'en écarte.
+func _pour_cell(i: int) -> void:
+	if not w.bonuses.on("pour") or refill_pending or not field.is_cell_empty(i):
+		return
+	if w.bonuses.crowded(i):
+		w._after(0.4, _pour_cell.bind(i))
+	else:
 		drop([i])
 
 
@@ -299,6 +332,7 @@ static func paint(vis: Node3D, m: String) -> void:
 ## Grille vidée tout de suite pour le jeu, ses blocs s'effondrant l'un après l'autre en moins de within secondes
 ## (BlockDamage.crumble : début et fin d'une épreuve). Renvoie le nombre de blocs.
 func crumble(within := BlockDamage.CRUMBLE) -> int:
+	w.bonuses.lost()
 	var bodies := []
 	for i in views.size():
 		if views[i] is Array:
@@ -327,7 +361,7 @@ func reload(heights := {}, nubs := 0) -> int:
 		field.cells[i] = []
 	wake_all()
 	refill_pending = false
-	drop(heights.keys() if not heights.is_empty() else range(field.cells.size()), heights, nubs)
+	drop(heights.keys() if not heights.is_empty() else range(field.cells.size()), heights, nubs, false)
 	var count := 0
 	for stack in views:
 		for body in stack:

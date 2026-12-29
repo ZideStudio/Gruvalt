@@ -16,7 +16,7 @@ import re
 import subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-DIRS = ["sounds/music", "sounds/boss", "sounds/trial", "sounds/trial/spare", "sounds/trial/echo"]
+DIRS = ["sounds/music", "sounds/boss", "sounds/bonus", "sounds/trial", "sounds/trial/spare", "sounds/trial/echo"]
 EXTS = {".mp3", ".ogg", ".wav"}
 LIMIT = (-12.0, 8.0)  # gain minimal et maximal (dB)
 OUT = ROOT / "data" / "music_levels.json"

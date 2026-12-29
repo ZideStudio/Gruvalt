@@ -6,7 +6,7 @@ extends Node
 ## probablement que le dernier est loin (trials.chances : [secondes sans épreuve, probabilité]) ; jamais deux fois
 ## le même d'affilée. Le largage part à sa fin (Blocks.resume). Déroulé commun : RoomTrial. En groupe, épreuves
 ## communes : n'importe qui la déclenche, d'après l'attente la plus longue du groupe, et tous ont la leur en même temps
-## (TrialSync).
+## (TrialSync). Aucune ne part pendant un bonus (Bonuses) ; celle d'un autre membre du groupe le met en pause.
 
 const KINDS := ["moves", "colors", "fill", "pressure", "targets", "dino", "rain", "freeze", "anomaly", "echo", "lasers", "flight", "gas", "stealth", "flood", "sort", "cube"]  # tous ceux qui existent (rangs du réseau : ajouter à la fin)
 
@@ -34,7 +34,8 @@ func intercept() -> bool:
 	if is_instance_valid(current):
 		return true
 	var level := Economy.trial_level(w.level_floor)
-	if level == 0 or GameState.tutorial < Tutorial.STEPS.size() or sync.waiting():
+	if level == 0 or GameState.tutorial < Tutorial.STEPS.size() or sync.waiting() \
+			or w.bonuses.busy():
 		return false
 	if sync.active():
 		return sync.roll()  # épreuve commune : la nôtre, puis celle des autres
